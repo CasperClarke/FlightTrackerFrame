@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No powers over the screen lock or anything else: being the device owner is what lets the app install its own updates. -->
+<device-admin xmlns:android="http://schemas.android.com/apk/res/android"><uses-policies /></device-admin>

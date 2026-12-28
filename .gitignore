@@ -1,0 +1,10 @@
+build/
+release/
+*.apk
+__pycache__/
+# The signing key. Whoever has it can put an app on every frame. Keep a backup somewhere safe.
+debug.keystore
+# Copies of one frame's own files, and the maker's artwork.
+boot/saved/
+boot/frameo-original.zip
+boot/preview.gif

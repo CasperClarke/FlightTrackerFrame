@@ -1,0 +1,192 @@
+# Flight Frame
+
+![The map at rest, over Chicago](screenshot-home.png)
+
+[Flight Dial](https://github.com/CasperClarke/FlightDial) for a 10-inch Android photo frame (Frameo and similar). It shows live aircraft over real satellite imagery,
+opens by itself when the frame starts, and follows chosen tail numbers whenever they fly. Everything runs on the
+frame; there is no server.
+
+This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it for navigation or air-traffic decisions.
+
+## What it does
+
+- **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways. Drag, pinch,
+  double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch.
+- **Night map.** The map shows day and night where they are right now, with a soft line of dusk between them and city lights on the dark side. On the globe the ground fades out towards the night, the
+  cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
+  earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
+  The lights are from 2016, not live. It can be turned off in Settings.
+- **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
+  offline, and it shows under the flat map until sharper photos arrive.
+- **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
+  stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
+- **Aircraft.** 88 silhouettes matched to 2,661 aircraft types, sized by real wingspan and colored by altitude. They
+  move smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red.
+- **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
+  an altitude chart. It also
+  shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
+- **Liveries.** An aircraft's card shows it from the side in its airline's paint: about 200 airlines, simplified and
+  drawn for this app, on 45 shapes from airliners to Cessnas. Regional jets wear the airline they fly for. Special one-off
+  paint isn't known, private aircraft are plain white, and a type without a shape gets no picture.
+- **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
+  list of watched tails. It is left out when the callsign doesn't give it away.
+- **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
+  in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
+  has been on the ground for 2 minutes, or its signal has been lost for 6. With several in
+  the air, it follows the first; tap another in the list to switch. **Stop following** goes home and leaves the
+  aircraft that are up now alone until their next flight.
+- **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
+  [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
+  4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
+  airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
+- **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
+  the card, and are white without one.
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, units) and *Frame*
+  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard.
+- **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
+
+## Build
+
+Needs the Android SDK (build-tools 35.0.0, platform 35) and a JDK. No Gradle.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+python tools/check_api.py
+```
+
+The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
+over a copy signed with the same key.
+
+## Install on a frame
+
+1. In Frameo: **Settings > About > Beta Program**, and turn on **ADB access**.
+2. Connect the frame with a **USB-A to USB-C data cable**. USB-C to USB-C often doesn't work on these frames.
+3. Look before changing anything:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1 -Check
+   ```
+
+4. Install:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File install.ps1
+   ```
+
+5. Restart the frame to check that the map opens by itself.
+
+`-Watch`, `-Airports` and `-HomePlace` fill in the settings from the computer. If the frame's own app comes back on top after a
+restart, use `-MakeHome`. `-Undo` removes everything. The installer never changes or removes Frameo.
+
+### A whole new frame (DPF102, Android 6.0.1)
+
+`setup.ps1` does everything in one go: the app, Frameo and the maker's test programs off, Flight Frame as the home app, the
+startup pictures, a restart, and a check of each step. Join Wi-Fi and turn on ADB access first, as above.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup.ps1
+```
+
+It also lets the app install its own updates (as Android's "device owner"), and removes a computer the maker left with debugging access to the frame.
+
+It stops without changing anything on another model or a frame without root. `-HomePlace`, `-Watch` and `-Airports` work here too.
+`-KeepFirstLogo` leaves the still logo from before Android starts. The maker's pictures are kept in `boot/saved/<serial>`. `python tools/make_boot.py` draws the new ones.
+
+To get Frameo back: `adb shell su 0 pm enable net.frameo.frame`. Whenever Frameo runs, it switches off SystemUI, and Android's own
+brightness slider crashes without that; `adb shell su 0 pm enable com.android.systemui` repairs it once Frameo is off.
+
+### Over Wi-Fi
+
+**Wireless debugging** under **Settings > Frame** lets a computer connect without the cable, for an hour or until a restart. The page shows the address:
+
+```powershell
+adb connect 192.168.1.20:5555
+```
+
+Only computers the frame has approved get in; a new one has to be accepted on its screen. The connection isn't encrypted, so use it on a network you trust.
+
+### Older Android
+
+**Android 6** needs three things the app brings itself: current root certificates (`assets/roots.pem`), TLS 1.3 for the satellite photos
+(`libs/`, [Conscrypt](https://github.com/google/conscrypt) 2.10.0, Apache 2; `Modern.java` keeps it switched on), and a class that library expects
+(`src/javax`).
+
+It also works around two of its habits. While connected, it looks for a better Wi-Fi access point every 20 seconds, which on this frame's Wi-Fi chip held up everything else for 1 to 3 seconds each time; `Wifi.java` turns
+that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, when the map is drawn from both its day and night pictures; `App.java` asks for 56.
+
+## Data
+
+| What | Source | Terms |
+|---|---|---|
+| Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared with any Flight Dial or the Fireplace Pi |
+| Aircraft worldwide, for wide views | [OpenSky Network](https://opensky-network.org) | research and non-commercial; 400 credits a day without an account, 4 per request. Asked every 2 to 15 minutes, only while a wide view is open; aircraft are moved along their course in between |
+| Aircraft, when adsb.fi refuses | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day |
+| US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
+| Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
+| Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
+| Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
+| Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
+| Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
+| City lights | NASA Black Marble 2016 (GIBS) | public domain |
+| Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
+| Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Place search | Open-Meteo, freeairportdb | |
+| Updates | GitHub releases | asked once a night |
+| Font | [Figtree](https://github.com/erikdkennedy/figtree) | OFL, `assets/Figtree-LICENSE.txt` |
+| Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
+
+Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
+sent to the aircraft and map services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
+the flight number of the aircraft on the card to adsbdb and adsb.lol, and for some airlines its tail number to adsbdb.
+
+## From and to
+
+No free source says where a flight is really going, and tables that go by flight number are wrong about a third of the
+time. So the card shows only what holds up, and leaves the rest blank:
+
+- **Left** is where the aircraft's own path left the ground.
+- **Likely to** comes from the route table, but only when the table also has the airport the aircraft really left from.
+  It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
+- **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
+- **Landed at** is the airport it is on the ground at.
+
+Checked in December 2026 on 389 airline flights: halfway there, "Likely to" was shown for 254 and was the wrong airport
+for 2. "Landing at" named a neighboring airport at first for about 1 in 100. Private aircraft have no listed route, so
+they get no "Likely to".
+
+## Arrivals and departures
+
+An airport's card is not its timetable. It lists aircraft within 115 miles that behave as if they are landing there or
+have just left, so delays and cancellations take care of themselves, and flights still far away are missing.
+
+- **Landing now** and **Just left** come from height, climb and direction.
+- **On the way** (a distance) needs the route table to list the flight there, and the aircraft to be coming down towards it.
+- **From** and **likely to** come from the route table. Without a listing the aircraft type is shown instead.
+- **Landed** can be a guess: many receivers lose aircraft in the last few hundred feet.
+
+Checked in December 2026 against 445 recorded flights: 400 of 419 landings and 252 of 270 departures were caught, landings
+usually about 23 minutes ahead. A flight was first put at the wrong airport in 8 of 300 cases on the way in, 22 of 423
+landing and 11 of 263 leaving, mostly at a field right beside the real one. The listed origin was right for 192 of 195, and
+the listed destination for 191 of 197.
+
+## Files
+
+| File | What |
+|---|---|
+| `MapView.java` | camera, touch, and everything drawn on screen |
+| `Tracker.java` | the aircraft list, and when to follow a watched tail |
+| `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
+| `Tiles.java`, `Mvt.java` | imagery, names and runways; memory and disk cache |
+| `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
+| `Airports.java`, `Route.java` | the airport list, and where one aircraft came from and is going |
+| `Glass.java` | the blurred map behind the panels |
+| `Night.java`, `Sun.java` | the night map, and where it is dark |
+| `Sky.java` | the worldwide aircraft picture |
+| `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
+| `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
+| `Livery.java`, `tools/liveries/` | side views, airline paint, flight numbers; after a change run `python tools/make_liveries.py` |
+| `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
+| `BootReceiver.java` | opens the map at startup |
+| `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
+| `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
+| `tools/make_release.py` | builds a release, see [RELEASING.md](RELEASING.md) |

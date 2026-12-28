@@ -1,0 +1,254 @@
+package com.flightframe;
+
+import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import java.util.Calendar;
+
+public final class MainActivity extends Activity implements Tracker.Host, SettingsPanel.Host, MapView.Actions {
+    private Prefs prefs;
+    private Tracker tracker;
+    private Tiles tiles;
+    private World world;
+    private MapView map;
+    private FrameLayout root;
+    private SettingsPanel panel;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable brightness = this::applyBrightness, chores = this::doChores;
+    private long touched = android.os.SystemClock.elapsedRealtime();
+
+    /** Opens the map. As the home screen it has to be asked for as that, or Android starts a second one beside it. */
+    static Intent opener(android.content.Context context) {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        android.content.pm.ResolveInfo now = context.getPackageManager().resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        boolean ours = now != null && now.activityInfo != null && context.getPackageName().equals(now.activityInfo.packageName);
+        return (ours ? home.setPackage(context.getPackageName()) : new Intent(context, MainActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    private static java.lang.ref.WeakReference<MainActivity> current = new java.lang.ref.WeakReference<>(null);
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        MainActivity other = current.get();
+        if (other != null && !other.isFinishing()) other.finish();  // Never two maps at once: opened by install.ps1, say.
+        current = new java.lang.ref.WeakReference<>(this);
+        restartAfterCrash();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        Net.init(getApplicationContext());
+        Wifi.steady(this);
+        prefs = new Prefs(this);
+        applyExtras(getIntent());
+        tracker = new Tracker(prefs, this);
+        tracker.feed.folder = getFilesDir();
+        tracker.feed.airports(getAssets());
+        world = new World(getAssets(), () -> { if (map != null) map.postInvalidate(); });
+        tiles = new Tiles(this, () -> { if (map != null) map.postInvalidate(); });
+        Shapes shapes = new Shapes(this);
+        Log.i("FlightFrame", shapes.count() + " aircraft shapes");
+        map = new MapView(this, prefs, tracker, tiles, world, shapes, this);
+        root = new FrameLayout(this);
+        root.addView(map);
+        root.addView(map.panels);
+        setContentView(root);
+        if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
+        handler.postDelayed(chores, 60000);
+    }
+
+    /** Every minute, also while another app is in front. */
+    private void doChores() {
+        Wireless.tick();
+        Wifi.steady(this);
+        if (prefs.autoUpdate) Updates.tick(this, panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000);
+        handler.postDelayed(chores, 60000);
+    }
+
+    @Override public void onUserInteraction() { touched = android.os.SystemClock.elapsedRealtime(); }
+
+    /** Lets install.ps1 set things up from a computer: --es home "41.97,-87.90,Chicago" --es watch "N14544,N123AB" --es airports "ORD,MDW". */
+    private boolean applyExtras(Intent intent) {
+        if (intent.getBooleanExtra("release", false)) Admin.release(this);  // install.ps1 -Undo
+        String home = intent.getStringExtra("home"), watch = intent.getStringExtra("watch"), airports = intent.getStringExtra("airports");
+        if (home != null) {
+            String[] p = home.split(",", 3);
+            try {
+                double lat = Double.parseDouble(p[0].trim()), lon = Double.parseDouble(p[1].trim());
+                if (Math.abs(lat) <= 85 && Math.abs(lon) <= 180) prefs.setHome(lat, lon, p.length > 2 ? p[2].trim() : p[0].trim() + ", " + p[1].trim());
+            } catch (RuntimeException e) {
+                Log.w("FlightFrame", "bad home: " + home);
+            }
+        }
+        if (watch != null) {
+            prefs.tails.clear();
+            for (String t : watch.split(",")) {
+                String tail = Prefs.cleanTail(t);
+                if (tail != null && !prefs.watches(tail) && prefs.tails.size() < Prefs.MAX_TAILS) prefs.tails.add(tail);
+            }
+            prefs.save();
+        }
+        if (airports != null) {
+            prefs.airports.clear();
+            for (String a : airports.toUpperCase(java.util.Locale.US).split(",")) {
+                if (a.trim().matches("[A-Z0-9]{3,4}") && prefs.airports.size() < Prefs.MAX_AIRPORTS) prefs.airports.add(a.trim());
+            }
+            prefs.save();
+        }
+        return home != null || watch != null || airports != null;
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (applyExtras(intent)) {
+            tracker.tailsChanged();
+            tracker.airportsChanged();
+            map.goHome(true);
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        tracker.feed.setPaused(false);
+        tiles.setPaused(false);
+        wayBack(false);
+        brightness.run();
+    }
+
+    @Override protected void onStop() {
+        tracker.feed.setPaused(true);
+        tiles.setPaused(true);
+        handler.removeCallbacks(brightness);
+        wayBack(true);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        handler.removeCallbacks(chores);
+        tracker.feed.close();
+        tiles.close();
+        world.close();
+        if (tracker.livery != null) tracker.livery.close();
+        wayBack(false);
+        super.onDestroy();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) hideBars();
+    }
+
+    private void hideBars() {
+        root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    private android.widget.TextView back;
+
+    /**
+     * A button over other apps that leads back to the map. Many frames have no Back or Home button at all, so without it
+     * the frame's settings are a dead end. Needs "draw over other apps", which install.ps1 grants.
+     */
+    private void wayBack(boolean show) {
+        WindowManager windows = getWindowManager();
+        if (back != null) { try { windows.removeViewImmediate(back); } catch (RuntimeException e) { Log.w("FlightFrame", "button: " + e); } back = null; }
+        if (!show || isFinishing() || isChangingConfigurations() || !android.provider.Settings.canDrawOverlays(this)) return;
+        float u = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels) / 800f;
+        back = new android.widget.TextView(getApplicationContext());
+        back.setText("Map");
+        back.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 20 * u);
+        back.setTextColor(0xffffffff);
+        back.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(), "Figtree-Medium.ttf"));
+        back.setGravity(android.view.Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(0xe61a2022);
+        d.setCornerRadius(28 * u);
+        d.setStroke(Math.max(1, Math.round(1.3f * u)), 0x66ffffff);
+        back.setBackground(d);
+        back.setOnClickListener(v ->  // Asking for the home screen isn't enough: the photo app counts as one too, and stays in front.
+                ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).moveTaskToFront(getTaskId(), 0));
+        WindowManager.LayoutParams at = new WindowManager.LayoutParams(Math.round(96 * u), Math.round(56 * u),
+                android.os.Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, android.graphics.PixelFormat.TRANSLUCENT);
+        at.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.START;
+        at.x = at.y = Math.round(24 * u);
+        try { windows.addView(back, at); } catch (RuntimeException e) { back = null; Log.w("FlightFrame", "button: " + e); }
+    }
+
+    private void applyBrightness() {
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        boolean night = prefs.nightDim && (hour >= 22 || hour < 7) && panel == null;
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
+        float set = prefs.brightness < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : 0.03f + 0.97f * prefs.brightness * prefs.brightness;
+        float want = !night ? set : prefs.brightness < 0 ? 0.06f : Math.min(0.06f, set);
+        if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+        handler.removeCallbacks(brightness);
+        handler.postDelayed(brightness, 60000);
+    }
+
+    /** A wall display has nobody to reopen it, so it reopens itself. */
+    private void restartAfterCrash() {
+        final android.content.Context app = getApplicationContext();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                Log.e("FlightFrame", "crashed", error);
+                PendingIntent again = PendingIntent.getActivity(app, 0, opener(app),
+                        PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+                AlarmManager alarms = (AlarmManager) app.getSystemService(ALARM_SERVICE);
+                alarms.set(AlarmManager.RTC, System.currentTimeMillis() + 5000, again);
+            } finally {
+                // Not handed on to Android: its "has stopped" box keeps the crashed app on the screen until someone taps it.
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+            }
+        });
+    }
+
+    @Override public void onBackPressed() {
+        if (panel == null) return;  // Nothing behind the map to go back to.
+        if (!panel.back()) close();
+    }
+
+    // Tracker
+    @Override public void onFollowChanged() { if (map != null) map.followChanged(); }
+    @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
+    @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
+
+    // Settings
+    @Override public void openSettings() { open(SettingsPanel.WATCHING); }
+    @Override public void openWatching() { open(SettingsPanel.WATCHING); }
+
+    private void open(int tab) {
+        if (panel != null) return;
+        panel = new SettingsPanel(this, prefs, tab, map.glass, map.tint(), this);
+        root.addView(panel);
+        map.onGlass(panel::glassChanged);
+        applyBrightness();
+    }
+    @Override public void close() {
+        if (panel != null) root.removeView(panel);
+        panel = null;
+        Updates.watch(null);
+        map.onGlass(null);
+        applyBrightness();
+    }
+    @Override public void brightnessChanged() { applyBrightness(); }
+    @Override public void homeChanged() { map.goHome(false); }
+    @Override public void tailsChanged() { tracker.tailsChanged(); }
+    @Override public void airportsChanged() { tracker.airportsChanged(); }
+    @Override public boolean airportsReady() { return tracker.airports != null; }
+    @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
+    @Override public void settingsChanged() { map.postInvalidate(); }
+    @Override public void homeZoomChanged() { map.previewHome(); }
+    @Override public String tailState(String tail) {
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.state(tracker.followed);
+        return "";
+    }
+}

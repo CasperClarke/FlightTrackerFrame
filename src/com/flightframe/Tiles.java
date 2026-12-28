@@ -1,0 +1,450 @@
+package com.flightframe;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.os.SystemClock;
+import android.util.Log;
+import android.util.LruCache;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * The map: real satellite imagery. Zoomed far out it is NASA's Blue Marble; closer in it is EOX's cloud-free mosaic of
+ * Sentinel-2 photos (10 m a pixel). Pictures are toned down a little so aircraft stand out, given thin borders and
+ * runway lines from OpenStreetMap data (OpenFreeMap), then kept in memory and on disk. Names are kept apart from the
+ * picture and drawn live by MapView, so they stay sharp.
+ */
+final class Tiles {
+    static final int MIN_Z = 2, MAX_Z = 13;
+    private static final int SIZE = Geo.TILE;
+    private static final String STYLE = "sat1";  // Change when the drawing changes, so old tiles are redrawn.
+    private static final long DISK_LIMIT = 400L * 1024 * 1024;
+    private static final long DISK_FRESH_MS = 60L * 24 * 3600 * 1000;
+    private static final Set<String> LAYERS = new HashSet<>(Arrays.asList("boundary", "aeroway", "place", "aerodrome_label"));
+    private static final String BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
+            + "BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
+    private static final String SENTINEL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/"
+            + "GoogleMapsCompatible/{z}/{y}/{x}.jpg";
+
+    // The earth at night, 2016. Shown as it is while zoomed out; it ends at level 8, about 500 m a pixel.
+    private static final String BLACK_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
+            + "VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png";
+    static final int LIGHTS_Z = 7;  // The last level that shows NASA's night picture itself.
+
+    static final class Label {
+        static final int AIRPORT = 0, COUNTRY = 1, STATE = 2, CITY = 3, TOWN = 4, VILLAGE = 5;
+        int kind, rank;
+        String text;
+        double x, y;
+        float wide = -1;  // On the screen, once measured.
+    }
+
+    static final class Tile {
+        Bitmap bitmap;
+        List<Label> labels = Collections.emptyList();
+        long shownAt;  // When it first appeared, for the fade-in.
+        boolean partial, unsaved;
+    }
+
+    private final LruCache<Long, Tile> memory;
+    private final File folder;
+    private final Runnable changed;
+    private final Object lock = new Object();
+    private List<Long> wanted = new ArrayList<>();
+    private final Set<Long> busy = new HashSet<>();
+    private final Map<Long, Long> retryAt = new HashMap<>();
+    private final Object sourceLock = new Object();
+    private String source;
+    private long sourceAt;
+    private boolean paused, closed;
+    volatile int version;
+
+    Tiles(Context context, Runnable changed) {
+        this.changed = changed;
+        folder = new File(context.getCacheDir(), "map-" + STYLE);
+        folder.mkdirs();
+        int budgetKb = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3);
+        memory = new LruCache<Long, Tile>(budgetKb) {
+            @Override protected int sizeOf(Long key, Tile t) { return t.bitmap.getByteCount() / 1024 + 8; }
+        };
+        for (int i = 0; i < 3; i++) {
+            Thread t = new Thread(this::work, "tiles-" + i);
+            t.setPriority(Thread.MIN_PRIORITY);
+            t.setDaemon(true);
+            t.start();
+        }
+    }
+
+    /** Each place has a picture by day and one at night. */
+    static long key(int z, int x, int y, boolean dark) { return (dark ? 1L << 50 : 0) | ((long) z << 40) | ((long) x << 20) | y; }
+
+    Tile peek(int z, int x, int y, boolean dark) { return memory.get(key(z, x, y, dark)); }
+
+    /** Whether this one still has to be loaded, or loaded again. */
+    boolean due(Tile t) { return t == null || t.partial; }
+
+    /** The tiles the screen needs now, most important first. Replaces the last list. */
+    void want(List<Long> keys) {
+        synchronized (lock) {
+            wanted = keys;
+            if (!keys.isEmpty()) lock.notifyAll();
+        }
+    }
+
+    void setPaused(boolean value) {
+        synchronized (lock) { paused = value; lock.notifyAll(); }
+    }
+
+    private void work() {
+        while (true) {
+            long key;
+            synchronized (lock) {
+                key = next();
+                while (key < 0) {
+                    if (closed) return;
+                    try { lock.wait(2000); } catch (InterruptedException e) { return; }
+                    key = next();
+                }
+                busy.add(key);
+            }
+            Tile tile = null;
+            try {
+                tile = load((int) (key >> 40) & 0xff, (int) (key >> 20) & 0xfffff, (int) key & 0xfffff, key >> 50 != 0);
+            } catch (IOException | RuntimeException e) {
+                Log.w("FlightFrame", "tile " + (key >> 40 & 0xff) + ": " + e);
+            } catch (OutOfMemoryError e) {
+                memory.trimToSize(memory.maxSize() / 2);
+            }
+            synchronized (lock) {
+                busy.remove(key);
+                if (tile == null || tile.partial) retryAt.put(key, SystemClock.elapsedRealtime() + (tile == null ? 8000 : 60000));
+                else retryAt.remove(key);
+            }
+            if (tile != null) {
+                tile.bitmap.setHasAlpha(true);  // Or Android 6 won't let the day show through at dusk, and there are black squares.
+                Tile old = memory.get(key);
+                tile.shownAt = old != null ? old.shownAt : SystemClock.uptimeMillis();
+                memory.put(key, tile);
+                version++;
+                changed.run();
+                if (tile.unsaved) {  // Shown first: saving takes a while.
+                    tile.unsaved = false;
+                    String name = (key >> 40 & 0xff) + "_" + (key >> 20 & 0xfffff) + "_" + (key & 0xfffff) + (key >> 50 != 0 ? "n" : "");
+                    toDisk(tile, new File(folder, name + ".jpg"), new File(folder, name + ".json"));
+                }
+            }
+        }
+    }
+
+    void close() {
+        synchronized (lock) { closed = true; wanted = new ArrayList<>(); lock.notifyAll(); }
+    }
+
+    private long next() {
+        if (paused || closed) return -1;
+        long now = SystemClock.elapsedRealtime();
+        for (long key : wanted) {
+            if (busy.contains(key)) continue;
+            Long retry = retryAt.get(key);
+            if (retry != null && retry > now) continue;
+            Tile t = memory.get(key);
+            if (due(t)) return key;
+        }
+        return -1;
+    }
+
+    // ---------------------------------------------------------------- loading
+
+    private Tile load(int z, int x, int y, boolean dark) throws IOException {
+        String name = z + "_" + x + "_" + y, kind = dark ? "n" : "";
+        File picture = new File(folder, name + kind + ".jpg"), names = new File(folder, name + kind + ".json");
+        Tile saved = fromDisk(picture, names);
+        if (saved != null && System.currentTimeMillis() - picture.lastModified() < DISK_FRESH_MS) return saved;
+        java.util.concurrent.Future<byte[]> map = FETCH.submit(() -> Net.get(source().replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y)));
+        try {
+            Bitmap photo = !dark ? photo(z, x, y, z <= 4 ? BLUE_MARBLE : SENTINEL) : z <= LIGHTS_Z ? photo(z, x, y, BLACK_MARBLE) : lit(z, x, y);
+            byte[] vector = null;
+            try {
+                vector = await(map);
+            } catch (IOException e) {
+                Log.w("FlightFrame", "names: " + e);
+            }
+            Tile t = draw(photo, vector, z, x, y);
+            t.partial = vector == null;
+            t.unsaved = !t.partial;
+            return t;
+        } catch (IOException e) {
+            if (saved != null) return saved;  // Old is better than nothing while offline.
+            throw e;
+        }
+    }
+
+    /** A close view at night: the daytime photo, saved or fetched, lit by the city lights around it. */
+    private Bitmap lit(int z, int x, int y) throws IOException {
+        int n = 256 >> (z - 8), pad = 2, side = n + 2 * pad, left = x * n - pad, top = y * n - pad;
+        float[] light = new float[side * side], soft = new float[side * side];
+        for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
+            int gx = left + i, gy = top + j;
+            if (z < 10) {  // The piece fills most of a picture: its neighbors aren't worth fetching for the edge.
+                gx = Math.max(x * n, Math.min(x * n + n - 1, gx));
+                gy = Math.max(y * n, Math.min(y * n + n - 1, gy));
+            }
+            gy = Math.max(0, Math.min(65535, gy));
+            light[j * side + i] = lights(gx >> 8 & 255, gy >> 8)[(gy & 255) << 8 | gx & 255] & 255;
+        }
+        for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {  // Softened, or single pixels show as squares.
+            float sum = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                sum += light[Math.max(0, Math.min(side - 1, j + dy)) * side + Math.max(0, Math.min(side - 1, i + dx))] * (2 - Math.abs(dx)) * (2 - Math.abs(dy)) / 16f;
+            }
+            soft[j * side + i] = sum;
+        }
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inMutable = true;
+        Bitmap day = BitmapFactory.decodeFile(new File(folder, z + "_" + x + "_" + y + ".jpg").getPath(), o);
+        if (day == null) day = photo(z, x, y, SENTINEL);
+        Night.paint(day, soft, side, pad, z);
+        return day;
+    }
+
+    private final LruCache<Integer, byte[]> lights = new LruCache<>(16);  // 64 KB each.
+
+    /** One 256 px piece of the city lights at level 8, as brightness. */
+    private byte[] lights(int x, int y) throws IOException {
+        byte[] have = lights.get(y << 8 | x);
+        if (have != null) return have;
+        synchronized (lights) {
+            have = lights.get(y << 8 | x);
+            if (have != null) return have;
+            File file = new File(folder, "lights_" + x + "_" + y + ".png");
+            Bitmap b = file.exists() ? BitmapFactory.decodeFile(file.getPath()) : null;
+            if (b == null) {
+                byte[] raw = Net.get(BLACK_MARBLE.replace("{z}", "8").replace("{x}", "" + x).replace("{y}", "" + y));
+                b = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                if (b == null || b.getWidth() != 256 || b.getHeight() != 256) throw new IOException("bad lights");
+                File part = new File(folder, "lights.part");
+                try (FileOutputStream out = new FileOutputStream(part)) { out.write(raw); }
+                part.renameTo(file);
+            }
+            int[] all = new int[65536];
+            b.getPixels(all, 0, 256, 0, 0, 256, 256);
+            b.recycle();
+            have = new byte[65536];
+            for (int i = 0; i < have.length; i++) have[i] = (byte) (all[i] >> 16);
+            lights.put(y << 8 | x, have);
+            return have;
+        }
+    }
+
+    /** OpenFreeMap's tile address carries the date of the data, so it is looked up once a day. */
+    private String source() throws IOException {
+        synchronized (sourceLock) {
+            long now = SystemClock.elapsedRealtime();
+            if (source == null || now - sourceAt > 24L * 3600 * 1000) {
+                try {
+                    source = new JSONObject(Net.text("https://tiles.openfreemap.org/planet")).getJSONArray("tiles").getString(0);
+                } catch (org.json.JSONException e) {
+                    if (source == null) throw new IOException(e);
+                } catch (IOException e) {
+                    if (source == null) throw e;
+                }
+                sourceAt = now;
+            }
+            return source;
+        }
+    }
+
+    private Tile fromDisk(File picture, File names) {
+        if (!picture.exists() || !names.exists()) return null;
+        try {
+            Tile t = new Tile();
+            t.bitmap = BitmapFactory.decodeFile(picture.getPath());
+            if (t.bitmap == null) return null;
+            byte[] raw = new byte[(int) names.length()];
+            try (InputStream in = new FileInputStream(names)) {
+                int at = 0;
+                for (int n; at < raw.length && (n = in.read(raw, at, raw.length - at)) > 0; ) at += n;
+            }
+            JSONArray a = new JSONArray(new String(raw, "UTF-8"));
+            List<Label> list = new ArrayList<>();
+            for (int i = 0; i + 4 < a.length(); i += 5) {
+                Label l = new Label();
+                l.kind = a.getInt(i); l.rank = a.getInt(i + 1); l.text = a.getString(i + 2);
+                l.x = a.getDouble(i + 3); l.y = a.getDouble(i + 4);
+                list.add(l);
+            }
+            t.labels = list;
+            return t;
+        } catch (IOException | org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    private void toDisk(Tile t, File picture, File names) {
+        try {
+            JSONArray a = new JSONArray();
+            for (Label l : t.labels) a.put(l.kind).put(l.rank).put(l.text).put(l.x).put(l.y);
+            File temp = new File(folder, Thread.currentThread().getName() + ".part");
+            try (FileOutputStream out = new FileOutputStream(temp)) { out.write(a.toString().getBytes("UTF-8")); }
+            if (!temp.renameTo(names)) return;
+            try (FileOutputStream out = new FileOutputStream(temp)) { t.bitmap.compress(Bitmap.CompressFormat.JPEG, 93, out); }
+            if (!temp.renameTo(picture)) return;
+            if (Math.random() < 0.02) trim();
+        } catch (IOException | org.json.JSONException e) {
+            Log.w("FlightFrame", "tile not saved: " + e);
+        }
+    }
+
+    private void trim() {
+        File[] files = folder.listFiles();
+        if (files == null) return;
+        final Map<File, Long> age = new HashMap<>();
+        long total = 0;
+        for (File f : files) { total += f.length(); age.put(f, f.lastModified()); }
+        if (total < DISK_LIMIT) return;
+        Arrays.sort(files, (a, b) -> Long.compare(age.get(a), age.get(b)));
+        for (File f : files) {
+            if (total < DISK_LIMIT * 3 / 4) break;
+            total -= f.length();
+            f.delete();
+        }
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    // A tile is put together from five requests. One after another they took over a second.
+    private static final java.util.concurrent.ThreadPoolExecutor FETCH = new java.util.concurrent.ThreadPoolExecutor(8, 8, 30,
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<Runnable>(), r -> {
+                Thread t = new Thread(r, "fetch");
+                t.setPriority(Thread.MIN_PRIORITY);
+                t.setDaemon(true);
+                return t;
+            });
+    static { FETCH.allowCoreThreadTimeOut(true); }
+
+    private static byte[] await(java.util.concurrent.Future<byte[]> f) throws IOException {
+        try {
+            return f.get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof IOException ? (IOException) e.getCause() : new IOException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        }
+    }
+
+    /** Four 256 px photos from the next zoom level make one sharp 512 px tile. */
+    private static Bitmap photo(int z, int x, int y, String url) throws IOException {
+        Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        boolean dark = url.equals(BLACK_MARBLE);
+        // Slightly less color and light than the photos have, or bright cities hide the aircraft.
+        float sat = 0.88f, k = dark ? 0.8f : z <= 4 ? 0.86f : z >= 11 ? 0.66f : 0.8f;
+        ColorMatrix m = new ColorMatrix();
+        m.setSaturation(sat);
+        m.postConcat(new ColorMatrix(new float[] {k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, k * 1.04f, 0, dark ? 6 : 2, 0, 0, 0, 1, 0}));
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new ColorMatrixColorFilter(m));
+        List<java.util.concurrent.Future<byte[]>> parts = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            final String at = url.replace("{z}", "" + (z + 1)).replace("{x}", "" + (2 * x + (i & 1))).replace("{y}", "" + (2 * y + (i >> 1)));
+            parts.add(FETCH.submit(() -> Net.get(at)));
+        }
+        for (int i = 0; i < 4; i++) {
+            int dx = i & 1, dy = i >> 1;
+            byte[] raw = await(parts.get(i));
+            Bitmap b = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (b == null) throw new IOException("bad picture");
+            c.drawBitmap(b, null, new Rect(dx * 256, dy * 256, dx * 256 + 256, dy * 256 + 256), p);
+            b.recycle();
+        }
+        return out;
+    }
+
+    private static Tile draw(Bitmap photo, byte[] vector, int z, int tx, int ty) {
+        Tile t = new Tile();
+        t.bitmap = photo;
+        if (vector == null) return t;
+        Map<String, List<Mvt.Feature>> layers = Mvt.read(vector, LAYERS);
+        Canvas c = new Canvas(photo);
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeJoin(Paint.Join.ROUND);
+        for (Mvt.Feature f : list(layers, "boundary")) {
+            int level = f.num("admin_level", 99);
+            if (level > 4 || f.num("maritime", 0) == 1) continue;
+            line.setColor(level <= 2 ? 0x99ffffff : 0x59ffffff);
+            line.setStrokeWidth(level <= 2 ? 1.6f : 1.1f);
+            c.drawPath(f.path(SIZE), line);
+        }
+        // Closer than this the photo shows the runways itself.
+        if (z <= 11) {
+            float pxPerMeter = (float) (1 / (Geo.kmPerPx(Geo.lat((ty + 0.5) / Math.pow(2, z)), z) * 1000));
+            line.setColor(0xc8e6eefa);
+            line.setStrokeWidth(Math.max(1.6f, 45 * pxPerMeter));
+            for (Mvt.Feature f : list(layers, "aeroway")) {
+                if (f.str("class").equals("runway") && f.type == Mvt.LINE) c.drawPath(f.path(SIZE), line);
+            }
+        }
+        t.labels = labels(layers, z, tx, ty);
+        return t;
+    }
+
+    private static List<Label> labels(Map<String, List<Mvt.Feature>> layers, int z, int tx, int ty) {
+        List<Label> out = new ArrayList<>();
+        double n = Math.pow(2, z);
+        for (Mvt.Feature f : list(layers, "place")) {
+            String k = f.str("class");
+            int kind = k.equals("country") ? Label.COUNTRY : k.equals("state") ? Label.STATE : k.equals("city") ? Label.CITY
+                    : k.equals("town") ? Label.TOWN : k.equals("village") ? Label.VILLAGE : -1;
+            if (kind < 0) continue;
+            String name = f.str("name:en");
+            if (name.isEmpty()) name = f.str("name:latin");
+            if (name.isEmpty()) name = f.str("name");
+            add(out, f, kind, f.num("rank", 20), name, tx, ty, n);
+        }
+        for (Mvt.Feature f : list(layers, "aerodrome_label")) {
+            String code = f.str("iata").isEmpty() ? f.str("icao") : f.str("iata");
+            String k = f.str("class");
+            if (k.equals("military") && code.isEmpty()) code = f.str("name");
+            boolean major = k.equals("international");
+            if (!code.isEmpty()) add(out, f, Label.AIRPORT, major ? 0 : f.str("iata").isEmpty() ? 9 : 4, code, tx, ty, n);
+        }
+        return out;
+    }
+
+    private static void add(List<Label> out, Mvt.Feature f, int kind, int rank, String text, int tx, int ty, double n) {
+        float[] p = f.type == Mvt.POINT ? f.point() : null;
+        // Tiles repeat names from just past their edges. Keep each name in one tile only.
+        if (p == null || text.isEmpty() || p[0] < 0 || p[0] >= 1 || p[1] < 0 || p[1] >= 1) return;
+        Label l = new Label();
+        l.kind = kind; l.rank = rank; l.text = text;
+        l.x = (tx + p[0]) / n;
+        l.y = (ty + p[1]) / n;
+        out.add(l);
+    }
+
+    private static List<Mvt.Feature> list(Map<String, List<Mvt.Feature>> layers, String name) {
+        List<Mvt.Feature> l = layers.get(name);
+        return l == null ? Collections.<Mvt.Feature>emptyList() : l;
+    }
+}

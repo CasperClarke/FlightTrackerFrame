@@ -1,0 +1,136 @@
+package com.flightframe;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** The path one aircraft has flown on its current flight. */
+final class Track {
+    static final class Fix {
+        final double t, x, y;  // Unix seconds, world position.
+        final float alt;       // Feet; 0 on the ground; NaN when unknown.
+        Fix(double t, double lat, double lon, float alt) { this.t = t; x = Geo.x(lon); y = Geo.y(lat); this.alt = alt; }
+    }
+
+    final String hex;
+    List<Fix> fixes = new ArrayList<>();  // Every point, for the altitude chart.
+    List<Fix> line = new ArrayList<>();   // Simplified, for the map.
+    double lastT;
+
+    Track(String hex) { this.hex = hex; }
+
+    /** Adds the rows of a trace file that are newer than what is already here. */
+    void read(String json) throws JSONException {
+        JSONObject o = new JSONObject(json);
+        double base = o.getDouble("timestamp");
+        JSONArray rows = o.getJSONArray("trace");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray r = rows.getJSONArray(i);
+            double t = base + r.getDouble(0);
+            if (t <= lastT) continue;
+            boolean newLeg = (r.optInt(6) & 2) != 0;
+            boolean longGap = !fixes.isEmpty() && t - lastT > 5 * 3600;
+            if (newLeg || longGap) fixes.clear();
+            float alt = "ground".equals(r.opt(3)) ? 0 : air((float) r.optDouble(3, Double.NaN));
+            fixes.add(new Fix(t, r.getDouble(1), r.getDouble(2), alt));
+            lastT = t;
+        }
+        dropEarlier();
+        simplify();
+    }
+
+    /** Altitudes are by air pressure, so at a sea level airport they can be below 0 in flight. Here 0 means on the ground. */
+    static float air(float alt) { return Math.max(1, alt); }
+
+    void append(Plane p, double t) {
+        if (t <= lastT + 1) return;
+        Fix f = new Fix(t, p.lat, p.lon, p.ground ? 0 : air(p.altFt));
+        fixes.add(f);
+        line.add(f);
+        lastT = t;
+        int n = fixes.size();
+        boolean justLeft = n > 2 && f.alt > 0 && fixes.get(n - 2).alt > 0 && fixes.get(n - 3).alt == 0;
+        if ((justLeft && dropEarlier()) || line.size() > 900) simplify();
+    }
+
+    /**
+     * Cuts off flights before the current one. The files usually mark where a flight begins, but miss it at some short
+     * stops. A stop is at least five minutes on the ground in one place: less is a touch and go, or a false report.
+     */
+    boolean dropEarlier() {
+        int n = fixes.size();
+        for (int i = n - 2; i > 0; i--) {
+            Fix off = fixes.get(i), before = fixes.get(i - 1);
+            if (off.alt == 0 || fixes.get(i + 1).alt == 0) continue;
+            int cut = -1;
+            if (before.alt == 0) {
+                int down = i - 1;
+                while (down > 0 && fixes.get(down - 1).alt == 0) down--;
+                Fix landed = fixes.get(down);
+                if (down > 0 && off.t - landed.t >= 300 && km(landed, off) < 15) cut = off.t - before.t < 300 ? i - 1 : i;
+            } else if (off.t - before.t > 1800 && before.alt < 5000) cut = i;  // Out of sight down low: landed there, as in Route.
+            if (cut < 0) continue;
+            fixes = new ArrayList<>(fixes.subList(cut, n));
+            return true;
+        }
+        return false;
+    }
+
+    private static double km(Fix a, Fix b) { return Geo.km(Geo.lat(a.y), Geo.lon(a.x), Geo.lat(b.y), Geo.lon(b.x)); }
+
+    /** True when the path starts at or near the ground, so its start is the takeoff. */
+    boolean fromTakeoff() {
+        for (int i = 0; i < Math.min(3, fixes.size()); i++) if (fixes.get(i).alt < 2500) return true;
+        return false;
+    }
+
+    /** Time the aircraft left the ground, or of the first point. */
+    double start() {
+        for (Fix f : fixes) if (f.alt > 0) return f.t;
+        return fixes.isEmpty() ? 0 : fixes.get(0).t;
+    }
+
+    /** Time of the last point off the ground, or 0. */
+    double lastAirborne() {
+        for (int i = fixes.size() - 1; i >= 0; i--) if (fixes.get(i).alt > 0) return fixes.get(i).t;
+        return 0;
+    }
+
+    private void simplify() {
+        double eps = 1.5e-7;  // About 6 m.
+        List<Fix> out;
+        do {
+            out = new ArrayList<>();
+            int n = fixes.size();
+            if (n < 3) { line = new ArrayList<>(fixes); return; }
+            boolean[] keep = new boolean[n];
+            keep[0] = keep[n - 1] = true;
+            java.util.ArrayDeque<int[]> spans = new java.util.ArrayDeque<>();
+            spans.push(new int[] {0, n - 1});
+            while (!spans.isEmpty()) {
+                int[] s = spans.pop();
+                Fix a = fixes.get(s[0]), b = fixes.get(s[1]);
+                double dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), worst = 0;
+                int at = -1;
+                for (int i = s[0] + 1; i < s[1]; i++) {
+                    Fix f = fixes.get(i);
+                    double d = len < 1e-12 ? Math.hypot(f.x - a.x, f.y - a.y) : Math.abs((f.x - a.x) * dy - (f.y - a.y) * dx) / len;
+                    // Keep points where the altitude changes too, since it colors the line.
+                    float part = (float) (i - s[0]) / (s[1] - s[0]), da = Math.abs(f.alt - (a.alt + (b.alt - a.alt) * part));
+                    if (da > 2500) d = Math.max(d, eps * da / 2500);
+                    if (d > worst) { worst = d; at = i; }
+                }
+                if (at > 0 && worst > eps) {
+                    keep[at] = true;
+                    spans.push(new int[] {s[0], at});
+                    spans.push(new int[] {at, s[1]});
+                }
+            }
+            for (int i = 0; i < n; i++) if (keep[i]) out.add(fixes.get(i));
+            eps *= 2;
+        } while (out.size() > 600);
+        line = out;
+    }
+}

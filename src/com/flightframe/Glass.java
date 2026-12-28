@@ -1,0 +1,122 @@
+package com.flightframe;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.os.SystemClock;
+
+/**
+ * Frosted glass: panels show the map behind them, blurred and darkened enough to read white text on. The blur works on
+ * a picture of the map a sixth of its size, and is redone no more often than the frame's processor can spare.
+ */
+final class Glass {
+    interface Source { void draw(Canvas c); }
+
+    private static final int SMALL = 6, SPREAD = 4;
+    private Bitmap picture;
+    private Canvas into;
+    private int[] pixels, spare;
+    private BitmapShader shader;
+    private final Matrix matrix = new Matrix();
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF edge = new RectF();
+    private long drawnAt, cost;
+    private double lastX, lastY;
+    private float lastZoom;
+
+    /** Brings the picture up to date if it is due. Returns whether it changed. Sizes are in layout units. */
+    boolean refresh(float w, float h, double cx, double cy, float zoom, boolean still, Source map) {
+        int pw = (int) Math.ceil(w / SMALL), ph = (int) Math.ceil(h / SMALL);
+        boolean fresh = picture == null || picture.getWidth() != pw || picture.getHeight() != ph;
+        long now = SystemClock.uptimeMillis();
+        boolean moved = cx != lastX || cy != lastY || zoom != lastZoom;
+        if (!fresh && still && !moved) return false;
+        // A slow processor redoes it less often: a tenth of its time at most, and far less once each go would show as a hitch.
+        if (!fresh && now - drawnAt < Math.max(moved ? 150 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
+        if (fresh) {
+            picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+            into = new Canvas(picture);
+            pixels = new int[pw * ph];
+            spare = new int[pw * ph];
+            shader = new BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        }
+        lastX = cx; lastY = cy; lastZoom = zoom;
+        into.save();
+        into.scale(1f / SMALL, 1f / SMALL);
+        map.draw(into);
+        into.restore();
+        picture.getPixels(pixels, 0, pw, 0, 0, pw, ph);
+        for (int i = 0; i < 3; i++) {  // Three plain averages look like one smooth blur.
+            average(pixels, spare, pw, ph);  // Each pass also turns the picture on its side, so two are one round.
+            average(spare, pixels, ph, pw);
+        }
+        for (int i = 0; i < pixels.length; i++) pixels[i] = tone(pixels[i]);
+        picture.setPixels(pixels, 0, pw, 0, 0, pw, ph);
+        drawnAt = SystemClock.uptimeMillis();
+        cost = drawnAt - now;
+        return true;
+    }
+
+    long cost() { return cost; }
+
+    /** Averages along each row and writes the rows out as columns. */
+    private static void average(int[] from, int[] to, int wide, int tall) {
+        int n = 2 * SPREAD + 1;
+        for (int y = 0; y < tall; y++) {
+            int row = y * wide, r = 0, g = 0, b = 0;
+            for (int x = -SPREAD; x <= SPREAD; x++) {
+                int p = from[row + Math.max(0, Math.min(wide - 1, x))];
+                r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255;
+            }
+            for (int x = 0; x < wide; x++) {
+                to[x * tall + y] = r / n << 16 | g / n << 8 | b / n;
+                int out = from[row + Math.max(0, x - SPREAD)], in = from[row + Math.min(wide - 1, x + SPREAD + 1)];
+                r += (in >> 16 & 255) - (out >> 16 & 255);
+                g += (in >> 8 & 255) - (out >> 8 & 255);
+                b += (in & 255) - (out & 255);
+            }
+        }
+    }
+
+    /** Stronger color, and never brighter than white text can stand: snow and clouds end up a middling grey. */
+    private static int tone(int p) {
+        int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
+        float light = 0.3f * r + 0.59f * g + 0.11f * b, by = 0.9f / (1 + light / 150);
+        return 0xff000000 | level(r, light, by) << 16 | level(g, light, by) << 8 | level(b, light, by);
+    }
+    private static int level(int v, float light, float by) { return Math.max(0, Math.min(255, (int) ((light + (v - light) * 1.6f) * by + 16))); }
+
+    /** Fills a rounded shape. (x, y) is where the drawing's own corner sits on the map; scale is its pixels per layout unit. */
+    void panel(Canvas c, RectF r, float radius, float x, float y, float scale) {
+        paint.setStyle(Paint.Style.FILL);
+        // A soft shadow, in a few steps.
+        for (int i = 4; i >= 1; i--) {
+            float by = i * 3 * scale;
+            paint.setColor(0x0e000000);
+            edge.set(r.left - by, r.top - by + 3 * scale, r.right + by, r.bottom + by + 3 * scale);
+            c.drawRoundRect(edge, radius + by, radius + by, paint);
+        }
+        paint.setColor(0xff1a2022);
+        if (shader != null) {
+            matrix.setScale(SMALL * scale, SMALL * scale);
+            matrix.postTranslate(-x, -y);
+            shader.setLocalMatrix(matrix);
+            paint.setShader(shader);
+        }
+        c.drawRoundRect(r, radius, radius, paint);
+        // Light catches the top edge.
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1.3f * scale);
+        paint.setColor(0xffffffff);
+        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, new int[] {0x7affffff, 0x33ffffff, 0x2effffff}, new float[] {0, Math.min(0.5f, 40 * scale / Math.max(1, r.height())), 1}, Shader.TileMode.CLAMP));
+        float in = 0.65f * scale;
+        edge.set(r.left + in, r.top + in, r.right - in, r.bottom - in);
+        c.drawRoundRect(edge, radius - in, radius - in, paint);
+        paint.setShader(null);
+    }
+}

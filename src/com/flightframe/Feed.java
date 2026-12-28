@@ -1,0 +1,319 @@
+package com.flightframe;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Asks for aircraft positions. One thread, one question at a time. Answers arrive on the main thread. */
+final class Feed {
+    interface Listener {
+        void onNearby(List<Plane> planes);
+        void onSky(Sky sky);
+        /** plane is null when the aircraft isn't transmitting. Not called when the request itself failed. */
+        void onLookup(String id, Plane plane);
+        void onTrack(Track track);
+        void onAirline(String callsign, String airline);
+        /** Codes of the airports a flight number is listed as calling at; empty when it isn't listed. */
+        void onTable(String callsign, String[] codes);
+        void onAirports(Airports airports);
+        /** Every flight number listed as calling at an airport, with all its airports. */
+        void onRoutes(String code, java.util.Map<String, String[]> routes);
+    }
+
+    private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
+    private final Listener listener;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
+    java.io.File folder;  // Where the route list is kept.
+    private List<double[]> stations = Collections.emptyList();  // Airports being watched: {lat, lon}.
+    private int stationAt;
+    private long nextStation;
+    private final Object lock = new Object();
+    private double lat, lon, radiusNm;
+    private boolean ready, paused, closed;
+    private String follow;
+    private List<String> watch = Collections.emptyList();
+    private int watchAt;
+    private long nextNearby, nextFollow, nextWatch;
+    volatile long lastOk;
+
+    // Wide views: circles still to ask about, nearest the middle first, and the worldwide picture.
+    private List<double[]> circles = Collections.emptyList();
+    private final java.util.Map<String, Long> askedAt = new java.util.HashMap<>();
+    private long nextSweep, sweepRest, nextSky, skyRest;
+    private boolean world, skyBusy;
+    volatile long skyAt = -1;
+
+    Feed(Listener listener) {
+        this.listener = listener;
+        Thread t = new Thread(this::run, "feed");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    void look(double lat, double lon, double radiusNm) {
+        synchronized (lock) {
+            // A big move asks again soon, but never more than every 2.5 seconds.
+            boolean moved = !ready || Geo.km(lat, lon, this.lat, this.lon) / 1.852 > this.radiusNm * 0.3 || radiusNm > this.radiusNm * 1.3;
+            this.lat = lat; this.lon = lon; this.radiusNm = Math.max(10, Math.min(250, radiusNm));
+            ready = true;
+            if (moved) { nextNearby = Math.min(nextNearby, SystemClock.elapsedRealtime() + 700); lock.notifyAll(); }
+        }
+    }
+
+    /** A view wider than one request can answer. circles are {lat, lon}; both off for ordinary views. */
+    void wide(boolean world, List<double[]> circles) {
+        synchronized (lock) {
+            this.world = world;
+            this.circles = circles;
+            long now = SystemClock.elapsedRealtime();
+            if (!world || paused || closed || skyBusy || now < nextSky) return;
+            skyBusy = true;
+        }
+        extras.execute(this::sky);
+    }
+
+    /** OpenSky gives 400 credits a day without an account, and the whole world costs 4. The fewer left, the longer apart. */
+    private void sky() {
+        long wait;
+        try {
+            byte[] raw = Net.get("https://opensky-network.org/api/states/all?extended=1");
+            final Sky s = Sky.read(raw, SystemClock.elapsedRealtime());
+            if (s.count < 100) throw new IOException("only " + s.count + " aircraft");
+            skyAt = SystemClock.elapsedRealtime();
+            skyRest = 0;
+            int left = Net.skyLeft;
+            wait = left > 240 ? 2 : left > 120 ? 4 : left > 60 ? 8 : left >= 0 ? 15 : 5;
+            Log.i("FlightFrame", "sky: " + s.count + " aircraft, " + left + " credits left");
+            main.post(() -> listener.onSky(s));
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.w("FlightFrame", "sky: " + e);
+            wait = skyRest = Math.min(60, e instanceof Net.HttpError && ((Net.HttpError) e).code == 429 ? 60 : Math.max(1, skyRest * 2));
+        }
+        synchronized (lock) { nextSky = SystemClock.elapsedRealtime() + wait * 60000; skyBusy = false; }
+    }
+
+    private double[] nextCircle(long now) {
+        for (double[] c : circles) {
+            Long at = askedAt.get(c[0] + "," + c[1]);
+            if (at == null || now - at > CIRCLE_MS) return c;
+        }
+        return null;
+    }
+
+    /** id is "r:N123AB" (registration) or "h:a1b2c3" (transponder address), or null. */
+    void follow(String id) {
+        synchronized (lock) { follow = id; nextFollow = SystemClock.elapsedRealtime() + FOLLOW_MS / 2; lock.notifyAll(); }
+    }
+
+    void watch(List<String> tails) {
+        synchronized (lock) { watch = new ArrayList<>(tails); watchAt = 0; nextWatch = 0; lock.notifyAll(); }
+    }
+
+    void stations(List<double[]> places) {
+        synchronized (lock) { stations = places; nextStation = 0; lock.notifyAll(); }
+    }
+
+    /** The next watched airport the ordinary view doesn't already take in, or null. */
+    private double[] nextStation(long now) {
+        if (stations.isEmpty() || now < nextStation) return null;
+        for (int i = 0; i < stations.size(); i++) {
+            double[] s = stations.get(stationAt++ % stations.size());
+            if (ready && Geo.km(lat, lon, s[0], s[1]) / 1.852 + Board.REACH_KM / 1.852 <= radiusNm) continue;
+            nextStation = now + Math.max(4000, STATION_MS / stations.size());
+            return s;
+        }
+        nextStation = now + 2000;
+        return null;
+    }
+
+    void setPaused(boolean value) {
+        synchronized (lock) { paused = value; lock.notifyAll(); }
+    }
+
+    void close() {
+        synchronized (lock) { closed = true; lock.notifyAll(); }
+        extras.shutdownNow();
+        lists.shutdownNow();
+    }
+
+    private void run() {
+        while (true) {
+            String id = null;
+            double[] circle = null, station = null;
+            double qLat, qLon, qRadius;
+            synchronized (lock) {
+                while (true) {
+                    if (closed) return;
+                    long now = SystemClock.elapsedRealtime();
+                    if (!paused) {
+                        if (follow != null && now >= nextFollow) { id = follow; nextFollow = now + FOLLOW_MS; break; }
+                        if (ready && now >= nextNearby) { nextNearby = now + NEARBY_MS; break; }
+                        if ((station = nextStation(now)) != null) break;
+                        if (!watch.isEmpty() && now >= nextWatch) {
+                            id = "r:" + watch.get(watchAt++ % watch.size());
+                            // On start, go through the whole list quickly, then settle down.
+                            nextWatch = now + (watchAt < watch.size() ? 1500 : WATCH_MS);
+                            if (!id.equals(follow)) break;
+                            id = null;
+                            continue;
+                        }
+                    }
+                    if (!paused && now >= nextSweep && (circle = nextCircle(now)) != null) {
+                        nextSweep = now + SWEEP_MS;
+                        if (askedAt.size() > 300) askedAt.clear();
+                        askedAt.put(circle[0] + "," + circle[1], now);
+                        break;
+                    }
+                    try { lock.wait(250); } catch (InterruptedException e) { return; }
+                }
+                qLat = station != null ? station[0] : lat;
+                qLon = station != null ? station[1] : lon;
+                qRadius = station != null ? Board.REACH_KM / 1.852 : radiusNm;
+            }
+            if (circle != null) {
+                try {
+                    final List<Plane> found = parse(Net.sweep(circle[0], circle[1]));
+                    sweepRest = 0;
+                    main.post(() -> listener.onNearby(found));
+                } catch (IOException | JSONException | RuntimeException e) {
+                    sweepRest = Math.min(300000, Math.max(20000, sweepRest * 2));
+                    Log.i("FlightFrame", "sweep: " + e.getMessage() + ", waiting " + sweepRest / 1000 + " s");
+                    synchronized (lock) { nextSweep = SystemClock.elapsedRealtime() + sweepRest; askedAt.remove(circle[0] + "," + circle[1]); }
+                }
+                continue;
+            }
+            try {
+                if (id != null) {
+                    String url = (id.startsWith("r:") ? "registration/" : "hex/") + id.substring(2);
+                    final List<Plane> found = parse(Net.aircraft(url));
+                    final String asked = id;
+                    lastOk = SystemClock.elapsedRealtime();
+                    main.post(() -> listener.onLookup(asked, found.isEmpty() ? null : found.get(0)));
+                } else {
+                    String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
+                    final List<Plane> found = parse(Net.aircraft(url));
+                    lastOk = SystemClock.elapsedRealtime();
+                    main.post(() -> listener.onNearby(found));
+                }
+            } catch (Net.HttpError e) {
+                Log.w("FlightFrame", "feed: " + e.getMessage());
+                if (e.code == 404 && id != null) {
+                    final String asked = id;
+                    main.post(() -> listener.onLookup(asked, null));
+                }
+            } catch (IOException | JSONException | RuntimeException e) {
+                Log.w("FlightFrame", "feed: " + e);
+            }
+        }
+    }
+
+    private static List<Plane> parse(String json) throws JSONException {
+        long now = SystemClock.elapsedRealtime();
+        JSONArray a = new JSONObject(json).optJSONArray("ac");
+        List<Plane> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) {
+            Plane p = Plane.parse(a.getJSONObject(i), now);
+            if (p != null) out.add(p);
+        }
+        return out;
+    }
+
+    /** The path flown so far. The full file can lag a few minutes, so the recent one is added on the end. */
+    void track(final String hex) {
+        if (!hex.matches("[0-9a-f]{6}")) return;
+        extras.execute(() -> {
+            Track t = new Track(hex);
+            for (String kind : new String[] {"full", "recent"}) {
+                try {
+                    t.read(Net.trace("https://globe.adsb.fi/data/traces/" + hex.substring(4) + "/trace_" + kind + "_" + hex + ".json"));
+                } catch (IOException | JSONException | RuntimeException e) {
+                    Log.w("FlightFrame", "track " + kind + ": " + e);
+                }
+            }
+            if (t.fixes.size() > 1) main.post(() -> listener.onTrack(t));
+        });
+    }
+
+    void airports(final android.content.res.AssetManager assets) {
+        extras.execute(() -> {
+            try (java.io.InputStream in = assets.open("airports.txt")) {
+                final Airports a = new Airports(in);
+                main.post(() -> listener.onAirports(a));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w("FlightFrame", "airports: " + e);  // The card then leaves the route out.
+            }
+        });
+    }
+
+    /**
+     * The whole route list, 4.5 MB, is fetched once a week and kept, so a busy airport doesn't mean asking about
+     * hundreds of flights one by one. Only the lines that name these airports are held in memory.
+     */
+    void routes(final List<String> codes) {
+        lists.execute(() -> {
+            java.io.File file = new java.io.File(folder, "routes.csv.gz");
+            if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 7 * 86400000L) {
+                java.io.File part = new java.io.File(folder, "routes.part");
+                try {
+                    byte[] all = Net.get("https://vrs-standing-data.adsb.lol/routes.csv.gz");
+                    if (all.length < 500000) throw new IOException("route list too short");
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) { out.write(all); }
+                    if (!part.renameTo(file)) throw new IOException("route list not saved");
+                } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                    Log.w("FlightFrame", "route list: " + e);  // An old one still serves.
+                }
+            }
+            if (!file.exists()) return;
+            try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(file), 65536)) {
+                final List<java.util.Map<String, String[]>> found = Routes.naming(in, codes);
+                main.post(() -> { for (int i = 0; i < codes.size(); i++) listener.onRoutes(codes.get(i), found.get(i)); });
+            } catch (IOException | RuntimeException e) {
+                Log.w("FlightFrame", "route list: " + e);
+                file.delete();  // Damaged: fetched again next time.
+            }
+        });
+    }
+
+    /** What the route table says about a flight number. Often out of date: Route decides whether to believe it. */
+    void table(final String callsign) {
+        extras.execute(() -> {
+            try {
+                String codes = new JSONObject(Net.text("https://vrs-standing-data.adsb.lol/routes/" + callsign.substring(0, 2) + "/" + callsign + ".json")).optString("airport_codes");
+                final String[] list = codes.isEmpty() || codes.equals("unknown") ? new String[0] : codes.split("-");
+                main.post(() -> listener.onTable(callsign, list));
+            } catch (Net.HttpError e) {
+                if (e.code == 404) main.post(() -> listener.onTable(callsign, new String[0]));
+            } catch (IOException | JSONException e) {
+                Log.i("FlightFrame", "route " + callsign + ": " + e.getMessage());
+            }
+        });
+    }
+
+    /** Airline name for a callsign. The routes from this source are nearly always wrong, so they are not used. */
+    void airline(final String callsign) {
+        if (!callsign.matches("[A-Z]{3}[0-9][A-Z0-9]{0,4}")) return;
+        extras.execute(() -> {
+            try {
+                JSONObject r = new JSONObject(Net.text("https://api.adsbdb.com/v0/callsign/" + URLEncoder.encode(callsign, "UTF-8")));
+                JSONObject route = r.getJSONObject("response").getJSONObject("flightroute");
+                JSONObject airline = route.optJSONObject("airline");
+                String name = airline == null ? "" : airline.optString("name");
+                if (!name.isEmpty()) main.post(() -> listener.onAirline(callsign, name));
+            } catch (IOException | JSONException e) {
+                Log.i("FlightFrame", "airline " + callsign + ": " + e.getMessage());
+            }
+        });
+    }
+}

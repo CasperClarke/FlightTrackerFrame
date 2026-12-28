@@ -1,0 +1,1919 @@
+package com.flightframe;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.text.format.DateFormat;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
+import android.view.View;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The whole screen: map, aircraft, and the information drawn over them. Everything is laid out in units where the
+ * screen's short side is 800, so it looks the same on any panel.
+ */
+final class MapView extends View {
+    interface Actions { void openSettings(); void openWatching(); }
+
+    private static final float MIN_ZOOM = 2.1f, MAX_ZOOM = 14f;
+    // Between these the flat map curls into a globe. Just above, the map photos fade into the built-in world picture.
+    private static final float BALL_ZOOM = 2.9f, FLAT_ZOOM = 3.5f, PHOTO_ZOOM = 3.6f;
+    private static final float CIRCLE_ZOOM = 4.6f;  // Wider than this, single circles would take too long to fill the view.
+    private static final float GONE = -9999;  // Screen position of anything on the far side of the globe.
+    private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000;
+    private static final int LINE = 0x33ffffff, TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410;
+
+    private final Prefs prefs;
+    private final Tracker tracker;
+    private final Tiles tiles;
+    private final World world;
+    private final Shapes shapes;
+    private final Actions actions;
+    private final Typeface regular, medium, light;
+    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint image = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF rect = new RectF();
+    private final List<RectF> taken = new ArrayList<>();
+    private List<RectF> covered = new ArrayList<>();  // Where aircraft and their tags were in the last frame.
+    private final List<Button> buttons = new ArrayList<>();
+    private final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
+    private final Path jet = new Path();
+    private RectF pressed;
+    private boolean tapUsed;
+
+    final Glass glass = new Glass();
+    /**
+     * The clock, cards, lists and buttons: a view of their own over the map. They change a few times a second at most,
+     * so the map can redraw without laying out all their text again.
+     */
+    final android.view.View panels;
+    private long panelsAt;
+    private float panelsZoom;
+    private Runnable onGlass;        // Told when the glass has changed, while settings are open on top.
+    private int tint = 0xffffffff;   // Highlights: the color of the aircraft on the card, as on the map; white without one.
+    private boolean tinting;
+
+    private float unit = 1, w = 1280, h = 800;
+    private double cx, cy;
+    private float zoom, targetZoom;
+    private boolean moved;           // Dragged away from where the map would sit by itself.
+    private boolean zoomedByHand;    // While following: keep the zoom the user picked.
+    private long touchedAt = -HOME_AFTER_MS, lastFrame, lookedAt;
+    private double lookLat, lookLon, lookRadius;
+    private boolean fingers;
+    private float flingX, flingY;
+
+    private String messageTitle, messageDetail;
+    private long messageAt = -100000;
+    private boolean messageImportant;
+
+    private Airports.Airport messageAirport;   // Where a tap on the message leads, or null.
+
+    /** An airport marked on the map. */
+    private static final class Field { Airports.Airport airport; double x, y; float half; boolean watched; final RectF pill = new RectF(); }
+    private List<Field> fields = new ArrayList<>();
+    private String fieldsFor = "";
+    private boolean visiting;        // The map rests at the open airport instead of at home.
+    private Plane peek;              // Picked from an airport's card: the map goes to it.
+
+    private final List<Placed> placed = new ArrayList<>();
+    private boolean zooming;  // Quickly enough that details can wait a moment.
+    private float lastZoom;
+    private long placedAt, fieldsAt;
+    private String placedFor = "";
+
+    private static final class Button {
+        final RectF area; final Runnable action; final boolean shows;
+        Button(RectF area, Runnable action) { this(area, action, true); }
+        Button(RectF area, Runnable action, boolean shows) { this.area = area; this.action = action; this.shows = shows; }
+    }
+
+    private static final class Placed { final Word word = new Word(); String name; Tiles.Label label; float size, half, shown = 1; int color; Typeface face; }
+
+    private final GestureDetector gestures;
+    private final ScaleGestureDetector pinch;
+
+    MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, World world, Shapes shapes, Actions actions) {
+        super(context);
+        this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.world = world; this.shapes = shapes; this.actions = actions;
+        regular = Typeface.createFromAsset(context.getAssets(), "Figtree-Regular.ttf");
+        medium = Typeface.createFromAsset(context.getAssets(), "Figtree-Medium.ttf");
+        light = Typeface.createFromAsset(context.getAssets(), "Figtree-Light.ttf");
+        text.setFontFeatureSettings("tnum");
+        SvgPath.append(jet, "M11 0C11 .9 9.800 1.500 8.200 1.500L3.800 1.500L-.8 9L-2.800 9L-.5 1.500L-5.100 1.500L-6.800 3.700L-8.300 3.700L-7.400 0L-8.300 -3.700L-6.800 -3.700L-5.100 -1.500L-.5 -1.500L-2.800 -9L-.8 -9L3.800 -1.500L8.200 -1.500C9.800 -1.500 11 -.9 11 0Z");
+        panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
+        tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
+        panels.setLayerType(LAYER_TYPE_HARDWARE, null);  // Kept as a finished picture: glass is slow to draw.
+        goHome(true);
+        pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                zoomAt((float) (Math.log(d.getScaleFactor()) / Math.log(2)), d.getFocusX() / unit, d.getFocusY() / unit);
+                return true;
+            }
+        });
+        pinch.setQuickScaleEnabled(false);
+        gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) {
+                flingX = flingY = 0;
+                tapUsed = false;
+                Button b = buttonAt(e.getX() / unit, e.getY() / unit);
+                pressed = b == null || !b.shows ? null : b.area;
+                return true;
+            }
+            // Buttons act at once. Only taps on the map wait to see whether a second tap follows.
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                Button b = buttonAt(e.getX() / unit, e.getY() / unit);
+                if (b != null) { tapUsed = true; b.action.run(); }
+                return true;
+            }
+            @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
+                pressed = null;
+                pan(dx / unit, dy / unit);
+                moved = true;
+                return true;
+            }
+            @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                if (!pinch.isInProgress()) { flingX = -vx / unit; flingY = -vy / unit; moved = true; }
+                return true;
+            }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { if (!tapUsed) tapMap(e.getX() / unit, e.getY() / unit); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                if (buttonAt(e.getX() / unit, e.getY() / unit) == null) step(1);
+                return true;
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ camera
+
+    private double scale() { aim(); return scale; }
+
+    // The camera's numbers, worked out once per position: every aircraft on the screen needs them several times.
+    private double scale, sinLat, cosLat, atX, atY, atCx = -1, atCy;
+    private float curl, atZoom;
+    private void aim() {
+        if (zoom == atZoom && cx == atCx && cy == atCy) return;
+        atZoom = zoom; atCx = cx; atCy = cy;
+        atX = Double.NaN;
+        scale = Geo.TILE * Math.pow(2, zoom);
+        float t = Math.max(0, Math.min(1, (FLAT_ZOOM - zoom) / (FLAT_ZOOM - BALL_ZOOM)));
+        curl = t * t * (3 - 2 * t);
+        double lat = Math.toRadians(Geo.lat(cy));
+        sinLat = Math.sin(lat);
+        cosLat = Math.cos(lat);
+        double lon = 2 * Math.PI * cx - Math.PI, sl = Math.sin(lon), cl = Math.cos(lon);
+        eastX = (float) -sl; eastY = (float) cl;
+        northX = (float) (-sinLat * cl); northY = (float) (-sinLat * sl); northZ = (float) cosLat;
+        outX = (float) (cosLat * cl); outY = (float) (cosLat * sl); outZ = (float) sinLat;
+    }
+
+    /** 0 while the map is flat, 1 once it is a globe. */
+    private float round() { aim(); return curl; }
+    private double radius() { return scale() / (2 * Math.PI); }
+
+    private float px, py;
+    private void place(double x, double y) {
+        aim();
+        if (x == atX && y == atY) return;
+        atX = x; atY = y;
+        double d = x - cx;
+        if (d > 0.5) d -= 1; else if (d < -0.5) d += 1;  // The short way round, across the date line.
+        px = (float) (d * scale + w / 2);
+        py = (float) ((y - cy) * scale + h / 2);
+        if (curl == 0) return;
+        double e = Math.exp(Math.PI * (1 - 2 * y)), sin = (e * e - 1) / (e * e + 1), cos = 2 * e / (e * e + 1);  // Of the latitude.
+        double lon = d * 2 * Math.PI, cosLon = Math.cos(lon), r = scale / (2 * Math.PI);
+        if (sin * sinLat + cos * cosLat * cosLon < 0.03) { px = py = GONE; return; }
+        px += (w / 2 + cos * Math.sin(lon) * r - px) * curl;
+        py += (h / 2 - (cosLat * sin - sinLat * cos * cosLon) * r - py) * curl;
+    }
+    // Which way the globe faces, for placing things from their point on a ball.
+    private float eastX, eastY, northX, northY, northZ, outX, outY, outZ;
+
+    /** Like place, for something with its point on a ball worked out already. Much quicker, and there are thousands of them. */
+    private boolean put(float bx, float by, float bz, double x, double y) {
+        aim();
+        atX = Double.NaN;
+        if (curl > 0 && outX * bx + outY * by + outZ * bz < 0.03f) { px = py = GONE; return false; }
+        float fx = 0, fy = 0;
+        if (curl < 1) {
+            double d = x - cx;
+            if (d > 0.5) d -= 1; else if (d < -0.5) d += 1;
+            fx = (float) (d * scale + w / 2);
+            fy = (float) ((y - cy) * scale + h / 2);
+        }
+        if (curl > 0) {
+            float r = (float) (scale / (2 * Math.PI)), gx = w / 2 + (eastX * bx + eastY * by) * r, gy = h / 2 - (northX * bx + northY * by + northZ * bz) * r;
+            fx += (gx - fx) * curl;
+            fy += (gy - fy) * curl;
+        }
+        px = fx; py = fy;
+        return true;
+    }
+    private boolean put(Plane p) { return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
+
+    private float sx(double x, double y) { place(x, y); return px; }
+    private float sy(double x, double y) { place(x, y); return py; }
+
+    private void pan(float dx, float dy) {
+        double k = round(), lat = Math.toRadians(Geo.lat(cy));
+        double turnX = dx / radius() / Math.max(0.25, Math.cos(lat)) / (2 * Math.PI);
+        double turnY = Geo.y(Math.toDegrees(lat - dy / radius())) - cy;
+        cx += dx / scale() * (1 - k) + turnX * k;
+        cy += dy / scale() * (1 - k) + (dy == 0 ? 0 : turnY) * k;
+        cx -= Math.floor(cx);
+        double edge = Math.max(0.02, Math.min(0.5, h / 2 / scale()) * (1 - k));
+        cy = Math.max(edge, Math.min(1 - edge, cy));
+    }
+
+    private void zoomAt(float by, float x, float y) {
+        float next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom + by));
+        double before = scale();
+        zoom = targetZoom = next;
+        double keep = (1 / before - 1 / scale()) * (1 - round());
+        cx += (x - w / 2) * keep;
+        cy += (y - h / 2) * keep;
+        pan(0, 0);
+        markZoomed();
+    }
+
+    private void step(float by) {
+        targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round((targetZoom + by) * 2) / 2f));
+        markZoomed();
+    }
+
+    private void markZoomed() {
+        if (tracker.followed != null) zoomedByHand = true; else moved = true;
+    }
+
+    /** Opens an airport's card. With go, the map moves there and stays. */
+    private void visit(Airports.Airport a, boolean go) {
+        tracker.openAirport(a);
+        visiting = a != null && (go || visiting);
+        peek = null;
+        if (go || a == null) { moved = false; zoomedByHand = false; flingX = flingY = 0; }
+    }
+
+    private void look(Plane p) {
+        tracker.select(p);
+        peek = p;
+        visiting = true;  // Closing the aircraft's card leads back to the airport.
+        moved = false;
+        flingX = flingY = 0;
+    }
+
+    void goHome(boolean now) {
+        moved = false;
+        zoomedByHand = false;
+        flingX = flingY = 0;
+        if (now) {
+            cx = Geo.x(prefs.hasHome ? prefs.homeLon : -80);
+            cy = Geo.y(prefs.hasHome ? prefs.homeLat : 28);
+            zoom = targetZoom = prefs.hasHome ? prefs.homeZoom : 2.2f;
+        }
+    }
+
+    /** Settings changed the home zoom: show it right away. */
+    void previewHome() { if (tracker.followed == null) goHome(false); }
+
+    void followChanged() {
+        visiting &= tracker.open != null;
+        moved = false;
+        zoomedByHand = false;
+        flingX = flingY = 0;
+    }
+
+    double centerLat() { return Geo.lat(cy); }
+    double centerLon() { return Geo.lon(cx); }
+
+    void message(String title, String detail, boolean important) {
+        messageTitle = title; messageDetail = detail; messageImportant = important;
+        messageAt = SystemClock.uptimeMillis();
+        messageAirport = null;
+        postInvalidate();
+        panels.postInvalidate();
+    }
+
+    void news(Airports.Airport a, String title, String detail) {
+        if (messageImportant && messageAirport == null && SystemClock.uptimeMillis() - messageAt < 9000) return;
+        message(title, detail, true);
+        messageAirport = a;
+    }
+
+    private static float followZoom(Plane p) {
+        float alt = Float.isNaN(p.altFt) ? 20000 : p.altFt;
+        // Close in for takeoff and landing, wide for the cruise.
+        if (alt < 2500) return 11.2f;
+        if (alt < 10000) return 11.2f - (alt - 2500) / 7500 * 1.7f;
+        if (alt < 28000) return 9.5f - (alt - 10000) / 18000 * 1.3f;
+        return 8.2f;
+    }
+
+    /** Moves the view by itself. Returns true while something is moving fast enough to need every frame. */
+    private boolean drive(float dt, long now) {
+        Plane f = tracker.followed;
+        boolean fast = false;
+        if (!fingers && moved && now - touchedAt > (f != null ? RESUME_AFTER_MS : HOME_AFTER_MS)
+                && (f != null || tracker.selected == null && (tracker.open == null || visiting))) goHome(false);
+        if (peek != tracker.selected) peek = null;
+        visiting &= tracker.open != null;
+        if (Math.hypot(flingX, flingY) > 15) {
+            pan(flingX * dt, flingY * dt);
+            float slow = (float) Math.exp(-dt * 4);
+            flingX *= slow; flingY *= slow;
+            fast = true;
+        }
+        if (!moved && !fingers && (f != null || prefs.hasHome)) {
+            double tx, ty;
+            if (peek != null || visiting) {
+                if (peek == null && !zoomedByHand) targetZoom = 9.2f;
+                tx = (peek != null ? Geo.x(peek.showLon) : Geo.x(tracker.open.airport.lon)) - (w > h ? 170 : 0) / scale();
+                ty = (peek != null ? Geo.y(peek.showLat) : Geo.y(tracker.open.airport.lat)) + (w > h ? 10 : 200) / scale();
+            } else if (f != null) {
+                if (!zoomedByHand) targetZoom = followZoom(f);
+                boolean wide = w > h;
+                // Leave room for the card in the bottom left.
+                tx = Geo.x(f.showLon) - (wide ? 90 : 0) / scale();
+                ty = Geo.y(f.showLat) + (wide ? 10 : 90) / scale();
+            } else {
+                targetZoom = prefs.homeZoom;
+                tx = Geo.x(prefs.homeLon);
+                ty = Geo.y(prefs.homeLat);
+            }
+            double dx = tx - cx, dy = ty - cy;
+            if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
+            double px = Math.hypot(dx, dy) * scale();
+            if (px > 6000) {  // Too far to glide over a map that isn't loaded.
+                cx = tx; cy = ty; zoom = targetZoom - 1.5f;
+            } else {
+                double k = 1 - Math.exp(-dt * 3.2);
+                cx += dx * k; cy += dy * k;
+            }
+            cx -= Math.floor(cx);
+            fast |= px > 1.5;
+        }
+        if (!prefs.hasHome && f == null && !moved && !fingers && !still) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
+        float dz = targetZoom - zoom;
+        if (Math.abs(dz) > 0.002f) {
+            zoom += dz * (1 - (float) Math.exp(-dt * 4));
+            pan(0, 0);  // Keeps the flat map's edges out of view on the way in from the globe.
+            fast |= Math.abs(dz) > 0.01f;
+        } else zoom = targetZoom;
+        return fast;
+    }
+
+    // ------------------------------------------------------------ touch
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        touchedAt = SystemClock.uptimeMillis();
+        int action = e.getActionMasked();
+        fingers = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        pinch.onTouchEvent(e);
+        gestures.onTouchEvent(e);
+        if (!fingers) pressed = null;
+        invalidate();
+        if (action != MotionEvent.ACTION_MOVE) panels.invalidate();
+        return true;
+    }
+
+    private Button buttonAt(float x, float y) {
+        for (int i = buttons.size() - 1; i >= 0; i--) if (buttons.get(i).area.contains(x, y)) return buttons.get(i);
+        return null;
+    }
+
+    private void tapMap(float x, float y) {
+        panels.invalidate();
+        Plane best = null;
+        double near = 44;
+        for (Plane p : shown) {
+            if (!p.picked) continue;
+            double d = Math.hypot(sx(p.mapX(), p.mapY()) - x, sy(p.mapX(), p.mapY()) - y);
+            if (d < near) { near = d; best = p; }
+        }
+        // An airport's name is its own target, however many aircraft stand on the field.
+        Field field = null;
+        double to = 30;
+        for (Field f : fields) {
+            if (f.pill.left - 8 < x && x < f.pill.right + 8 && f.pill.top - 8 < y && y < f.pill.bottom + 10 && near > 16) { field = f; best = null; break; }
+            double d = Math.hypot(sx(f.x, f.y) - x, sy(f.x, f.y) - y);
+            if (d < to && best == null) { to = d; field = f; }
+        }
+        if (field != null) { visit(field.airport, false); return; }
+        if (best == null && tracker.selected == null && tracker.open != null) { visit(null, false); return; }
+        tracker.select(best == tracker.followed ? null : best);
+    }
+
+    // ------------------------------------------------------------ drawing
+
+    @Override protected void onSizeChanged(int pw, int ph, int ow, int oh) {
+        unit = Math.min(pw, ph) / 800f;
+        w = pw / unit;
+        h = ph / unit;
+        placedFor = "";
+        atCx = -1;
+        words.evictAll();
+        stars = null;
+        panels.invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        long now = SystemClock.uptimeMillis(), real = SystemClock.elapsedRealtime();
+        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        tracker.tick();
+        sun.on = prefs.nightMap;
+        sun.set(System.currentTimeMillis());
+        boolean fast = drive(dt, now) || fingers;
+        look(now);
+        time.start(fast ? 7 : 25);
+        zooming = Math.abs(zoom - lastZoom) > 0.012f;
+        lastZoom = zoom;
+        choose(now, real);
+        for (int i = shown.size() - 1; i >= 0; i--) {
+            Plane p = shown.get(i);
+            p.settle(real);
+            p.fade = Math.max(0, Math.min(1, p.fade + (p.picked ? dt * 3 : -dt * 4)));
+            fast |= p.fade < 1;
+            if (p.fade <= 0 && !p.picked) { p.listed = false; shown.remove(i); }
+        }
+
+        c.save();
+        c.scale(unit, unit);
+        // A turn too small to see keeps Android from rounding each picture to whole pixels by itself.
+        c.save();
+        c.rotate(0.01f, w / 2, h / 2);
+        fast |= drawMap(c, now);
+        covered = new ArrayList<>(taken);
+        taken.clear();
+        taken.addAll(hud);
+        colorHighlights(dt);
+        fast |= tinting;
+        if (prefs.hasHome) { if (round() > 0) drawCountries(c); else drawNames(c); drawAirports(c); }
+        drawHome(c);
+        drawTrack(c);
+        drawPlanes(c, now, real);
+        if (prefs.hasHome) drawCodes(c);
+        c.restore();
+        shadeEdge(c);
+        final long at = now;
+        boolean fresh = glass.refresh(w, h, cx, cy, zoom, still, small -> { drawMap(small, at); if (prefs.hasHome) drawTrack(small); });
+        if (fresh && onGlass != null) onGlass.run();
+        boolean telling = messageTitle != null && now - messageAt < 9500;
+        if (fresh || tinting || now - panelsAt > (telling || zoom != panelsZoom ? 100 : 500)) panels.invalidate();
+        c.restore();
+
+        // Aircraft creep along between reports, so a slow redraw is smooth enough and keeps the frame cool.
+        if (fast || time.ranOut) postInvalidateOnAnimation(); else postInvalidateDelayed(still ? 4000 : 80);
+    }
+
+    private void drawPanels(Canvas c) {
+        panelsAt = SystemClock.uptimeMillis();
+        panelsZoom = zoom;
+        c.save();
+        c.scale(unit, unit);
+        List<RectF> aircraft = new ArrayList<>(taken);  // The map's own list, put back below.
+        buttons.clear();
+        taken.clear();
+        layoutHud(c, false);
+        hud.clear();
+        hud.addAll(taken);
+        layoutHud(c, true);
+        boolean sliding = drawMessage(c, panelsAt);
+        taken.clear();
+        taken.addAll(aircraft);
+        c.restore();
+        if (sliding) panels.postInvalidateOnAnimation();
+    }
+
+    int tint() { return tint; }
+    /**
+     * While settings are open: r runs when the glass changes, and the map holds still as one finished picture. A weak
+     * frame has no time to redraw it for every key typed.
+     */
+    void onGlass(Runnable r) {
+        onGlass = r;
+        still = r != null;
+        setLayerType(still ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
+        invalidate();
+        panels.invalidate();
+    }
+
+    /** The same color, lightened if it is too dark to read on glass: blue and violet are. */
+    private static int readable(int color) {
+        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
+        float light = 0.3f * r + 0.59f * g + 0.11f * b, k = Math.max(0, Math.min(1, (165 - light) / (255 - light)));
+        return Color.rgb(Math.round(r + (255 - r) * k), Math.round(g + (255 - g) * k), Math.round(b + (255 - b) * k));
+    }
+
+    private void colorHighlights(float dt) {
+        Plane p = tracker.shown();
+        int to = p == null || p.ground || Float.isNaN(p.altFt) ? 0xffffffff : readable(Plane.altitudeColor(p.altFt));
+        tinting = to != tint;
+        if (!tinting) return;
+        float k = Math.min(1, dt * 5);
+        int next = 0xff000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int a = tint >> shift & 255, b = to >> shift & 255, step = Math.round((b - a) * k);
+            if (step == 0) step = Integer.signum(b - a);
+            next |= a + step << shift;
+        }
+        tint = next;
+    }
+
+    private void look(long now) {
+        if (now - lookedAt < 500 || (!prefs.hasHome && tracker.followed == null && !moved)) return;
+        lookedAt = now;
+        double lat = centerLat(), lon = centerLon();
+        double radius = Math.hypot(w, h) / 2 * Geo.kmPerPx(lat, zoom) / 1.852 * 1.1;
+        tracker.feed.look(lat, lon, radius);
+        tracker.wideView = radius > 250;
+        tracker.feed.wide(tracker.wideView, tracker.wideView ? circles(lat, lon) : Collections.<double[]>emptyList());
+    }
+
+    /**
+     * Circles of 250 nautical miles that cover the view, nearest the middle first. They sit on a fixed honeycomb over
+     * the world, so moving the map a little asks for few new ones. From the globe there would be hundreds: there the
+     * worldwide picture does the work, and circles only stand in around the middle when it can't be had.
+     */
+    private List<double[]> circles(final double lat, final double lon) {
+        List<double[]> out = new ArrayList<>();
+        boolean world = tracker.feed.skyAt >= 0 && SystemClock.elapsedRealtime() - tracker.feed.skyAt < 20 * 60000;
+        if (zoom < CIRCLE_ZOOM && (world || tracker.feed.skyAt < 0 && SystemClock.elapsedRealtime() - wideSince < 20000)) return out;
+        double degPx = 360 / scale(), tall = Math.min(22, h / 2 * degPx * Math.cos(Math.toRadians(lat)) + 3);
+        double across = Math.min(40, w / 2 * degPx + 3), row = 6.2;
+        for (int j = (int) Math.floor((lat - tall) / row); j <= Math.ceil((lat + tall) / row); j++) {
+            double at = j * row;
+            if (Math.abs(at) > 75) continue;
+            int around = (int) Math.ceil(360 / (7.2 / Math.cos(Math.toRadians(at))));  // Whole circles, so they meet at the date line.
+            double col = 360.0 / around, half = (j & 1) * col / 2;
+            for (int i = (int) Math.floor((lon - across - half) / col); i <= Math.ceil((lon + across - half) / col); i++) {
+                double x = i * col + half;
+                x -= 360 * Math.floor((x + 180) / 360);
+                out.add(new double[] {at, x});
+            }
+        }
+        Collections.sort(out, (a, b) -> Double.compare(Geo.km(lat, lon, a[0], a[1]), Geo.km(lat, lon, b[0], b[1])));
+        return out.size() > 24 ? new ArrayList<>(out.subList(0, 24)) : out;
+    }
+
+    // ------------------------------------------------------------ which aircraft to draw
+
+    private final List<Plane> shown = new ArrayList<>();
+    private final java.util.Map<String, Plane> fromSky = new java.util.HashMap<>();
+    private int inView, chosenVersion;
+    private long chosenAt, wideSince, chooseCost, knownAt;
+    private double chosenX, chosenY;
+    private float chosenZoom;
+    private Sky chosenSky;
+    private int[] grid = new int[0];
+    private float[] spotX = new float[0], spotY = new float[0];
+    private int spots, gridWide, gridTall;
+    private float gap;
+
+    /** Closest two aircraft may be, in pixels. Close in, everything is shown. */
+    private float spacing() {
+        if (zoom >= 7.6f) return 0;
+        float full = 24 + 14 * Math.max(0, Math.min(1, (zoom - 3) / 2.5f));  // Tighter on the globe, where aircraft are drawn smaller.
+        return full * Math.min(1, (7.6f - zoom) / 0.8f);
+    }
+
+    /**
+     * Picks the aircraft to draw. In a wide view there are thousands, so they are thinned to an even spread: one is
+     * left out when another already stands too close. Those already on screen go first, so the choice stays put.
+     */
+    private final Shapes.Budget time = new Shapes.Budget();  // For pictures of aircraft and names made during this frame.
+    private boolean pickMore;  // Some were left for the next round.
+
+    private void choose(long now, long real) {
+        Plane.every = zoom < 5 ? 400 : zoom < 7 ? 100 : 0;
+        if (!tracker.wideView) wideSince = real;
+        boolean moving = Math.abs(zoom - chosenZoom) > 0.12f || Math.hypot(cx - chosenX, cy - chosenY) * scale() > 50;
+        long since = now - chosenAt;
+        if (since < 1000 && !(since > Math.max(120, 7 * chooseCost) && (moving || pickMore)) && !(since > 300 && chosenVersion != tracker.version)) return;
+        pickAll(now, real);
+        if (chosenAt == now) chooseCost = SystemClock.uptimeMillis() - now;
+    }
+
+    private void pickAll(long now, long real) {
+        chosenAt = now; chosenX = cx; chosenY = cy; chosenZoom = zoom; chosenVersion = tracker.version;
+
+        gap = spacing();
+        inView = 0;
+        pickMore = false;
+        int fill = 30;
+        startGrid();
+        for (Plane p : shown) p.picked = false;
+        Plane special = tracker.shown(), followed = tracker.followed;
+        if (followed != null) offer(followed, real, true);
+        if (special != null) offer(special, real, true);
+        for (Tracker.Watch t : tracker.watches) if (t.live()) offer(t.plane, real, false);
+        List<Plane> before = new ArrayList<>(shown);
+        for (Plane p : before) if (!p.picked && (p.wide ? tracker.wideView && !tracker.planes.containsKey(p.hex) : tracker.planes.get(p.hex) == p)) offer(p, real, false);
+        for (Plane p : tracker.planes.values()) {
+            if (p.picked) {
+                put(p);
+                float x = px, y = py;
+                if (x > 0 && x < w && y > 0 && y < h) inView++;
+            } else if (offer(p, real, false)) inView++;
+        }
+        Sky sky = tracker.sky;
+        boolean fresh = sky != null && real - tracker.feed.skyAt < Plane.COAST_WIDE_MS;
+        if (!tracker.wideView || !fresh) { fromSky.clear(); return; }
+        if (sky != chosenSky) {
+            // Aircraft already drawn move on to their new position instead of being swapped for a copy.
+            chosenSky = sky;
+            java.util.Map<String, Plane> old = new java.util.HashMap<>(fromSky);
+            fromSky.clear();
+            for (int i = 0; i < sky.count && !old.isEmpty(); i++) {
+                Plane p = old.remove(sky.hex[i]);
+                if (p != null) { p.update(sky.plane(i)); fromSky.put(p.hex, p); sky.drawn[i] = p; }
+            }
+            for (Plane gone : old.values()) gone.picked = false;
+        }
+        if (real - knownAt > 3000 || sky.count > 0 && fromSky.isEmpty()) {
+            knownAt = real;
+            for (int i = 0; i < sky.count; i++) sky.known[i] = tracker.planes.containsKey(sky.hex[i]);
+        }
+        sky.move(500, real);
+        for (int i = 0; i < sky.count; i++) {
+            if (sky.known[i] || !put(sky.ballX[i], sky.ballY[i], sky.ballZ[i], sky.mapX[i], sky.mapY[i])) continue;
+            float x = px, y = py;
+            if (x < 0 || x > w || y < 0 || y > h) continue;
+            inView++;
+            Plane p = sky.drawn[i];
+            if (p != null && p.picked) continue;
+            if (!room(x, y) || tracker.planes.containsKey(sky.hex[i])) continue;
+            if (p == null) {
+                if (fill-- <= 0) { pickMore = true; continue; }
+                p = sky.plane(i);
+                p.update(p);
+                fromSky.put(p.hex, p);
+                sky.drawn[i] = p;
+            }
+            p.settle(real);
+            pick(p);
+        }
+        if (fromSky.size() > 1500) {
+            for (java.util.Iterator<Plane> it = fromSky.values().iterator(); it.hasNext(); ) if (!it.next().picked) it.remove();
+            for (int i = 0; i < sky.count; i++) if (sky.drawn[i] != null && !sky.drawn[i].picked) sky.drawn[i] = null;
+        }
+    }
+
+    private final List<RectF> nameSpots = new ArrayList<>();  // Country names on the globe: aircraft keep clear of them.
+
+    private boolean seen;  // Whether the last one offered was in view at all.
+
+    private boolean offer(Plane p, long real, boolean always) {
+        seen = false;
+        if (p.picked) return false;
+        p.settle(real);
+        if (p.ground && zoom < 10.5f && !always) return false;  // Parked aircraft only clutter a wide view.
+        if (!put(p)) return false;
+        float x = px, y = py;
+        if ( x < -110 || x > w + 110 || y < -110 || y > h + 110) return false;
+        seen = x > 0 && x < w && y > 0 && y < h;
+        if (room(x, y) || always) pick(p);
+        return seen;
+    }
+
+    private void pick(Plane p) {
+        p.picked = true;
+        if (!p.listed) { p.fade = 0; p.listed = true; shown.add(p); }
+    }
+
+    private void startGrid() {
+        spots = 0;
+        if (gap <= 0) return;
+        gridWide = (int) ((w + 240) / gap) + 1;
+        gridTall = (int) ((h + 240) / gap) + 1;
+        int cells = gridWide * gridTall * 4;  // Up to four fit in a square with sides of one gap.
+        if (grid.length < cells) grid = new int[cells];
+        java.util.Arrays.fill(grid, 0, cells, -1);
+    }
+
+    /** Claims a place on the screen, unless another aircraft is within the gap. */
+    private boolean room(float x, float y) {
+        if (gap <= 0) return true;
+        if (round() > 0) for (RectF n : nameSpots) if (n.contains(x, y)) return false;
+        int gx = Math.max(0, Math.min(gridWide - 1, (int) ((x + 120) / gap))), gy = Math.max(0, Math.min(gridTall - 1, (int) ((y + 120) / gap)));
+        for (int j = Math.max(0, gy - 1); j <= Math.min(gridTall - 1, gy + 1); j++) for (int i = Math.max(0, gx - 1); i <= Math.min(gridWide - 1, gx + 1); i++) {
+            for (int k = 0, at = (j * gridWide + i) * 4; k < 4 && grid[at + k] >= 0; k++) {
+                float dx = spotX[grid[at + k]] - x, dy = spotY[grid[at + k]] - y;
+                if (dx * dx + dy * dy < gap * gap) return false;
+            }
+        }
+        if (spots == spotX.length) { spotX = java.util.Arrays.copyOf(spotX, spots * 2 + 256); spotY = java.util.Arrays.copyOf(spotY, spots * 2 + 256); }
+        spotX[spots] = x; spotY[spots] = y;
+        for (int k = 0, at = (gy * gridWide + gx) * 4; k < 4; k++) if (grid[at + k] < 0) { grid[at + k] = spots; break; }
+        spots++;
+        return true;
+    }
+
+    private boolean drawMap(Canvas c, long now) {
+        float k = round();
+        if (k == 0 && zoom >= PHOTO_ZOOM) {
+            c.drawColor(0xff0a1420);
+            if (!covered()) world.draw(c, cx, cy, scale(), 0, 0, w, h, zoom < 6, zooming, sun);
+            world.rest();
+            return drawTiles(c, now, 1);
+        }
+        if (k > 0) drawSky(c, k); else c.drawColor(SPACE);
+        world.draw(c, cx, cy, scale(), (float) radius(), k, w, h, true, zooming, sun);
+        if (k > 0) {
+            dayShown = true;
+            nightShown = sun.on;
+            tiles.want(Collections.<Long>emptyList());
+            drawAir(c, k);
+            return false;
+        }
+        return drawTiles(c, now, (zoom - FLAT_ZOOM) / (PHOTO_ZOOM - FLAT_ZOOM));
+    }
+
+    /** Whether every photo in view is there and fully faded in, so nothing is needed underneath. */
+    private boolean covered() {
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom))), n = 1 << z;
+        double left = cx - w / 2 / scale(), top = cy - h / 2 / scale();
+        long now = SystemClock.uptimeMillis();
+        for (int y = Math.max(0, (int) Math.floor(top * n)); y <= Math.min(n - 1, (int) Math.floor((top + h / scale()) * n)); y++) {
+            for (int x = (int) Math.floor(left * n); x <= (int) Math.floor((left + w / scale()) * n); x++) {
+                int wx = ((x % n) + n) % n;
+                sun.shade(n, wx, y, 1);
+                Tiles.Tile day = sun.least < 1 ? tiles.peek(z, wx, y, false) : null, night = sun.most > 0 ? tiles.peek(z, wx, y, true) : null;
+                if (sun.least < 1 && (day == null || now - day.shownAt < 300) || sun.most > 0 && (night == null || now - night.shownAt < 300)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static final int SPACE = 0xff04070d;
+    private Bitmap stars;
+    private final Sun sun = new Sun();
+    private boolean dayShown = true, nightShown;  // Which pictures the map is made of just now, for the credits.
+    private boolean still;
+
+    /** The stars, drawn once. */
+    private void drawSky(Canvas c, float k) {
+        if (stars == null) {
+            java.util.Random random = new java.util.Random(7);
+            stars = Bitmap.createBitmap((int) Math.ceil(w * unit), (int) Math.ceil(h * unit), Bitmap.Config.RGB_565);
+            Canvas into = new Canvas(stars);
+            into.drawColor(SPACE);
+            into.scale(unit, unit);
+            paint.setStyle(Paint.Style.FILL);
+            for (int i = 0; i < 220; i++) {
+                float x = random.nextFloat() * 1360, y = random.nextFloat() * 1360;
+                paint.setColor(0xffdce8ff);
+                paint.setAlpha(40 + i * 74 % 130);
+                into.drawCircle(x, y, i % 7 == 0 ? 1.3f : 0.8f, paint);
+            }
+        }
+        if (k < 1) { c.drawColor(SPACE); image.setAlpha((int) (k * 255)); }
+        rect.set(0, 0, w, h);
+        c.drawBitmap(stars, null, rect, image);
+        image.setAlpha(255);
+    }
+
+    /** Darkens the globe towards its edge, for roundness, and puts the air around it. */
+    private void drawAir(Canvas c, float k) {
+        float a = Math.max(0, (k - 0.6f) / 0.4f), r = (float) radius();
+        if (a == 0) return;
+        world.drawAir(c, cx, cy, r, w, h, a, sun);
+    }
+
+    /** Country names on the globe. They ease in and out as it turns. */
+    private void drawCountries(Canvas c) {
+        List<RectF> used = new ArrayList<>();
+        text.setTypeface(regular);
+        text.setTextSize(14);
+        text.setLetterSpacing(0.16f);
+        text.setTextAlign(Paint.Align.CENTER);
+        nameSpots.clear();
+        int top = zoom < 2.6f ? 2 : zoom < 3.1f ? 3 : 4;
+        for (World.Country n : world.countries) {
+            float x = sx(n.x, n.y), y = sy(n.x, n.y);
+            boolean show = x != GONE && n.rank <= top && x > -200 && x < w + 200 && y > -50 && y < h + 50 && Math.hypot(x - w / 2, y - h / 2) < Math.max(radius() * 0.86, w * (1 - round()));
+            if (show) {
+                if (n.half == 0) { text.setTypeface(regular); text.setTextSize(14); text.setLetterSpacing(0.16f); }
+                if (n.half == 0) n.half = text.measureText(n.name) / 2 + 8;
+                float half = n.half;
+                RectF r = new RectF(x - half, y - 13, x + half, y + 13);
+                for (RectF u : used) if (RectF.intersects(u, r)) { show = false; break; }
+                if (show) used.add(r);
+                for (RectF u : hud) if (show && RectF.intersects(u, r)) show = false;
+                if (show) nameSpots.add(r);
+            }
+            n.shown = x == GONE ? 0 : Math.max(0, Math.min(1, n.shown + (show ? 0.1f : -0.2f)));
+            if (n.shown <= 0) continue;
+            word(c, n.word, n.name, x, y + 5, 14, regular, 0xc8ffffff, 0.16f, n.shown, true);
+        }
+        text.setLetterSpacing(0);
+        text.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private boolean drawTiles(Canvas c, long now, float strength) {
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom)));
+        int n = 1 << z;
+        double size = scale() / n;
+        double left = cx * scale() - w / 2, top = cy * scale() - h / 2;
+        int x0 = (int) Math.floor(left / size), x1 = (int) Math.floor((left + w) / size);
+        int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
+        List<long[]> want = new ArrayList<>();
+        boolean fading = false, day = false, night = false;
+        double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int wx = ((x % n) + n) % n;
+                rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
+                sun.shade(n, wx, y, 1);
+                boolean both = sun.least < 1 && sun.most > 0;
+                for (int side = 0; side < 2; side++) {  // By day, then at night on top, as dark as it is there.
+                    boolean dark = side == 1;
+                    if (dark ? sun.most == 0 : sun.least == 1) continue;
+                    if (dark) night = true; else day = true;
+                    Tiles.Tile t = tiles.peek(z, wx, y, dark);
+                    float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
+                    if (shown < 1) {
+                        if (strength >= 1 && !(both && dark)) drawStandIn(c, z, wx, y, dark);
+                        fading |= t != null;
+                    }
+                    if (t != null) {
+                        image.setAlpha((int) (shown * strength * 255));
+                        if (both && dark) drawDusk(c, t.bitmap, n, wx, y, shown * strength); else c.drawBitmap(t.bitmap, null, rect, image);
+                        image.setAlpha(255);
+                    }
+                    if (tiles.due(t)) want.add(new long[] {Tiles.key(z, wx, y, dark), (long) (Math.hypot(x - mx, y - my) * 1000)
+                            + (both && dark == (sun.least + sun.most < 1) ? 100000 : 0)});  // At dusk, first the one that shows more.
+                }
+            }
+        }
+        Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
+        List<Long> keys = new ArrayList<>();
+        for (long[] k : want) keys.add(k[0]);
+        // A wider picture of the same place, to show while zooming out, offline, or on the very first start.
+        int pz = Math.max(Tiles.MIN_Z, z - 3), pn = 1 << pz;
+        int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
+        boolean late = sun.dark(cx, cy) > 0.5f;
+        if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        dayShown = day;
+        nightShown = night;
+        tiles.want(keys);
+        return fading;
+    }
+
+    private final float[] corners = new float[Sun.POINTS * 2];
+
+    /** The night picture over the daytime one, coming in along the line between day and night. Fills rect. */
+    private void drawDusk(Canvas c, Bitmap night, int n, int x, int y, float shown) {
+        if (shown < 1) sun.shade(n, x, y, shown);
+        for (int j = 0, k = 0; j <= Sun.CELLS; j++) for (int i = 0; i <= Sun.CELLS; i++) {
+            corners[k++] = rect.left + rect.width() * i / Sun.CELLS;
+            corners[k++] = rect.top + rect.height() * j / Sun.CELLS;
+        }
+        image.setAlpha(255);  // shades has it already.
+        c.drawBitmapMesh(night, Sun.CELLS, Sun.CELLS, corners, 0, sun.shades, 0, image);
+    }
+
+    /** A piece of a wider tile, stretched, until the right one is ready. */
+    private void drawStandIn(Canvas c, int z, int x, int y, boolean dark) {
+        for (int up = 1; up <= 5 && z - up >= Tiles.MIN_Z; up++) {
+            Tiles.Tile t = tiles.peek(z - up, x >> up, y >> up, dark);
+            if (t == null) continue;
+            int part = Geo.TILE >> up, ox = (x & ((1 << up) - 1)) * part, oy = (y & ((1 << up) - 1)) * part;
+            c.drawBitmap(t.bitmap, new android.graphics.Rect(ox, oy, ox + part, oy + part), rect, image);
+            return;
+        }
+    }
+
+    /** Chooses which place names fit. Only redone when the zoom or the tiles change, so names don't flicker. */
+    private void placeNames() {
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom))), n = 1 << z;
+        double left = cx - w / 2 / scale(), top = cy - h / 2 / scale();
+        int x0 = (int) Math.floor(left * n), x1 = (int) Math.floor((left + w / scale()) * n);
+        int y0 = Math.max(0, (int) Math.floor(top * n)), y1 = Math.min(n - 1, (int) Math.floor((top + h / scale()) * n));
+        String key = z + "/" + Math.round(zoom * 12) + "/" + x0 + "/" + x1 + "/" + y0 + "/" + y1 + "/" + tiles.version;
+        if (key.equals(placedFor)) return;
+        long now = SystemClock.uptimeMillis();
+        if (zooming && now - placedAt < 300) return;
+        placedAt = now;
+        placedFor = key;
+        placed.clear();
+        List<Tiles.Label> all = new ArrayList<>();
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+            Tiles.Tile t = tiles.peek(z, ((x % n) + n) % n, y, false);
+            if (t == null) t = tiles.peek(z, ((x % n) + n) % n, y, true);  // The names are the same.
+            if (t != null) all.addAll(t.labels);
+        }
+        Collections.sort(all, (a, b) -> order(a) - order(b));
+        List<RectF> used = new ArrayList<>();
+        for (Tiles.Label l : all) {
+            if (!wanted(l)) continue;
+            Placed p = new Placed();
+            p.label = l;
+            p.name = shownName(l);
+            boolean big = l.kind == Tiles.Label.CITY && l.rank <= 6;
+            p.size = l.kind <= Tiles.Label.STATE ? 15 : big ? 20 : l.kind == Tiles.Label.CITY ? 17 : l.kind == Tiles.Label.TOWN ? 15 : 13;
+            p.color = l.kind <= Tiles.Label.STATE ? 0xb3ffffff : big ? 0xf2ffffff : 0xccf0f4f8;
+            p.face = big ? medium : regular;
+            if (l.wide < 0) {
+                text.setTypeface(p.face);
+                text.setTextSize(p.size);
+                text.setLetterSpacing(l.kind == Tiles.Label.COUNTRY || l.kind == Tiles.Label.STATE ? 0.18f : 0);
+                l.wide = text.measureText(p.name);
+            }
+            float half = l.wide / 2 + 12;
+            p.half = half - 12;
+            float x = sx(l.x, l.y), y = sy(l.x, l.y);
+            RectF r = new RectF(x - half, y - p.size, x + half, y + p.size);
+            boolean free = true;
+            for (RectF u : used) if (RectF.intersects(u, r)) { free = false; break; }
+            if (!free) continue;
+            used.add(r);
+            placed.add(p);
+            if (placed.size() >= 70) break;
+        }
+        text.setLetterSpacing(0);
+    }
+
+    private static int order(Tiles.Label l) {
+        return l.kind == Tiles.Label.COUNTRY ? 1 : l.kind == Tiles.Label.CITY ? 2 + l.rank : l.kind == Tiles.Label.STATE ? 12 : l.kind * 20 + l.rank;
+    }
+
+    private boolean wanted(Tiles.Label l) {
+        switch (l.kind) {
+            case Tiles.Label.COUNTRY: return zoom < 6;
+            case Tiles.Label.STATE: return zoom >= 4 && zoom < 7.4f;
+            case Tiles.Label.CITY: return zoom >= 4 && l.rank <= zoom * 1.6f;
+            case Tiles.Label.TOWN: return zoom >= 8.6f && l.rank <= zoom * 1.5f;
+            case Tiles.Label.VILLAGE: return zoom >= 11;
+            default: return false;  // Airports are marked from the app's own list.
+        }
+    }
+
+    private static String shownName(Tiles.Label l) {
+        return l.kind == Tiles.Label.COUNTRY || l.kind == Tiles.Label.STATE ? l.text.toUpperCase(Locale.US) : l.text;
+    }
+
+    private final android.util.LruCache<String, Bitmap> words = new android.util.LruCache<String, Bitmap>(4096) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount() / 1024 + 1; }
+    };
+    private static final float WORD_EDGE = 6;
+
+    /** Remembers the picture of one text, so that it needn't be looked up for every frame. */
+    static final class Word { private Bitmap made; private String s; private int color; private float unit; }
+
+    /**
+     * Glowing text that belongs to a place on the map. Android rounds text to whole pixels but not pictures that are
+     * turned, so plain text would twitch against the aircraft and photos under it. Kept as a picture it moves with them,
+     * and the glow is only worked out once.
+     */
+    private void word(Canvas c, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) { word(c, s, x, y, size, face, color, spacing, shown, centered, true); }
+
+    private void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
+        if (keep.made == null || keep.color != color || keep.unit != unit || !s.equals(keep.s)) {
+            Bitmap b = lettering(s, size, face, color, spacing, true);
+            if (b == null) return;
+            keep.made = b;
+            keep.s = s; keep.color = color; keep.unit = unit;
+        }
+        stamp(c, keep.made, x, y, size, shown, centered);
+    }
+
+    private void word(Canvas c, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered, boolean glow) {
+        Bitmap b = lettering(s, size, face, color, spacing, glow);
+        if (b != null) stamp(c, b, x, y, size, shown, centered);
+    }
+
+    private Bitmap lettering(String s, float size, Typeface face, int color, float spacing, boolean glow) {
+        String key = s + (char) ((int) size * 8 + (glow ? 4 : 0) + (face == medium ? 2 : 0) + (spacing > 0 ? 1 : 0)) + color;
+        Bitmap b = words.get(key);
+        if (b == null) {
+            if (!time.begin()) return null;
+            text.setTypeface(face);
+            text.setTextSize(size);
+            text.setLetterSpacing(spacing);
+            text.setTextAlign(Paint.Align.LEFT);
+            b = Bitmap.createBitmap((int) Math.ceil((text.measureText(s) + 2 * WORD_EDGE) * unit), (int) Math.ceil((size * 1.5f + 2 * WORD_EDGE) * unit), Bitmap.Config.ARGB_8888);
+            Canvas into = new Canvas(b);
+            into.scale(unit, unit);
+            if (glow) text.setShadowLayer(4, 0, 0, 0xf2000000);
+            text.setColor(color);
+            into.drawText(s, WORD_EDGE, WORD_EDGE + size * 1.1f, text);
+            text.clearShadowLayer();
+            text.setLetterSpacing(0);
+            words.put(key, b);
+            time.end();
+        }
+        return b;
+    }
+
+    private void stamp(Canvas c, Bitmap b, float x, float y, float size, float shown, boolean centered) {
+        float wide = b.getWidth() / unit, left = centered ? x - wide / 2 : x - WORD_EDGE, top = y - size * 1.1f - WORD_EDGE;
+        rect.set(left, top, left + wide, top + b.getHeight() / unit);
+        image.setAlpha((int) (shown * 255));
+        c.drawBitmap(b, null, rect, image);
+        image.setAlpha(255);
+    }
+
+    private void drawNames(Canvas c) {
+        placeNames();
+        for (Placed p : placed) {
+            float x = sx(p.label.x, p.label.y), y = sy(p.label.x, p.label.y);
+            if (x < -120 || x > w + 120 || y < -30 || y > h + 30) continue;
+            // Names give way to aircraft, fading rather than blinking.
+            rect.set(x - p.half, y - p.size * 0.6f, x + p.half, y + p.size * 0.6f);
+            boolean hidden = false;
+            for (RectF t : covered) if (RectF.intersects(t, rect)) { hidden = true; break; }
+            p.shown = Math.max(0, Math.min(1, p.shown + (hidden ? -0.2f : 0.1f)));
+            if (p.shown <= 0) continue;
+            word(c, p.word, p.name, x, y + p.size * 0.36f, p.size, p.face, p.color,
+                    p.label.kind == Tiles.Label.COUNTRY || p.label.kind == Tiles.Label.STATE ? 0.18f : 0, p.shown, true);
+        }
+    }
+
+    /** Picks the airports to mark: the watched ones always, others by size as the map comes closer. */
+    private void findAirports() {
+        String key = (int) (zoom * 8) + "/" + (int) (cx * scale() / 200) + "/" + (int) (cy * scale() / 200) + "/" + w + "/" + tracker.airports + "/" + tracker.boards.hashCode();
+        if (key.equals(fieldsFor)) return;
+        long now = SystemClock.uptimeMillis();
+        if (zooming && now - fieldsAt < 300) return;
+        fieldsAt = now;
+        fieldsFor = key;
+        fields = new ArrayList<>();
+        if (tracker.airports == null || zoom < 4) return;
+        for (Board b : tracker.boards) addField(b.airport, true);
+        if (zoom < 6) return;
+        double lat = centerLat(), degPx = 360 / scale();
+        List<Airports.Airport> near = tracker.airports.around(lat, centerLon(), (h / 2 + 260) * degPx * Math.cos(Math.toRadians(lat)) + 0.05, (w / 2 + 260) * degPx,
+                zoom < 8 ? 'L' : zoom < 9.6f ? 'M' : zoom < 10.4f ? 'N' : 'S');
+        for (Airports.Airport a : near) if (fields.size() < 60 && !tracker.watchesAirport(a.code)) addField(a, false);
+    }
+
+    private void addField(Airports.Airport a, boolean watched) {
+        Field f = new Field();
+        f.airport = a;
+        f.watched = watched;
+        f.x = Geo.x(a.lon);
+        f.y = Geo.y(a.lat);
+        f.half = measure(a.shown(), 14, medium) / 2 + 10;
+        for (Field o : fields) {
+            double dx = Math.abs(o.x - f.x);
+            if (Math.min(dx, 1 - dx) * scale() < o.half + f.half + 6 && Math.abs(o.y - f.y) * scale() < 34) return;
+        }
+        fields.add(f);
+    }
+
+    private void drawAirports(Canvas c) {
+        findAirports();
+        for (Field f : fields) {
+            float x = sx(f.x, f.y), y = sy(f.x, f.y);
+            f.pill.setEmpty();
+            if (x == GONE || x < -60 || x > w + 60 || y < -50 || y > h + 30) continue;
+            boolean open = isOpen(f);
+            f.pill.set(x - f.half, y + 15, x + f.half, y + 39);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xb3000000);
+            c.drawCircle(x, y, 6.5f, paint);
+            paint.setColor(0xffffffff);
+            c.drawCircle(x, y, 4, paint);
+            if (open) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2);
+                paint.setColor(0xffffffff);
+                c.drawCircle(x, y, 10, paint);
+            }
+            taken.add(new RectF(f.pill));
+        }
+    }
+
+    private boolean isOpen(Field f) { return tracker.open != null && tracker.open.airport.code.equals(f.airport.code); }
+
+    /** Airport names go over the aircraft: a busy field would hide its own name. */
+    private void drawCodes(Canvas c) {
+        for (Field f : fields) {
+            if (f.pill.isEmpty()) continue;
+            boolean strong = f.watched || isOpen(f);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(strong ? 0xf2ffffff : 0xb3101614);
+            c.drawRoundRect(f.pill, 12, 12, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1);
+            paint.setColor(0x59ffffff);
+            c.drawRoundRect(f.pill, 12, 12, paint);
+            word(c, f.airport.shown(), f.pill.centerX(), f.pill.top + 17, 14, medium, strong ? INK : TEXT, 0, 1, true, false);
+        }
+    }
+
+    private void drawHome(Canvas c) {
+        if (!prefs.hasHome) return;
+        double hx = Geo.x(prefs.homeLon), hy = Geo.y(prefs.homeLat);
+        float x = sx(hx, hy), y = sy(hx, hy);
+        if (x == GONE) return;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x40ffffff);
+        c.drawCircle(x, y, 13, paint);
+        paint.setColor(0xffffffff);
+        c.drawCircle(x, y, 6.5f, paint);
+        paint.setColor(0xff1a2022);
+        c.drawCircle(x, y, 3.2f, paint);
+    }
+
+    /** Whether the line from this point to the next can be on the screen. */
+    private boolean seen(float[] at, int i) {
+        float ax = at[2 * i], ay = at[2 * i + 1], bx = at[2 * i + 2], by = at[2 * i + 3];
+        return ax != GONE && bx != GONE && Math.max(ax, bx) >= 0 && Math.min(ax, bx) <= w && Math.max(ay, by) >= 0 && Math.min(ay, by) <= h;
+    }
+
+    private void drawTrack(Canvas c) {
+        Track t = tracker.track;
+        Plane p = tracker.followed != null ? tracker.followed : tracker.selected;
+        if (t == null || p == null || !t.hex.equals(p.hex) || t.line.size() < 2) return;
+        int n = t.line.size();
+        float[] at = new float[(n + 1) * 2];
+        for (int i = 0; i < n; i++) { at[2 * i] = sx(t.line.get(i).x, t.line.get(i).y); at[2 * i + 1] = sy(t.line.get(i).x, t.line.get(i).y); }
+        at[2 * n] = sx(p.mapX(), p.mapY());
+        at[2 * n + 1] = sy(p.mapX(), p.mapY());
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(3.6f);
+        // Its dark outline first, in one piece for every stretch that can be seen.
+        int[] dark = new int[n + 1];
+        java.util.Arrays.fill(dark, 0x8c000000);
+        for (int from = 0, i = 0; i <= n; i++) {
+            if (i < n && seen(at, i)) continue;
+            if (i > from) ribbon(c, java.util.Arrays.copyOfRange(at, 2 * from, 2 * i + 2), dark, i - from + 1, 7);
+            from = i + 1;
+        }
+        for (int i = 0; i < n; i++) {
+            if (!seen(at, i)) continue;
+            // The newest report sits ahead of the eased position for a moment; don't draw the line doubling back.
+            if (i == n - 1 && Math.hypot(at[2 * i + 2] - at[2 * i], at[2 * i + 3] - at[2 * i + 1]) < 3) continue;
+            paint.setColor(Plane.altitudeColor(t.line.get(i).alt));
+            c.drawLine(at[2 * i], at[2 * i + 1], at[2 * i + 2], at[2 * i + 3], paint);
+        }
+        paint.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    private final android.graphics.Matrix turn = new android.graphics.Matrix();
+
+    private void drawPlanes(Canvas c, long now, long real) {
+        Plane special = tracker.shown();
+        List<Plane> list = new ArrayList<>();
+        for (Plane p : shown) {
+            if (!put(p)) continue;
+            float x = px, y = py;
+            if (x < -60 || x > w + 60 || y < -60 || y > h + 60) continue;
+            list.add(p);
+        }
+        // Low first, so high aircraft are drawn on top. Known altitude only; NaN sorts high.
+        Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
+        float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
+        if (zoom > 5) for (Plane p : list) drawTrail(c, p, special);
+        for (Plane p : list) {
+            put(p);
+            float x = px, y = py;
+            boolean chosen = p == special || p == tracker.followed;
+            float len = shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1);
+            float alpha = p.fade;
+            if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
+            else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
+            if (chosen) {
+                float pulse = (now % 2200) / 2200f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.2f);
+                paint.setColor(p == special ? tint : 0xffffffff);
+                paint.setAlpha((int) (200 * (1 - pulse)));
+                c.drawCircle(x, y, len * (0.62f + 0.5f * pulse), paint);
+                paint.setAlpha(150);
+                c.drawCircle(x, y, len * 0.72f, paint);
+            }
+            Bitmap b = shapes.sprite(p, len, p.color(), time);
+            if (b == null) continue;
+            image.setAlpha((int) (alpha * 255));
+            float size = len / Shapes.madeFor(p), half = b.getWidth() / 2f;
+            turn.setTranslate(-half, -half);
+            turn.postScale(size, size);
+            if (shapes.rotates(p)) turn.postRotate(p.showTrack);
+            turn.postTranslate(x, y);
+            c.drawBitmap(b, turn, image);
+            image.setAlpha(255);
+            taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
+        }
+        if (zoom < 5 || (zoom < 7.2f && list.size() > 40)) {  // Too crowded to name more than the chosen one.
+            if (special != null && list.contains(special)) drawTag(c, special, true, airliner);
+            return;
+        }
+        // The chosen aircraft gets its tag first, then the ones nearest the middle.
+        Collections.sort(list, (a, b) -> Double.compare(tagOrder(a, special), tagOrder(b, special)));
+        int tags = 0;
+        for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
+    }
+
+    private double tagOrder(Plane p, Plane special) {
+        return p == special || p == tracker.followed ? -1 : Math.hypot(sx(p.mapX(), p.mapY()) - w / 2, sy(p.mapX(), p.mapY()) - h / 2);
+    }
+
+    private final float[] trailAt = new float[34];
+    private final int[] trailColors = new int[17];
+
+    private void drawTrail(Canvas c, Plane p, Plane special) {
+        if (tracker.track != null && p.hex.equals(tracker.track.hex)) return;  // Its whole path is drawn already.
+        int color = (p.urgent() ? Plane.altitudeColor(p.altFt) : p.color()) & 0xffffff, n = 0;
+        // Skip the newest report: the drawn position is still easing towards it.
+        int steps = Math.min(p.trailCount - 1, zoom < 6 ? 5 : 16);
+        for (int i = -1; i < steps; i++) {
+            int k = p.trailCount - 2 - i;
+            double tx = i < 0 ? p.mapX() : Geo.x(p.trailLon[k]), ty = i < 0 ? p.mapY() : Geo.y(p.trailLat[k]);
+            float x = sx(tx, ty), y = sy(tx, ty);
+            if (x == GONE) break;
+            trailAt[2 * n] = x; trailAt[2 * n + 1] = y;
+            trailColors[n++] = (int) (150 * p.fade * (1 - (i + 1) / 16f)) << 24 | color;
+        }
+        ribbon(c, trailAt, trailColors, n, 2.4f);
+    }
+
+    private Bitmap thread;  // Solid along the middle, clear at both edges, which smooths them.
+
+    /** One see-through line through all the points. Separate lines would show a darker tick wherever two of them meet. */
+    private void ribbon(Canvas c, float[] at, int[] colors, int n, float wide) {
+        if (thread == null) {
+            thread = Bitmap.createBitmap(2, 8, Bitmap.Config.ARGB_8888);
+            for (int y = 1; y < 7; y++) { thread.setPixel(0, y, 0xffffffff); thread.setPixel(1, y, 0xffffffff); }
+        }
+        // Points on top of each other have no direction, so they are left out.
+        float[] p = new float[2 * n];
+        int[] tint = new int[2 * n];
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            if (m > 0 && Math.hypot(at[2 * i] - p[2 * m - 2], at[2 * i + 1] - p[2 * m - 1]) < 1.5) continue;
+            p[2 * m] = at[2 * i]; p[2 * m + 1] = at[2 * i + 1];
+            tint[m++] = colors[i];
+        }
+        if (m < 2) return;
+        float[] mesh = new float[4 * m];
+        int[] shades = new int[2 * m];
+        float half = wide * 8 / 7 / 2, ux = 0, uy = 0;
+        for (int i = 0; i < m; i++) {
+            float vx = ux, vy = uy;  // The way on from here; at the end, the way it came.
+            if (i < m - 1) {
+                vx = p[2 * i + 2] - p[2 * i]; vy = p[2 * i + 3] - p[2 * i + 1];
+                float len = (float) Math.hypot(vx, vy);
+                vx /= len; vy /= len;
+                if (i == 0) { ux = vx; uy = vy; }
+            }
+            // Across the corner, a little wider there so that the line keeps its width.
+            float nx = -(uy + vy), ny = ux + vx, len = (float) Math.hypot(nx, ny);
+            if (len < 0.2f) { nx = -vy; ny = vx; len = 1; }
+            float reach = half * Math.min(1.6f, 2 / Math.max(0.2f, len));
+            nx *= reach / len; ny *= reach / len;
+            mesh[2 * i] = p[2 * i] + nx; mesh[2 * i + 1] = p[2 * i + 1] + ny;
+            mesh[2 * (m + i)] = p[2 * i] - nx; mesh[2 * (m + i) + 1] = p[2 * i + 1] - ny;
+            shades[i] = shades[m + i] = tint[i];
+            ux = vx; uy = vy;
+        }
+        image.setAlpha(255);
+        c.drawBitmapMesh(thread, m - 1, 1, mesh, 0, shades, 0, image);
+    }
+
+    private static String altitude(Plane p) {
+        if (p.ground) return "Ground";
+        if (Float.isNaN(p.altFt)) return "";
+        return String.format(Locale.US, "%,d", Math.round(p.altFt / 100f) * 100);
+    }
+
+    private static String climb(Plane p) { return p.climbFpm > 250 ? " \u2191" : p.climbFpm < -250 ? " \u2193" : ""; }
+
+    private boolean drawTag(Canvas c, Plane p, boolean chosen, float airliner) {
+        float x = sx(p.mapX(), p.mapY()), y = sy(p.mapX(), p.mapY());
+        Plane.Tag tag = p.tag;
+        String top = p.label();
+        if (tag.wide < 0 || tag.ground != p.ground || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
+            if (!time.begin()) return false;
+            tag.top = top; tag.ground = p.ground; tag.alt = p.altFt; tag.climb = p.climbFpm;
+            tag.under = altitude(p) + climb(p);
+            tag.wide = Math.max(measure(top, 16, medium), measure(tag.under, 14, regular));
+            time.end();
+        }
+        String under = tag.under;
+        float wide = tag.wide;
+        float gap = shapes.length(p, airliner) * (chosen ? 0.8f : 0.5f) + 6;
+        RectF spot = null;
+        for (int side = 0; side < 2 && spot == null; side++) {
+            float left = side == 0 ? x + gap : x - gap - wide;
+            RectF r = new RectF(left - 3, y - 17, left + wide + 3, y + 18);
+            boolean free = true;
+            for (RectF t : taken) if (RectF.intersects(t, r)) { free = false; break; }
+            if (free || (chosen && side == 0)) spot = r;
+        }
+        if (spot == null) return false;
+        taken.add(spot);
+        float at = spot.left + 3;
+        word(c, tag.first, top, at, y - 2, 16, medium, p.urgent() ? 0xffff7a7a : TEXT, 0, 1, false);
+        if (!under.isEmpty()) word(c, tag.second, under, at, y + 15, 14, regular, 0xffe4e8e7, 0, 1, false);
+        return true;
+    }
+
+    /** Keeps the legend and the credits readable. */
+    private void shadeEdge(Canvas c) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xff000000);
+        paint.setShader(new LinearGradient(0, h - 100, 0, h, 0x00000000, 0x80000000, Shader.TileMode.CLAMP));
+        c.drawRect(0, h - 100, w, h, paint);
+        paint.setShader(null);
+    }
+
+    // ------------------------------------------------------------ information
+
+    /** With draw false, only marks the space the panels use, so aircraft tags keep clear of them. */
+    private void layoutHud(Canvas c, boolean draw) {
+        if (!prefs.hasHome) { if (draw) welcome(c); return; }  // Nothing else is useful before there is a place.
+        clock(c, draw);
+        if (onGlass != null) { if (draw) legend(c); return; }  // Settings are open on top.
+        if (!draw) taken.add(new RectF(w - (away() ? 152 : 84), 0, w, 84));  // Round buttons.
+        if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
+        if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
+        if (draw) corner(c);
+        airportList(c, watchList(c, draw), draw);
+        Plane p = tracker.shown();
+        if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw);
+        if (draw) { legend(c); zoomButtons(c); }
+    }
+
+    private void say(Canvas c, String s, float x, float y, float size, int color, Typeface face) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setColor(color);
+        c.drawText(s, x, y, text);
+    }
+
+    private String fit(String s, float size, Typeface face, float wide) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        return TextUtils.ellipsize(s, text, wide, TextUtils.TruncateAt.END).toString();
+    }
+
+    private void panel(Canvas c, RectF r, float radius) {
+        glass.panel(c, r, radius, 0, 0, 1);
+        buttons.add(new Button(new RectF(r), () -> { }, false));  // Taps on a panel don't reach the map.
+    }
+
+    private void clock(Canvas c, boolean draw) {
+        Date now = new Date();
+        boolean day = DateFormat.is24HourFormat(getContext());
+        String time = DateFormat.format(day ? "HH:mm" : "h:mm", now).toString(), half = day ? "" : DateFormat.format("a", now).toString();
+        String line = DateFormat.format("EEEE, MMMM d", now).toString();
+        int count = inView;
+        long quiet = SystemClock.elapsedRealtime() - tracker.feed.lastOk;
+        boolean unset = now.getTime() < 1735689600000L;  // Before 2025: many frames forget the time without power.
+        if (unset) { time = "\u2013:\u2013\u2013"; half = ""; line = "Waiting for the time"; }
+        boolean waiting = tracker.feed.lastOk == 0, lost = !waiting && quiet > 45000;
+        String state = waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
+        text.setFontFeatureSettings(null);  // Even spacing looks gappy this large.
+        float x = 46, hours = measure(time, 60, light);
+        text.setFontFeatureSettings("tnum");
+        float wide = Math.max(hours + (day ? 0 : 8 + measure(half, 20, medium)), Math.max(measure(line, 16, regular), measure(state, 14, regular))) + 48;
+        RectF box = new RectF(22, 22, 22 + wide, 154);
+        taken.add(new RectF(box));
+        if (!draw) return;
+        panel(c, box, 30);
+        text.setFontFeatureSettings(null);
+        say(c, time, x - 3, 85, 60, TEXT, light);
+        text.setFontFeatureSettings("tnum");
+        if (!day) say(c, half, x + hours + 5, 85, 20, TEXT, medium);
+        say(c, line, x, 112, 16, TEXT, regular);
+        say(c, state, x, 135, 14, lost ? 0xffffc070 : SOFT, regular);
+    }
+
+    private float measure(String s, float size, Typeface face) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        return text.measureText(s);
+    }
+
+    /** True while a finger is on this button, so it can light up. */
+    private boolean held(float x, float y) { return fingers && pressed != null && pressed.contains(x, y); }
+
+    private void roundButton(Canvas c, float x, float y, Runnable action) {
+        glass.panel(c, new RectF(x - 28, y - 28, x + 28, y + 28), 28, 0, 0, 1);
+        if (held(x, y)) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x59ffffff);
+            c.drawCircle(x, y, 27, paint);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(TEXT);
+        paint.setStrokeWidth(2.4f);
+        buttons.add(new Button(new RectF(x - 32, y - 32, x + 32, y + 32), action));
+    }
+
+    private boolean away() { return moved || zoomedByHand || visiting; }
+
+    private void corner(Canvas c) {
+        float x = w - 50, y = 50;
+        roundButton(c, x, y, actions::openSettings);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        float[] knob = {4, -5, 2};  // Three sliders.
+        for (int i = -1; i <= 1; i++) {
+            float ly = y + i * 8, kx = x + knob[i + 1];
+            c.drawLine(x - 11, ly, kx - 4, ly, paint);
+            c.drawLine(kx + 4, ly, x + 11, ly, paint);
+            c.drawCircle(kx, ly, 3, paint);
+        }
+        if (away()) {
+            x -= 68;
+            roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            c.drawCircle(x, y, 7, paint);
+            for (int i = 0; i < 4; i++) {
+                double a = i * Math.PI / 2;
+                c.drawLine(x + (float) Math.cos(a) * 7, y + (float) Math.sin(a) * 7, x + (float) Math.cos(a) * 13, y + (float) Math.sin(a) * 13, paint);
+            }
+        }
+    }
+
+    /** Only aircraft that can be followed now are listed; the rest are counted. */
+    private float watchList(Canvas c, boolean draw) {
+        if (tracker.watches.isEmpty()) return 94;
+        List<Tracker.Watch> live = new ArrayList<>();
+        for (Tracker.Watch t : tracker.watches) if (t.live()) live.add(t);
+        int quiet = tracker.watches.size() - live.size();
+        String rest = live.isEmpty() ? quiet == 1 ? "Watching for " + tracker.watches.get(0).tail : "Watching for " + quiet + " tails"
+                : quiet + (live.size() > 0 ? " more not flying" : "");
+        float row = 48, wide = 270, right = w - 22, top = 94;
+        if (live.isEmpty()) {
+            text.setTypeface(medium);
+            text.setTextSize(16);
+            wide = text.measureText(rest) + 60;
+        }
+        float tall = live.size() * row + (quiet > 0 || live.isEmpty() ? 44 : 0) + (live.isEmpty() ? 0 : 12);
+        RectF box = new RectF(right - wide, top, right, top + tall);
+        taken.add(new RectF(box));
+        if (!draw) return box.bottom + 12;
+        panel(c, box, live.isEmpty() ? 22 : 28);
+        float x = box.left + 22, y = top + (live.isEmpty() ? 0 : 6);
+        for (final Tracker.Watch t : live) {
+            boolean on = tracker.followed != null && t.plane == tracker.followed;
+            RectF area = new RectF(box.left + 6, y, box.right - 6, y + row);
+            if (on || held(area.centerX(), area.centerY())) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(on ? tint : 0x33ffffff);
+                c.drawRoundRect(area, 22, 22, paint);
+            }
+            say(c, t.tail, x, y + 30, 18, on ? INK : TEXT, medium);
+            float number = x + text.measureText(t.tail) + 10;
+            String flight = t.live() ? tracker.livery.flight(t.plane) : "", state = on ? "Following" : t.state(tracker.followed);
+            if (!flight.isEmpty() && number + measure(flight, 15, regular) + measure(state, 14, regular) + 14 < box.right - (on ? 22 : 38)) say(c, flight, number, y + 29.5f, 15, on ? INK : SOFT, regular);
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, state, box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
+            text.setTextAlign(Paint.Align.LEFT);
+            if (!on) {
+                chevron(c, box.right - 24, y + row / 2);
+                buttons.add(new Button(area, () -> { t.skip = false; tracker.follow(t.plane); }));
+            }
+            y += row;
+        }
+        if (quiet > 0) {
+            if (live.isEmpty()) dot(c, x + 2, y + 22, SOFT);
+            say(c, rest, x + (live.isEmpty() ? 18 : 0), y + 28, live.isEmpty() ? 16 : 14, live.isEmpty() ? TEXT : SOFT, live.isEmpty() ? medium : regular);
+            buttons.add(new Button(new RectF(box.left, y, box.right, y + 48), actions::openWatching));
+        }
+        return box.bottom + 12;
+    }
+
+    /** The watched airports, with how many are on the way to each. */
+    private void airportList(Canvas c, float top, boolean draw) {
+        if (tracker.boards.isEmpty()) return;
+        float row = 48, right = w - 22;
+        RectF box = new RectF(right - 270, top, right, top + tracker.boards.size() * row + 12);
+        taken.add(new RectF(box));
+        if (!draw) return;
+        panel(c, box, 28);
+        float y = top + 6;
+        for (final Board b : tracker.boards) {
+            boolean on = b == tracker.open;
+            RectF area = new RectF(box.left + 6, y, box.right - 6, y + row);
+            if (on || held(area.centerX(), area.centerY())) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(on ? 0xffffffff : 0x33ffffff);
+                c.drawRoundRect(area, 22, 22, paint);
+            }
+            say(c, b.airport.shown(), box.left + 22, y + 30, 18, on ? INK : TEXT, medium);
+            int in = b.count(Board.COMING) + b.count(Board.LANDING), out = b.count(Board.LEFT);
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, in == 0 && out == 0 ? "Quiet" : in + " in \u00b7 " + out + " out", box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
+            text.setTextAlign(Paint.Align.LEFT);
+            if (!on) chevron(c, box.right - 24, y + row / 2);
+            buttons.add(new Button(area, () -> { if (on) { visit(null, false); goHome(false); } else visit(b.airport, true); }));
+            y += row;
+        }
+    }
+
+    private void chevron(Canvas c, float x, float y) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(2.2f);
+        paint.setColor(SOFT);
+        c.drawLine(x - 4, y - 6, x + 2, y, paint);
+        c.drawLine(x + 2, y, x - 4, y + 6, paint);
+    }
+
+    private void cross(Canvas c, float bx, float by, Runnable action) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held(bx, by) ? 0x66ffffff : 0x33ffffff);
+        c.drawCircle(bx, by, 18, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(2.2f);
+        paint.setColor(TEXT);
+        c.drawLine(bx - 5.5f, by - 5.5f, bx + 5.5f, by + 5.5f, paint);
+        c.drawLine(bx + 5.5f, by - 5.5f, bx - 5.5f, by + 5.5f, paint);
+        buttons.add(new Button(new RectF(bx - 30, by - 30, bx + 30, by + 30), action));
+    }
+
+    /** What is landing at an airport, and what has just left. */
+    private void airportCard(Canvas c, final Board b, boolean draw) {
+        List<Board.Move> in = b.list(true), out = b.list(false);
+        int most = w > h ? 4 : 6, ins = Math.min(most, in.size()), outs = Math.min(most - 1, out.size());
+        float row = 38, wide = Math.min(404, w - 44), left = 22;
+        float tall = 88 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, outs) * row + 84, top = h - tall - 40;
+        RectF box = new RectF(left, top, left + wide, top + tall);
+        taken.add(new RectF(box));
+        if (!draw) return;
+        panel(c, box, 36);
+        final Airports.Airport a = b.airport;
+        float x = left + 24, inner = wide - 48, y = top + 88;
+        say(c, a.shown(), x, top + 53, 34, TEXT, medium);
+        float after = x + text.measureText(a.shown()) + 12;
+        say(c, fit(a.place, 18, regular, left + wide - 66 - after), after, top + 52, 18, SOFT, regular);
+        cross(c, left + wide - 40, top + 40, () -> visit(null, false));
+        int coming = b.count(Board.COMING) + b.count(Board.LANDING);
+        y = moves(c, "Arriving", coming == 0 ? "" : coming + " on the way", b.routes == null ? "Looking for flights\u2026" : "Nothing on the way in", in, ins, x, y, inner, row) + 14;
+        moves(c, "Just left", out.isEmpty() ? "" : out.size() + " in 20 minutes", "Nothing in the last 20 minutes", out, outs, x, y, inner, row);
+
+        float by = top + tall - 72;
+        final boolean watched = tracker.watchesAirport(a.code);
+        RectF one = new RectF(x, by, visiting ? x + inner : x + inner / 2 - 5, by + 50);
+        textButton(c, watched ? "Watching" : visiting ? "Watch this airport" : "Watch", one, !watched, () -> {
+            if (!watched && prefs.airports.size() >= Prefs.MAX_AIRPORTS) {
+                message("Already watching " + Prefs.MAX_AIRPORTS + " airports", "Remove one in settings first", false);
+                return;
+            }
+            if (watched) prefs.airports.remove(a.code); else prefs.airports.add(a.code);
+            prefs.save();
+            tracker.airportsChanged();
+            message(watched ? "No longer watching " + a.shown() : "Watching " + a.shown(),
+                    watched ? "It is off the list" : prefs.airportAlerts ? "Landings and departures will show up here" : "Notifications are off in settings", false);
+        });
+        if (!visiting) textButton(c, "Go there", new RectF(x + inner / 2 + 5, by, x + inner, by + 50), false, () -> visit(a, true));
+    }
+
+    private float moves(Canvas c, String title, String count, String none, List<Board.Move> list, int n, float x, float y, float wide, float row) {
+        say(c, title, x, y + 14, 16, TEXT, medium);
+        text.setTextAlign(Paint.Align.RIGHT);
+        say(c, count, x + wide, y + 14, 14, SOFT, regular);
+        text.setTextAlign(Paint.Align.LEFT);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(LINE);
+        c.drawRect(x, y + 24, x + wide, y + 25, paint);
+        y += 30;
+        if (n == 0) say(c, none, x, y + 24, 15, SOFT, regular);
+        for (int i = 0; i < n; i++, y += row) {
+            final Board.Move m = list.get(i);
+            final Plane p = m.plane;
+            RectF area = new RectF(x - 12, y, x + wide + 12, y + row);
+            if (held(area.centerX(), area.centerY())) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x33ffffff);
+                c.drawRoundRect(area, 16, 16, paint);
+            }
+            boolean over = m.state == Board.LANDED;
+            dot(c, x + 5, y + 19, over || p.ground ? 0xffb4bcc8 : Plane.altitudeColor(p.altFt));
+            say(c, m.name, x + 20, y + 25, 16, TEXT, medium);
+            float from = x + 20 + text.measureText(m.name) + 10;
+            String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : DateFormat.getTimeFormat(getContext()).format(new Date(m.clock));
+            if (over) when = "Landed " + when;
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, m.state == Board.LANDING ? medium : regular);
+            float room = x + wide - text.measureText(when) - 12 - from;
+            text.setTextAlign(Paint.Align.LEFT);
+            String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "likely to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
+            say(c, fit(far, 14, regular, room), from, y + 25, 14, SOFT, regular);
+            if (tracker.planes.get(m.hex) == p) buttons.add(new Button(area, () -> look(p)));
+        }
+        return n == 0 ? y + row : y;
+    }
+
+    private void dot(Canvas c, float x, float y, int color) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(color);
+        c.drawCircle(x, y, 5, paint);
+    }
+
+    /** Appear with a touch and leave again, so the resting map stays clean. */
+    private void zoomButtons(Canvas c) {
+        if (SystemClock.uptimeMillis() - touchedAt > 8000) return;
+        float x = w - 50, y = h - 214;
+        for (int i = 0; i < 2; i++) {
+            final int by = i == 0 ? 1 : -1;
+            roundButton(c, x, y + i * 68, () -> step(by));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(x - 9, y + i * 68, x + 9, y + i * 68, paint);
+            if (i == 0) c.drawLine(x, y - 9, x, y + 9, paint);
+        }
+    }
+
+    private void textButton(Canvas c, String label, RectF r, boolean strong, Runnable action) {
+        paint.setStyle(Paint.Style.FILL);
+        boolean down = held(r.centerX(), r.centerY());
+        paint.setColor(strong ? tint : down ? 0x66ffffff : 0x33ffffff);
+        c.drawRoundRect(r, r.height() / 2, r.height() / 2, paint);
+        if (strong && down) { paint.setColor(0x66ffffff); c.drawRoundRect(r, r.height() / 2, r.height() / 2, paint); }
+        text.setTextAlign(Paint.Align.CENTER);
+        say(c, label, r.centerX(), r.centerY() + (r.height() > 50 ? 7 : 5.5f), r.height() > 50 ? 20 : 16, strong ? INK : TEXT, medium);
+        text.setTextAlign(Paint.Align.LEFT);
+        buttons.add(new Button(new RectF(r.left - 4, r.top - 8, r.right + 4, r.bottom + 8), action));
+    }
+
+    private Bitmap sideShown;
+    private long sideAt;
+
+    private void card(Canvas c, final Plane p, boolean draw) {
+        boolean chart = tracker.track != null && tracker.track.hex.equals(p.hex) && tracker.track.fixes.size() > 4;
+        Route route = tracker.route(p);
+        boolean ways = route != null && (route.from != null || route.to != null);
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0), left = 22, top = h - tall - 40;
+        // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
+        Bitmap side = tracker.livery.picture(p, Math.round((wide - 36) * unit));
+        float shrink = side == null ? 0 : Math.min(1, (top - 186) / (side.getHeight() / unit)), more = shrink < 0.6f ? 0 : side.getHeight() / unit * shrink + 14;
+        RectF box = new RectF(left, top - more, left + wide, top + tall);
+        taken.add(new RectF(box));
+        if (!draw) return;
+        panel(c, box, 36);
+        if (more > 0) {
+            long now = SystemClock.uptimeMillis();
+            if (side != sideShown) { sideShown = side; sideAt = now; }
+            float shown = Math.min(1, (now - sideAt) / 300f), half = side.getWidth() / unit * shrink / 2;
+            rect.set(left + wide / 2 - half, top - more + 16, left + wide / 2 + half, top + 2);
+            image.setAlpha((int) (255 * shown));
+            c.drawBitmap(side, null, rect, image);
+            image.setAlpha(255);
+            if (shown < 1) panels.postInvalidateOnAnimation();
+        }
+        final boolean following = p == tracker.followed;
+        float x = left + 24, inner = wide - 48, y = top;
+        if (p.urgent()) {
+            rect.set(left + 12, y + 12, left + wide - 12, y + 50);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xffd63a3a);
+            c.drawRoundRect(rect, 24, 24, paint);
+            say(c, p.squawk.equals("7600") ? "Radio failure reported" : p.squawk.equals("7500") ? "Hijacking code reported" : "Emergency reported", x, y + 37, 16, 0xffffffff, medium);
+            y += 46;
+        }
+        String title = p.reg.isEmpty() ? p.label() : p.reg;
+        say(c, title, x, y + 53, 34, TEXT, medium);
+        float after = x + text.measureText(title) + 12;
+        String flight = tracker.livery.flight(p);
+        if (!flight.isEmpty()) say(c, fit(flight, 22, medium, left + wide - 60 - after), after, y + 53, 22, tint, medium);
+        else if (!p.callsign.isEmpty() && !p.callsign.equals(title)) say(c, fit(p.callsign, 18, regular, left + wide - 60 - after), after, y + 52, 18, SOFT, regular);
+        if (!following) cross(c, left + wide - 40, y + 40, () -> tracker.select(null));
+        String kind = p.desc.isEmpty() ? p.type.isEmpty() ? "Aircraft type not known" : p.type : calm(p.desc);
+        String airline = tracker.airlines.get(p.callsign);
+        String who = airline != null ? airline : calm(p.owner);
+        say(c, fit(kind, 16, medium, inner), x, y + 80, 16, TEXT, medium);
+        String away = prefs.distance(Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon)) + " from home";
+        text.setTextAlign(Paint.Align.RIGHT);
+        say(c, away, x + inner, y + 102, 15, SOFT, regular);
+        float room = inner - text.measureText(away) - 16;
+        text.setTextAlign(Paint.Align.LEFT);
+        if (!flight.isEmpty()) {  // With what the pilots say on the radio. A long company name gives way to it.
+            String radio = (who.isEmpty() ? "" : " \u00b7 ") + p.callsign;
+            who = fit(who.replaceFirst(",? (Inc|Llc|Ltd|Corp|Co)\\.?$", ""), 15, regular, room - measure(radio, 15, regular)) + radio;
+        }
+        if (!who.isEmpty()) say(c, fit(who, 15, regular, room), x, y + 102, 15, SOFT, regular);
+
+        if (ways) { route(c, route, x, y + 122, inner); y += 92; }
+        String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
+                p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
+                Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
+                Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
+        if (chart) {
+            long min = Math.max(0, (long) ((p.ground ? tracker.track.lastAirborne() : System.currentTimeMillis() / 1000.0) - tracker.track.start()) / 60);
+            names[3] = tracker.track.fromTakeoff() ? p.ground ? "Flew for" : "In the air" : "Seen for";
+            values[3] = min < 60 ? min + " min" : min / 60 + "h " + min % 60 + "m";
+            altitudeChart(c, x, y + 184, inner, 52);
+        }
+        stats(c, names, values, x, y + 136, inner, chart ? 4 : 3);
+
+        float by = top + tall - 72;
+        RectF one = new RectF(x, by, x + inner / 2 - 5, by + 50), other = new RectF(x + inner / 2 + 5, by, x + inner, by + 50);
+        if (following) textButton(c, "Stop following", one, true, () -> tracker.stopFollowing(true));
+        else textButton(c, "Follow", one, true, () -> tracker.follow(p));
+        if (p.reg.isEmpty()) return;
+        final boolean watched = prefs.watches(p.reg);
+        if (!watched && prefs.tails.size() >= Prefs.MAX_TAILS) return;
+        textButton(c, watched ? "Watching" : "Watch this tail", other, false, () -> {
+            if (watched) {
+                for (int i = prefs.tails.size() - 1; i >= 0; i--) if (Prefs.sameTail(prefs.tails.get(i), p.reg)) prefs.tails.remove(i);
+            } else prefs.tails.add(p.reg);
+            prefs.save();
+            tracker.tailsChanged();
+            message(watched ? "No longer watching " + p.reg : "Watching for " + p.reg,
+                    watched ? "Its flights won't be followed automatically" : "The map will follow it whenever it flies", false);
+        });
+    }
+
+    /** Departure on the left, arrival on the right, and how far along it is in between. Unknown ends are left out. */
+    private void route(Canvas c, Route r, float x, float y, float wide) {
+        float left = x, right = x + wide, half = wide / 2 - 14;
+        if (r.from != null) {
+            String when = r.tookOff > 0 ? DateFormat.getTimeFormat(getContext()).format(new Date((long) (r.tookOff * 1000))) : "";
+            say(c, when.isEmpty() ? "From" : "Left " + when, x, y + 10, 14, SOFT, regular);
+            say(c, r.from.shown(), x, y + 42, 32, TEXT, medium);
+            left += text.measureText(r.from.shown()) + 16;
+            say(c, fit(r.from.place, 14, regular, half), x, y + 63, 14, SOFT, regular);
+        }
+        if (r.to != null) {
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "Likely to", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
+            say(c, r.to.shown(), x + wide, y + 42, 32, r.kind == Route.LIKELY ? 0xffe4e8e7 : TEXT, medium);
+            right -= text.measureText(r.to.shown()) + 16;
+            say(c, fit(r.to.place, 14, regular, half), x + wide, y + 63, 14, SOFT, regular);
+            text.setTextAlign(Paint.Align.LEFT);
+        }
+        if (r.from == null || r.to == null || right - left < 60) return;
+        float mid = y + 31, at = Math.max(left + 14, Math.min(right - 14, left + (float) r.gone * (right - left)));
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(4);
+        paint.setColor(0x4dffffff);
+        c.drawLine(at + 16, mid, right, mid, paint);
+        paint.setColor(tint);
+        if (at - 14 > left) c.drawLine(left, mid, at - 14, mid, paint);
+        paint.setStyle(Paint.Style.FILL);
+        c.save();
+        c.translate(at, mid);
+        c.drawPath(jet, paint);
+        c.restore();
+    }
+
+    /** Side by side with even gaps, a little smaller when the numbers are long. */
+    private void stats(Canvas c, String[] names, String[] values, float x, float y, float wide, int n) {
+        float size = 20, gap;
+        float[] widths = new float[n];
+        while (true) {
+            float sum = 0;
+            for (int i = 0; i < n; i++) sum += widths[i] = Math.max(measure(names[i], 14, regular), measure(values[i], size, medium));
+            gap = (wide - sum) / (n - 1);
+            if (gap >= 14 || size <= 15) break;
+            size--;
+        }
+        gap = Math.min(gap, 60);
+        for (int i = 0; i < n; i++) {
+            say(c, names[i], x, y, 14, SOFT, regular);
+            say(c, values[i], x, y + 25, size, i == 0 ? tint : TEXT, medium);
+            x += widths[i] + gap;
+        }
+    }
+
+    /** "UNITED AIRLINES INC" shouts; "United Airlines Inc" doesn't. Codes such as ERJ-170 stay as they are. */
+    static String calm(String s) {
+        StringBuilder out = new StringBuilder();
+        for (String word : s.split(" ")) {
+            boolean plain = word.matches("[A-Z]{4,}") || word.equals("INC") || word.equals("AIR") || word.equals("JET");
+            out.append(out.length() > 0 ? " " : "").append(plain ? word.charAt(0) + word.substring(1).toLowerCase(Locale.US) : word);
+        }
+        return out.toString();
+    }
+
+    private void altitudeChart(Canvas c, float x, float y, float wide, float tall) {
+        List<Track.Fix> f = tracker.track.fixes;
+        double t0 = f.get(0).t, span = Math.max(60, f.get(f.size() - 1).t - t0);
+        float top = 5000;
+        for (Track.Fix k : f) if (k.alt > top) top = k.alt;
+        Path line = new Path(), area = new Path();
+        boolean started = false;
+        float px = 0;
+        int step = Math.max(1, f.size() / 220);
+        for (int i = 0; i < f.size(); i += step) {
+            Track.Fix k = f.get(i);
+            if (Float.isNaN(k.alt)) continue;
+            px = x + (float) ((k.t - t0) / span) * wide;
+            float py = y + tall - k.alt / top * (tall - 6);
+            if (!started) { line.moveTo(px, py); area.moveTo(px, y + tall); area.lineTo(px, py); started = true; }
+            else { line.lineTo(px, py); area.lineTo(px, py); }
+        }
+        if (!started) return;
+        area.lineTo(px, y + tall);
+        area.close();
+        paint.setStyle(Paint.Style.FILL);
+        // Colored like the path on the map: the height on the chart is the altitude.
+        int[] colors = new int[6], faint = new int[6];
+        for (int i = 0; i < 6; i++) { colors[i] = Plane.altitudeColor(top * (5 - i) / 5); faint[i] = (colors[i] & 0xffffff) | ((0x60 - i * 0x0e) << 24); }
+        paint.setColor(0xffffffff);
+        paint.setShader(new LinearGradient(0, y + 6, 0, y + tall, faint, null, Shader.TileMode.CLAMP));
+        c.drawPath(area, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.4f);
+        paint.setShader(new LinearGradient(0, y + 6, 0, y + tall, colors, null, Shader.TileMode.CLAMP));
+        c.drawPath(line, paint);
+        paint.setShader(null);
+        paint.setStrokeWidth(1);
+        paint.setColor(LINE);
+        c.drawLine(x, y + tall, x + wide, y + tall, paint);
+    }
+
+    private void welcome(Canvas c) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x66000000);
+        c.drawRect(0, 0, w, h, paint);
+        text.setTextAlign(Paint.Align.CENTER);
+        float y = h / 2 - 90;
+        say(c, "Flight Frame", w / 2, y, 64, 0xffffffff, light);
+        say(c, "Live aircraft over your home", w / 2, y + 42, 21, 0xffe4e8e7, regular);
+        text.setTextAlign(Paint.Align.LEFT);
+        textButton(c, "Set your location", new RectF(w / 2 - 130, y + 88, w / 2 + 130, y + 144), true, actions::openSettings);
+        text.setTextAlign(Paint.Align.CENTER);
+        say(c, "NASA Blue Marble  \u00b7  Natural Earth", w / 2, h - 22, 11, 0xb3ffffff, regular);
+        text.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void legend(Canvas c) {
+        float wide = 230, x = w - wide - 26, y = h - 50;
+        for (int i = 0; i < 46; i++) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Plane.altitudeColor(i / 45f * 40000));
+            c.drawRect(x + i * wide / 46, y, x + (i + 1) * wide / 46 + 0.5f, y + 5, paint);
+        }
+        text.setShadowLayer(3, 0, 0, 0xe6000000);
+        String[] marks = {"0", "10k", "20k", "30k", "40k ft"};
+        for (int i = 0; i < 5; i++) {
+            text.setTextAlign(i == 0 ? Paint.Align.LEFT : i == 4 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+            say(c, marks[i], x + wide * i / 4f, y - 7, 12, 0xffe4e8e7, regular);
+        }
+        text.setTextAlign(Paint.Align.LEFT);
+
+        double kmPx = Geo.kmPerPx(centerLat(), zoom), per = prefs.miles ? 1.609344 : 1;
+        double[] steps = {0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
+        double pick = steps[0];
+        for (double s : steps) if (s * per / kmPx <= 130) pick = s;
+        float len = (float) (pick * per / kmPx), sx = x - 34 - len;
+        if (w > h && round() == 0) {  // One scale can't be right all over a globe.
+            paint.setColor(0xffe4e8e7);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.6f);
+            c.drawLine(sx, y + 4, sx + len, y + 4, paint);
+            c.drawLine(sx, y - 1, sx, y + 4, paint);
+            c.drawLine(sx + len, y - 1, sx + len, y + 4, paint);
+            say(c, (pick < 1 ? "0.5" : String.valueOf((int) pick)) + (prefs.miles ? " mi" : " km"), sx, y - 7, 12, 0xffe4e8e7, regular);
+        }
+        text.setTextAlign(Paint.Align.RIGHT);
+        int z = Math.round(zoom);
+        String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
+        String credit = "adsb.fi, adsb.lol" + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+                + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
+        say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
+        text.setTextAlign(Paint.Align.LEFT);
+        text.clearShadowLayer();
+    }
+
+    private boolean drawMessage(Canvas c, long now) {
+        long age = now - messageAt, stay = messageImportant ? 9000 : 4000;
+        if (messageTitle == null || age > stay) return false;
+        float in = Math.min(1, age / 350f), out = Math.min(1, (stay - age) / 350f), k = Math.min(in, out);
+        k = 1 - (1 - k) * (1 - k);
+        text.setTypeface(medium);
+        text.setTextSize(22);
+        float wide = text.measureText(messageTitle);
+        text.setTypeface(regular);
+        text.setTextSize(15);
+        wide = Math.min(w - 44, Math.max(wide, text.measureText(messageDetail)) + 64);
+        float rest = w > h ? 26 : 158;  // Upright, the clock and the watch list are in the way of the top edge.
+        if (w < h) for (RectF r : hud) if (r.top < h / 3) rest = Math.max(rest, r.bottom + 16);
+        float top = rest - (1 - k) * (rest + 84);
+        rect.set((w - wide) / 2, top, (w + wide) / 2, top + 76);
+        glass.panel(c, new RectF(rect), 28, 0, 0, 1);
+        final Airports.Airport to = messageAirport;
+        if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
+        text.setTextAlign(Paint.Align.CENTER);
+        say(c, messageTitle, w / 2, top + 34, 22, messageImportant ? tint : TEXT, medium);
+        say(c, messageDetail, w / 2, top + 58, 15, SOFT, regular);
+        text.setTextAlign(Paint.Align.LEFT);
+        return age < 400 || stay - age < 400;
+    }
+}
