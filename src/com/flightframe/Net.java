@@ -117,11 +117,13 @@ final class Net {
         else if (url.startsWith("https://api.adsb.lol/")) lolLeft = Integer.parseInt(left.trim());
     }
 
-    static byte[] get(String url, String referer) throws IOException {
+    static byte[] get(String url, String referer) throws IOException { return get(url, referer, 8000, 15000); }
+
+    private static byte[] get(String url, String referer, int connectMs, int readMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(15000);
+        c.setConnectTimeout(connectMs);
+        c.setReadTimeout(readMs);
         c.setRequestProperty("User-Agent", "FlightFrame/1.0");
         if (referer != null) c.setRequestProperty("Referer", referer);
         try {
@@ -165,6 +167,9 @@ final class Net {
 
     private static long lolNext;
 
+    /** Positions are soon out of date: better the other service, or the next try, than a long wait. */
+    private static String soon(String url) throws IOException { return new String(get(url, null, 5000, 6000), "UTF-8"); }
+
     private static final Gate FI = new Gate(), LOL = new Gate(), GLOBE = new Gate();
 
     /**
@@ -176,7 +181,7 @@ final class Net {
         if (!FI.resting()) {
             FI.pass();
             try {
-                String s = text("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
+                String s = soon("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
                 FI.result(true);
                 return s;
             } catch (IOException e) {
@@ -190,7 +195,7 @@ final class Net {
         if (now < lolNext) throw new IOException("saving adsb.lol requests");
         LOL.pass();
         try {
-            return text("https://api.adsb.lol/v2/" + path);
+            return soon("https://api.adsb.lol/v2/" + path);
         } catch (HttpError e) {
             if (e.code == 429) lolNext = now + 15 * 60000;
             throw e;

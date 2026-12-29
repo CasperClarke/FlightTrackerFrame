@@ -67,6 +67,7 @@ final class Tiles {
     }
 
     private final LruCache<Long, Tile> memory;
+    private final int budget;  // In KB.
     private final File folder;
     private final Runnable changed;
     private final Object lock = new Object();
@@ -83,8 +84,8 @@ final class Tiles {
         this.changed = changed;
         folder = new File(context.getCacheDir(), "map-" + STYLE);
         folder.mkdirs();
-        int budgetKb = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3);
-        memory = new LruCache<Long, Tile>(budgetKb) {
+        budget = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3);
+        memory = new LruCache<Long, Tile>(budget) {
             @Override protected int sizeOf(Long key, Tile t) { return t.bitmap.getByteCount() / 1024 + 8; }
         };
         for (int i = 0; i < 3; i++) {
@@ -149,7 +150,7 @@ final class Tiles {
                 changed.run();
                 if (tile.unsaved) {  // Shown first: saving takes a while.
                     tile.unsaved = false;
-                    String name = (key >> 40 & 0xff) + "_" + (key >> 20 & 0xfffff) + "_" + (key & 0xfffff) + (key >> 50 != 0 ? "n" : "");
+                    String name = name(key);
                     toDisk(tile, new File(folder, name + ".jpg"), new File(folder, name + ".json"));
                 }
             }
@@ -161,12 +162,24 @@ final class Tiles {
     }
 
     /**
-     * Android is short of memory. The screen needs up to 24 MB where day meets night, and those were used last, so they
-     * stay. From then on fewer others are kept, or it would soon be short again. all: the map isn't on the screen.
+     * Android is short of memory. Those on the screen were used last, so they stay. From then on fewer others are kept,
+     * or it would soon be short again. all: the map isn't on the screen.
      */
     void trim(boolean all) {
-        if (memory.maxSize() > LOW_KB) memory.resize(LOW_KB);
+        low = true;
+        memory.resize(room());
         if (all) memory.evictAll();
+    }
+
+    private boolean low;
+    private int shown;
+
+    private int room() { return Math.min(budget, Math.max(LOW_KB, (shown + 3) * (SIZE * SIZE * 4 / 1024 + 8))); }
+
+    /** How many pictures the map is made of now. There always has to be room for all, or they would be loaded over and over. */
+    void shown(int count) {
+        shown = count;
+        if (low && room() > memory.maxSize()) memory.resize(room());
     }
 
     private long next() {
@@ -269,7 +282,7 @@ final class Tiles {
                 File part = new File(folder, "lights.part");
                 try (FileOutputStream out = new FileOutputStream(part)) { out.write(raw); }
                 part.renameTo(file);
-            }
+            } else used(file);
             int[] all = new int[65536];
             b.getPixels(all, 0, 256, 0, 0, 256, 256);
             b.recycle();
@@ -318,11 +331,20 @@ final class Tiles {
                 list.add(l);
             }
             t.labels = list;
+            used(names);
             return t;
         } catch (IOException | org.json.JSONException e) {
             return null;
         }
     }
+
+    /** The names' date says when a picture was last used, the picture's own how old it is. */
+    private static void used(File names) {
+        long now = System.currentTimeMillis();
+        if (Math.abs(now - names.lastModified()) > 24L * 3600 * 1000 && !names.setLastModified(now)) Log.i("FlightFrame", "date not kept");
+    }
+
+    private static String name(long key) { return (key >> 40 & 0xff) + "_" + (key >> 20 & 0xfffff) + "_" + (key & 0xfffff) + (key >> 50 != 0 ? "n" : ""); }
 
     private void toDisk(Tile t, File picture, File names) {
         try {
@@ -342,10 +364,18 @@ final class Tiles {
     private void trim() {
         File[] files = folder.listFiles();
         if (files == null) return;
-        final Map<File, Long> age = new HashMap<>();
         long total = 0;
-        for (File f : files) { total += f.length(); age.put(f, f.lastModified()); }
+        for (File f : files) total += f.length();
         if (total < DISK_LIMIT) return;
+        for (long key : memory.snapshot().keySet()) {  // The map around home may not have been read from here for months.
+            File names = new File(folder, name(key) + ".json");
+            if (names.exists()) used(names);
+        }
+        final Map<File, Long> age = new HashMap<>();
+        for (File f : files) {
+            String n = f.getName();
+            age.put(f, n.endsWith(".jpg") ? new File(folder, n.substring(0, n.length() - 4) + ".json").lastModified() : f.lastModified());
+        }
         Arrays.sort(files, (a, b) -> Long.compare(age.get(a), age.get(b)));
         for (File f : files) {
             if (total < DISK_LIMIT * 3 / 4) break;

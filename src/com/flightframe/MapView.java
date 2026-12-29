@@ -898,6 +898,7 @@ final class MapView extends View {
         int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
         List<long[]> want = new ArrayList<>();
         boolean fading = false, day = false, night = false;
+        int count = 0;
         double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -909,6 +910,7 @@ final class MapView extends View {
                     boolean dark = side == 1;
                     if (dark ? sun.most == 0 : sun.least == 1) continue;
                     if (dark) night = true; else day = true;
+                    count++;
                     Tiles.Tile t = tiles.peek(z, wx, y, dark);
                     float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
                     if (shown < 1) {
@@ -933,6 +935,7 @@ final class MapView extends View {
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        tiles.shown(count);
         dayShown = day;
         nightShown = night;
         tiles.want(keys);
