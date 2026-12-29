@@ -510,13 +510,20 @@ final class MapView extends View {
         removeCallbacks(redraw);
         awaited = false;
         if (still) postDelayed(redraw, time.ranOut ? SOON_MS : 4000);
-        else if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest())));
+        else if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, inStep(Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest()))));
     }
 
     private static final int SOON_MS = 500;
     private boolean awaited;     // Something new is waiting to be drawn, while settings are open.
     private long busyUntil;
     private final Runnable redraw = this::redraw;
+
+    /** Beside a chosen aircraft's ring and lights the map is redrawn in step with them, or the screen would be put together twice as often. */
+    private long inStep(long wait) {
+        if (wait < Lights.STEP_MS || tracker.shown() == null && tracker.followed == null) return wait;
+        long now = SystemClock.uptimeMillis(), next = Lights.wait(now, now + Math.max(1, wait - Lights.STEP_MS + 1));
+        return next < 16 ? next + Lights.STEP_MS : next;
+    }
 
     private void redraw() {
         long left = busyUntil - SystemClock.uptimeMillis();
