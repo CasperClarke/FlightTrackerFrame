@@ -66,8 +66,9 @@ public final class FlightChecks {
         is("yesterday's way, takeoff not seen", to(fly(none, h, null, "KORD", "KDEN", .5)), "KDEN 0");
         is("nothing known", to(fly(path("KORD", "KDEN", .5), History.read("{\"latest\":null,\"usual\":[]}"), null, "KORD", "KDEN", .5)), "-");
 
-        // It is halfway at 14:10 after two hours; about 45 minutes of flying and 12 of lining up are left.
-        Route r = fly(path("KORD", "KDEN", .5), h, list, "KORD", "KDEN", .5);
+        // It is halfway at 14:10. About 51 minutes of flying and 18 of lining up are left.
+        landed = "2026-12-28T14:50:00.000Z";
+        Route r = fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", left, landed, 0, went("KORD", "KDEN")), list, "KORD", "KDEN", .5);
         is("behind yesterday's plan", r.odd() + " " + r.note(clock).replaceAll("[0-9]", "#"), "true About ## min late, expected ##:##");
         double late = r.late;
         r = fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", left, landed, 20, went("KORD", "KDEN")), list, "KORD", "KDEN", .5);

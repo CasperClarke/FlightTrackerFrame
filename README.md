@@ -183,10 +183,11 @@ and a wrong one for 1. With FreeFlightMap asked first it was 66 and 0; the other
 
 The line below the route is the frame's own estimate, not the airline's word. No source that is free and needs no key has today's timetable.
 
-- **Expected** comes from the distance left and the speed, with some time added for lining up to land. Early in the flight, how long the
-  same flight took last time counts for more.
+- **Expected** comes from the distance left and the speed, with some time added for lining up to land. On 109
+  flights (29 December 2026, most in the US), 20 to 117 minutes before landing, it was 4 minutes off on average, and within 10 for 101.
 - **Late** compares that with when this flight number last landed, less how late it was then. A flight that is new, or has moved to another
-  time of day, gets no comparison.
+  time of day, gets no comparison. This is the weak part: the last flight's times stand in for a timetable. Of 66 flights it called 23 late by
+  15 minutes or more, and FreeFlightMap called none of those that late.
 - **Off the usual way** and **This flight usually goes to** are the signs of a diversion: the aircraft has left the way to where its number
   goes, or is landing somewhere else. It isn't called a diversion, because the number may simply have a new route.
 - For US airports, what holds up arrivals there is shown when the flight itself isn't late.

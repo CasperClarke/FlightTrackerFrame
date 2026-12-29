@@ -21,7 +21,6 @@ final class Route {
     double gone;     // Share of the way flown, 0 to 1; only with both ends.
     Airport missed;  // Where it was expected, when it is landing or has landed somewhere else.
     Airport strayed; // Where its flight number usually goes, when it has left the way there.
-    boolean heard;   // tookOff is the real takeoff, not just when it was first seen.
     double due;      // When it should land, in Unix seconds; 0 when that can't be told.
     double late = Double.NaN;  // Minutes behind the usual time of this flight number.
     String delays = "";        // What holds up flights to where it is going.
@@ -52,7 +51,7 @@ final class Route {
         if (r.kind != LANDED) {
             double done = Geo.km(r.from.lat, r.from.lon, lat, lon), left = Geo.km(lat, lon, r.to.lat, r.to.lon);
             r.gone = done + left < 1 ? 0 : done / (done + left);
-            r.due = r.landing(history, airports, altFt, speedKt, left, now);
+            r.due = r.landing(altFt, speedKt, left, now);
         } else for (int i = path.size() - 1; i > 0 && path.get(i).alt == 0; i--) if (path.get(i - 1).alt > 0) r.due = path.get(i).t;
         if (r.due > 0) r.late = r.behind(history, airports);
         return r;
@@ -93,14 +92,14 @@ final class Route {
         return a != null && b != null && apart(a, from) < 8 && apart(b, to) < 8;
     }
 
-    /** When it should be down: early on mostly by how long the flight took last time, later by distance and speed. */
-    private double landing(History h, Airports airports, float altFt, float speedKt, double leftKm, double now) {
-        double byTime = heard && same(h, airports) ? tookOff + h.landed - h.left : 0, bySpeed = 0;
+    /**
+     * When it should be down, or 0. On 109 flights 20 to 117 minutes out this was 4 minutes off on average. Mixing in how
+     * long the flight took last time made it worse.
+     */
+    private double landing(float altFt, float speedKt, double leftKm, double now) {
         // Still climbing: it will be going faster.
         double kmh = speedKt * 1.852 < 700 && altFt < 25000 && leftKm > 400 && gone < 0.5 && speedKt > 250 ? 780 : speedKt * 1.852;
-        if (kmh > 150) bySpeed = now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM);
-        if (bySpeed == 0) return byTime > now ? byTime : 0;
-        return byTime == 0 ? bySpeed : Math.max(now, byTime + (bySpeed - byTime) * gone);
+        return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
     }
 
     /**
@@ -158,7 +157,6 @@ final class Route {
         }
         r.tookOff = path.get(Math.min(n - 1, start + (first.alt == 0 ? 1 : 0))).t;
 
-        r.heard = r.from != null;
 
         final Track.Fix last = path.get(n - 1);
         final double nowLat = Geo.lat(last.y), nowLon = Geo.lon(last.x);
