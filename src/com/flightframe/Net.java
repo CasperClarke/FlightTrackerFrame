@@ -38,7 +38,10 @@ final class Net {
     /** Not asked at all: the services have had enough requests for now. */
     static final class Saving extends IOException { Saving() { super("saving requests"); } }
 
-    private static final int MAX_BYTES = 24 * 1024 * 1024;
+    private static final int MAX_BYTES = 24 * 1024 * 1024, DAY_BYTES = 3 * 1024 * 1024;  // Taking a path apart needs many times its size.
+
+    static final class TooLarge extends IOException { TooLarge() { super("reply too large"); } }
+
     private static final long ADSB_GAP_MS = 1200;  // Both services ask for at most one request a second.
     private static SSLSocketFactory sockets;
 
@@ -129,7 +132,9 @@ final class Net {
 
     static byte[] get(String url, String referer) throws IOException { return get(url, referer, 8000, 15000); }
 
-    private static byte[] get(String url, String referer, int connectMs, int readMs) throws IOException {
+    private static byte[] get(String url, String referer, int connectMs, int readMs) throws IOException { return get(url, referer, connectMs, readMs, MAX_BYTES); }
+
+    private static byte[] get(String url, String referer, int connectMs, int readMs, int most) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
         c.setConnectTimeout(connectMs);
@@ -145,7 +150,7 @@ final class Net {
                 byte[] buffer = new byte[16384];
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     out.write(buffer, 0, n);
-                    if (out.size() > MAX_BYTES) throw new IOException("reply too large");
+                    if (out.size() > most) throw new TooLarge();
                 }
                 return out.toByteArray();
             }
@@ -338,13 +343,13 @@ final class Net {
 
     interface Wanted { boolean still(); }
 
-    /** A path file from adsb.fi's map. Tries again a few times, since it is only asked for once per flight. */
     /** A finished day of one aircraft, for the flight log. In line with the paths that are on the screen, and tried only once. */
     static String day(String url) throws IOException {
         GLOBE.pass();
-        return new String(get(url, "https://globe.adsb.fi/"), "UTF-8");
+        return new String(get(url, "https://globe.adsb.fi/", 8000, 15000, DAY_BYTES), "UTF-8");
     }
 
+    /** A path file from adsb.fi's map. Tries again a few times, since it is only asked for once per flight. */
     static String trace(String url, Wanted wanted) throws IOException {
         for (int attempt = 0; ; attempt++) {
             if (!wanted.still()) throw new IOException("no longer wanted");

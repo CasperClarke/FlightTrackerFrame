@@ -198,6 +198,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     /** Nothing is asked for while the map can't be seen. */
     private void rest() {
         boolean none = !started || clock != null;
+        tracker.setPaused(none);
         tracker.feed.setPaused(none);
         tiles.setPaused(none);
         weather.setPaused(none);
@@ -282,7 +283,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         long now = android.os.SystemClock.elapsedRealtime();
         boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null;
         // Not before there is a place, nor while the frame doesn't know the time.
-        showClock(night && prefs.night == Prefs.CLOCK && prefs.hasHome && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        showClock(night && prefs.night == Prefs.CLOCK && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
         float set = prefs.brightness < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : 0.03f + 0.97f * prefs.brightness * prefs.brightness;

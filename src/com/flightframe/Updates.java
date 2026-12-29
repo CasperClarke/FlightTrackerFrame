@@ -184,6 +184,10 @@ final class Updates {
     // ------------------------------------------------------------ going back
 
     /** At every start: counts how often a new version has started without lasting, and brings the old one back. */
+    /** Whether a new version is still being tried out. Until then the map has to be on the screen, or a broken one would pass unseen. */
+    static boolean settling() { return settling; }
+    private static volatile boolean settling;
+
     static void guard(final Context c) {
         SharedPreferences s = store(c);
         String pending = s.getString("pending", null);
@@ -206,7 +210,9 @@ final class Updates {
                 Log.w(TAG, "could not go back", e);
             }
         }
+        settling = true;
         MAIN.postDelayed(() -> {
+            settling = false;
             Log.i(TAG, "version " + version(c) + " is fine");
             store(c).edit().remove("pending").remove("skip").commit();
         }, SETTLED_MS);

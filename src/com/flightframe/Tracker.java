@@ -245,7 +245,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
-        if (santa) return false;  // He comes before all others.
+        if (santa || santaDue()) return false;  // He comes before all others, and a hand-picked one stands until it lands.
         if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
         return prefs.autoFollow && !w.skip && w.flying()
                 && !(prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, w.plane.lat, w.plane.lon) > NEAR_KM);
@@ -425,7 +425,10 @@ final class Tracker implements Feed.Listener {
         Watch w = watchFor(followed);
         if (w != null && byHand) w.skip = true;
         santa = false;
-        if (byHand && santaEve != 0) { prefs.santaOff = santaEve; prefs.save(); }
+        if (byHand && santaEve != 0) {
+            santaSkip = santaEve;
+            if (!practising) { prefs.santaOff = santaEve; prefs.save(); }
+        }
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
         for (Watch other : watches) { other.passed = false; if (byHand) other.go = false; }
@@ -441,20 +444,31 @@ final class Tracker implements Feed.Listener {
     private long santaEve;    // Of his flight now, or 0.
     private boolean byHand;   // The followed aircraft was picked by somebody.
 
+    private long santaSkip;      // The one on which he was stopped by hand, also when that was only practice.
+    private boolean practising;  // It is a practice flight, which says nothing about the real one.
+
+    private boolean santaDue() { return santaEve != 0 && prefs.autoFollow && santaSkip != santaEve && (practising || prefs.santaOff != santaEve); }
+
     /** Called often. eve: the Christmas Eve he is flying on now, or 0. True when the map has just begun to follow him. */
-    boolean santa(long eve) {
-        if (eve != santaEve) {
+    boolean santa(long eve, boolean practising) {
+        if (eve != santaEve || practising != this.practising) {
             santaEve = eve;
+            this.practising = practising;
+            santaSkip = 0;
             if (eve == 0 && santa) { santa = false; host.onFollowChanged(); }
         }
-        if (eve == 0 || santa || !prefs.autoFollow || prefs.santaOff == eve || followed != null && byHand) return false;
+        if (santa || !santaDue() || followed != null && byHand) return false;
         followSanta();
         return true;
     }
 
     void followSanta() {
         if (followed != null) stopFollowing(false);
-        if (prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
+        if (!practising && prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
+        santaSkip = 0;
+        select(null);
+        open = null;  // The map leaves for him.
+        listen();
         santa = true;
         host.onFollowChanged();
     }
@@ -653,6 +667,14 @@ final class Tracker implements Feed.Listener {
     static String lands(Watch w, Route.Clock clock) { return w.due == 0 || !w.flying() ? "" : "Lands " + clock.at(Math.round(w.due / 300) * 300); }
 
     @Override public void onAirline(String callsign, String airline) { airlines.put(callsign, airline); }
+
+    private boolean paused;
+
+    /** While nothing is asked for, hearing nothing says nothing about the followed aircraft. Afterwards it has a minute to be heard again. */
+    void setPaused(boolean on) {
+        if (paused && !on) followSeen = Math.max(followSeen, SystemClock.elapsedRealtime() - LOST_MS + 60000);
+        paused = on;
+    }
 
     /** Called often: ends a follow that has gone quiet, even while requests are failing. */
     void tick() {

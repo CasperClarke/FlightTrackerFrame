@@ -66,6 +66,10 @@ final class FlightLog {
     private volatile Airports airports;
     private volatile List<String> tails = new ArrayList<>();
     private File file;
+    private long restUntil;  // By the clock: adsb.fi is left alone until then. For the worker only, like the next.
+    private int failed;      // How many times in a row it had an error of its own.
+    interface Source { String get(String url) throws IOException; }
+    Source source = Net::day;
     private int late = 60;  // Minutes into the day at which yesterday's record is asked for.
     volatile int version;
 
@@ -104,7 +108,7 @@ final class FlightLog {
     void close() { closed = true; worker.shutdownNow(); }
 
     /** For starting over. Close it first. */
-    void forget() { if (file != null && file.exists() && !file.delete()) Log.w("FlightFrame", "flight log left behind"); }
+    synchronized void forget() { if (file != null && file.exists() && !file.delete()) Log.w("FlightFrame", "flight log left behind"); }
 
     private void run(Runnable r) { if (!closed) worker.execute(r); }
 
@@ -174,34 +178,43 @@ final class FlightLog {
     private void step(List<String> names, Map<String, String> hexes) {
         long now = System.currentTimeMillis();
         if (now < 1735689600000L) return;  // The clock isn't set yet.
+        if (now < restUntil && restUntil - now <= REFUSED_MS) { nextAt = SystemClock.elapsedRealtime() + Math.min(HOUR, restUntil - now); return; }
         for (String tail : names) {
             Page p = page(tail);
             if (hexes.get(tail) != null) p.hex = hexes.get(tail);
             String day = p.hex.matches("[0-9a-f]{6}") ? due(p, now) : null;
             if (day == null) continue;
             try {
-                List<Flight> legs = Collections.emptyList();
+                String json = null;
                 try {
-                    legs = read(Net.day("https://globe.adsb.fi/globe_history/" + day + "/traces/" + p.hex.substring(4) + "/trace_full_" + p.hex + ".json"), airports);
+                    json = source.get("https://globe.adsb.fi/globe_history/" + day + "/traces/" + p.hex.substring(4) + "/trace_full_" + p.hex + ".json");
                 } catch (Net.HttpError e) {
                     if (e.code != 404) throw e;  // It didn't fly.
-                } catch (JSONException | RuntimeException e) {
-                    Log.w("FlightFrame", "flight log " + day + ": " + e);  // Nor will it read any better next time.
+                } catch (Net.TooLarge e) {
+                    Log.w("FlightFrame", "flight log " + day + ": " + e);
                 }
+                if (json != null && !json.trim().startsWith("{")) throw new Net.HttpError(403);  // A page that asks whether somebody is there.
                 refused = false;
+                failed = 0;
+                // Written down before it is taken apart: should that end the app, it isn't asked for again.
                 p.days.add(day);
-                for (Flight f : legs) add(p.flights, f);
+                keep();
+                if (json == null) return;
+                for (Flight f : read(json, airports)) add(p.flights, f);
                 keep();
             } catch (Net.HttpError e) {
                 Log.i("FlightFrame", "flight log: " + e.getMessage());
                 refused = true;
-                nextAt = SystemClock.elapsedRealtime() + (e.code == 403 || e.code == 429 ? REFUSED_MS : REST_MS);
-                publish();
+                long rest = e.code == 403 || e.code == 429 ? REFUSED_MS : Math.min(REFUSED_MS, REST_MS << Math.min(5, failed++));
+                restUntil = now + rest;  // Also after a restart.
+                keep();
             } catch (IOException e) {
                 Log.i("FlightFrame", "flight log: " + e);
                 refused = true;
                 nextAt = SystemClock.elapsedRealtime() + REST_MS;
                 publish();
+            } catch (JSONException | RuntimeException | OutOfMemoryError e) {
+                Log.w("FlightFrame", "flight log " + day + ": " + e);  // Nor will it read any better next time.
             }
             return;
         }
@@ -220,7 +233,7 @@ final class FlightLog {
         try {
             File part = new File(file.getPath() + ".part");
             try (FileOutputStream out = new FileOutputStream(part)) { out.write(pack(tails).getBytes("UTF-8")); }
-            if (closed || !part.renameTo(file)) part.delete();
+            synchronized (this) { if (closed || !part.renameTo(file)) part.delete(); }  // Not after it was forgotten.
         } catch (IOException | JSONException e) {
             Log.w("FlightFrame", "flight log not kept: " + e);
         }
@@ -401,8 +414,11 @@ final class FlightLog {
 
     // ------------------------------------------------------------ on disk
 
+    private static final String REST = "*";  // Among the tails, how long to leave adsb.fi alone.
+
     private String pack(List<String> names) throws JSONException {
         JSONObject out = new JSONObject();
+        out.put(REST, new JSONObject().put("until", restUntil).put("failed", failed));
         for (String t : names) {
             Page p = pages.get(t);
             if (p == null) continue;
@@ -422,6 +438,7 @@ final class FlightLog {
         for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
             String tail = it.next();
             JSONObject o = all.getJSONObject(tail);
+            if (tail.equals(REST)) { restUntil = o.getLong("until"); failed = o.getInt("failed"); refused = restUntil > System.currentTimeMillis(); continue; }
             Page p = page(tail);
             p.hex = o.getString("hex");
             p.told = o.optBoolean("told");

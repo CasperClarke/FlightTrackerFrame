@@ -491,12 +491,22 @@ final class MapView extends View {
     /** The way he takes when he is on it now, else null. */
     private Santa santa() {
         if (!prefs.hasHome) return null;
-        if (practice != 0 && SystemClock.elapsedRealtime() > practiceUntil) practice = 0;
-        long now = santaTime(), eve = Santa.eve(now);
-        String key = eve + " " + prefs.homeLat + " " + prefs.homeLon + " " + java.util.TimeZone.getDefault().getID();
-        if (!key.equals(santaFor)) { santaFor = key; santa = new Santa(eve, prefs.homeLat, prefs.homeLon, true, java.util.TimeZone.getDefault()); }
-        return santa.on(now) ? santa : null;
+        long real = SystemClock.elapsedRealtime();
+        if (practice != 0 && real > practiceUntil) practice = 0;
+        // Asked several times for every drawing, all year: the date is only looked at once a minute.
+        if (santa == null || real >= santaCheck || santaPractice != practice || santaLat != prefs.homeLat || santaLon != prefs.homeLon) {
+            santaCheck = real + 60000;
+            santaPractice = practice;
+            santaLat = prefs.homeLat; santaLon = prefs.homeLon;
+            long eve = Santa.eve(santaTime());
+            String key = eve + " " + santaLat + " " + santaLon + " " + java.util.TimeZone.getDefault().getID();
+            if (!key.equals(santaFor)) { santaFor = key; santa = new Santa(eve, santaLat, santaLon, true, java.util.TimeZone.getDefault()); }
+        }
+        return santa.on(santaTime()) ? santa : null;
     }
+
+    private long santaCheck, santaPractice;
+    private double santaLat, santaLon;
 
     /** On any day: he comes by in a few minutes, to try it out. On Christmas Eve it is the real one. */
     void practice() {
@@ -506,16 +516,17 @@ final class MapView extends View {
             practiceUntil = SystemClock.elapsedRealtime() + PRACTICE_MS;
         }
         santaTold = false;
-        if (santa() == null) return;
-        tracker.select(null);
+        Santa s = santa();
+        if (s == null) return;
         visit(null, false);
+        tracker.santa(s.eve, practice != 0);
         tracker.followSanta();
     }
 
     private void santaTick() {
         Santa s = santa();
         boolean before = tracker.santa;
-        if (tracker.santa(s == null ? 0 : s.eve)) message("Santa is in the air", "Now following", true);
+        if (tracker.santa(s == null ? 0 : s.eve, practice != 0)) message("Santa is in the air", "Now following", true);
         if (before && s == null) message("Santa is back at the North Pole", "See you next year", true);
         if (s == null) { santaTold = false; return; }
         long left = s.home.at - santaTime();
