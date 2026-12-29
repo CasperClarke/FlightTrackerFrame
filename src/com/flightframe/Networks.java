@@ -70,6 +70,7 @@ import java.util.concurrent.TimeUnit;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "wifi"));
     private final BroadcastReceiver errors;
     private volatile Attempt attempt;
+    private static final java.util.concurrent.atomic.AtomicInteger trying = new java.util.concurrent.atomic.AtomicInteger();  // How many are being joined, in all pages.
     private volatile boolean closed;
     private long scannedAt = -SCAN_MS;
     private boolean location;  // Turned on here, to be turned off again.
@@ -147,6 +148,8 @@ import java.util.concurrent.TimeUnit;
             main.post(() -> { if (!closed) listener.onNetworks(all, listed); });
         } catch (RuntimeException e) {
             Log.w("FlightFrame", "wifi: " + e);
+            Attempt a = attempt;
+            if (a != null && SystemClock.elapsedRealtime() - a.at > JOIN_MS + CHECK_MS) give(a);
         }
     }
 
@@ -231,30 +234,31 @@ import java.util.concurrent.TimeUnit;
                 begin(s, password);
             } catch (RuntimeException e) {
                 Log.w("FlightFrame", "wifi: " + e);
-                attempt = null;
-                tell(s, FAILED);
+                Attempt a = attempt != null ? attempt : new Attempt();
+                a.spot = s;
+                give(a);
             }
         });
     }
 
     private void begin(Spot s, String password) {
         Attempt a = new Attempt(), before = attempt;
-        attempt = null;
+        set(null);
         if (before != null && before.added && before.connectedAt == 0) wifi.removeNetwork(before.id);  // Given up for this one.
         a.spot = s;
         a.id = -1;
         for (WifiConfiguration c : saved()) if (same(c, s)) {
             if (password == null) a.id = c.networkId;
-            else if (!wifi.removeNetwork(c.networkId)) { tell(s, REFUSED); return; }  // Its new password can't be put in its place.
+            else if (!wifi.removeNetwork(c.networkId)) { restore(wifi); tell(s, REFUSED); return; }  // Its new password can't be put in its place.
         }
         if (a.id < 0) {
-            if (password == null && s.lock != OPEN) { tell(s, WRONG); return; }  // Forgotten meanwhile.
+            if (password == null && s.lock != OPEN) { restore(wifi); tell(s, WRONG); return; }  // Forgotten meanwhile.
             a.id = wifi.addNetwork(config(s, password));
             a.added = true;
         }
-        if (a.id < 0) { others(); tell(s, FAILED); return; }
+        if (a.id < 0) { restore(wifi); tell(s, FAILED); return; }
         WifiInfo now = wifi.getConnectionInfo();
-        attempt = a;
+        set(a);
         if (now != null && now.getNetworkId() == a.id && joined(now)) return;
         wifi.disconnect();
         boolean ok = wifi.enableNetwork(a.id, true);
@@ -270,27 +274,71 @@ import java.util.concurrent.TimeUnit;
         if (i != null && i.getNetworkId() == a.id && joined(i)) {
             if (a.connectedAt == 0) {
                 a.connectedAt = now;
-                others();
+                others(wifi);
                 wifi.saveConfiguration();
             }
             if (Wifi.online(context)) end(a, ONLINE); else if (now - a.connectedAt > CHECK_MS) end(a, NO_INTERNET);
-        } else if (a.connectedAt == 0 && (a.errors > 1 || a.errors == 1 && now - a.errorAt > SURE_MS)) end(a, WRONG);  // One can be bad reception.
+        } else if (a.connectedAt != 0) {  // It dropped. The password was right, so the network stays, and Android joins it again.
+            if (now - a.connectedAt > CHECK_MS) end(a, NO_INTERNET);
+        } else if ((a.errors > 1 || a.errors == 1 && now - a.errorAt > SURE_MS)) end(a, WRONG);  // One can be bad reception.
         else if (now - a.at > JOIN_MS) end(a, FAILED);
     }
 
     private void end(Attempt a, int how) {
-        attempt = null;
         if (how == WRONG || how == FAILED) {
             if (a.added) wifi.removeNetwork(a.id);
-            others();
-            wifi.saveConfiguration();
-            wifi.reconnect();  // Back to the network it was on.
+            restore(wifi);
         }
+        set(null);
         tell(a.spot, how);
     }
 
+    /** After an error that keeps coming. */
+    private void give(Attempt a) {
+        set(null);
+        try { restore(wifi); } catch (RuntimeException e) { Log.w("FlightFrame", "wifi: " + e); }
+        tell(a.spot, a.connectedAt != 0 ? NO_INTERNET : FAILED);
+    }
+
+    private void set(Attempt a) {
+        trying.addAndGet((a != null ? 1 : 0) - (attempt != null ? 1 : 0));
+        attempt = a;
+    }
+
     /** Choosing one network switches the others off, and they would stay off. */
-    private void others() { for (WifiConfiguration c : saved()) wifi.enableNetwork(c.networkId, false); }
+    private static void others(WifiManager w) { for (WifiConfiguration c : saved(w)) w.enableNetwork(c.networkId, false); }
+
+    /** Back to the network it was on. */
+    private static void restore(WifiManager w) {
+        others(w);
+        w.saveConfiguration();
+        w.reconnect();
+    }
+
+    private static final long LOST_MS = 3 * 60000;
+    private static long lostAt = -1;
+
+    /**
+     * Called every minute. If the app was stopped while it was joining a network, the others are still switched off. So
+     * without Wi-Fi for some minutes they are switched on again. Harmless when the router is simply off.
+     */
+    static void rescue(Context c) {
+        long now = SystemClock.elapsedRealtime();
+        if (trying.get() > 0 || Wifi.connected(c)) { lostAt = -1; return; }
+        if (lostAt < 0) lostAt = now;
+        if (now - lostAt < LOST_MS) return;
+        lostAt = now;
+        final WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        new Thread(() -> {
+            try {
+                if (trying.get() > 0 || !w.isWifiEnabled()) return;
+                Log.i("FlightFrame", "no wifi: all saved networks on");
+                restore(w);
+            } catch (RuntimeException e) {
+                Log.w("FlightFrame", "wifi: " + e);
+            }
+        }, "wifi rescue").start();
+    }
 
     private void tell(Spot s, int how) {
         Log.i("FlightFrame", "wifi: " + new String[] {"joined", "joined, no internet", "wrong password", "could not join", "not allowed"}[how]);
@@ -322,16 +370,22 @@ import java.util.concurrent.TimeUnit;
         });
     }
 
-    /** For a frame that is given away. */
-    static void forgetAll(Context c) {
+    interface Kept { void run(int networks); }
+
+    /** For a frame that is given away. then gets how many Android didn't let go of. */
+    static void forgetAll(Context c, final Kept then) {
         final WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         new Thread(() -> {
+            int kept = 0;
             try {
-                for (WifiConfiguration n : saved(w)) if (!w.removeNetwork(n.networkId)) Log.w("FlightFrame", "wifi: one network stays");
+                for (WifiConfiguration n : saved(w)) if (!w.removeNetwork(n.networkId)) kept++;
                 w.saveConfiguration();
             } catch (RuntimeException e) {
                 Log.w("FlightFrame", "wifi: " + e);
+                kept++;
             }
+            final int stay = kept;
+            new Handler(Looper.getMainLooper()).post(() -> then.run(stay));
         }, "forget wifi").start();
     }
 }

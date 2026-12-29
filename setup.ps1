@@ -9,7 +9,7 @@ First, on the frame: join Wi-Fi, then Settings > About > Beta Program > ADB acce
   .\setup.ps1 -Check                                 Only looks at the frame. Changes nothing.
   -LocalApp                  Installs build\flight-frame.apk from this computer instead of the latest release on GitHub.
   -KeepFirstLogo             Leaves the still logo that shows before Android starts.
-  -TimeZone America/Chicago  When it isn't this computer's.
+  -TimeZone America/Chicago  When it isn't this computer's. Once the frame has a location, the app uses the time zone there.
   -Device <serial>           Needed when more than one device is connected. See "adb devices".
 
 It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>-<Wi-Fi address>.

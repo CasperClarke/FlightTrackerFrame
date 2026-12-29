@@ -75,9 +75,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
   that ask for a user name need Android's own settings, and those with only WPA3 don't work with Android 6.
 - **Start over.** **Settings > Frame > Start over** clears the location, everything watched and all settings, and shows the first screen again.
-  The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too.
+  The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
 - **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
-  elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day.
+  elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
 ## Build

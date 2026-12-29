@@ -82,7 +82,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         if (tracker.livery != null) tracker.livery.close();
     }
 
-    /** Back to the welcome, as on the first day. The version, the liveries and the saved pictures of the map stay. */
+    /** Back to the welcome, as on the first day. The version and the liveries stay, and without wifiToo the saved pictures of the map. */
     @Override public void startOver(boolean wifiToo) {
         close();
         stop();
@@ -91,7 +91,10 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         world.trim();
         root.removeAllViews();
         prefs.reset();
-        if (wifiToo) Networks.forgetAll(this);
+        if (wifiToo) {  // The map would show where it has been.
+            Tiles.forget(this);
+            Networks.forgetAll(this, kept -> { if (kept > 0) android.widget.Toast.makeText(this, "Android kept the Wi-Fi. Forget it in Android's settings", android.widget.Toast.LENGTH_LONG).show(); });
+        }
         prefs = new Prefs(this);
         build();
         tracker.feed.setPaused(false);
@@ -105,6 +108,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private void doChores() {
         Wireless.tick();
         Wifi.steady(this);
+        Networks.rescue(this);
         zoneChanged();
         boolean idle = panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000;
         if (prefs.autoUpdate) Updates.tick(this, idle);

@@ -492,9 +492,9 @@ final class SettingsPanel extends FrameLayout {
         body.setOrientation(LinearLayout.VERTICAL);
         box.addView(body);
         say(body, "This clears the location, the aircraft, flights and airports you watch, and all settings, and shows the first screen again. It can't be undone.");
-        say(body, "The app's version, the liveries and the saved map pictures stay.");
+        say(body, "The app's version and the liveries stay.");
         final boolean[] wifi = {false};
-        if (Admin.owner(activity)) toggle(group(body), "Forget Wi-Fi too", "For when you give the frame away", false, () -> wifi[0] = !wifi[0]);
+        if (Admin.owner(activity)) toggle(group(body), "Forget Wi-Fi too", "And the saved map pictures, for giving the frame away", false, () -> wifi[0] = !wifi[0]);
         body.addView(button("Reset this frame", true, v -> host.startOver(wifi[0])), spaced(20));
     }
 
@@ -582,7 +582,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private static String about(Networks.Spot s) {
-        return s.connected ? s.online ? "Connected" : "Connected, no internet" : s.saved ? s.bars < 0 ? "Saved, out of reach" : "Saved"
+        return s.connected ? s.online ? "Connected" : "Connected, no internet" : s.saved ? s.bars < 0 ? "Saved, not heard now" : "Saved"
                 : s.lock == Networks.OPEN ? "No password" : s.lock == Networks.COMPANY ? "Needs a user name" : s.lock == Networks.TOO_NEW ? "Too new for this frame (WPA3)" : "Needs a password";
     }
 
@@ -609,11 +609,20 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout body = body();
         say(body, about(s) + ".");
         final TextView said = (TextView) body.getChildAt(0);
-        if (!s.connected && s.bars >= 0) body.addView(button("Connect", true, v -> join(s, null)), spaced(18));
-        body.addView(button("Forget this network", false, v -> networks.forget(s, gone -> {
-            if (at != NETWORK || !body.isAttachedToWindow()) return;
-            if (gone) showWifi(); else { said.setTextColor(WARN); said.setText("Android doesn't let this app forget it. Use Android's settings."); }
-        })), spaced(s.connected || s.bars < 0 ? 18 : 10));
+        if (!s.connected) body.addView(button("Connect", true, v -> join(s, null)), spaced(18));
+        final boolean[] sure = {false};
+        body.addView(button("Forget this network", false, v -> {
+            if (!sure[0]) {
+                sure[0] = true;
+                ((TextView) v).setText("Tap again to forget it");
+                if (s.connected) said.setText("The frame is using this network now. Without it, it goes offline until you join one again.");
+                return;
+            }
+            networks.forget(s, gone -> {
+                if (at != NETWORK || !body.isAttachedToWindow()) return;
+                if (gone) showWifi(); else { said.setTextColor(WARN); said.setText("Android doesn't let this app forget it. Use Android's settings."); }
+            });
+        }), spaced(s.connected ? 18 : 10));
     }
 
     private void showName() {
@@ -628,8 +637,8 @@ final class SettingsPanel extends FrameLayout {
     /** problem: what was wrong with this one, or null. */
     private void showPassword(final Networks.Spot s, String text, String problem) {
         at = NETWORK;
-        final boolean hidden = s.bars < 0;
-        keyboard(s.name, hidden ? "The password. Leave it empty if there is none" : "The password", true, "Join", p -> {
+        final boolean hidden = s.bars < 0 && !s.saved;
+        keyboard(s.name, hidden ? "The password. Leave it empty if there is none" : s.saved ? "The new password. It replaces the saved one" : "The password", true, "Join", p -> {
             if (hidden && p.isEmpty()) { join(new Networks.Spot(s.name, Networks.OPEN), null); return; }
             String wrong = Networks.problem(s.lock, p);
             if (wrong != null) { warn(wrong); return; }
@@ -653,9 +662,15 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showJoined(final Networks.Spot s, int how) {
-        if (how == Networks.WRONG) { showPassword(s, tried == null ? "" : tried, "Wrong password. Capitals count too."); return; }
+        if (how == Networks.WRONG && tried != null) { showPassword(s, tried, "Wrong password. Capitals count too."); return; }
         page(NETWORK, s.name, "Back", v -> showWifi());
         LinearLayout body = body();
+        if (how == Networks.WRONG) {  // Android 6 keeps one password for a network, so the saved one is only given up when asked.
+            say(body, "The saved password didn't work. A weak signal can cause that too, so try once more before you type a new one.");
+            body.addView(button("Try again", true, v -> join(s, null)), spaced(18));
+            body.addView(button("Type a new password", false, v -> showPassword(s, "", null)), spaced(10));
+            return;
+        }
         boolean on = how == Networks.ONLINE || how == Networks.NO_INTERNET;
         say(body, how == Networks.ONLINE ? "Connected." : how == Networks.NO_INTERNET ? "Connected, but there is no internet. If this network has a page to sign in on, open Android's settings. Otherwise check the router."
                 : how == Networks.REFUSED ? "This network was saved outside this app, and Android doesn't let the app change its password. Use Android's settings."

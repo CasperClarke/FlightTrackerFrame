@@ -18,7 +18,7 @@ import org.json.JSONObject;
  * Android has that wrong a zone that is right today stands in.
  */
 final class Zones {
-    private static final long DAY = 24 * 3600000L, AGAIN_MS = 10 * 60000;
+    private static final long HOUR = 3600000L, DAY = 24 * HOUR, AGAIN_MS = 10 * 60000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean asking;
     private static long retryAt;
@@ -50,10 +50,13 @@ final class Zones {
         return !p.zone.isEmpty() ? p.zone : p.hasHome ? String.format(Locale.US, "%.2f,%.2f", p.homeLat, p.homeLon) : "";
     }
 
+    /** A stand-in is only right until the clocks change somewhere, so it is looked at more often. */
+    private static long every(Prefs p) { return TimeZone.getDefault().getID().equals(p.zoneName) ? DAY : HOUR; }
+
     /** Called every minute, and when the location or the choice changes. then runs once the zone is another one. */
     static void tick(final Context c, final Prefs p, final Runnable then) {
         final String about = about(p);
-        if (about.isEmpty() || asking || about.equals(p.zoneFor) && Math.abs(System.currentTimeMillis() - p.zoneAt) < DAY) return;
+        if (about.isEmpty() || asking || about.equals(p.zoneFor) && Math.abs(System.currentTimeMillis() - p.zoneAt) < every(p)) return;
         if (about.equals(failed) && SystemClock.elapsedRealtime() < retryAt) return;
         asking = true;
         final double lat = p.homeLat, lon = p.homeLon;

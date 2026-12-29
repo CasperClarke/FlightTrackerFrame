@@ -93,7 +93,7 @@ check)
     if [ "$(sum /system/media/bootanimation.zip)" = "$2" ]; then ok "startup animation"; else no "startup animation"; fi
     if grep -qF "$maker" /data/misc/adb/adb_keys; then no "the maker's computer has no access"; else ok "the maker's computer has no access"; fi
     if grep -q $app /data/system/device_owner.xml; then ok "updates install by themselves"; else no "updates install by themselves"; fi
-    if ping -c 1 -W 5 1.1.1.1 >/dev/null 2>&1; then ok "internet"; else no "internet: on the frame, open Settings > Frame > Wi-Fi and system"; fi
+    if ping -c 1 -W 5 1.1.1.1 >/dev/null 2>&1; then ok "internet"; else no "internet: on the frame, open Settings > Frame > Wi-Fi"; fi
     echo "        $(date)"
     ;;
 clean) rm -rf $dir ;;
