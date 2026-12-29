@@ -18,6 +18,7 @@ final class Plane {
     // Whether the map has picked it to be drawn, and how far it has faded in.
     boolean picked, listed;
     float fade;
+    double order;  // In which it gets its tag.
 
     // What is on screen: eased towards the newest position, so aircraft never jump.
     double showLat, showLon;
@@ -26,6 +27,8 @@ final class Plane {
     float ballX, ballY, ballZ;  // The same place on a ball of size 1.
     static long every;          // Zoomed out they hardly move, and working out hundreds of places takes a weak frame long.
     private long settledAt;
+    double drift;               // How fast it moves on the flat map, in widths of the world a millisecond.
+    boolean turning;            // Still coming round to its new course.
     private int shade, shadeKind;
     private float shadeAlt;
     boolean urgent;
@@ -47,7 +50,7 @@ final class Plane {
     private double offLat, offLon;
     private long offAt;
     long firstSeen;
-    double[] trailLat, trailLon;  // Made when needed: most aircraft in a wide view never need them.
+    double[] trailX, trailY;  // On the flat map. Made when needed: most aircraft in a wide view never need them.
     int trailCount;
 
     static Plane parse(JSONObject o, long receivedAt) {
@@ -114,14 +117,14 @@ final class Plane {
             showTrack = Float.isNaN(trackDeg) ? 0 : trackDeg;
         }
         if (n.wide) { place(now); return; }
-        if (trailLat == null) { trailLat = new double[TRAIL]; trailLon = new double[TRAIL]; }
+        if (trailX == null) { trailX = new double[TRAIL]; trailY = new double[TRAIL]; }
         if (trailCount == TRAIL) {
-            System.arraycopy(trailLat, 1, trailLat, 0, TRAIL - 1);
-            System.arraycopy(trailLon, 1, trailLon, 0, TRAIL - 1);
+            System.arraycopy(trailX, 1, trailX, 0, TRAIL - 1);
+            System.arraycopy(trailY, 1, trailY, 0, TRAIL - 1);
             trailCount--;
         }
-        trailLat[trailCount] = lat;
-        trailLon[trailCount++] = lon;
+        trailX[trailCount] = Geo.x(lon);
+        trailY[trailCount++] = Geo.y(lat);
         place(now);
     }
 
@@ -137,19 +140,24 @@ final class Plane {
     void settle(long now) { if (now - settledAt >= every) place(now); }
 
     private void place(long now) {
+        long since = now - settledAt;
         settledAt = now;
         urgent = squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
         double[] at = predicted(now);
         double left = Math.exp(-(now - offAt) / 900.0);
         showLat = at[0] + offLat * left;
         showLon = at[1] + offLon * left;
+        double wasX = mapX, wasY = mapY;
         mapX = Geo.x(showLon);
         mapY = Geo.y(showLat);
+        if (since > 0) drift = Math.hypot(mapX - wasX, mapY - wasY) / since;
         double la = Math.toRadians(showLat), lo = Math.toRadians(showLon), c = Math.cos(la);
         ballX = (float) (c * Math.cos(lo)); ballY = (float) (c * Math.sin(lo)); ballZ = (float) Math.sin(la);
         if (!Float.isNaN(trackDeg)) {
             float turn = ((trackDeg - showTrack) % 360 + 540) % 360 - 180;
-            showTrack += turn * 0.12f;
+            turn *= 1 - (float) Math.exp(-Math.min(since, 2000) / 625.0);  // The same however often it is drawn.
+            showTrack += turn;
+            turning = since > 0 ? Math.abs(turn) > 0.5f : turning;
         }
     }
 

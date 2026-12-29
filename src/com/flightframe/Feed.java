@@ -47,6 +47,7 @@ final class Feed {
     private int watchAt;
     private long nextNearby, nextFollow, nextWatch;
     volatile long lastOk;
+    volatile Keep keep;  // What to take from an answer about a place; null takes all.
 
     // Wide views: circles still to ask about, nearest the middle first, and the worldwide picture.
     private List<double[]> circles = Collections.emptyList();
@@ -185,7 +186,7 @@ final class Feed {
             }
             if (circle != null) {
                 try {
-                    final List<Plane> found = parse(Net.sweep(circle[0], circle[1]));
+                    final List<Plane> found = parse(Net.sweep(circle[0], circle[1]), keep, Keep.OLD);  // Not asked again for a while.
                     sweepRest = 0;
                     main.post(() -> listener.onNearby(found));
                 } catch (IOException | JSONException | RuntimeException e) {
@@ -198,13 +199,13 @@ final class Feed {
             try {
                 if (id != null) {
                     String url = (id.startsWith("r:") ? "registration/" : "hex/") + id.substring(2);
-                    final List<Plane> found = parse(Net.aircraft(url));
+                    final List<Plane> found = parse(Net.aircraft(url), null, 0);
                     final String asked = id;
                     lastOk = SystemClock.elapsedRealtime();
                     main.post(() -> listener.onLookup(asked, found.isEmpty() ? null : found.get(0)));
                 } else {
                     String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
-                    final List<Plane> found = parse(Net.aircraft(url));
+                    final List<Plane> found = parse(Net.aircraft(url), keep, Keep.NEW);
                     lastOk = SystemClock.elapsedRealtime();
                     main.post(() -> listener.onNearby(found));
                 }
@@ -220,13 +221,14 @@ final class Feed {
         }
     }
 
-    private static List<Plane> parse(String json) throws JSONException {
+    /** keep: leaves out those it has no use for, beyond so many screens from the map; null takes all. */
+    private static List<Plane> parse(String json, Keep keep, double beyond) throws JSONException {
         long now = SystemClock.elapsedRealtime();
         JSONArray a = new JSONObject(json).optJSONArray("ac");
         List<Plane> out = new ArrayList<>();
         for (int i = 0; a != null && i < a.length(); i++) {
             Plane p = Plane.parse(a.getJSONObject(i), now);
-            if (p != null) out.add(p);
+            if (p != null && (keep == null || keep.wants(p, beyond))) out.add(p);
         }
         return out;
     }

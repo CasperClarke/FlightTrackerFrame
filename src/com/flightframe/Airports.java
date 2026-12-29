@@ -26,6 +26,11 @@ final class Airports {
     private float[] lat = new float[50000], lon = new float[50000];
     private final Map<String, Integer> byCode = new HashMap<>();
     private int firstSmall = -1;
+    // The same airports by degrees north, so that looking around one place doesn't go through all of them.
+    private final int[] band = new int[182], sorted;
+    private final android.util.SparseArray<Airport> ready = new android.util.SparseArray<>();  // Those looked at before: the same few, over and over.
+
+    private static int band(double lat) { return Math.max(0, Math.min(180, (int) Math.floor(lat) + 90)); }
 
     Airports(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(2500000);
@@ -53,6 +58,11 @@ final class Airports {
             at = end + 1;
         }
         if (firstSmall < 0) firstSmall = count;
+        for (int i = 0; i < count; i++) band[band(lat[i]) + 1]++;
+        for (int i = 1; i < band.length; i++) band[i] += band[i - 1];
+        sorted = new int[count];
+        int[] next = Arrays.copyOf(band, band.length);
+        for (int i = 0; i < count; i++) sorted[next[band(lat[i])]++] = i;
     }
 
     /** A plain decimal, such as -84.4281. */
@@ -69,6 +79,15 @@ final class Airports {
     }
 
     private Airport get(int i) {
+        Airport a = ready.get(i);
+        if (a == null) {
+            if (ready.size() >= 1000) ready.clear();
+            ready.put(i, a = read(i));
+        }
+        return a;
+    }
+
+    private Airport read(int i) {
         int end = line[i];
         while (end < text.length && text[end] != '\n') end++;
         String[] f = new String(text, line[i], end - line[i], UTF8).split("\t", -1);
@@ -93,7 +112,12 @@ final class Airports {
     Airport named(String typed, double homeLat, double homeLon) {
         String s = typed.trim().toUpperCase(java.util.Locale.US);
         if (s.length() < 3) return null;
-        for (int i = 0; i < firstSmall; i++) { Airport a = get(i); if (a.iata.equals(s)) return a; }
+        byte[] iata = s.getBytes(UTF8);
+        for (int i = 0; i < firstSmall; i++) {
+            int at = line[i] + 2;
+            while (text[at++] != '\t') { }
+            if (is(at, iata)) return get(i);
+        }
         Airport a = find(s);
         if (a == null) a = find("K" + s);
         if (a != null) return a;
@@ -109,7 +133,11 @@ final class Airports {
 
     /** Whether the line has this code, right after its kind. */
     private boolean coded(int i, byte[] code) {
-        int at = line[i] + 2;
+        return is(line[i] + 2, code);
+    }
+
+    /** Whether the part of a line that starts here is exactly this. */
+    private boolean is(int at, byte[] code) {
         for (byte b : code) if (text[at++] != b) return false;
         return text[at] == '\t';
     }
@@ -117,11 +145,18 @@ final class Airports {
     /** The airports around a place, largest first, down to the given kind. */
     java.util.List<Airport> around(double atLat, double atLon, double dLat, double dLon, char least) {
         java.util.List<Airport> out = new java.util.ArrayList<>();
-        for (int i = 0, n = least == 'S' ? count : firstSmall; i < n; i++) {
+        int[] found = new int[64];
+        int n = 0;
+        for (int k = band[band(atLat - dLat)], end = band[band(atLat + dLat) + 1]; k < end; k++) {
+            int i = sorted[k];
             if (Math.abs(lat[i] - atLat) > dLat || text[line[i]] > least) continue;
             double across = Math.abs(lon[i] - atLon);
-            if (Math.min(across, 360 - across) <= dLon) out.add(get(i));
+            if (Math.min(across, 360 - across) > dLon) continue;
+            if (n == found.length) found = Arrays.copyOf(found, 2 * n);
+            found[n++] = i;
         }
+        Arrays.sort(found, 0, n);  // Back in the order of the list.
+        for (int k = 0; k < n; k++) out.add(get(found[k]));
         java.util.Collections.sort(out, (a, b) -> "LMNS".indexOf(a.kind) - "LMNS".indexOf(b.kind));
         return out;
     }
@@ -133,8 +168,9 @@ final class Airports {
         double dLat = reachKm / 110, dLon = dLat / Math.max(0.1, Math.cos(Math.toRadians(atLat)));
         Airport best = null;
         double least = Double.MAX_VALUE;
-        for (int i = 0, n = small ? count : firstSmall; i < n; i++) {
-            if (Math.abs(lat[i] - atLat) > dLat) continue;
+        for (int k = band[band(atLat - dLat)], end = band[band(atLat + dLat) + 1]; k < end; k++) {
+            int i = sorted[k];
+            if (!small && i >= firstSmall || Math.abs(lat[i] - atLat) > dLat) continue;
             double across = Math.abs(lon[i] - atLon);
             if (Math.min(across, 360 - across) > dLon) continue;
             double km = Geo.km(atLat, atLon, lat[i], lon[i]);

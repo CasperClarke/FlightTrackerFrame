@@ -178,6 +178,7 @@ the listed destination for 191 of 197.
 | `MapView.java` | camera, touch, and everything drawn on screen |
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
 | `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
+| `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; memory and disk cache |
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
 | `Airports.java`, `Route.java` | the airport list, and where one aircraft came from and is going |

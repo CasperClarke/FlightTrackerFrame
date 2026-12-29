@@ -12,6 +12,7 @@ import java.util.List;
  * right 97% of the time by the departure alone, and on 507 US ones 99% with the course as well.
  */
 final class Route {
+    static final double LINER_KM = 25, OTHER_KM = 8;  // How far from the field a landing is recognized.
     static final int LIKELY = 0, LANDING = 1, LANDED = 2;
     Airport from, to;
     double tookOff;  // Unix seconds.
@@ -19,7 +20,16 @@ final class Route {
     double gone;     // Share of the way flown, 0 to 1; only with both ends.
 
     /** An airline style callsign, such as UAL123. Others may use any small field. */
-    static boolean airline(String callsign) { return callsign.matches("[A-Z]{3}[0-9][A-Z0-9]*"); }
+    static boolean airline(String callsign) {
+        // By hand: as a pattern this was a good part of the work for a watched airport.
+        int n = callsign.length();
+        if (n < 4) return false;
+        for (int i = 0; i < n; i++) {
+            char c = callsign.charAt(i);
+            if (!(i != 3 && c >= 'A' && c <= 'Z' || i > 2 && c >= '0' && c <= '9')) return false;
+        }
+        return true;
+    }
 
     /**
      * path: the flight so far, newest last. table: airport codes the flight number calls at, or null.
@@ -89,7 +99,7 @@ final class Route {
     static Airport landing(Airports airports, final double lat, final double lon, final float altFt, final float course,
                                    final boolean liner, final Airport likely) {
         final double[] two = {Double.MAX_VALUE, Double.MAX_VALUE};
-        Airport a = airports.best(lat, lon, liner ? 25 : 8, !liner, (b, km) -> {
+        Airport a = airports.best(lat, lon, liner ? LINER_KM : OTHER_KM, !liner, (b, km) -> {
             double s = approach(b, km, lat, lon, altFt, course, liner, likely);
             if (s < two[0]) { two[1] = two[0]; two[0] = s; } else if (s < two[1]) two[1] = s;
             return s;

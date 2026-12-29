@@ -385,11 +385,21 @@ final class Tracker implements Feed.Listener {
         }
     }
 
+    /** Where the map is, so that aircraft nowhere near it aren't kept. globe: every place may be in view. */
+    void view(boolean globe, double cx, double cy, double halfX, double halfY) {
+        List<double[]> places = new ArrayList<>();
+        for (Board b : live()) places.add(new double[] {b.airport.lat, b.airport.lon});
+        feed.keep = new Keep(globe, cx, cy, halfX, halfY, places, prefs.tails, (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex + " "));
+    }
+
     private void prune() {
         long now = prunedAt = SystemClock.elapsedRealtime();
+        Keep keep = feed.keep;
         for (Iterator<Plane> it = planes.values().iterator(); it.hasNext(); ) {
             Plane p = it.next();
-            if (p != followed && p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000)) {
+            // Those the map has left behind stay a little, in case it comes straight back.
+            boolean away = keep != null && p != selected && p.age(now) > (wideView ? 60000 : 20000) && !keep.wants(p, Keep.OLD);
+            if (p != followed && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
                 if (p == selected) select(null);
                 it.remove();
             }

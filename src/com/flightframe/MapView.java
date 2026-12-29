@@ -459,6 +459,7 @@ final class MapView extends View {
         // A turn too small to see keeps Android from rounding each picture to whole pixels by itself.
         c.save();
         c.rotate(0.01f, w / 2, h / 2);
+        easing = false;
         fast |= drawMap(c, now);
         covered = new ArrayList<>(taken);
         taken.clear();
@@ -480,7 +481,19 @@ final class MapView extends View {
         c.restore();
 
         // Aircraft creep along between reports, so a slow redraw is smooth enough and keeps the frame cool.
-        if (fast || time.ranOut) postInvalidateOnAnimation(); else postInvalidateDelayed(still ? 4000 : 80);
+        if (fast || time.ranOut) postInvalidateOnAnimation(); else postInvalidateDelayed(still ? 4000 : telling ? 80 : rest());
+    }
+
+    private boolean easing;   // A name is fading, or an aircraft turning.
+    private double quickest;  // Of the aircraft on the screen, in pixels a millisecond.
+
+    /**
+     * How long the map can stay as it is. Drawing it all again for a tenth of a pixel is most of what a resting frame
+     * did, so it waits until something has moved about a third of one.
+     */
+    private long rest() {
+        if (easing || !prefs.hasHome || tracker.followed != null || tracker.shown() != null) return 80;
+        return (long) Math.max(80, Math.min(300, 0.35 / Math.max(1e-6, quickest)));
     }
 
     private void drawPanels(Canvas c) {
@@ -544,6 +557,7 @@ final class MapView extends View {
         double radius = Math.hypot(w, h) / 2 * Geo.kmPerPx(lat, zoom) / 1.852 * 1.1;
         tracker.feed.look(lat, lon, radius);
         tracker.wideView = radius > 250;
+        tracker.view(round() > 0, cx, cy, w / 2 / scale(), h / 2 / scale());
         tracker.feed.wide(tracker.wideView, tracker.wideView ? circles(lat, lon) : Collections.<double[]>emptyList());
     }
 
@@ -820,6 +834,7 @@ final class MapView extends View {
                 if (show) nameSpots.add(r);
             }
             n.shown = x == GONE ? 0 : Math.max(0, Math.min(1, n.shown + (show ? 0.1f : -0.2f)));
+            easing |= n.shown > 0 && n.shown < 1;
             if (n.shown <= 0) continue;
             word(c, n.word, n.name, x, y + 5, 14, regular, 0xc8ffffff, 0.16f, n.shown, true);
         }
@@ -1041,6 +1056,7 @@ final class MapView extends View {
             boolean hidden = false;
             for (RectF t : covered) if (RectF.intersects(t, rect)) { hidden = true; break; }
             p.shown = Math.max(0, Math.min(1, p.shown + (hidden ? -0.2f : 0.1f)));
+            easing |= p.shown > 0 && p.shown < 1;
             if (p.shown <= 0) continue;
             word(c, p.word, p.name, x, y + p.size * 0.36f, p.size, p.face, p.color,
                     p.label.kind == Tiles.Label.COUNTRY || p.label.kind == Tiles.Label.STATE ? 0.18f : 0, p.shown, true);
@@ -1175,12 +1191,16 @@ final class MapView extends View {
     private void drawPlanes(Canvas c, long now, long real) {
         Plane special = tracker.shown();
         List<Plane> list = new ArrayList<>();
+        double drift = 0;
         for (Plane p : shown) {
             if (!put(p)) continue;
             float x = px, y = py;
             if (x < -60 || x > w + 60 || y < -60 || y > h + 60) continue;
             list.add(p);
+            drift = Math.max(drift, p.drift);
+            easing |= p.turning;
         }
+        quickest = drift * scale();
         // Low first, so high aircraft are drawn on top. Known altitude only; NaN sorts high.
         Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
         float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
@@ -1220,7 +1240,8 @@ final class MapView extends View {
             return;
         }
         // The chosen aircraft gets its tag first, then the ones nearest the middle.
-        Collections.sort(list, (a, b) -> Double.compare(tagOrder(a, special), tagOrder(b, special)));
+        for (Plane p : list) p.order = tagOrder(p, special);
+        Collections.sort(list, (a, b) -> Double.compare(a.order, b.order));
         int tags = 0;
         for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
     }
@@ -1239,7 +1260,7 @@ final class MapView extends View {
         int steps = Math.min(p.trailCount - 1, zoom < 6 ? 5 : 16);
         for (int i = -1; i < steps; i++) {
             int k = p.trailCount - 2 - i;
-            double tx = i < 0 ? p.mapX() : Geo.x(p.trailLon[k]), ty = i < 0 ? p.mapY() : Geo.y(p.trailLat[k]);
+            double tx = i < 0 ? p.mapX() : p.trailX[k], ty = i < 0 ? p.mapY() : p.trailY[k];
             float x = sx(tx, ty), y = sy(tx, ty);
             if (x == GONE) break;
             trailAt[2 * n] = x; trailAt[2 * n + 1] = y;
