@@ -100,7 +100,10 @@ MAKERS = [('GULF', 'GLF.|GA[4-8]C|G280|G150|GALX|ASTR|G159'), ('BOMB', 'CL30|CL3
 MAKERS.insert(0, ('PILA', 'PC12|PC24'))
 # Callsigns and owners of the fleets above.
 house('DIAM', 'Diamond', ribbon(['#1f4f8f', None, '#9aa6b2'], (-.02, .5, .1), (.3, .6, .14), (.6, .56, .18), (.85, .3, .3), (1.05, .0, .4)))
-MAKERS[:0] = [('DIAM', 'DA[0-9]+|DV20')]
+_hb = '#1f4fa8'
+house('HOND', 'HondaJet', [['b', 'M-.2 -3 L.62 -3 C.55 .1 .4 .3 .26 .42 C.14 .52 .04 .6 -.2 .76 Z', _hb], ['b', 'M-.2 .76 C.04 .6 .14 .52 .26 .42 C.4 .3 .55 .1 .62 -3 L.66 -3 C.6 .14 .44 .36 .28 .48 C.15 .58 .04 .66 -.2 .82 Z', '#aeb7c1']],
+      [['f', 'M-3 .62 L3 .4 L3 3 L-3 3 Z', _hb], ['f', 'M-3 .56 L3 .34 L3 .4 L-3 .62 Z', '#aeb7c1']])
+MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
 FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX')}
 FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
                'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH'}
