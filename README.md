@@ -117,10 +117,12 @@ startup pictures, a restart, and a check of each step. Join Wi-Fi and turn on AD
 powershell -ExecutionPolicy Bypass -File setup.ps1
 ```
 
+It installs the latest release from GitHub, so nothing has to be built first. `-LocalApp` installs `build/flight-frame.apk` instead.
+
 It also lets the app install its own updates (as Android's "device owner"), and removes a computer the maker left with debugging access to the frame.
 
 It stops without changing anything on another model or a frame without root. `-HomePlace`, `-Watch` and `-Airports` work here too.
-`-KeepFirstLogo` leaves the still logo from before Android starts. The maker's pictures are kept in `boot/saved/<serial>`. `python tools/make_boot.py` draws the new ones.
+`-KeepFirstLogo` leaves the still logo from before Android starts. The maker's pictures are kept in `boot/saved/<serial>-<Wi-Fi address>`. `python tools/make_boot.py` draws the new ones.
 
 To get Frameo back: `adb shell su 0 pm enable net.frameo.frame`. Whenever Frameo runs, it switches off SystemUI, and Android's own
 brightness slider crashes without that; `adb shell su 0 pm enable com.android.systemui` repairs it once Frameo is off.
