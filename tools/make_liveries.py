@@ -1,8 +1,8 @@
 """Builds assets/liveries.txt: side views, airline paint, and which goes with which aircraft.
 
-Usage: python tools/make_liveries.py [preview.png]      (needs Pillow; the preview also needs Edge or Chrome)
+Usage: python tools/make_liveries.py [preview.png]      (needs Pillow and fonttools; the preview also needs Edge or Chrome)
 The drawings are in tools/liveries/shapes.py (airliners) and private.py, and the paint in airlines.py, houses.py (makers,
-fleets and single private aircraft) and nasa.py (NASA's shapes and paint).
+fleets and single private aircraft), nasa.py (NASA's shapes and paint) and special.py (special liveries by tail number).
 """
 import json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, 'liveries'))
@@ -10,8 +10,8 @@ from shapes import SHAPES
 from private import PRIVATE, JUMBOS
 from airlines import A, OWN
 from houses import MAKERS, FLEETS, FLEET_NAMES, TAILS
-import nasa
-TAILS.update(nasa.TAILS)
+import nasa, special
+TAILS.update(nasa.TAILS); TAILS.update(special.TAILS)
 assets = os.path.join(here, '..', 'assets')
 tar = {t: v[0] for t, v in json.load(open(os.path.join(assets, 'aircraft.json'), encoding='utf-8'))['types'].items()}
 
@@ -22,11 +22,11 @@ RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), 
  ('crj2', 'CRJ[12]'), ('crj9', 'CRJ[79X]'), ('e145', 'E135|E145|E45X|E35L'), ('md80', 'MD8[1-8]|MD90|DC9.?'), ('b712', 'B712|F100|F70'), ('atr', 'AT[47][2-6]|AT4[35]|F50'), ('dh8', 'DH8[A-D]'), ('saab', 'SF34|SB20|E120|JS[34][12]|SW4'),
  ('g280', 'G280|GALX|G150|ASTR'), ('glf', 'GLF[2-6]|GA[4-8]C'), ('global', 'GL[5-8]T|GLEX'), ('cl60', 'CL60'), ('cl30', 'CL30|CL35|E545|E550|H25.|HA4T'), ('latitude', 'C68A|C680'), ('citation', 'C700|C750|C650'), ('xls', 'C56X|C560|C55B'),
  ('phenom', 'E50P|E55P|PC24|HDJT'), ('cj', 'C25.|C5[0-2].|C55.|EA50|PRM1|MU30|BE40|SBR.'), ('lear', 'LJ..'), ('falcon', 'F2TH|FA[12]0|FA6X'), ('falcon3', 'F900|FA50|FA[578]X'),
- ('kingair', 'BE20|BE9[LT]|BE10|C90'), ('king350', 'B350|BE30|B190'), ('pc12', 'PC12'), ('tbm', 'TBM[789]|P46T|M[56]00|M700|EPIC'), ('caravan', 'C208|KODI|DHC2'),
+ ('kingair', 'BE20'), ('king90', 'BE9[LT]|BE10|C90'), ('king350', 'B350|BE30|B190'), ('pc12', 'PC12'), ('tbm', 'TBM[789]|P46T|M[56]00|M700|EPIC'), ('caravan', 'C208|KODI|DHC2'),
  ('baron', 'BE5[58]|BE60|PA3[0149]|PA44|PA23|C3[1-4]0|C4[012][1-5]|C414|DA42|DA62|P68|AC[56]0|PAY[1-4]|C425|C441'),
  ('cub', 'PA1[128]|J3|CC1[189]'), ('taildragger', 'C120|C140|C170|C18[058]|BL8|HUSK|CH7.|M[4-7]'), ('c206', 'C20[5-7]|C210|C2[01]0|T206|T210|C77R|C72R|C82[RS]'), ('c172', 'C1[24578][025678]|DV20|SHRK|EV97'),
  ('vtail', 'BE35'), ('bonanza', 'BE3[36]|B36T'), ('mooney', 'M20.'), ('cirrus', 'SR2[02]|S22T|COL[34]|LC4.'), ('pa28', 'P28.|PA2[48]|PA3[28]|P32[RT]|PA46|BE2[34]|BE19|DA40|RV.*|AA[15]|TOBA|TB[2M]0|DR40|LNC.|T6|CRUZ|SLG.|C162X'),
- ('r44', 'R22|R44|R66'), ('ec35', 'EC[23]0|EC[34]5|GAZL|H120|H130|H135|H145|G2CA'), ('b407', 'B06T?|B407|B427|B47.|B505|AS50|AS55|MD52|H500|H269|EN[24]8|EXEC'), ('fighter', 'F1[68]|F18[HS]|F22A?|F35|VF35|EUFI|RFAL|MIR2|SB39|TOR|HAWK|AJET'), ('c130', 'C130|C30J'), ('c17', 'C17')]
+ ('r44', 'R22|R44|R66'), ('ec35', 'EC[23]0|EC[34]5|GAZL|H120|H130|H135|H145|G2CA'), ('b407', 'B06T?|B407|B427|B47.|B505|AS50|AS55|MD52|H500|H269|EN[24]8|EXEC'), ('fighter', 'F1[68]|F18[HS]|F22A?|F35|VF35|EUFI|RFAL|MIR2|SB39|TOR|HAWK|AJET'), ('c130', 'C130|C30J'), ('c17', 'C17'), ('p3', 'P3|L188')]
 HELI = {'helicopter', 'gazelle', 'dauphin', 's61', 'puma', 'blackhawk'}
 types = {}
 for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF'}):

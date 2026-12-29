@@ -23,8 +23,8 @@ def word(w, x, y, ink, worm=False, frame='c'):
     for i, c in enumerate('NASA'):
         l = [0, 1.02, 2.16, 3.14][i]
         if c == 'S': d += 'M' + q(l + .02, .97) + ' L' + q(l + .4, .97) + ' C' + q(l + .8, .97) + ' ' + q(l + .8, .5) + ' ' + q(l + .4, .5) + ' C' + q(l, .5) + ' ' + q(l, .03) + ' ' + q(l + .4, .03) + ' L' + q(l + .74, .03) + ' '
-        elif worm and c == 'N': d += 'M' + q(0, 1) + ' L' + q(0, .3) + ' C' + q(0, -.1) + ' ' + q(.25, -.1) + ' ' + q(.36, .3) + ' L' + q(.44, .7) + ' C' + q(.55, 1.1) + ' ' + q(.78, 1.1) + ' ' + q(.78, .7) + ' L' + q(.78, 0) + ' '
-        elif worm: d += 'M' + q(l, 1) + ' L' + q(l + .26, .2) + ' C' + q(l + .34, -.06) + ' ' + q(l + .5, -.06) + ' ' + q(l + .58, .2) + ' L' + q(l + .84, 1) + ' '
+        elif worm and c == 'N': d += 'M' + q(0, 1.1) + ' L' + q(0, .24) + ' C' + q(0, -.09) + ' ' + q(.29, -.09) + ' ' + q(.36, .24) + ' L' + q(.44, .76) + ' C' + q(.51, 1.09) + ' ' + q(.8, 1.09) + ' ' + q(.8, .76) + ' L' + q(.8, -.1) + ' '
+        elif worm: d += 'M' + q(l, 1.08) + ' L' + q(l + .26, .2) + ' C' + q(l + .34, -.06) + ' ' + q(l + .5, -.06) + ' ' + q(l + .58, .2) + ' L' + q(l + .84, 1.08) + ' '
         else:
             p = LETTERS[c]; d += 'M' + ' L'.join(q(l + a, b) for a, b in p) + ' '
             if c == 'A': d += 'M' + q(l + .17, .68) + ' L' + q(l + .67, .68) + ' '
@@ -173,8 +173,13 @@ LINE = [['b', 'M-.1 .5 L.6 .5 C.8 .5 .9 .42 1.1 .3 L1.1 .4 C.9 .52 .8 .61 .6 .61
 air('NASA', '', 'NASA', None, LINE, fin(W) + mark(.42, .02, .02), W, None, reg=['#24304f', 'body', W])
 # The C-20A carries its old colors: blue from below the windows down.
 air('NAS20', '', 'NASA', None, [['b', 'M-.1 .62 L.5 .6 C.75 .58 .88 .5 1.1 .3 L1.1 1.4 L-.1 1.4 Z', '#4d7fb5'], ['b', 'M-.1 .6 L.5 .58 C.75 .56 .88 .48 1.1 .28 L1.1 .3 C.88 .5 .75 .58 .5 .6 L-.1 .62 Z', '#c9a24a']], fin(W) + word(.36, .02, -.02, '#24282e', worm=True), W, None, reg=['#24304f', 'fin'])
-# The 777: the red worm in front, and blue from the wing back.
-air('NAS77', '', 'NASA', None, [['b', 'M.58 -.2 C.6 .1 .66 .5 .74 1.2 L1.2 1.2 L1.2 -.2 Z', '#1c3fa0>#12297c']] + word(2.0, 1.3, .42, '#d8322c', worm=True, frame='t'), fin('#1f49b8>#1a3a9c') + mark(.32, -.02, .1, '#ffffff', '#ffffff'), W, None, cargo=1)
+# The 777: the red worm across its windows, and from the wing back the deep blue of the globe, its edge sweeping down in a curve.
+SEA = 'C.45 .0 .49 .06 .543 .23 C.58 .36 .6 .62 .632 .8 C.65 .9 .67 .95 .7 1.05'
+LAND = ('M.648 .33 L.664 .29 L.676 .3 L.69 .28 L.694 .33 L.684 .4 L.68 .44 L.673 .43 L.676 .49 L.669 .47 L.658 .4 Z M.697 .26 L.709 .25 L.704 .33 L.698 .32 Z M.68 .51 L.688 .51 L.696 .57 L.688 .67 L.684 .77 L.68 .72 L.677 .58 Z '
+        'M.712 .41 L.722 .4 L.733 .45 L.738 .52 L.731 .6 L.726 .7 L.72 .64 L.719 .55 L.711 .5 Z M.713 .36 L.718 .29 L.727 .27 L.745 .28 L.765 .26 L.787 .31 L.783 .36 L.775 .37 L.77 .46 L.763 .46 L.759 .53 L.752 .47 L.747 .55 L.741 .46 L.733 .42 L.724 .38 L.715 .4 Z M.766 .64 L.777 .6 L.785 .68 L.779 .74 L.767 .72 Z')
+air('NAS77', '', 'NASA', dict(s='National Aeronautics and Space Administration', c='#3a4048', size=.085, x=1.32),
+    [['b', 'M.392 -.05 ' + SEA + ' L1.2 1.2 L1.2 -.2 L.392 -.2 Z', '#aeb7c1'], ['b', 'M.41 -.05 C.47 .0 .51 .06 .558 .23 C.594 .36 .61 .62 .642 .8 C.66 .9 .68 .95 .71 1.05 L1.2 1.2 L1.2 -.2 Z', '#0f3db0>#0a2676'], ['b', LAND, '#3f74d0']] + word(1.62, .445, .56, '#d3263a', worm=True, frame='t'),
+    fin('#1546c0>#0d318f') + mark(.32, -.02, .1, '#ffffff', '#ffffff'), W, None, reg=['#ffffff', 'body'])
 
 TAILS = {
  **{'N%dNA' % n: 'NAS38' for n in [*range(901, 905), *range(906, 911), *range(913, 919), 920, 921, 923, 924, 955, 956, *range(959, 964), 966, 864]},

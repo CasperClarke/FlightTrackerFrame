@@ -223,7 +223,7 @@ the listed destination for 191 of 197.
 | `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
-| `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py` |
+| `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
