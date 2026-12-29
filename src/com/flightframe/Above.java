@@ -211,9 +211,11 @@ final class Above {
                 all.addPath(path);
             } else {
                 hull(); all.addPath(path);
+                if (f.is('w')) { cockpit(); all.addPath(path); }
                 for (int s = -1; s <= 1; s += 2) {
                     wing(s); all.addPath(path);
                     tail(s); all.addPath(path);
+                    if (f.is('e')) { end(s); all.addPath(path); }
                     for (int i = 0; i < f.engines.length; i++) if (engine(i, s)) all.addPath(path);
                 }
             }
@@ -225,18 +227,45 @@ final class Above {
 
         // -------------------------------------------------------- outlines
 
+        /** What sticks out in front of a cargo hall that is wider than the aircraft it was built from. */
+        private void cockpit() {
+            float h = hull * 0.56f, y = f.length * 0.2f;
+            path.rewind();
+            path.moveTo(0, 0);
+            path.cubicTo(h * 0.75f, 0, h, f.hull * 0.45f, h, f.hull * 0.8f);
+            path.lineTo(h, y); path.lineTo(-h, y); path.lineTo(-h, f.hull * 0.8f);
+            path.cubicTo(-h, f.hull * 0.45f, -h * 0.75f, 0, 0, 0);
+            path.close();
+        }
+
+        /** A small fin at the end of the tail. */
+        private void end(int s) {
+            float x = s * f.tailSpan / 2, half = Math.max(f.tailTip * 0.06f, 0.6f * u), y = f.tail + (float) Math.tan(Math.toRadians(f.tailSweep)) * f.tailSpan / 2, tall = Math.max(f.tailTip * 1.15f, 2.4f * u);
+            r.set(x - half, y, x + half, y + tall);
+            path.rewind();
+            path.addRoundRect(r, half, half, Path.Direction.CW);
+        }
+
         private void hull() {
             float h = hull, len = f.length, end = Math.max(h * 0.18f, 0.45f * u), nose = f.hull * (f.is('l') ? 1.1f : 1.5f);
             path.rewind();
-            path.moveTo(0, 0);
-            path.cubicTo(h * 0.75f, 0, h, nose * 0.55f, h, nose);
+            if (f.is('w')) {  // The hall begins behind the cockpit.
+                float at = f.length * 0.075f;
+                nose = f.length * 0.24f;
+                path.moveTo(0, at);
+                path.cubicTo(h * 0.6f, at, h, at + (nose - at) * 0.5f, h, nose);
+            } else {
+                path.moveTo(0, 0);
+                path.cubicTo(h * 0.75f, 0, h, nose * 0.55f, h, nose);
+            }
             float full = f.is('l') || f.is('b') ? 0.5f : 0.66f;  // Small aircraft taper from the cabin on.
             path.lineTo(h, len * full);
             path.cubicTo(h, len * (full + 0.14f), h * 0.5f, len * 0.93f, end, len);
             path.lineTo(-end, len);
             path.cubicTo(-h * 0.5f, len * 0.93f, -h, len * (full + 0.14f), -h, len * full);
             path.lineTo(-h, nose);
-            path.cubicTo(-h, nose * 0.55f, -h * 0.75f, 0, 0, 0);
+            if (f.is('w')) { float at = f.length * 0.075f; path.cubicTo(-h, at + (nose - at) * 0.5f, -h * 0.6f, at, 0, at); }
+            else path.cubicTo(-h, nose * 0.55f, -h * 0.75f, 0, 0, 0);
             path.close();
         }
 
@@ -352,6 +381,7 @@ final class Above {
             engines(coat, false);
             if (!high) wings(coat, wing);
             if (!raised) tails(wing);
+            if (f.is('w')) { cockpit(); tube(coat.hull[0], hull * 0.56f); }
             hull();
             for (int i = 0, n = coat.hull.length; i < n; i++) {
                 if (i > 0 && coat.hull[i] == coat.hull[i - 1]) continue;
@@ -360,6 +390,7 @@ final class Above {
                 tube(coat.hull[i], hull);
                 c.restore();
             }
+            if (f.is('w')) line(0x660a0f16, 0.5f);
             if (high) {
                 wings(coat, wing);
                 paint.setStyle(Paint.Style.FILL);
@@ -381,18 +412,24 @@ final class Above {
 
         private void fin(Coat coat) {
             if (f.is('v')) return;  // Its tail is the fin.
+            if (f.is('e')) for (int s = -1; s <= 1; s += 2) { end(s); fill(coat.fin); line(0x800a0f16, 0.45f); }
             float half = Math.max(f.hull * 0.24f, 2.2f * u) / 2, front = f.tail - f.tailRoot * (f.is('t') ? 0.8f : 0.45f), end = Math.min(f.length, f.tail + f.tailRoot), at = front + (end - front) * 0.35f;
             path.rewind();
             path.moveTo(0, front);
             path.lineTo(half, at); path.lineTo(half, end); path.lineTo(-half, end); path.lineTo(-half, at);
             path.close();
-            fill(coat.fin);
-            line(0x800a0f16, 0.45f);
+            if (!f.is('f')) { fill(coat.fin); line(0x800a0f16, 0.45f); return; }
+            for (int s = -1; s <= 1; s += 2) {  // Two of them, side by side.
+                c.save();
+                c.translate(s * Math.max(hull * 0.7f, 1.6f * u), 0);
+                fill(coat.fin); line(0x800a0f16, 0.45f);
+                c.restore();
+            }
         }
 
         private void glass(boolean high) {
-            boolean small = f.is('l');
-            float y = small ? high ? f.wing - f.hull * 0.32f : f.wing : f.hull * 0.62f, wide = hull * (small ? 0.72f : 0.62f), tall = Math.max(f.hull * (small ? high ? 0.45f : 0.8f : 0.3f), 1.1f * u);
+            boolean small = f.is('l'), whale = f.is('w');
+            float y = small ? high ? f.wing - f.hull * 0.32f : f.wing : f.hull * (whale ? 0.3f : 0.62f), wide = hull * (small ? 0.72f : whale ? 0.45f : 0.62f), tall = Math.max(f.hull * (small ? high ? 0.45f : 0.8f : 0.3f), 1.1f * u);
             path.rewind();
             path.moveTo(-wide * 0.7f, y);
             path.quadTo(0, y - tall * 0.6f, wide * 0.7f, y);
