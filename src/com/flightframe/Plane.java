@@ -13,6 +13,9 @@ final class Plane {
     long fixAt;  // elapsedRealtime of the position.
     float altFt = Float.NaN, speedKt = Float.NaN, trackDeg = Float.NaN, climbFpm = Float.NaN;
     boolean ground;
+    long reachMs;      // How long after its last report it gets to the field it is landing at; 0 when it isn't.
+    long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
+    static final long QUIET_MS = 45000;
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
     // Whether the map has picked it to be drawn, and how far it has faded in.
@@ -92,12 +95,14 @@ final class Plane {
 
     /** Takes in a newer report of the same aircraft. */
     void update(Plane n) {
-        if (n != this && n.fixAt <= fixAt) return;
+        // The services repeat the last report for a while, and its time comes out a little different each time.
+        if (n != this && n.fixAt <= fixAt + (downAt > 0 && !n.ground ? 5000 : 0)) return;
         long now = SystemClock.elapsedRealtime();
         if (n != this) {
             place(now);
             double wasLat = showLat, wasLon = showLon;
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
+            reachMs = downAt = 0;
             altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
@@ -130,11 +135,32 @@ final class Plane {
     }
 
     private double[] predicted(long now) {
-        double hours = Math.min(wide ? COAST_WIDE_MS : COAST_MS, Math.max(0, now - fixAt)) / 3600000.0;
+        double hours = Math.min(wide ? COAST_WIDE_MS : COAST_MS, Math.max(0, now - fixAt));  // In milliseconds first.
+        if (reachMs > 0) hours = Math.min(hours, reachMs);  // Not on beyond the airport.
+        hours /= 3600000.0;
         if (Float.isNaN(speedKt) || Float.isNaN(trackDeg) || (ground && speedKt < 3)) return new double[] {lat, lon};
         double nm = speedKt * hours, r = Math.toRadians(trackDeg);
         return new double[] {lat + nm * Math.cos(r) / 60,
                 lon + nm * Math.sin(r) / 60 / Math.max(0.05, Math.cos(Math.toRadians(lat)))};
+    }
+
+    /** It is coming down to this field, so many kilometers ahead. */
+    void approaching(double km) { reachMs = Math.max(1, (long) (km / (Math.max(60, Float.isNaN(speedKt) ? 0 : speedKt) * 1.852) * 3600000)); }
+
+    /** Whether it has been quiet for so long that it must be down. */
+    boolean due(long now) { return reachMs > 0 && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
+
+    /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
+    void touchDown(double fieldLat, double fieldLon, long now) {
+        place(now);
+        downAt = fixAt + reachMs;
+        ground = true;
+        altFt = speedKt = climbFpm = 0;
+        lat = fieldLat; lon = fieldLon;
+        offLat = showLat - lat; offLon = showLon - lon;
+        offAt = now;
+        stage.touchDown();
+        place(now);
     }
 
     /** Works out where to draw it now. */

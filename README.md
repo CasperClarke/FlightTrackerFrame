@@ -43,7 +43,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes, or its signal has been lost for 6. The list in Settings is in order of
+  has been on the ground for 2 minutes, or its signal has been lost for 6. One that goes quiet low on final approach counts as
+  landed at that airport, unless it is heard in the air again: the signal is often lost just before the runway. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
   next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home and leaves the

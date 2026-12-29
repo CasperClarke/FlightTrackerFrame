@@ -399,6 +399,7 @@ final class MapView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         touchedAt = SystemClock.uptimeMillis();
+        tracker.touchedAt = SystemClock.elapsedRealtime();
         int action = e.getActionMasked();
         fingers = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
         pinch.onTouchEvent(e);

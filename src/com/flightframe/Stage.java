@@ -50,10 +50,18 @@ final class Stage {
 
     private static int air(Plane p) { return p.altFt < 10000 ? LOW : HIGH; }
 
+    /** The airport it is nearest to, or null. */
+    static Airports.Airport field(final Plane p, Airports airports) {
+        return airports.best(p.lat, p.lon, 16, true, (b, km) -> p.altFt < b.elevation - 400 ? Double.NaN : km + (b.kind == 'L' ? 0 : b.kind == 'M' ? 4 : 7));
+    }
+
+    /** It has landed, though no report says so. */
+    void touchDown() { now = PARKED; came = false; movedAt = -1; }
+
     private int flying(final Plane p, Airports airports) {
         if (!(p.altFt < 17000)) return HIGH;  // No airport is as high as that.
         // Of those close together the larger one is the more likely.
-        Airports.Airport a = airports.best(p.lat, p.lon, 16, true, (b, km) -> p.altFt < b.elevation - 400 ? Double.NaN : km + (b.kind == 'L' ? 0 : b.kind == 'M' ? 4 : 7));
+        Airports.Airport a = field(p, airports);
         if (a == null) return air(p);
         double km = Geo.km(p.lat, p.lon, a.lat, a.lon);
         float high = p.altFt - a.elevation, climb = Float.isNaN(p.climbFpm) ? 0 : p.climbFpm;
