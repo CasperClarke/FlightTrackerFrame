@@ -1404,6 +1404,34 @@ def c310():
     a.prop(1.66, .88, .97, .16)
     return a.done(body, fin, (0, 9.2, .6, 2.2), (7.6, 9.3, 1.7), (8.8, 2.98), (6.5, 1.26, .27))
 
+def drone():
+    """A delivery drone: a body on skids under four small rotors, with a box."""
+    a = Draw(1.5, .74)
+    body = 'M.44 .46 C.46 .58 .56 .62 .7 .62 L.84 .62 C.98 .62 1.06 .56 1.06 .46 C1.06 .38 .98 .36 .9 .36 L.58 .36 C.5 .36 .44 .38 .44 .46 Z'
+    fin = 'M.7 .6 L.74 .7 L.82 .7 L.84 .6 Z'
+    for x in (.24, .54, .96, 1.26): a.line('M.75 .54 L%.2f .58' % x, '#7d8894', 7 if x in (.24, 1.26) else 4)
+    a.line('M.56 .38 L.46 .03 M.94 .38 L1.04 .03 M.36 .03 L.6 .03 M.9 .03 L1.14 .03', '#5c6773', 5)
+    a.p('M.6 .35 L.9 .35 L.9 .1 L.6 .1 Z', '#b98a56').line('M.6 .35 L.9 .35 L.9 .1 L.6 .1 Z M.75 .35 L.75 .1', '#6b4a28', 1.4)
+    a.add('fin').add('body').add('text').add('reg').circle(.5, .45, .03, '#1d2834').line('M.6 .5 L.94 .5', '#40303c4a', 1.4)
+    for x in (.24, .54, .96, 1.26):
+        k = 1 if x in (.24, 1.26) else .8
+        a.p('M%.3f .62 L%.3f .62 L%.3f .54 L%.3f .54 Z' % (x - .03, x + .03, x + .036, x - .036), '#38424d').line('M%.3f .65 L%.3f .65' % (x - .2 * k, x + .2 * k), '#90e6ebf0', 4).line('M%.3f .65 L%.3f .65' % (x - .2 * k, x + .2 * k), '#c0303c4a', 1.4)
+    return a.done(body, fin, (.44, 1.06, .36, .62), (.7, .84, .62), (.74, .7), (.75, .43, .06))
+
+def joby():
+    """Joby's electric air taxi, flying as an airplane: six big propellers, four on the wing and two on the V tail."""
+    a = Draw(7.3, 4.0, .1)
+    body = 'M0 1.1 C.1 1.36 .7 1.74 1.4 2.0 C2.0 2.2 2.7 2.26 3.3 2.2 C4.2 2.1 5.4 2.0 6.5 2.06 L6.7 1.84 C5.6 1.4 4.6 .98 3.6 .74 C2.6 .54 1.2 .54 .5 .74 C.1 .86 0 .96 0 1.1 Z'
+    fin = 'M5.4 2.0 L6.3 3.34 Q6.4 3.44 6.56 3.44 L7.1 3.42 L6.7 1.9 L5.6 1.7 Z'
+    a.add('body').glass('M.62 1.5 C1.1 1.84 1.8 2.08 2.3 2.1 L2.2 1.2 C1.6 1.1 .9 1.14 .62 1.5 Z', 'M2.44 2.1 C2.9 2.12 3.4 2.02 3.8 1.86 C3.6 1.4 3.2 1.22 2.44 1.2 Z')
+    a.line('M2.36 2.12 L2.3 .66 M3.9 1.9 L3.7 .82', '#50384554', 1.2).add('text').add('reg').add('fin').line('M6.8 3.4 L6.4 2.0', '#38000000')
+    e = 'M5.3 3.3 C5.6 3.5 6.3 3.54 7.0 3.42 L7.2 3.3 L6.6 3.12 L5.4 3.1 Z'; a.g(e, '#f7f9fb', '#aab4bf', 3.5, 3.1).line(e, '#50303c4a', 1.2)
+    a.g('M2.2 2.26 C2.5 2.44 3.2 2.44 3.9 2.3 L4.1 2.2 L3.7 2.12 L2.3 2.1 Z', '#ffffff', '#8b97a4', 2.44, 2.1)
+    n = 'M1.3 2.56 C1.6 2.8 2.4 2.84 3.2 2.66 L3.9 2.46 L3.4 2.24 L1.4 2.26 Z'; a.add('eng', a.path(n), a.x(1.3), a.y(2.8), a.x(3.9), a.y(2.24), 1).line(n, '#50303c4a', 1.2)
+    a.wheel(1.1, .2, (1.3, .7)).wheel(3.5, .22, (3.3, .8))
+    a.prop(5.28, 3.24, .62, .16).prop(1.28, 2.42, 1.4, .2)
+    return a.done(body, fin, (0, 6.7, .58, 2.2), (5.4, 6.8, 1.9), (6.3, 3.44), (4.9, 1.66, .24))
+
 def trike():
     """An ultralight that hangs under a cloth wing and is steered by shifting weight."""
     a = Draw(5.2, 3.6, .1)
@@ -1488,7 +1516,7 @@ def warthog():
     return a.done(body, fin, (0, 15.8, .84, 2.5), (13.5, 15.9, 2.1), (14.1, 3.86), (12.4, 1.76, .3))
 
 PRIVATE = {
- 'c310': c310, 'trike': trike, 'parachute': parachute, 'apache': apache, 'osprey': osprey, 'mitchell': mitchell, 'warthog': warthog,
+ 'c310': c310, 'trike': trike, 'drone': drone, 'joby': joby, 'parachute': parachute, 'apache': apache, 'osprey': osprey, 'mitchell': mitchell, 'warthog': warthog,
  'goose': goose, 'cornell': cornell, 'b429': b429, 'a109': a109,
  'huey': huey, 's92': s92, 'chinook': chinook, 'icon': icon, 'lake': lake, 'gyro': gyro, 'bell47': bell47,
  'dc3': dc3, 'beech18': beech18, 'mustang': mustang, 'texan': texan, 'albatros': albatros, 'mu2': mu2, 'avanti': avanti, 'longez': longez, 'balloon': balloon,

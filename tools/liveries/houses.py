@@ -204,6 +204,9 @@ FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU'
 # Ultralights and powered parachutes: bright cloth, as they are mostly sold.
 def _cloth(xs, cs): return [['c', 'M%s -3 L%s -3 L%s 3 L%s 3 Z' % (a, b, b, a), c] for a, b, c in zip(xs, xs[1:], cs)]
 house('ULTR', 'Ultralight', [], up=_cloth([-6, -2.6, -1.4, 1.2, 6], ['#c4202e', '#f2b81f', W, '#1f55a5']), base='#1f55a5')
+house('JOBY', 'Joby Aviation', [['b', 'M-.2 .5 C.1 .6 .4 .74 .7 .6 C.85 .5 .95 .3 1.1 .2 L1.1 2 L-.2 2 Z', '#17191c']], up=fin('#eef1f4') + [['f', 'M-3 -1 L3 -1 L3 .16 L-3 .16 Z', '#17191c']], base='#eef1f4')
+house('DRNE', 'Drone', [], base='#e6eaee')
+MAKERS[:0] = [('JOBY', 'JAS4'), ('DRNE', 'DRON'), ('PIPE', 'M[67]00')]
 house('CANO', 'Powered parachute', [], up=_cloth([-6, -1.63, -.46, .75, 1.9, 6], ['#c4202e', '#f08a1d', '#f2d21f', '#2f9e4f', '#1f55a5']), base='#c4202e')
 A['ULTR'].update(top=dict(hull=['#1f55a5'], fin='#c4202e', wing='#c4202e')); A['CANO'].update(top=dict(hull=['#c4202e'], fin='#f08a1d', wing='#f08a1d'))
 def _star(x, y, r=.13):
