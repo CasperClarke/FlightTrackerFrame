@@ -16,6 +16,11 @@ final class Geo {
 
     static double lat(double y) { return Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))); }
 
+    /** Whether a place lies on a sensible way from a to b. */
+    static boolean onWay(double aLat, double aLon, double lat, double lon, double bLat, double bLon) {
+        return km(aLat, aLon, lat, lon) + km(lat, lon, bLat, bLon) < km(aLat, aLon, bLat, bLon) * 1.2 + 100;
+    }
+
     static double km(double lat1, double lon1, double lat2, double lon2) {
         double a = Math.toRadians(lat2 - lat1) / 2, b = Math.toRadians(lon2 - lon1) / 2;
         double h = Math.sin(a) * Math.sin(a)

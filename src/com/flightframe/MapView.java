@@ -29,7 +29,7 @@ import java.util.Locale;
  * screen's short side is 800, so it looks the same on any panel.
  */
 final class MapView extends View {
-    interface Actions { void openSettings(); void openWatching(); }
+    interface Actions { void openSettings(); void openWatching(); void openSearch(); }
 
     private static final float MIN_ZOOM = 2.1f, MAX_ZOOM = 14f;
     // Between these the flat map curls into a globe. Just above, the map photos fade into the built-in world picture.
@@ -1563,7 +1563,7 @@ final class MapView extends View {
         if (!prefs.hasHome) { if (draw) welcome(c); return; }  // Nothing else is useful before there is a place.
         clock(c, draw);
         if (onGlass != null) { if (draw) legend(c); return; }  // Settings are open on top.
-        if (!draw) taken.add(new RectF(w - (away() ? 152 : 84), 0, w, 84));  // Round buttons.
+        if (!draw) taken.add(new RectF(w - (away() ? 220 : 152), 0, w, 84));  // Round buttons.
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
@@ -1654,6 +1654,11 @@ final class MapView extends View {
             c.drawLine(kx + 4, ly, x + 11, ly, paint);
             c.drawCircle(kx, ly, 3, paint);
         }
+        x -= 68;
+        roundButton(c, x, y, actions::openSearch);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        c.drawCircle(x - 2, y - 2, 8, paint);
+        c.drawLine(x + 4, y + 4, x + 10, y + 10, paint);
         if (away()) {
             x -= 68;
             roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });
@@ -1674,7 +1679,7 @@ final class MapView extends View {
         List<Tracker.Watch> live = new ArrayList<>();
         for (Tracker.Watch t : tracker.watches) if (t.live()) live.add(t);
         List<Tracker.Watch> parked = new ArrayList<>();
-        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.landings.of(t.tail) != null) parked.add(t);
+        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.parked(t, true, this::clockTime) != null) parked.add(t);
         boolean pill = live.isEmpty() && parked.isEmpty();
         int quiet = tracker.watches.size() - live.size() - parked.size();
         String rest = pill ? quiet == 1 ? "Watching for " + tracker.watches.get(0).tail : "Watching for " + quiet + " tails"
@@ -1701,7 +1706,7 @@ final class MapView extends View {
             }
             say(c, t.tail, x, y + 30, 18, on ? INK : TEXT, medium);
             float number = x + text.measureText(t.tail) + 10;
-            String flight = t.live() ? tracker.livery.flight(t.plane) : "", state = on ? "Following" : t.state(tracker.followed);
+            String flight = t.live() && t.trip == null ? tracker.livery.flight(t.plane) : "", state = on ? "Following" : t.state(tracker.followed);
             if (!flight.isEmpty() && number + measure(flight, 15, regular) + measure(state, 14, regular) + 14 < box.right - (on ? 22 : 38)) say(c, flight, number, y + 29.5f, 15, on ? INK : SOFT, regular);
             text.setTextAlign(Paint.Align.RIGHT);
             say(c, state, box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
@@ -1715,7 +1720,7 @@ final class MapView extends View {
         for (Tracker.Watch t : parked) {
             say(c, t.tail, x, y + 26, 16, TEXT, medium);
             text.setTextAlign(Paint.Align.RIGHT);
-            say(c, Landings.brief(tracker.landings.of(t.tail), System.currentTimeMillis(), this::clockTime), box.right - 22, y + 25.5f, 14, SOFT, regular);
+            say(c, tracker.parked(t, true, this::clockTime), box.right - 22, y + 25.5f, 14, SOFT, regular);
             text.setTextAlign(Paint.Align.LEFT);
             buttons.add(new Button(new RectF(box.left, y, box.right, y + low), actions::openWatching));
             y += low;

@@ -1,0 +1,95 @@
+package com.flightframe;
+
+import java.io.FileInputStream;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.TimeZone;
+
+/** Checks of what a typed flight number means, and of when a chosen flight is looked for. See README.md for how to run it. */
+public final class SearchChecks {
+    private static int failed;
+    private static final long H = 3600000, NOW = 1798566360000L;  // 2026-12-29 17:46 UTC, 12:46 PM in New York
+    private static final Route.Clock CLOCK = t -> new java.text.SimpleDateFormat("h:mm a", Locale.US).format(new java.util.Date((long) (t * 1000)));
+
+    private static void is(String what, Object got, Object want) {
+        boolean ok = String.valueOf(want).equals(String.valueOf(got));
+        if (!ok) failed++;
+        System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : ": " + got + ", not " + want));
+    }
+
+    private static String read(Livery.Book book, String typed) {
+        FlightSearch.Asked a = FlightSearch.read(typed, book);
+        return a == null ? "-" : !a.tail.isEmpty() ? "tail " + a.tail : a.number() + " " + a.name;
+    }
+
+    private static String utc(long t) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("d HH:mm", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return f.format(new java.util.Date(t));
+    }
+
+    private static Plane plane(String call, String alt) throws Exception {
+        return Plane.parse(new org.json.JSONObject("{\"hex\":\"a1b2c3\",\"r\":\"N301DN\",\"flight\":\"" + call + "\",\"lat\":40,\"lon\":-80,\"alt_baro\":" + alt + ",\"gs\":400}"), 0);
+    }
+
+    public static void main(String[] args) throws Exception {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+        Locale.setDefault(Locale.US);
+        Livery.Book book = new Livery.Book(new FileInputStream("assets/liveries.txt"));
+
+        String[][] typed = {
+            {"AA123", "AA123 American"}, {"aa 0123", "AA123 American"}, {"DL-456", "DL456 Delta Air Lines"}, {"Delta 456", "DL456 Delta Air Lines"},
+            {"delta456", "DL456 Delta Air Lines"}, {"DAL456", "DL456 Delta Air Lines"}, {"United 1", "UA1 United"}, {"american airlines 9", "AA9 American"},
+            {"Southwest 1234", "WN1234 Southwest Airlines"}, {"jetblue 20", "B620 Jetblue"}, {"B6 20", "B620 Jetblue"}, {"British Airways 178", "BA178 British Airways"},
+            {"N565AB", "tail N565AB"}, {"n1", "tail N1"}, {"N123", "tail N123"}, {"G-XLEA", "tail G-XLEA"}, {"D-CRSM", "tail D-CRSM"}, {"JA8089", "tail JA8089"},
+            {"HL7612", "tail HL7612"}, {"VH-OQA", "tail VH-OQA"}, {"XQ 31", "XQ31 Sunexpress"}, {"ZQ 31", "ZQ31 "}, {"hello", "-"}, {"", "-"}, {"123", "-"}, {"Delta", "-"}};
+        for (String[] t : typed) is("\"" + t[0] + "\"", read(book, t[0]), t[1]);
+        List<String> aa = book.callers("AA");
+        is("American itself comes first", aa.get(0), "AAL");
+        is("then those that fly only for it", aa.contains("ENY") && !aa.contains("SKW"), true);
+        is("SkyWest may fly for it", book.sharers("AA").contains("SKW"), true);
+        is("but not for Lufthansa", book.sharers("LH"), "[]");
+
+        // Leaves Los Angeles at 8:05 PM there every day.
+        long today = Trip.midnight(NOW), left = 1798517100000L;  // 04:05 UTC on the 29th
+        Trip t = Trip.on("DL1", Arrays.asList("DAL1", "SKW1"), today, left, -118.4);
+        is("tonight's, on that airport's day", utc(t.from) + " to " + utc(t.until), "30 00:05 to 30 20:05");
+        is("yesterday's isn't it", t.early((left + 1000) / 1000.0), true);
+        is("a little early still is", t.early((t.from - H) / 1000.0), false);
+        is("not looked for yet", t.open(NOW), false);
+        is("on its day it is", t.open(t.from + H), true);
+        t = Trip.on("DL1", Arrays.asList("DAL1"), Trip.tomorrow(NOW), 0, Double.NaN);
+        is("time not known: the whole day", utc(t.from) + " to " + utc(t.until), "30 04:00 to 31 11:00");
+        is("in the list on the map", t.state(NOW, true, CLOCK), "Tomorrow");
+        Trip friday = Trip.on("DL1", Arrays.asList("DAL1"), Trip.plus(NOW, 3), 0, Double.NaN);
+        is("later this week", friday.state(NOW, true, CLOCK) + " | " + friday.state(NOW, false, CLOCK), "Friday | Fri, Jan 1");
+        is("over the new year", utc(Trip.plus(NOW, 3)), "1 05:00");
+        is("never seen", t.state(t.until + 1, true, CLOCK) + " " + t.over(t.until + 11 * H) + " " + t.over(t.until + 13 * H), "Not seen false true");
+
+        long day = t.from + 10 * H;
+        is("before it leaves", t.state(day, false, CLOCK), "Today, not in the air yet");
+        t.sighted(plane("DAL1", "\"ground\""), day);
+        is("at the gate it hasn't flown", t.first + " " + t.reg, "0 N301DN");
+        t.sighted(plane("DAL1", "35000"), day + H);
+        is("seen, then out of sight", t.state(day + 3 * H, true, CLOCK), "Last seen 10:00 AM");
+        is("over the ocean it is still looked for", t.open(t.seen + 11 * H) + " " + t.open(t.until + 12 * H), "true false");
+        Trip u = Trip.unpack(t.pack());
+        is("kept over a restart", u.pack(), t.pack());
+        is("and nothing else is", Trip.unpack("") + " " + Trip.unpack("a|b") + " " + Trip.unpack(t.pack().replace("|" + t.day + "|", "|x|")), "null null null");
+        t.landed = day + 4 * H;
+        is("stays for the rest of the day", t.over(Trip.tomorrow(t.landed) - 1), false);
+        is("and goes the day after", t.over(Trip.tomorrow(t.landed) + 1), true);
+        t.landed = Trip.tomorrow(day) - H;
+        is("landed just before midnight: there in the morning", t.over(t.landed + 5 * H), false);
+
+        Plane p = plane("DAL1", "35000");
+        t.forget(p.hex, day);
+        is("an earlier flight isn't taken again", t.first + " " + t.ruledOut(p, day + 1000), "0 true");
+        is("until it has landed", t.ruledOut(plane("DAL1", "\"ground\""), day + 2000) + " " + t.ruledOut(p, day + 3000), "true false");
+        Trip now = Trip.now("DL1", p, NOW);
+        is("chosen in the air: that aircraft", now.open(NOW) + " " + now.reg + " " + now.early(1), "true N301DN false");
+        System.out.println(failed == 0 ? "all right" : failed + " wrong");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+}

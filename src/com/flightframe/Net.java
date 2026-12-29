@@ -176,7 +176,7 @@ final class Net {
     private static final Gate FI = new Gate(), LOL = new Gate(), GLOBE = new Gate();
 
     /**
-     * Aircraft positions. path starts "registration/", "hex/" or "lat/". adsb.fi counts requests per internet
+     * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". adsb.fi counts requests per internet
      * connection, so a Flight Dial or the Fireplace Pi in the same house can use up its limit; adsb.lol, which
      * answers in the same format, then fills in.
      */
@@ -204,6 +204,25 @@ final class Net {
             throw e;
         } finally {
             if (lolLeft >= 0 && lolLeft < 300) lolNext = Math.max(lolNext, now + (lolLeft < 100 ? 90000 : 25000));
+        }
+    }
+
+    /**
+     * Every aircraft with one of these callsigns or tail numbers, for a search. kind: "callsign" or "registration". Both
+     * services take them all in one request, but refuse now and then. Somebody is waiting, so each is tried twice.
+     */
+    static String find(String kind, java.util.List<String> names) throws IOException {
+        String path = kind + "/" + android.text.TextUtils.join(",", names);
+        for (int attempt = 0; ; attempt++) {
+            if (attempt == 2) SystemClock.sleep(2000);
+            boolean first = attempt % 2 == 0;
+            (first ? FI : LOL).pass();
+            try {
+                return soon((first ? "https://opendata.adsb.fi/api/v2/" : "https://api.adsb.lol/v2/") + path);
+            } catch (IOException e) {
+                android.util.Log.i("FlightFrame", "search: " + e.getMessage());
+                if (attempt == 3) throw e;
+            }
         }
     }
 

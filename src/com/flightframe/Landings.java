@@ -71,6 +71,7 @@ final class Landings {
         if (busy || now < nextAt || flights.resting()) return;
         for (Tracker.Watch w : watches) {
             if (w.live() || w.checkedAt < 0) continue;  // In sight, or not known yet whether it is.
+            if (w.trip != null && (w.trip.first == 0 || w.trip.reg.isEmpty())) continue;  // Which aircraft flies it isn't known.
             Long asked = askedAt.get(w.tail), due = dueAt.get(w.tail);
             // A landing takes a while to be listed.
             if (w.seenAt >= 0 && (asked == null || asked < w.seenAt + SETTLE_MS)) due = w.seenAt + SETTLE_MS;
@@ -79,17 +80,19 @@ final class Landings {
             dueAt.put(w.tail, now + EVERY_MS);
             nextAt = now + GAP_MS;
             busy = true;
-            ask(w.tail, known.get(w.tail));
+            ask(w.tail, w.trip == null ? w.tail : w.trip.reg, w.trip == null ? 0 : w.trip.first, known.get(w.tail));
             return;
         }
     }
 
-    private void ask(final String tail, Landing l) {
+    /** reg: of the aircraft. since: landings before that belong to other flights. */
+    private void ask(final String tail, final String reg, final long since, Landing l) {
         final long checked = l == null ? 0 : l.checked;
         worker.execute(() -> {
             Answer a = null;
             try {
-                a = look(tail, checked);
+                a = look(reg, checked);
+                if (since > 0 && a.ended < since) a.ended = a.seen = 0;
             } catch (Net.HttpError e) {
                 if (e.code != 404) flights.rest(e.code);
             } catch (IOException | JSONException | RuntimeException e) {
@@ -142,7 +145,7 @@ final class Landings {
     }
 
     /** "2026-12-29T02:14:38.707Z" in milliseconds, or 0. */
-    private static long time(JSONObject o, String key) {
+    static long time(JSONObject o, String key) {
         String s = o.isNull(key) ? "" : o.optString(key);
         if (s.length() < 19) return 0;
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
@@ -151,6 +154,9 @@ final class Landings {
     }
 
     // ------------------------------------------------------------ what is known
+
+    /** For a flight that is looked up anew. */
+    void forget(String tail) { known.remove(tail); askedAt.remove(tail); dueAt.remove(tail); }
 
     /** The frame saw it come down. a is null away from any airport. */
     void landed(String tail, Airports.Airport a, long at) {
@@ -184,7 +190,9 @@ final class Landings {
     }
 
     private void save() {
-        prefs.landings = pack(known, prefs.tails);
+        List<String> names = new java.util.ArrayList<>(prefs.tails);
+        for (Trip t : prefs.trips) names.add(t.number);
+        prefs.landings = pack(known, names);
         prefs.save();
     }
 
@@ -218,17 +226,22 @@ final class Landings {
     // ------------------------------------------------------------ in words
 
     /** For the list on the map: "KFCI · yesterday". */
-    static String brief(Landing l, long now, Route.Clock clock) {
+    static String brief(Landing l, long now, Route.Clock clock) { return brief(l, l.code, now, clock); }
+
+    /** code: what to call the airport. */
+    static String brief(Landing l, String code, long now, Route.Clock clock) {
         int days = days(l.at, now);
         String when = days == 0 ? clock.at(l.at / 1000.0) : day(l.at, days, "EEEE");
-        return l.code.isEmpty() ? "Last seen " + when : l.code + " \u00b7 " + when;
+        return l.code.isEmpty() ? "Last seen " + when : code + " \u00b7 " + when;
     }
 
     /** For Settings: "Landed KFCI, yesterday 9:14 PM". */
-    static String full(Landing l, long now, Route.Clock clock) {
+    static String full(Landing l, long now, Route.Clock clock) { return full(l, l.code, now, clock); }
+
+    static String full(Landing l, String code, long now, Route.Clock clock) {
         int days = days(l.at, now);
         String when = day(l.at, days, "EEE") + (days < 7 ? " " + clock.at(l.at / 1000.0) : "");
-        return l.code.isEmpty() ? "Last seen " + when : "Landed " + l.code + ", " + when;
+        return l.code.isEmpty() ? "Last seen " + when : "Landed " + code + ", " + when;
     }
 
     private static String day(long at, int days, String week) {

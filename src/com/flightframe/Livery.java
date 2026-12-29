@@ -64,6 +64,50 @@ final class Livery {
             return out;
         }
 
+        /** Whether an airline sells its flights under these two characters. */
+        boolean codeKnown(String code) { return codes.containsValue(code); }
+
+        /** The code and name of the airline somebody means by "Delta", "DL" or "DAL", or null. */
+        String[] airlineCalled(String said) {
+            if (codes.containsKey(said)) return new String[] {codes.get(said), airlineName(codes.get(said))};
+            String s = said.toLowerCase(Locale.US);
+            if (s.length() < 3) return null;
+            for (String end : new String[] {"", " air", " airlines", " air lines", " airways", null}) {
+                for (String[] n : names) {
+                    String name = n[0].startsWith("=") ? n[0].substring(1) : n[0], code = codes.get(n[1]);
+                    if (code != null && (end == null ? name.startsWith(s) || s.startsWith(name) : name.equals(s + end))) return new String[] {code, airlineName(code)};
+                }
+            }
+            return null;
+        }
+
+        /** "Delta Air Lines", or "" when the book has no good name. */
+        String airlineName(String code) {
+            String best = "";
+            for (String[] n : names) {
+                if (!code.equals(codes.get(n[1])) || !n[1].equals(flies.get(n[1])) || n[0].matches(".*( express|eagle|connection|cargo)")) continue;
+                String name = n[0].replaceFirst("^=", "").replaceFirst(" air$", "");
+                if (best.isEmpty() || name.matches(".*(air ?lines|airways)") && !best.matches(".*(air ?lines|airways)")) best = name;
+            }
+            char[] c = best.toCharArray();
+            for (int i = 0; i < c.length; i++) if (i == 0 || c[i - 1] == ' ') c[i] = Character.toUpperCase(c[i]);
+            return new String(c);
+        }
+
+        /** The airlines, by what they call themselves on the radio, that only fly this code's flights. The airline itself first. */
+        List<String> callers(String code) {
+            List<String> out = new ArrayList<>();
+            for (Map.Entry<String, String> e : codes.entrySet()) if (e.getValue().equals(code) && !"?".equals(flies.get(e.getKey()))) out.add(e.getKey().equals(flies.get(e.getKey())) ? 0 : out.size(), e.getKey());
+            return out;
+        }
+
+        /** Those that fly for several, this one among them. */
+        List<String> sharers(String code) {
+            List<String> out = new ArrayList<>();
+            if (code.matches("AA|DL|UA|AS")) for (Map.Entry<String, String> e : flies.entrySet()) if (e.getValue().equals("?")) out.add(e.getKey());
+            return out;
+        }
+
         Book(InputStream from) throws IOException {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
                 for (String l; (l = in.readLine()) != null; ) if (l.length() > 2) line(l);
@@ -194,6 +238,43 @@ final class Livery {
         return "";
     }
 
+    // ------------------------------------------------------------ flight numbers that somebody looks up. From any thread.
+
+    /** What is known about airlines, or null while that is being read. */
+    Book book() { return book; }
+
+    /** The code this tail's flights are sold under, from the registry; "" when that doesn't say. Waits for the answer. */
+    String soldAs(String reg) {
+        Book b = book;
+        String airline = b == null || reg.isEmpty() ? null : lookUp(reg);
+        String code = airline == null ? null : b.codes.get(airline);
+        return code == null ? "" : code;
+    }
+
+    /** 1 when this aircraft flies for the airline with this code, 0 when that can't be told, -1 when it doesn't or while it isn't known yet. */
+    int flies(Plane p, String code) {
+        String from = prefix(p);
+        if (book == null || from.isEmpty()) return -1;
+        if (!"?".equals(book.flies.get(from))) return book.codes.containsKey(from) ? code.equals(book.codes.get(from)) ? 1 : -1 : 0;
+        String b = p.reg.isEmpty() ? "" : brand(p.reg, true);
+        if (b == null) return -1;
+        String sold = book.codes.get(b);
+        return sold == null ? 0 : sold.equals(code) ? 1 : -1;
+    }
+
+    /** From the registry: an airline, "" for none, or null when it couldn't be asked. */
+    private String lookUp(String reg) {
+        try {
+            return named(new JSONObject(Net.text("https://api.adsbdb.com/v0/aircraft/" + URLEncoder.encode(reg, "UTF-8")))
+                    .getJSONObject("response").getJSONObject("aircraft").optString("registered_owner"));
+        } catch (Net.HttpError e) {
+            if (e.code == 404) return "";
+        } catch (IOException | JSONException | RuntimeException e) {
+            Log.i("FlightFrame", "registry " + reg + ": " + e);
+        }
+        return null;
+    }
+
     /** The airline this tail is painted for, from the registry. null while that isn't known yet. */
     private String brand(final String reg, boolean ask) {
         String have = brands.get(reg);
@@ -205,16 +286,7 @@ final class Livery {
         if (closed) return null;
         final Book then = book;
         registry.execute(() -> {
-            String found = null;
-            try {
-                found = named(new JSONObject(Net.text("https://api.adsbdb.com/v0/aircraft/" + URLEncoder.encode(reg, "UTF-8")))
-                        .getJSONObject("response").getJSONObject("aircraft").optString("registered_owner"));
-            } catch (Net.HttpError e) {
-                if (e.code == 404) found = "";
-            } catch (IOException | JSONException | RuntimeException e) {
-                Log.i("FlightFrame", "registry " + reg + ": " + e);
-            }
-            final String done = found;
+            final String done = lookUp(reg);
             main.post(() -> { if (done != null && book == then) { brands.put(reg, done); changed.run(); colored.run(); } });  // Newer liveries may not have that airline.
         });
         return null;

@@ -35,13 +35,18 @@ final class SettingsPanel extends FrameLayout {
         Airports.Airport airport(String typed);
         /** What a watched tail is doing, in a few words. */
         String tailState(String tail);
+        Livery livery();
+        String clockTime(double unixSeconds);
+        /** Adds a flight. p: its aircraft when it is in the air, or null. */
+        void watch(Trip t, Plane p);
+        void unwatch(Trip t);
         void close();
     }
 
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, MAP = 2, FRAME = 3;
+    static final int WATCHING = 0, AIRPORTS = 1, MAP = 2, FRAME = 3, FIND = 4;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -60,7 +65,7 @@ final class SettingsPanel extends FrameLayout {
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
     private int search;  // Goes up with each search, so late answers to old ones are ignored.
-    private boolean typing;
+    private boolean typing, finding;  // finding: the search for a flight, which was opened from the map and goes back there.
 
     SettingsPanel(Activity activity, Prefs prefs, int tab, final Glass glass, int accent, Host host) {
         super(activity);
@@ -99,7 +104,7 @@ final class SettingsPanel extends FrameLayout {
         LayoutParams place = new LayoutParams(px(740), LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         place.topMargin = px(m.heightPixels > m.widthPixels ? 170 : 28);
         addView(box, place);
-        if (prefs.hasHome) showMain(); else showHome();
+        if (!prefs.hasHome) showHome(); else if (tab == FIND) showFind(""); else showMain();
     }
 
     /** The map behind has changed. */
@@ -151,6 +156,11 @@ final class SettingsPanel extends FrameLayout {
 
     /** Back: from the keyboard to the settings list, and from the list to the map. */
     boolean back() {
+        if (finding) {
+            if (typing) return false;
+            showFind(typed);
+            return true;
+        }
         if (typing && prefs.hasHome) { showMain(); return true; }
         return false;
     }
@@ -179,7 +189,17 @@ final class SettingsPanel extends FrameLayout {
 
     private void watchingPage(LinearLayout page) {
         int n = prefs.tails.size();
-        if (n == 0) {
+        List<View> flights = new ArrayList<>();
+        for (final Trip t : prefs.trips) flights.add(chip(t.number, host.tailState(t.number), () -> { removed = null; host.unwatch(t); }));
+        if (!flights.isEmpty()) {
+            if (n == 0) flights.add(add("+  Add a tail number", this::showTail));
+            for (int i = 0; i < flights.size(); i += 2) {
+                LinearLayout line = new LinearLayout(activity);
+                line.addView(flights.get(i), cell(false));
+                line.addView(i + 1 < flights.size() ? flights.get(i + 1) : new View(activity), cell(true));
+                page.addView(line, spaced(i == 0 ? 0 : 10));
+            }
+        } else if (n == 0) {
             LinearLayout empty = group(page);
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPadding(px(24), px(34), px(24), px(34));
@@ -188,12 +208,13 @@ final class SettingsPanel extends FrameLayout {
             t.setPadding(0, px(6), 0, px(20));
             empty.addView(t);
             empty.addView(button("Add a tail number", true, v -> showTail()));
-        } else {
+        }
+        if (n > 0) {
             for (int i = 0; i < n; i += 2) {
                 LinearLayout line = new LinearLayout(activity);
                 line.addView(tail(i), cell(false));
                 line.addView(i + 1 < n ? tail(i + 1) : n < Prefs.MAX_TAILS ? add("+  Add a tail number", this::showTail) : new View(activity), cell(true));
-                page.addView(line, spaced(i == 0 ? 0 : 10));
+                page.addView(line, spaced(page.getChildCount() == 0 ? 0 : 10));
             }
             if (n % 2 == 0 && n < Prefs.MAX_TAILS) {
                 LinearLayout line = new LinearLayout(activity);
@@ -211,7 +232,7 @@ final class SettingsPanel extends FrameLayout {
             });
         }
         LinearLayout g = group(page);
-        toggle(g, "Follow automatically", n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
+        toggle(g, "Follow automatically", !prefs.trips.isEmpty() ? "Flights you looked up come first, then tails in order" : n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
         if (prefs.autoFollow) toggle(g, "Only near home", "Within " + prefs.distance(Tracker.NEAR_KM), prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
     }
 
@@ -265,7 +286,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private LinearLayout.LayoutParams cell(boolean second) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(66), 1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(tab == WATCHING && prefs.trips.size() + prefs.tails.size() > 7 ? 54 : 66), 1);  // Or they don't all fit.
         lp.leftMargin = second ? px(10) : 0;
         return lp;
     }
@@ -565,6 +586,130 @@ final class SettingsPanel extends FrameLayout {
         });
     }
 
+    // ------------------------------------------------------------ finding a flight
+
+    private void showFind(String before) {
+        finding = true;
+        keyboard("Find a flight", "A flight number, like AA123 or Delta 456, or a tail number", true, "Search", this::find);
+        type(before);
+    }
+
+    /** What has been typed so far, as the search will take it. */
+    private String meaning() {
+        FlightSearch.Asked a = host.livery() == null || host.livery().book() == null || typed.isEmpty() ? null : FlightSearch.read(typed, host.livery().book());
+        if (a == null) return hint;
+        return !a.tail.isEmpty() ? typed.trim().length() < 4 ? hint : "Tail number " + a.tail : a.name.isEmpty() ? "Flight " + a.number() : a.name + ", flight " + a.number();
+    }
+
+    private void find(String s) {
+        final Livery livery = host.livery();
+        if (livery == null || livery.book() == null) { warn("Still starting up. Try again in a moment."); return; }
+        final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
+        if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
+        final int mine = ++search;
+        note.setTextColor(SOFT);
+        note.setText("Looking it up\u2026");
+        new Thread(() -> {
+            final FlightSearch.Found f = FlightSearch.find(asked, livery);
+            main.post(() -> { if (mine == search && isAttachedToWindow()) showFound(f, 0, 0); });
+        }).start();
+    }
+
+    private String place(String city, String code) {
+        Airports.Airport a = code.isEmpty() ? null : host.airport(code);
+        return city.isEmpty() && a != null ? a.place + " (" + a.shown() + ")" : city.isEmpty() ? code : a == null ? city : city + " (" + a.shown() + ")";
+    }
+
+    /** Whether it is about where a flight between those airports would be. */
+    private boolean onRoute(FlightSearch.Found f) {
+        Airports.Airport a = f.start.isEmpty() ? null : host.airport(f.start), b = f.end.isEmpty() ? null : host.airport(f.end);
+        return a == null || b == null || Geo.onWay(a.lat, a.lon, f.plane.lat, f.plane.lon, b.lat, b.lon);
+    }
+
+    /** What the search found. day: the chosen one, counted from today. first: the first day on the row of days. */
+    private void showFound(final FlightSearch.Found f, final int day, final int first) {
+        typing = false;
+        box.removeAllViews();
+        final FlightSearch.Asked a = f.asked;
+        final boolean flight = a.tail.isEmpty(), up = f.plane != null && f.plane.airborne();
+        header(flight ? a.number() : a.tail, "Search again", v -> showFind(""));
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        beside.leftMargin = px(10);
+        ((LinearLayout) box.getChildAt(0)).addView(button("Close", false, v -> host.close()), beside);
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        box.addView(page, spaced(20));
+        LinearLayout g = group(page);
+        if (flight) {
+            if (up && f.left == 0 && !onRoute(f)) f.start = f.end = "";  // The listing is out of date.
+            String route = f.start.isEmpty() || f.end.isEmpty() ? "" : (f.left == 0 ? "Usually " : "") + place(f.startCity, f.start) + " to " + place(f.endCity, f.end);
+            row(g, (f.name.isEmpty() ? "Flight" : f.name) + " " + a.digits, route);
+        } else row(g, f.type.isEmpty() ? "Aircraft " + a.tail : f.type, f.name);
+
+        String about = "";
+        if (f.plane != null) {
+            about = f.plane.reg.isEmpty() || !flight ? "" : "Aircraft " + f.plane.reg;
+            if (!f.sure) about = "Probably this one: it flies as " + f.plane.callsign;
+        } else if (!f.looked) about = "The flight service didn't answer. You can still add it";
+        else if (f.left > 0) {
+            String when = f.left >= Trip.midnight(System.currentTimeMillis()) ? "today" : f.left >= Trip.plus(System.currentTimeMillis(), -1) ? "yesterday" : new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(new java.util.Date(f.left));
+            about = "It last took off " + when + " at " + host.clockTime(f.left / 1000.0) + ", this frame's time";
+        } else if (flight && !f.known()) about = "Nothing is known about this number. Is it right?";
+        row(g, up ? "In the air now" : f.plane != null ? "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
+
+        if (!flight) {
+            if (prefs.watches(a.tail)) { say(page, a.tail + " is already on your list."); return; }
+            if (prefs.tails.size() >= Prefs.MAX_TAILS) { say(page, "The list is full. Remove a tail number in Settings first."); return; }
+            say(page, "The map will follow this aircraft every time it flies, until you remove it.");
+            page.addView(button("Watch this tail", true, v -> {
+                if (!prefs.watches(a.tail)) prefs.tails.add(a.tail);
+                prefs.save();
+                host.tailsChanged();
+                host.close();
+            }), spaced(18));
+            return;
+        }
+        String radio = "Some flights, mostly in Europe, use another number on the radio and can't be found this way. The aircraft's tail number always works.";
+        if (f.calls.isEmpty()) { say(page, "This airline isn't known here, so its flights can't be watched by number. The aircraft's tail number always works."); return; }
+        boolean full = prefs.trips.size() >= Prefs.MAX_TRIPS;
+        for (Trip t : prefs.trips) if (t.number.equals(a.number())) full = false;  // It takes that one's place.
+        if (full) { say(page, "You are watching " + Prefs.MAX_TRIPS + " flights already. Remove one in Settings first."); return; }
+
+        // The days, four at a time.
+        final long now = System.currentTimeMillis();
+        final int days = 4, back = first > 0 ? 1 : 0;
+        String[] names = new String[days + back + 1];
+        for (int i = 0; i < days; i++) {
+            int d = first + i;
+            names[back + i] = d == 0 ? up ? "Now" : "Today" : d == 1 ? "Tomorrow" : new java.text.SimpleDateFormat(d < 7 ? "EEE d" : "MMM d", java.util.Locale.getDefault()).format(new java.util.Date(Trip.plus(now, d)));
+        }
+        if (first > 0) names[0] = "Earlier";
+        names[days + back] = "Later";
+        segments(page, names, day < first || day >= first + days ? -1 : day - first + back, 18, i -> {
+            if (i < back) showFound(f, first - days, first - days);
+            else if (i == days + back) { if (first < 56) showFound(f, first + days, first + days); }
+            else showFound(f, first + i - back, first);
+        });
+        final boolean live = up && day == 0;
+        say(page, live ? "The map goes to it now, and shows where it lands. It leaves your list the day after."
+                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list the day after."
+                : "The map will look for it that day. " + radio);
+        page.addView(button("Watch this flight", true, v -> {
+            Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);
+            Trip t = live ? Trip.now(a.number(), f.plane, now) : Trip.on(a.number(), f.calls, Trip.plus(now, day), f.left, from != null ? from.lon : f.startLon);
+            t.start = f.start;
+            t.end = f.end;
+            host.watch(t, live ? f.plane : null);
+            host.close();
+        }), spaced(18));
+    }
+
+    private void say(LinearLayout page, String s) {
+        TextView t = label(s, 17, SOFT, regular);
+        t.setPadding(px(4), 0, px(4), 0);
+        page.addView(t, spaced(page.getChildCount() > 1 ? 0 : 18));
+    }
+
     private void showAirport() {
         keyboard("Add an airport", "The airport's code, like ORD or KFCI", false, "Add", s -> {
             if (!host.airportsReady()) { warn("Still reading the airport list. Try again in a moment."); return; }
@@ -625,7 +770,7 @@ final class SettingsPanel extends FrameLayout {
         caret = 0;
         search++;
         box.removeAllViews();
-        header(title, "Cancel", v -> { if (prefs.hasHome) showMain(); else host.close(); });
+        header(title, "Cancel", v -> { if (prefs.hasHome && !finding) showMain(); else host.close(); });
         this.hint = hint;
         note = label(hint, 16, SOFT, regular);
         field = label("|", 30, Color.WHITE, medium);
@@ -646,14 +791,14 @@ final class SettingsPanel extends FrameLayout {
         results = new LinearLayout(activity);
         results.setOrientation(LinearLayout.VERTICAL);
         box.addView(results);
-        String[] rows = {"1234567890", "QWERTYUIOP", "ASDFGHJKL-", words ? "ZXCVBNM,." : "ZXCVBNM"};
+        String[] rows = {"1234567890", "QWERTYUIOP", "ASDFGHJKL-", words && !finding ? "ZXCVBNM,." : "ZXCVBNM"};
         for (int i = 0; i < rows.length; i++) {
             LinearLayout line = new LinearLayout(activity);
             for (char k : rows[i].toCharArray()) {
                 final String s = String.valueOf(k);
                 key(line, s, 1, false, v -> type(s));
             }
-            if (i == 3) key(line, "\u232b", words ? 1 : 3, false, v -> { if (caret > 0) { typed = typed.substring(0, caret - 1) + typed.substring(caret); caret--; type(""); } });
+            if (i == 3) key(line, "\u232b", words && !finding ? 1 : 3, false, v -> { if (caret > 0) { typed = typed.substring(0, caret - 1) + typed.substring(caret); caret--; type(""); } });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60));
             lp.topMargin = i == 0 ? px(12) : 0;
             box.addView(line, lp);
@@ -683,7 +828,7 @@ final class SettingsPanel extends FrameLayout {
         if (typed.length() < 60) { typed = typed.substring(0, caret) + s + typed.substring(caret); caret += s.length(); }
         showTyped();
         note.setTextColor(SOFT);
-        if (results.getChildCount() == 0) note.setText(hint);  // Clears the last problem.
+        if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.
     }
 
     private void key(LinearLayout line, String s, float weight, boolean strong, OnClickListener action) {

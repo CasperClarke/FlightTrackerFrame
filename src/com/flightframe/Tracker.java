@@ -17,7 +17,9 @@ final class Tracker implements Feed.Listener {
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
         long upAt = -1;        // elapsedRealtime of the last report in the air.
         boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
-        Watch(String tail) { this.tail = tail; }
+        final Trip trip;       // For a flight that was looked up; tail is then its number.
+        Watch(String tail) { this(tail, null); }
+        Watch(String tail, Trip trip) { this.tail = tail; this.trip = trip; }
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
         boolean flying() { return live() && plane.airborne(); }
 
@@ -86,18 +88,99 @@ final class Tracker implements Feed.Listener {
     void tailsChanged() {
         List<Watch> old = new ArrayList<>(watches);
         watches.clear();
+        for (Trip t : prefs.trips) {  // First, so that they are followed before the tails.
+            Watch w = null;
+            for (Watch o : old) if (o.trip == t) w = o;
+            watches.add(w == null ? new Watch(t.number, t) : w);
+        }
         for (String t : prefs.tails) {
             Watch w = null;
-            for (Watch o : old) if (o.tail.equals(t)) w = o;
+            for (Watch o : old) if (o.trip == null && o.tail.equals(t)) w = o;
             watches.add(w == null ? new Watch(t) : w);
         }
-        feed.watch(prefs.tails);
+        asking = "";
+        askFor();
+    }
+
+    private String asking = "";
+
+    /** Tells the feed what to look for: every tail, and the flights whose day it is. */
+    private void askFor() {
+        long now = System.currentTimeMillis();
+        List<String> ids = new ArrayList<>();
+        for (Watch w : watches) if (w.trip == null) ids.add("r:" + w.tail); else if (w.trip.open(now)) ids.add("c:" + android.text.TextUtils.join(" ", w.trip.asks()));
+        String all = ids.toString();
+        if (all.equals(asking)) return;
+        asking = all;
+        feed.watch(ids);
+        view();
+    }
+
+    /** Puts a flight at the top of the list. p: its aircraft when that is in sight already, or null. */
+    void add(Trip t, Plane p) {
+        for (Iterator<Trip> it = prefs.trips.iterator(); it.hasNext(); ) if (it.next().number.equals(t.number)) it.remove();
+        landings.forget(t.number);
+        prefs.trips.add(0, t);
+        prefs.save();
+        tailsChanged();
+        if (p != null) take(p);
+    }
+
+    void remove(Trip t) {
+        Watch w = watchFor(followed);
+        prefs.trips.remove(t);
+        landings.forget(t.number);
+        prefs.save();
+        tailsChanged();
+        if (w != null && w.trip == t && followed != null && watchFor(followed) == null) moveOn("No longer watching " + t.number, "Back to the home view");
+    }
+
+    /** Flights that are over go away, and those of an earlier day are let go. */
+    private void checkTrips() {
+        long now = System.currentTimeMillis();
+        for (Trip t : new ArrayList<>(prefs.trips)) if (t.over(now)) remove(t);
+        Watch w = watchFor(followed);
+        Track path = path(followed);
+        if (w != null && w.trip != null && path != null && path.fromTakeoff() && w.trip.early(path.start())) {
+            w.trip.forget(followed.hex, now);
+            w.plane = null;
+            w.seenAt = -1;
+            prefs.save();
+            moveOn(w.tail + " in the air is an earlier flight", "Still watching for the one you chose");
+        }
+        askFor();
+    }
+
+    private boolean is(Watch w, Plane p) {
+        if (w.trip == null) return !p.reg.isEmpty() && Prefs.sameTail(w.tail, p.reg);
+        if (!w.trip.asks().contains(p.callsign) || !w.trip.open(System.currentTimeMillis())) return false;
+        if (w.trip.ruledOut(p, System.currentTimeMillis())) return false;
+        if (!w.trip.call.isEmpty() || livery == null) return !w.trip.call.isEmpty();
+        int flies = livery.flies(p, w.trip.number.substring(0, 2));
+        return flies > 0 || flies == 0 && onItsWay(w.trip, p);
+    }
+
+    /** Nobody knows whom it flies for: then it has to be about where that flight goes. */
+    private boolean onItsWay(Trip t, Plane p) {
+        Airports.Airport a = airports == null ? null : airports.find(t.start), b = airports == null ? null : airports.find(t.end);
+        if (a == null || b == null) return false;
+        return Geo.onWay(a.lat, a.lon, p.lat, p.lon, b.lat, b.lon);
     }
 
     private Watch watchFor(Plane p) {
-        if (p == null || p.reg.isEmpty()) return null;
-        for (Watch w : watches) if (Prefs.sameTail(w.tail, p.reg)) return w;
+        if (p != null) for (Watch w : watches) if (is(w, p)) return w;
         return null;
+    }
+
+    /** What a watched one that isn't in sight is doing. brief: for the list on the map; then null for a tail nothing is known of. */
+    String parked(Watch w, boolean brief, Route.Clock clock) {
+        Landings.Landing l = landings.of(w.tail);
+        long now = System.currentTimeMillis();
+        if (w.trip != null && (l == null || l.at < w.trip.first)) return w.trip.state(now, brief, clock);
+        if (l == null) return brief ? null : w.state(followed);
+        Airports.Airport a = w.trip == null || airports == null ? null : airports.find(l.code);
+        String code = a == null ? l.code : a.shown();  // Travelers know the short code.
+        return brief ? Landings.brief(l, code, now, clock) : Landings.full(l, code, now, clock);
     }
 
     /** Place on the list, 0 first. Aircraft that aren't on it come after all that are. */
@@ -107,6 +190,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
+        if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
         return prefs.autoFollow && !w.skip && w.flying()
                 && !(prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, w.plane.lat, w.plane.lon) > NEAR_KM);
     }
@@ -316,8 +400,7 @@ final class Tracker implements Feed.Listener {
     private Plane take(Plane n) {
         Plane p = planes.get(n.hex);
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
-        Watch w = watchFor(p);
-        if (w != null) report(w, p);
+        for (Watch w : watches) if (is(w, p)) report(w, p);
         if (p == followed) followReport(p);
         Track path = path(p);
         if (path != null) {
@@ -336,10 +419,12 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000) return;
         w.plane = p;
         w.seenAt = p.fixAt;
+        if (w.trip != null) sighted(w.trip, p);
         if (p.airborne()) w.upAt = p.fixAt;
         else if (p.ground && w.upAt >= 0) {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
             if (p.fixAt - w.upAt < 10 * 60000 && airports != null) landings.landed(w.tail, airports.best(p.lat, p.lon, 5, true, (a, km) -> km), System.currentTimeMillis() - p.age(now));
+            if (w.trip != null) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
             w.upAt = -1;
         }
         if (!p.airborne()) { w.skip = w.passed = false; return; }
@@ -347,6 +432,15 @@ final class Tracker implements Feed.Listener {
         start(p);
         String flight = livery == null ? "" : livery.flight(p);
         host.onMessage(w.tail + " is in the air", flight.isEmpty() ? "Now following" : "Now following flight " + flight, true);
+    }
+
+    /** Kept over a restart, but not written for every report. */
+    private void sighted(Trip t, Plane p) {
+        String call = t.call;
+        long first = t.first, seen = t.seen;
+        t.sighted(p, System.currentTimeMillis());
+        if (!call.equals(t.call) || first != t.first || t.seen - seen > 10 * 60000) prefs.save();
+        if (!call.equals(t.call)) askFor();
     }
 
     private void followReport(Plane p) {
@@ -374,7 +468,7 @@ final class Tracker implements Feed.Listener {
         long now = SystemClock.elapsedRealtime();
         if (plane != null) take(plane);
         for (Watch w : watches) {
-            if (!id.equals("r:" + w.tail)) continue;
+            if (w.trip == null ? !id.equals("r:" + w.tail) : !id.startsWith("c:") || java.util.Collections.disjoint(w.trip.asks(), java.util.Arrays.asList(id.substring(2).split(" ")))) continue;
             w.checkedAt = now;
             if (now - w.seenAt > 10 * 60000) w.skip = w.passed = false;
         }
@@ -411,7 +505,7 @@ final class Tracker implements Feed.Listener {
 
     /** Called often: ends a follow that has gone quiet, even while requests are failing. */
     void tick() {
-        if (SystemClock.elapsedRealtime() - prunedAt > 3000) { prune(); loadRoutes(); }
+        if (SystemClock.elapsedRealtime() - prunedAt > 3000) { prune(); loadRoutes(); checkTrips(); }
         announce(SystemClock.elapsedRealtime());
         Plane card = shown();
         flights.tick(card, card == null ? null : route(card));
@@ -430,6 +524,12 @@ final class Tracker implements Feed.Listener {
         view();
     }
 
+    private List<String> calls() {
+        List<String> out = new ArrayList<>();
+        for (Trip t : prefs.trips) if (t.open(System.currentTimeMillis())) out.addAll(t.asks());
+        return out;
+    }
+
     private boolean viewed, viewGlobe;
     private double viewX, viewY, viewHalfX, viewHalfY;
 
@@ -438,7 +538,7 @@ final class Tracker implements Feed.Listener {
         if (!viewed) return;
         List<double[]> places = new ArrayList<>();
         for (Board b : live()) places.add(new double[] {b.airport.lat, b.airport.lon});
-        feed.keep = new Keep(viewGlobe, viewX, viewY, viewHalfX, viewHalfY, places, prefs.tails, (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex + " "));
+        feed.keep = new Keep(viewGlobe, viewX, viewY, viewHalfX, viewHalfY, places, prefs.tails, calls(), (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex + " "));
     }
 
     private void prune() {

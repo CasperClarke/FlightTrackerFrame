@@ -15,14 +15,15 @@ final class Keep {
     private final boolean all;
     private final double cx, cy, halfX, halfY;  // Of the view, in flat map coordinates.
     private final double[][] airports;          // {lat, lon} of those with a board.
-    private final List<String> tails;
+    private final List<String> tails, calls;    // Of watched aircraft and flights.
     private final String hexes;
 
     /** hexes: of the aircraft that stay wherever they are, with a space after each. */
-    Keep(boolean all, double cx, double cy, double halfX, double halfY, List<double[]> airports, List<String> tails, String hexes) {
+    Keep(boolean all, double cx, double cy, double halfX, double halfY, List<double[]> airports, List<String> tails, List<String> calls, String hexes) {
         this.all = all; this.cx = cx; this.cy = cy; this.halfX = halfX; this.halfY = halfY;
         this.airports = airports.toArray(new double[0][]);
         this.tails = new ArrayList<>(tails);
+        this.calls = new ArrayList<>(calls);
         this.hexes = hexes;
     }
 
@@ -37,6 +38,7 @@ final class Keep {
             if (Geo.km(p.lat, p.lon, a[0], a[1]) <= (p.ground ? 10 : Board.REACH_KM)) return true;
         }
         if (!p.reg.isEmpty()) for (String t : tails) if (Prefs.sameTail(t, p.reg)) return true;
+        if (!calls.isEmpty() && calls.contains(p.callsign)) return true;
         return false;
     }
 }

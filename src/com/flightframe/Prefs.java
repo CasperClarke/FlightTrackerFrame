@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /** Everything the frame remembers. */
 final class Prefs {
-    static final int MAX_TAILS = 8, MAX_AIRPORTS = 4;
+    static final int MAX_TAILS = 8, MAX_AIRPORTS = 4, MAX_TRIPS = 4;
     final SharedPreferences store;
     boolean hasHome, miles, autoFollow, nearOnly, nightDim, nightMap, weather, airportAlerts, autoUpdate;
     double homeLat, homeLon;
@@ -18,6 +18,7 @@ final class Prefs {
     static final int RIMMED = 0, PAINTED = 1, CLASSIC = 2;
     String landings;             // Where watched tails last landed, as Landings packs it.
     final List<String> tails = new ArrayList<>(), airports = new ArrayList<>();
+    final List<Trip> trips = new ArrayList<>();  // Flights that were looked up, the newest first.
 
     Prefs(Context c) {
         store = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -35,6 +36,10 @@ final class Prefs {
         weather = store.getBoolean("weather", true);
         airportAlerts = store.getBoolean("airportAlerts", true);
         autoUpdate = store.getBoolean("autoUpdate", true);
+        for (String t : store.getString("trips", "").split(",")) {
+            Trip trip = Trip.unpack(t);
+            if (trip != null) trips.add(trip);
+        }
         landings = store.getString("landings", "");
         look = store.getInt("look", RIMMED);
         for (String a : store.getString("airports", "").split(",")) if (!a.isEmpty()) airports.add(a);
@@ -42,11 +47,13 @@ final class Prefs {
     }
 
     void save() {
+        List<String> flights = new ArrayList<>();
+        for (Trip t : trips) flights.add(t.pack());
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putBoolean("nightDim", nightDim).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("look", look)
-                .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).apply();
+                .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 
     void setHome(double lat, double lon, String name) {
