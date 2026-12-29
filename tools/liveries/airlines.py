@@ -223,7 +223,11 @@ air('TSC', 'TS', 'Air Transat', ('air transat', '#003c71', dict(big=1, size=.42)
 air('FLE', 'F8', 'Flair', ('flair', '#111111', BIG), tail('#b5e500', '#111111'), fin('#111111') + flick('#b5e500', 0, 0, 1.2), '#111111', '#b5e500')
 air('CJT', 'W8', 'Cargojet', ('CARGOJET', '#13294b', dict(big=1, size=.42)), [], fin('#13294b') + flick('#d9a441', 0, 0, 1.1), W, cargo=1)
 air('AMX', 'AM', 'Aeromexico', ('AEROMEXICO', '#0b2343', dict(big=1, size=.36)), swoop('#c8102e', -3.9) + swoop('#0b2343', -3.5), fin('#0b2343') + disc('#c8102e', .2) + bird(W, .7), '#0b2343', '#0b2343', 'SLI')
-air('VOI', 'Y4', 'Volaris', ('volaris', '#111111', BIG), [], fin('#111111') + sum([star(c, .1, x, y, 4, .3) for c, x, y in (('#a6228e', .12, -.28), ('#e6007e', -.06, -.06), ('#00a0df', .16, .02), ('#8cc63f', -.18, .2), ('#ffd400', .06, .26))], []), '#a6228e', '#111111')
+def _pixels():
+    """Volaris: a four-pointed star of colored squares."""
+    q = {'#f3eef6': (0, 0), '#e6007e': (0, -1), '#f06ab0': (-1, 0), '#b58fd8': (1, 0), '#8cc63f': (0, 1), '#a6228e': (0, -2, 1, -1), '#6a2a8a': (-1, -1, 0, -3), '#00a0df': (2, 0, 1, 1), '#d5e04a': (-1, 1), '#3f9a3a': (0, 2, -2, 0), '#1f5fa8': (3, 0)}
+    return [['c', ' '.join(f('M', a * .115 - .02, b * .115, 'L', a * .115 + .09, b * .115, 'L', a * .115 + .09, b * .115 + .11, 'L', a * .115 - .02, b * .115 + .11, 'Z') for a, b in zip(v[::2], v[1::2])), c] for c, v in q.items()]
+air('VOI', 'Y4', 'Volaris', ('volaris', '#111111', BIG), [], fin('#111111') + _pixels(), '#a6228e', '#111111')
 air('VIV', 'VB', 'Viva', ('viva', '#ffffff', BIG), tail('#ffffff', '#00a94f', w=.2), fin('#00a94f') + flick('#ffffff', 0, 0, 1.1), '#00a94f', '#ffffff', base='#0aa64c', win='#04421f')
 air('AVA', 'AV', 'Avianca', ('avianca', '#e01e2b', BIG), tail('#ff6a5a', '#e01e2b', '#a3101c', w=.4), fin('#e01e2b') + bird(W, 1.1), W, '#e01e2b', 'TAI LRC')
 air('CMP', 'CM', 'Copa', ('CopaAirlines', '#0b3a75', dict(big=1, size=.42)), stripe('#c79a3a', .72, .03) + B(GREY, .76, .5), fin('#0b3a75') + ring('#c79a3a', .24, .02) + arcs('#c79a3a', 4, .012), W, '#0b3a75')
