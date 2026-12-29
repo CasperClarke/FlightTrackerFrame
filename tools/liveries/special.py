@@ -89,7 +89,7 @@ def _tile(frame, x0, y0, k):
     mint, cyan, navy, white = '#6fe6cf', '#45cdea', '#241c8c', '#f7fafc'
     if frame == 'c': return [t(mint, 1130, 1190, 1222, 1250), t(navy, 1228, 1190, 1340, 1250), t(white, 1080, 1256, 1225, 1335, 2), t(mint, 1232, 1258, 1330, 1330, 3), t(navy, 980, 1335, 1133, 1420, 2), t(cyan, 1140, 1343, 1225, 1420, 3, 1), t(navy, 1232, 1337, 1330, 1420, 0)]
     return [t(mint, 865, 1400, 960, 1505, 3), t(white, 968, 1400, 1070, 1503, 2), t(white, 1078, 1432, 1145, 1505, 3), t(mint, 1152, 1430, 1400, 1508, 2), t(cyan, 770, 1511, 860, 1600, 1), t(navy, 868, 1511, 962, 1600, 0), t(cyan, 970, 1511, 1052, 1600, 1), t(white, 1060, 1511, 1140, 1600, 0)]
-paint('JBU10', 'Mint Leaves', _fleet['Mint Leaves livery'], 'JBU', **{**NEW, 'base': '#2f35d6', 'eng': '#2f35d6', 'wl': '#6fe6cf'}, body=_tile('r', 1230, 1425, 150), fin=fin('#2f35d6') + _tile('c', 1202, 1320, 210))
+paint('JBU10', 'Mint Leaves', _fleet['Mint Leaves livery'] + ['N2205J'], 'JBU', **{**NEW, 'base': '#2f35d6', 'eng': '#2f35d6', 'wl': '#6fe6cf'}, body=_tile('r', 1230, 1425, 150), fin=fin('#2f35d6') + _tile('c', 1202, 1320, 210))
 _bl = lambda c, x, y, r=62: ['c', circle(r / 400, (1135 - x) / 400, (y - 275) / 400), c]
 paint('JBU11', 'Balloons', _fleet['Balloons'], 'JBU', **OLD, fin=fin('#1c9be0') + [_bl(*v) for v in ((NAVY, 965, 110, 70), ('#5cd3f2', 1060, 100), (NAVY, 1160, 170), ('#5cd3f2', 1045, 185), ('#1c4fa8', 985, 255), ('#c9ecfa', 1100, 248), ('#1c4fa8', 1230, 262), ('#1c9be0', 1050, 322), ('#4fcdf0', 1170, 305),
     (NAVY, 1115, 375), (NAVY, 1225, 362), ('#1c9be0', 1330, 392), ('#1c4fa8', 1060, 420), ('#1c9be0', 1175, 420), ('#4fcdf0', 1285, 412), ('#1c4fa8', 1400, 440), ('#c9ecfa', 1112, 490), (NAVY, 1222, 480), ('#1c9be0', 1340, 470))] + letters('jetBlue', '#ffffff', .15, -.05, .25))
@@ -217,6 +217,93 @@ paint('ASTOY', 'Pixar Pier', 'N537AS', 'ASA', base=_SK, eng=_SK, wl=_SK, win='#0
       fin=fin(_SK) + [_p('#f4f8fb', _at2(_cl, 950, 996, .75)), _p('#f4f8fb', _at2(_cl, 770, 1048, .7)), _p('#d8322e', 'M 938 858 C 944 836 1010 826 1018 842 C 1020 862 950 884 938 858 Z'),
       _p('#f6f3ea', 'M 912 880 L 924 874 L 926 920 L 940 930 L 936 962 L 890 960 L 900 930 Z'), _p('#f0c83c', 'M 880 950 L 930 958 L 916 986 L 868 974 Z'), _p('#b5472a', ring(958, 908, 25)), _p(_FL, ring(948, 918, 21)), _p('#2b1a10', ring(940, 916, 3.5)), _p('#2b1a10', ring(956, 916, 3.5)), _p('#a3322b', 'M 938 927 C 946 936 956 934 960 926 Z'),
       _p('#3a63b0', 'M 868 974 L 916 984 L 904 1000 L 876 994 Z'), _p('#f7f8fa', 'M 806 1068 L 836 1040 L 872 1016 L 884 990 L 906 996 L 900 1026 L 930 1036 L 934 1064 L 916 1068 L 906 1048 L 870 1046 L 836 1062 Z'), _p('#23262b', ring(850, 1040, 8)), _p('#23262b', ring(882, 1028, 8)), _p('#23262b', ring(918, 1046, 8)), _p('#d8322e', 'M 800 1074 L 930 1078 L 944 1096 L 806 1088 Z'), _p('#6b3fa0', 'M 806 1088 L 930 1092 L 910 1104 L 822 1100 Z')] + _buzz)
+# Toontown: Goofy up the fin, Donald ahead of him, and the hills with the name.
+_p = pin(((300, 722), (447, 722), (445, 493))); _t = back(447, 722, 138); _TS, _TG, _TD = '#63c6d6', '#58b431', '#2c7d34'
+_hill = lambda x, y, k: _at2('M -40 40 C -40 10 -26 0 -14 6 C -8 -14 18 -14 22 4 C 40 0 48 20 44 40 Z', x, y, k)
+paint('ASTOO', "Mickey's Toontown Express", 'N565AS', 'ASA', base=_TS, eng=_TS, wl=_TS, win='#1f5a55', text=dict(s='Alaska', c='#ffffff', big=1, i=1),
+      body=[_t(_TG, 'M -210 880 L -200 800 C -190 770 -160 776 -150 750 C -130 722 -90 736 -80 700 L 600 700 L 600 880 Z'), _t('#f3cf2f', 'M -190 800 C -186 770 -160 764 -140 760 L -120 800 L -150 830 Z')]
+      + [_t(_TD, _hill(x, y, k)) for x, y, k in ((-120, 840, 1.1), (-20, 850, 1), (90, 844, 1.2), (190, 830, 1.2))] + [_t('#f4f8fb', _at2(_cl, x, y, k)) for x, y, k in ((-560, 850, .9), (-300, 738, .7))]
+      + letters('TOONTOWN', '#ffffff', .3, -3.0, .33, 'r', bold=.14) + [_t('#1f58b8', 'M 236 800 L 300 780 L 318 850 L 226 866 Z'), _t('#f6f7f8', 'M 262 742 C 270 724 300 728 302 752 C 304 778 296 792 280 792 C 262 790 258 764 262 742 Z'), _t('#f39a21', 'M 266 760 C 250 762 244 776 256 784 C 268 786 282 782 284 772 Z'),
+      _t('#1f58b8', 'M 254 738 C 258 718 300 714 306 738 L 300 746 L 262 744 Z'), _t('#1c1c1e', ring(274, 754, 4)), _t('#f4f6f8', ring(212, 772, 13)), _t('#f4f6f8', ring(168, 786, 15)), _t('#e23a2a', 'M 344 880 L 350 770 C 356 730 380 712 404 716 L 446 730 L 452 860 Z'), _t('#f4f6f8', 'M 330 770 L 350 756 L 356 800 L 336 806 Z')],
+      fin=fin(_TS) + [_p(_TG, 'M 280 740 L 330 690 C 350 640 372 640 384 610 C 400 590 420 640 440 600 C 460 570 480 600 500 590 L 480 760 Z'), _p('#f3cf2f', 'M 372 650 L 392 588 L 412 570 L 412 700 L 440 700 L 462 610 L 470 700 L 440 730 L 372 730 Z'), _p('#f7f8fa', 'M 408 562 L 434 556 L 434 706 L 408 706 Z'), _p('#dd2f2a', 'M 413 568 L 429 564 L 429 702 L 413 702 Z'),
+      *[_p('#dd2f2a', ring(*v)) for v in ((452, 528, 8), (468, 530, 8), (460, 545, 9))], _p('#1c1c1e', 'M 360 650 C 372 634 404 634 412 656 C 440 668 448 680 446 710 L 440 716 C 436 690 424 682 410 684 L 396 700 L 366 690 Z'), _p('#f2c9a0', 'M 352 664 C 362 654 392 664 408 684 C 414 706 396 716 376 704 C 362 694 348 684 352 664 Z'), _p('#1c1c1e', ring(354, 654, 7)), _p('#ffffff', ring(378, 652, 7)), _p('#ffffff', ring(391, 656, 7)), _p('#1c1c1e', ring(377, 654, 2.5)), _p('#1c1c1e', ring(390, 658, 2.5)),
+      _p('#3f8f35', 'M 380 640 L 386 616 L 410 622 L 410 648 Z'), _p('#a3322b', 'M 366 690 C 378 702 394 706 402 698 C 396 716 374 712 366 690 Z'), _p('#e23a2a', 'M 372 716 L 404 706 L 440 720 L 440 760 L 366 760 Z')])
+# Tiana's Bayou Adventure: Tiana up the fin, her yellow jacket and lantern on the body.
+_TB, _TT = '#0d3f4c', '#1f9aa0'; _ref = ((435, 1325), (600, 1325), (605, 1095)); _p, _t = pin(_ref), back(600, 1322, 118)
+_face, _fb = both(_p, _t, ('#231a18', 'M 494 1262 C 510 1226 580 1206 604 1236 C 614 1270 600 1296 582 1312 L 512 1306 C 490 1296 484 1280 494 1262 Z'), ('#8d5330', 'M 496 1264 C 520 1240 552 1240 562 1256 C 572 1290 552 1318 534 1318 C 514 1316 496 1290 496 1264 Z'), ('#f2c230', 'M 440 1356 C 470 1316 510 1312 540 1322 C 570 1310 606 1316 630 1326 L 624 1350 L 590 1372 L 470 1404 Z'), ('#a32026', 'M 520 1322 L 552 1322 L 566 1352 L 536 1372 Z'))
+paint('ASTIA', "Tiana's Bayou Adventure", 'N596AS', 'ASA', base=_TB, eng='#12586a', wl='#12586a', win='#04191f', text=dict(s='Alaska', c='#ffffff', big=1, i=1),
+      body=[_t(_TT, _at2('M -60 30 C -50 6 -20 14 -10 0 C 10 -20 40 -8 60 4 C 80 0 96 16 90 30 Z', x, y, k)) for x, y, k in ((-330, 1350, .9), (-190, 1345, .8), (-20, 1340, 1), (120, 1336, .7), (-260, 1440, .9))]
+      + [_t(_TT, 'M 376 1300 L 640 1300 L 640 1440 L 372 1450 C 366 1400 390 1360 376 1300 Z'), _t('#f3cf50', 'M 352 1354 L 388 1330 L 372 1370 L 384 1400 L 356 1390 Z'), _t('#f7e9b8', 'M 384 1444 L 402 1378 L 440 1372 L 462 1424 Z')] + _fb[2:] + [_t('#c77a26', 'M 386 1338 L 420 1330 L 424 1370 L 390 1376 Z'), _t('#ffe27a', 'M 392 1346 L 414 1340 L 418 1364 L 396 1368 Z')]
+      + letters("TIANA'S", '#f3f7f4', .27, -2.95, .62, 'r', bold=.08) + letters('BAYOU ADVENTURE', '#f3f7f4', .235, -2.95, .88, 'r', bold=.08),
+      fin=fin('#35a9bb') + [_p('#0f5260', 'M 400 1345 L 400 1240 C 520 1180 540 1170 560 1160 C 584 1150 600 1172 640 1160 L 640 1345 Z'), _p(_TT, 'M 100 1345 L 420 1270 L 500 1210 L 520 1300 L 640 1290 L 640 1345 Z'), _p('#f7f9f0', 'M 600 1130 C 588 1138 594 1154 608 1152 C 600 1148 596 1140 600 1130 Z')] + _face
+      + [_p('#d4386a', 'M 508 1232 C 512 1204 550 1186 570 1204 L 566 1228 L 512 1248 Z'), _p('#fbf3e2', 'M 482 1262 C 500 1238 548 1214 584 1212 C 588 1220 580 1228 570 1232 C 540 1236 510 1252 492 1276 C 484 1276 480 1270 482 1262 Z'), _p('#ffffff', ring(512, 1282, 7)), _p('#ffffff', ring(545, 1272, 7)), _p('#1c1210', ring(513, 1283, 4)), _p('#1c1210', ring(546, 1273, 4)), _p('#ffffff', 'M 526 1302 C 536 1304 546 1298 550 1290 C 552 1302 536 1312 526 1302 Z')])
+# West Coast Wonders: orcas along the back half, and one leaping up the fin.
+_ODK, _OBL, _OBK, _OW = '#163f86', '#2aa3dc', '#10141d', '#f3f7fa'; _p = pin(((318, 738), (488, 738), (495, 460))); _t = back(488, 738, 132)
+def _orca(x, y, k, flip=1):
+    """Facing the nose: back, belly, eye patch, fin and fluke."""
+    q = lambda c, d: _t(c, _at2(' '.join(v if v.isalpha() else v for v in d.split()), x, y, k))
+    return [q(_OBK, 'M -70 14 C -60 -14 -24 -26 0 -22 L 14 -46 L 22 -18 C 46 -12 60 0 74 -4 L 96 -34 L 100 -8 L 118 8 L 84 12 C 60 26 20 30 -20 28 C -46 30 -66 28 -70 14 Z'), q(_OW, 'M -66 18 C -44 20 -30 14 -14 18 C 10 24 30 10 48 8 C 44 24 10 32 -20 29 C -44 31 -60 28 -66 18 Z'), q(_OW, 'M -48 -2 C -40 -10 -28 -8 -26 -2 C -32 2 -42 4 -48 -2 Z'), q(_OBK, 'M -22 18 L -2 20 L 2 48 C -12 44 -20 32 -22 18 Z')]
+paint('ASORC', 'West Coast Wonders', 'N932AK', 'ASA', base=_ODK, eng=_ODK, wl='#2f8fd0', win='#0a1f45', text=dict(s='Alaska', c='#ffffff', big=1, i=1),
+      body=[_t(_OBL, 'M -330 880 C -300 800 -250 756 -180 752 C -90 748 -40 770 40 764 C 110 758 170 770 230 806 C 300 840 400 830 520 780 L 520 880 Z'), _t('#7fd3f0', 'M -255 822 C -200 764 -120 770 -80 790 C -130 786 -180 796 -240 822 Z')] + _orca(-60, 806, 1.0) + _orca(110, 832, .7) + _orca(258, 812, .95),
+      fin=fin('#1f7a4d') + [_p('#0f4f3a', 'M 440 540 L 456 500 L 470 540 L 484 508 L 500 560 L 540 520 L 540 620 L 420 640 L 410 580 Z'), _p('#1f4f8e', 'M 40 760 L 200 700 L 330 660 L 400 596 L 420 640 L 470 640 L 540 610 L 540 760 Z'), _p('#2f74b8', 'M 440 690 L 540 670 L 540 760 L 420 760 Z'), _p('#bfe0f2', 'M 346 720 C 340 690 352 664 366 652 L 374 676 L 388 650 L 396 690 L 384 740 L 352 740 Z'),
+      _p(_OBK, 'M 392 744 C 384 690 404 630 452 590 C 470 630 466 690 436 744 Z M 398 660 L 372 640 L 396 636 Z'), _p(_OW, 'M 452 594 C 468 640 462 690 440 738 C 430 716 440 690 440 668 C 440 640 444 614 452 594 Z'), _p(_OW, 'M 428 634 C 436 622 442 620 444 630 C 440 642 432 648 428 634 Z')])
+# The two universities: the fin's color comes down around the tail behind a pair of stripes.
+def _edge(a): return ['f', f('M', a, -1, 'L', a, 2, 'L3 2 L3 -1 Z')]
+def _around(a, c): return ['r', f('M', a, '-.2 C', a - .1, .25, a - .45, .7, a - .95, '1.2 L2 1.2 L2 -.2 Z'), c]
+def _school(code, name, tail, base, edge, aft, words, ink, rim, mark, win):
+    paint(code, name, tail, 'ASA', base=base, eng=base, wl=base, win=win, text=dict(s='Alaska', c='#ffffff', big=1, i=1, x=-.15),
+          body=[_around(-1.42, '#f6f6f8'), _around(-1.32, edge), _around(-1.2, aft)] + [['r', '=' + words, c, .56, -3.35, .62, b, .12, 0] for c, b in ((rim, .2), (ink, .08))[rim == '#fffffe':]],
+          fin=fin(base) + [[*_edge(-.1), '#f6f6f8'], [*_edge(.0), edge], [*_edge(.1), aft]] + mark)
+_school('ASUW', 'Washington Huskies', 'N662QX', '#472a8c', '#472a8c', '#e8b13a', 'GO DAWGS!', '#e2b04a', '#f8f6f2', letters('W', '#472a8c', .4, .02, .2, bold=.16), '#1f0f4a')
+_p = pin(((1290, 335), (1035, 345), (1040, 38)))
+_school('ASWSU', 'Washington State Cougars', 'N661QX', '#a81f35', '#a81f35', '#3f454c', 'GO COUGS', '#ffffff', '#fffffe', [_p('#f4f5f7', 'M 1030 294 L 1046 264 L 1066 238 L 1096 222 L 1112 208 L 1122 222 L 1156 232 L 1130 242 C 1112 246 1108 264 1114 284 C 1120 302 1134 302 1142 262 C 1156 290 1144 318 1120 316 L 1108 338 L 1062 332 L 1038 320 L 1046 302 Z'),
+      _p('#3f454c', 'M 1060 252 L 1070 246 L 1082 272 L 1086 306 L 1068 280 Z'), _p('#3f454c', 'M 1094 242 L 1120 230 L 1106 250 Z'), _p('#3f454c', 'M 1090 262 L 1098 262 L 1104 312 L 1096 322 Z')], '#4f0c18')
+_MO, _MD = '#6d4a35', '#3b271c'; _t = back(15, 0, 100)
+paint('ASSEA', 'Seattle Mariners', 'N710AL', 'ASA', eng='#eef2f5', text=dict(s='Alaska', c='#01426a', big=1, i=1, x=-.1),
+      body=A['ASA']['body'] + [['r', '=MARINERS', c, .54, x, .6, b, .0, 0] for c, x, b in (('#0c2c56', -3.42, .16), ('#2f8f8f', -3.45, .02))]
+      + [_t(_MD, 'M -566 4 C -560 20 -540 26 -526 22 L -494 22 C -478 26 -462 18 -458 2 L -470 12 L -474 2 L -482 14 L -540 14 L -548 2 L -552 12 Z'), _t(_MO, 'M -530 20 C -520 8 -500 8 -492 20 L -494 44 C -486 58 -494 74 -512 74 C -530 74 -536 58 -528 44 Z'), _t(_MO, 'M -534 24 L -550 32 L -530 34 Z M -488 24 L -472 32 L -492 34 Z'), _t('#ffffff', ring(-518, 32, 4)), _t('#ffffff', ring(-504, 32, 4)), _t('#111111', ring(-518, 33, 2)), _t('#111111', ring(-504, 33, 2)), _t(_MD, ring(-518, 58, 2.6)), _t(_MD, ring(-504, 58, 2.6))])
+# BlueUnity, for JetBlue's 25 years: its crews, up the fin and along the back.
+_ref = ((245, 365), (485, 365), (462, 32)); _p, _t = pin(_ref), back(485, 362, 190); _DK, _RB = '#2b1a1e', '#1f3fa8'
+def _crew(q, x, y, k, skin, hair, shirt, style='M -26 4 C -32 -34 26 -42 30 -6 L 24 6 L 16 -14 L -14 -14 L -18 8 Z', *more):
+    return [q(shirt, _at2('M -44 140 L -44 86 C -44 54 -30 42 -10 38 L 12 38 C 32 42 44 56 44 86 L 44 140 Z', x, y, k)), q(skin, _at2('M -18 -16 L 18 -16 L 18 14 C 16 28 10 30 8 34 L 8 46 L -8 46 L -8 34 C -14 30 -18 24 -18 10 Z', x, y, k)), q(hair, _at2(style, x, y, k))] + [q(c, _at2(d, x, y, k)) for c, d in more]
+_curl = 'M -20 14 C -44 16 -46 -12 -32 -18 C -34 -40 -6 -44 0 -36 C 16 -46 36 -30 28 -8 L 20 -2 L 14 -14 L -12 -12 Z'; _long = 'M -26 -4 C -28 -40 30 -44 34 -6 L 34 44 L 18 44 L 16 -14 L -18 -10 Z'; _bald = 'M -16 10 L 16 10 C 16 30 8 34 0 34 C -10 34 -16 26 -16 10 Z'
+paint('JB25', 'BlueUnity', 'N970JB', 'JBU', base='#58c8e6', eng='#1f3fc0', wl='#1f3fc0', win='#175a78', text=dict(s='jetBlue', c='#1c3fae', big=1),
+      body=_crew(_t, 25, 448, 1.15, '#f3cf9c', '#f2981f', '#f6d9a0') + _crew(_t, 135, 452, 1.15, '#7a3a2c', '#c9ccd4', '#e9eef2', 'M -26 -4 C -28 -40 30 -44 30 -6 L 18 -14 L -18 -12 Z', ('#8d9099', _bald)) + _crew(_t, 240, 440, 1.25, '#4a2320', _DK, '#22307c', _long) + _crew(_t, 340, 420, 1.3, '#ef7d5a', '#6a2a24', '#c6dd7a')
+      + [_t(_RB, 'M 330 500 C 340 440 372 372 420 340 L 640 340 L 640 480 L 330 520 Z'), _t('#f2981f', 'M 456 340 L 520 340 L 530 420 L 480 430 Z'), _t('#ffffff', 'M 476 340 L 486 340 L 498 426 L 488 428 Z')],
+      fin=fin('#58c8e6') + _crew(_p, 492, 96, 1.05, '#ef7d5a', _DK, _RB, _long, ('#f4f6f8', 'M -10 62 L 4 62 L 4 82 L -10 82 Z')) + _crew(_p, 425, 186, .95, '#5a2b24', _DK, '#e9eef2', _curl, (_RB, 'M -14 -2 L 26 -6 L 26 8 L -12 10 Z'), (_RB, 'M -4 44 L 6 44 L 8 92 L -8 92 Z'))
+      + _crew(_p, 462, 280, .95, '#f7b27a', '#f7b27a', '#f2981f', 'M -18 -10 C -14 -32 14 -32 18 -10 Z', (_DK, _bald), (_RB, 'M -10 44 L 0 60 L 10 44 L 14 92 L -14 92 Z')) + _crew(_p, 376, 308, 1.05, '#f8d9a4', _DK, _RB, _curl))
+# Delta's second Team USA plane, and the Braves' badge on the nose of the other.
+paint('DLUS2', 'Team USA', 'N411DX', 'DAL',
+      body=sweep('#cfeaf7', 'M-9.6 1.2 C-8 .9 -6.9 .5 -6.2 -.2 L-4.9 -.2 C-5.5 .5 -6.4 1 -7.4 1.2 Z') + sweep('#4aa7de', 'M-10 1.2 C-8.4 .92 -7.3 .55 -6.6 -.2 L-5.9 -.2 C-6.6 .6 -7.6 1.05 -8.6 1.2 Z') + sweep('#0b2a5b', 'M-8.2 1.2 C-7.4 1.02 -6.8 .94 -6 .94 L-2.9 .94 L-2.9 1.2 Z') + sweep('#d5202f', 'M-6.6 .96 C-5 .84 -3 .8 -1.9 .52 C-1.3 .4 -.7 .3 -.3 .24 L-.8 .7 L-2.6 1.2 L-6 1.2 Z')
+      + letters('TEAM USA', '#0b2a5b', .86, -4.75, .76, 'r', bold=.09) + sweep('#d5202f', 'M-1.75 .28 L-1.35 .14 L-1.35 .19 L-1.75 .33 Z M-1.75 .4 L-1.35 .26 L-1.35 .31 L-1.75 .45 Z') + [o for o in A['DAL']['body'] if o[0] == 't'])
+def _sq(d):
+    """The badge is drawn in hundredths of the body's height, and a 737-800 is about ten and a half heights long."""
+    o, e = [], 0
+    for v in d.split():
+        if v.isalpha(): o.append(v)
+        else: o.append('%.4f' % (.072 + float(v) / 1050) if e % 2 == 0 else '%.3f' % (.62 + float(v) / 100)); e += 1
+    return ' '.join(o)
+paint('DLATL', 'Braves World Champions', 'N3746H', 'DAL', body=A['DAL']['body'] + [['b', _sq(d), c] for c, d in (('#12265a', 'M -17 -14 L 0 -22 L 17 -14 L 17 12 L 0 24 L -17 12 Z'), ('#d0243a', 'M -16 -17 L 16 -17 L 16 -7 L -16 -7 Z M -18 9 L -8 9 L -8 17 L -18 17 Z M 8 9 L 18 9 L 18 17 L 8 17 Z'), ('#12265a', 'M -30 -7 L 30 -7 L 30 9 L -30 9 Z'), ('#f6f7f9', 'M -27 -4 L 27 -4 L 27 6 L -27 6 Z'), ('#12265a', 'M -20 -4 L -18 -4 L -18 6 L -20 6 Z M -12 -4 L -10 -4 L -10 6 L -12 6 Z M -4 -4 L -2 -4 L -2 6 L -4 6 Z M 4 -4 L 6 -4 L 6 6 L 4 6 Z M 12 -4 L 14 -4 L 14 6 L 12 6 Z M 20 -4 L 22 -4 L 22 6 L 20 6 Z'))])
+# Blueprint II: the airplane drawn on itself in thin white lines, seats and all.
+_ln = lambda d, w=.012, c='#cfe0fb': ['r', ' '.join('%.3f' % float(v) if not v.isalpha() else v for v in d.split()), c, w]
+def _seats(x0, n, y, k=.1):
+    return ' '.join('M %.3f %.3f L %.3f %.3f L %.3f %.3f L %.3f %.3f' % (x + .02, y - k, x + .05, y, x + .05 + k * .7, y, x + .05 + k * .5, y + k * .6) for x in (x0 + i * .22 for i in range(n)))
+paint('JBBP2', 'Blueprint II', 'N3308J', 'JBU', base='#1746b0', eng='#1746b0', wl='#1746b0', win='#e4edfb', text=dict(s='jetBlue', c='#ffffff', big=1),
+      body=[_ln('M -9 .2 L -.4 .2 M -9 .66 L -.6 .66 M -9 .86 L -1.6 .86'), _ln(' '.join('M %.2f -.05 L %.2f .2' % (x, x) for x in (-7.2 + i * .6 for i in range(11)))), _ln(_seats(-5.4, 21, .54), .016), _ln(' '.join('M %.2f .7 L %.2f .7 L %.2f .84 L %.2f .84 Z' % (x, x + .3, x + .3, x) for x in (-4.6 + i * .42 for i in range(8))), .014),
+            _ln('M -8.3 .5 L -7.9 .3 L -7.9 .8 M -8.5 .62 L -8.1 .62 M -.9 .1 L -.3 .5 M -1.2 .66 L -.5 .3 M -.4 .1 L -.4 .5'), _ln('M -4.3 .05 L -4.1 .05 L -4.1 .16 L -4.3 .16 Z M -2.5 .04 L -2.3 .04 L -2.3 .16 L -2.5 .16 Z', .02, '#ef8f6a'), _ln('M -3.7 .05 L -3.55 .05 L -3.55 .16 L -3.7 .16 Z M -1.8 .05 L -1.6 .05 L -1.6 .16 L -1.8 .16 Z', .02, '#f3c4d0')],
+      fin=fin('#1746b0') + [['f', 'M .08 -1 L .08 2 M .62 -1 L .62 2 M .7 -1 L .7 2', '#cfe0fb', .012], ['f', 'M .08 .25 L .62 .25 M .08 .5 L .62 .5 M .08 .75 L .62 .75 M .08 .25 L .62 .5 M .08 .5 L .62 .75', '#8fb0ea', .01]])
+# American's hundredth year: the DC-3's paint on a 777.
+_LB = '#cf3227'
+paint('AAFLG', 'Flagship', 'N735AT', 'AAL', base='#dfe3e6', eng='#e3e6e9', wl='#e3e6e9', win='#2a3038', text=dict(s='Flagship', c='#262c33', size=.26, i=1, x=3.1),
+      body=[['b', 'M .0 .2 C .03 .2 .038 .5 .03 1.2 L -.1 1.2 L -.1 .2 Z', _LB], ['b', 'M .0 .555 L .098 .555 L .094 .635 L .112 .555 L .19 .555 L .182 .635 L .2 .555 L 1 .5 L 1 .53 L .204 .59 L .176 .72 L .184 .59 L .118 .59 L .088 .72 L .094 .59 L 0 .59 Z', _LB],
+            ['r', circle(.27, -2.35, .5), '#262c4a'], ['r', circle(.225, -2.35, .5), '#e8ebee'], ['r', 'M -2.35 .34 C -2.28 .3 -2.24 .36 -2.26 .42 L -2.16 .36 L -2.18 .62 L -2.27 .58 L -2.3 .7 L -2.4 .7 L -2.43 .58 L -2.52 .62 L -2.54 .36 L -2.44 .42 C -2.46 .36 -2.42 .32 -2.35 .34 Z', '#262c4a'], ['r', 'M -2.54 .5 L -2.44 .46 L -2.47 .66 Z M -2.16 .5 L -2.26 .46 L -2.23 .66 Z', _LB]]
+      + letters('AMERICAN', '#262c33', .15, -2.35, .18, 'r', bold=.08) + letters('AMERICAN AIRLINES', '#262c33', .12, -9.35, .42, 'r', bold=.06),
+      fin=fin('#dfe3e6') + [['f', 'M -3 -3 L -.06 -3 L -.06 .02 L .06 .1 L .06 3 L -3 3 Z', '#dfe3e6'], ['f', 'M .03 .06 L .2 .06 L .42 .98 L .06 .98 Z', _LB]])
+# Allegiant for America's 250 years: the usual sun, with flag stripes sweeping up behind the wing.
+_al = lambda a, b, c: ['r', f('M', -5.55 + a, '-.2 C', -4.9 + a, .35, -4.2 + a, .62 + a, -3, .66 + a, 'C -1.8', .66 + a, -.9, .42 + a, -.2, .06 + a, 'L', -.2, .06 + b, 'C -.9', .42 + b, -1.8, .66 + b, -3, .66 + b, 'C', -4.2 + b, .62 + b, -4.9 + b, .35, -5.55 + b, '-.2 Z'), c]
+paint('AA250', 'America 250', 'N256NV', 'AAY', eng='#1455b8',
+      body=[['r', 'M -5.4 -.2 C -4.8 .35 -4.2 .62 -3 .66 C -1.8 .66 -.9 .42 -.2 .06 L 2 -.2 Z', '#1a6cc4'], ['r', 'M -4.6 1.2 C -3 1.1 -1.2 .9 -.2 .2 L 2 .2 L 2 1.2 Z', '#1a6cc4'], _al(.0, .1, '#f4f5f6'), _al(.1, .2, '#cf2a30'), _al(.2, .29, '#f4f5f6'), _al(.29, .37, '#cf2a30'), _al(.37, .42, '#f4f5f6')]
+      + letters('AMERICA', '#f4f6f8', .27, -3.0, .34, 'r', bold=.04) + letters('SINCE 1776', '#f4f6f8', .15, -3.0, .54, 'r', bold=.04))
 A['JBU'].update({k: A['JBU3'][k] for k in ('base', 'body', 'fin', 'eng', 'wl', 'win', 'text')})  # What the airline paints most.
 
 # ---- Southwest's states: white, blue or painted over with the flag, and the fin in the airline's colors with its name.
