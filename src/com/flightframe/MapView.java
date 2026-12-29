@@ -29,7 +29,7 @@ import java.util.Locale;
  * screen's short side is 800, so it looks the same on any panel.
  */
 final class MapView extends View {
-    interface Actions { void openSettings(); void openWatching(); void openSearch(); }
+    interface Actions { void openSettings(); void openWatching(); void openSearch(); void openWifi(); }
 
     private static final float MIN_ZOOM = 2.1f, MAX_ZOOM = 14f;
     // Between these the flat map curls into a globe. Just above, the map photos fade into the built-in world picture.
@@ -1386,6 +1386,7 @@ final class MapView extends View {
                 c.save();
                 c.translate(x, y);
                 c.rotate(p.showTrack);
+                lights.steady = !prefs.blink;
                 lights.above(c, Shapes.formOf(p), Stage.of(p, tracker.airports), now + Lights.apart(p), still ? 0 : sinceFrame, len, alpha);
                 c.restore();
             }
@@ -1539,6 +1540,7 @@ final class MapView extends View {
                 lights.spin(c, gear, step);
                 c.restore();
             }
+            lights.steady = !prefs.blink;
             long wait = lights.side(c, gear, stage, time + apart, x, y, perUnit, glow(perUnit));
             removeCallbacks(again);
             if (running) wait = 1;
@@ -1695,7 +1697,7 @@ final class MapView extends View {
 
     private void clock(Canvas c, boolean draw) {
         Date now = new Date();
-        boolean day = DateFormat.is24HourFormat(getContext());
+        boolean day = prefs.wholeDay;
         String time = DateFormat.format(day ? "HH:mm" : "h:mm", now).toString(), half = day ? "" : DateFormat.format("a", now).toString();
         String line = DateFormat.format("EEEE, MMMM d", now).toString();
         int count = inView;
@@ -1773,7 +1775,7 @@ final class MapView extends View {
         }
     }
 
-    String clockTime(double unixSeconds) { return DateFormat.getTimeFormat(getContext()).format(new Date((long) (unixSeconds * 1000))); }
+    String clockTime(double unixSeconds) { return prefs.time((long) (unixSeconds * 1000)); }
 
     /** First the aircraft that can be followed now, then where up to four parked ones last landed; the rest are counted. */
     private float watchList(Canvas c, boolean draw) {
@@ -1945,7 +1947,7 @@ final class MapView extends View {
             dot(c, x + 5, y + 19, over || p.ground ? 0xffb4bcc8 : Plane.altitudeColor(p.altFt));
             say(c, m.name, x + 20, y + 25, 16, TEXT, medium);
             float from = x + 20 + text.measureText(m.name) + 10;
-            String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : DateFormat.getTimeFormat(getContext()).format(new Date(m.clock));
+            String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : prefs.time(m.clock);
             if (over) when = "Landed " + when;
             text.setTextAlign(Paint.Align.RIGHT);
             say(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, m.state == Board.LANDING ? medium : regular);
@@ -2000,7 +2002,7 @@ final class MapView extends View {
         boolean chart = track != null && track.fixes.size() > 4;
         Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
-        if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> DateFormat.getTimeFormat(getContext()).format(new Date((long) (t * 1000)))); }
+        if (route != noted) { noted = route; note = !ways ? "" : route.note(this::clockTime); }
         float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         int stage = Stage.of(p, tracker.airports);
@@ -2095,7 +2097,7 @@ final class MapView extends View {
     private void route(Canvas c, Route r, float x, float y, float wide) {
         float left = x, right = x + wide, half = wide / 2 - 14;
         if (r.from != null) {
-            String when = r.tookOff > 0 ? DateFormat.getTimeFormat(getContext()).format(new Date((long) (r.tookOff * 1000))) : "";
+            String when = r.tookOff > 0 ? clockTime(r.tookOff) : "";
             say(c, when.isEmpty() ? "From" : "Left " + when, x, y + 10, 14, SOFT, regular);
             say(c, r.from.shown(), x, y + 42, 32, TEXT, medium);
             left += text.measureText(r.from.shown()) + 16;
@@ -2190,6 +2192,9 @@ final class MapView extends View {
         c.drawLine(x, y + tall, x + wide, y + tall, paint);
     }
 
+    private boolean online;  // For the welcome only.
+    private long onlineAt;
+
     private void welcome(Canvas c) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x66000000);
@@ -2199,8 +2204,14 @@ final class MapView extends View {
         say(c, "Flight Frame", w / 2, y, 64, 0xffffffff, light);
         say(c, "Live aircraft over your home", w / 2, y + 42, 21, 0xffe4e8e7, regular);
         text.setTextAlign(Paint.Align.LEFT);
-        textButton(c, "Set your location", new RectF(w / 2 - 130, y + 88, w / 2 + 130, y + 144), true, actions::openSettings);
+        long now = SystemClock.uptimeMillis();
+        if (onlineAt == 0 || now - onlineAt > 2000) { onlineAt = now; online = Wifi.connected(getContext()); }
+        // Finding the place needs the internet, so Wi-Fi comes first.
+        RectF left = new RectF(w / 2 - 270, y + 88, w / 2 - 10, y + 144), right = new RectF(w / 2 + 10, y + 88, w / 2 + 270, y + 144);
+        textButton(c, "Set up Wi-Fi", online ? right : left, !online, actions::openWifi);
+        textButton(c, "Set your location", online ? left : right, online, actions::openSettings);
         text.setTextAlign(Paint.Align.CENTER);
+        if (!online) say(c, "This frame isn't on Wi-Fi yet", w / 2, y + 182, 17, 0xffe4e8e7, regular);
         say(c, "NASA Blue Marble  \u00b7  Natural Earth", w / 2, h - 22, 11, 0xb3ffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);
     }

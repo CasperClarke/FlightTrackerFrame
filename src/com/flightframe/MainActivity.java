@@ -48,7 +48,17 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Net.init(getApplicationContext());
         Wifi.steady(this);
         prefs = new Prefs(this);
-        applyExtras(getIntent());
+        if (saved == null) applyExtras(getIntent());  // Else Android is bringing the map back, and they were used long ago.
+        root = new FrameLayout(this);
+        build();
+        setContentView(root);
+        zoneChanged();
+        if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
+        handler.postDelayed(chores, 60000);
+    }
+
+    /** The map and all that feeds it, from the settings. */
+    private void build() {
         tracker = new Tracker(prefs, this);
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
@@ -58,20 +68,44 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
-        root = new FrameLayout(this);
         root.addView(map);
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
         root.addView(map.lamps);
-        setContentView(root);
-        if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
-        handler.postDelayed(chores, 60000);
+    }
+
+    private void stop() {
+        tracker.feed.close();
+        tiles.close();
+        weather.close();
+        world.close();
+        if (tracker.livery != null) tracker.livery.close();
+    }
+
+    /** Back to the welcome, as on the first day. The version, the liveries and the saved pictures of the map stay. */
+    @Override public void startOver(boolean wifiToo) {
+        close();
+        stop();
+        tiles.trim(true);  // Makes room for the new ones.
+        weather.trim(true);
+        world.trim();
+        root.removeAllViews();
+        prefs.reset();
+        if (wifiToo) Networks.forgetAll(this);
+        prefs = new Prefs(this);
+        build();
+        tracker.feed.setPaused(false);
+        tiles.setPaused(false);
+        weather.setPaused(false);
+        applyBrightness();
+        Log.i("FlightFrame", "started over");
     }
 
     /** Every minute, also while another app is in front. */
     private void doChores() {
         Wireless.tick();
         Wifi.steady(this);
+        zoneChanged();
         boolean idle = panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000;
         if (prefs.autoUpdate) Updates.tick(this, idle);
         if (prefs.autoUpdate && tracker.livery != null) tracker.livery.tick(idle);
@@ -128,6 +162,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
             tracker.tailsChanged();
             tracker.airportsChanged();
             map.goHome(true);
+            zoneChanged();
         }
     }
 
@@ -164,11 +199,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override protected void onDestroy() {
         handler.removeCallbacks(chores);
         handler.removeCallbacks(leave);
-        tracker.feed.close();
-        tiles.close();
-        weather.close();
-        world.close();
-        if (tracker.livery != null) tracker.livery.close();
+        if (panel != null) panel.closed();
+        stop();
         wayBack(false);
         super.onDestroy();
     }
@@ -261,6 +293,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override public void openSearch() { open(SettingsPanel.FIND); }
 
+    @Override public void openWifi() { open(SettingsPanel.WIFI); }
+
     private void open(int tab) {
         if (panel != null) return;
         panel = new SettingsPanel(this, prefs, tab, map.glass, map.tint(), this);
@@ -270,7 +304,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         awaitLeaving();
     }
     @Override public void close() {
-        if (panel != null) root.removeView(panel);
+        if (panel != null) { panel.closed(); root.removeView(panel); }
         panel = null;
         handler.removeCallbacks(leave);
         Updates.watch(null);
@@ -278,7 +312,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         applyBrightness();
     }
     @Override public void brightnessChanged() { applyBrightness(); }
-    @Override public void homeChanged() { map.goHome(false); }
+    @Override public void homeChanged() { map.goHome(false); zoneChanged(); }
+    @Override public void zoneChanged() { Zones.tick(this, prefs, () -> { map.refresh(); if (panel != null) panel.zoneChanged(); }); }
     @Override public void tailsChanged() { tracker.tailsChanged(); }
     @Override public void airportsChanged() { tracker.airportsChanged(); }
     @Override public boolean airportsReady() { return tracker.airports != null; }
