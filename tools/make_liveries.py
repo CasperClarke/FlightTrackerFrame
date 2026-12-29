@@ -20,7 +20,7 @@ RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), 
  ('e75', 'E170|E75[SL]'), ('e190', 'E19[05]|E29[05]|E275|SU95'), ('b752', 'B75[23]|T204'), ('b763', 'B76[234]'), ('b772', 'B772|B77L'), ('b77w', 'B773|B77W|B77[89]'), ('b788', 'B788'), ('b789', 'B789|B78X'),
  ('a332', 'A33[028]|A310|A30[06B]|A3ST'), ('a333', 'A33[39]'), ('a359', 'A359'), ('a35k', 'A35K'), ('a346', 'A34[2356]'), ('b707', 'B70[13]|K35[RET]|C135|R135|E3TF|E3CF|E6|DC8.?'), ('b748', 'B748'), ('dreamlifter', 'BLCF'), ('b744', 'B74[1234DRS]'), ('a388', 'A388'), ('md11', 'MD11|DC10'),
  ('crj2', 'CRJ[12]'), ('crj7', 'CRJ7'), ('crj9', 'CRJ[79X]'), ('e145', 'E135|E145|E45X|E35L'), ('md80', 'MD8[1-8]|MD90|DC9.?'), ('b712', 'B712|F100|F70'), ('atr', 'AT[47][2-6]|AT4[35]|F50'), ('dh8', 'DH8[A-D]'), ('saab', 'SF34|SB20|E120|JS[34][12]|SW4'),
- ('g280', 'G280|GALX|G150|ASTR'), ('glf', 'GLF[2-6]|GA[4-8]C'), ('global', 'GL[5-8]T|GLEX'), ('cl60', 'CL60'), ('cl30', 'CL30|CL35|E545|E550|H25.|HA4T'), ('latitude', 'C68A|C680'), ('citation', 'C700|C750|C650'), ('xls', 'C56X|C560|C55B'),
+ ('g280', 'G280'), ('g150', 'G150'), ('g200', 'GALX|G200'), ('g100', 'ASTR'), ('g2', 'GLF2'), ('g3', 'GLF3'), ('g4', 'GLF4'), ('g5', 'GLF5'), ('g650', 'GLF6|GA8C'), ('g700', 'GA7C'), ('g400', 'GA4C'), ('g500', 'GA5C'), ('g600', 'GA6C'), ('global', 'GL[5-8]T|GLEX'), ('cl60', 'CL60'), ('cl30', 'CL30|CL35|E545|E550|H25.|HA4T'), ('latitude', 'C68A|C680'), ('citation', 'C700|C750|C650'), ('xls', 'C56X|C560|C55B'),
  ('phenom', 'E50P|E55P|PC24|HDJT'), ('cj', 'C25.|C5[0-2].|C55.|EA50|PRM1|MU30|BE40|SBR.'), ('lear', 'LJ..'), ('falcon', 'F2TH|FA[12]0|FA6X'), ('falcon3', 'F900|FA50|FA[578]X'),
  ('kingair', 'BE20'), ('king90', 'BE9[LT]|BE10|C90'), ('king350', 'B350|BE30|B190'), ('pc12', 'PC12'), ('tbm', 'TBM[789]|P46T|M[56]00|M700|EPIC'), ('caravan', 'C208|KODI|DHC2'),
  ('baron', 'BE5[58]|BE60|PA3[0149]|PA44|PA23|C3[1-4]0|C4[012][1-5]|C414|DA42|DA62|P68|AC[56]0|PAY[1-4]|C425|C441'),
@@ -29,7 +29,7 @@ RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), 
  ('r44', 'R22|R44|R66'), ('ec35', 'EC[23]0|EC[34]5|GAZL|H120|H130|H135|H145|G2CA'), ('b407', 'B06T?|B407|B427|B47.|B505|AS50|AS55|MD52|H500|H269|EN[24]8|EXEC'), ('fighter', 'F1[68]|F18[HS]|F22A?|F35|VF35|EUFI|RFAL|MIR2|SB39|TOR|HAWK|AJET'), ('c130', 'C130|C30J'), ('c17', 'C17'), ('p3', 'P3|L188')]
 HELI = {'helicopter', 'gazelle', 'dauphin', 's61', 'puma', 'blackhawk'}
 types = {}
-for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF'}):
+for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF', 'GA4C'}):
     hit = next((s for s, r in RULES if re.fullmatch(r, t)), None) or ('twinheli' if tar.get(t) in HELI else None)
     if hit: types.setdefault(hit, []).append(t)
 
