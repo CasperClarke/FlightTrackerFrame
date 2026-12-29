@@ -15,6 +15,7 @@ final class Tracker implements Feed.Listener {
         long seenAt = -1;      // elapsedRealtime of the last report while transmitting.
         long checkedAt = -1;
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
+        boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
         Watch(String tail) { this.tail = tail; }
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
         boolean flying() { return live() && plane.airborne(); }
@@ -44,7 +45,7 @@ final class Tracker implements Feed.Listener {
     final Feed feed;
     private final Host host;
     final Map<String, Plane> planes = new HashMap<>();
-    final List<Watch> watches = new ArrayList<>();
+    final List<Watch> watches = new ArrayList<>();  // In order of priority: the first one flying is followed.
     final Map<String, String> airlines = new HashMap<>();
     private final Map<String, String[]> tables = new HashMap<>();
     Airports airports;
@@ -90,6 +91,17 @@ final class Tracker implements Feed.Listener {
         if (p == null || p.reg.isEmpty()) return null;
         for (Watch w : watches) if (Prefs.sameTail(w.tail, p.reg)) return w;
         return null;
+    }
+
+    /** Place on the list, 0 first. Aircraft that aren't on it come after all that are. */
+    private int rank(Plane p) {
+        int i = watches.indexOf(watchFor(p));
+        return i < 0 ? watches.size() : i;
+    }
+
+    private boolean wanted(Watch w) {
+        return prefs.autoFollow && !w.skip && w.flying()
+                && !(prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, w.plane.lat, w.plane.lon) > NEAR_KM);
     }
 
     // ------------------------------------------------------------ choices
@@ -219,7 +231,13 @@ final class Tracker implements Feed.Listener {
         host.onAirportNews(b.airport, title, names.toString());
     }
 
+    /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
+        for (Watch w : watches) w.passed = w.flying() && w.plane != p;
+        start(p);
+    }
+
+    private void start(Plane p) {
         keep(p);
         followed = p;
         selected = null;
@@ -240,11 +258,24 @@ final class Tracker implements Feed.Listener {
         if (w != null && byHand) w.skip = true;
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
+        for (Watch other : watches) other.passed = false;
         followed = null;
         followId = null;
         if (selected == null) track = null;
         feed.follow(null);
         host.onFollowChanged();
+    }
+
+    /** The followed one has landed or gone quiet: on to the next on the list that is up, else home. */
+    private void moveOn(String title, String home) {
+        stopFollowing(false);
+        for (Watch w : watches) {
+            if (!wanted(w)) continue;
+            start(w.plane);
+            host.onMessage(title, "Now following " + w.tail, true);
+            return;
+        }
+        host.onMessage(title, home, true);
     }
 
     private void loadExtras(Plane p) {
@@ -279,10 +310,9 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000) return;
         w.plane = p;
         w.seenAt = p.fixAt;
-        if (!p.airborne()) { w.skip = false; return; }
-        if (w.skip || followed != null || !prefs.autoFollow) return;
-        if (prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon) > NEAR_KM) return;
-        follow(p);
+        if (!p.airborne()) { w.skip = w.passed = false; return; }
+        if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
+        start(p);
         String flight = livery == null ? "" : livery.flight(p);
         host.onMessage(w.tail + " is in the air", flight.isEmpty() ? "Now following" : "Now following flight " + flight, true);
     }
@@ -295,7 +325,7 @@ final class Tracker implements Feed.Listener {
         else if (now - groundSince > LANDED_MS) {
             String name = p.reg.isEmpty() ? p.label() : p.reg;
             boolean auto = watchFor(p) != null;
-            if (auto) { stopFollowing(false); host.onMessage(name + " is on the ground", "Back to the home view", true); }
+            if (auto) moveOn(name + " is on the ground", "Back to the home view");
         }
     }
 
@@ -314,7 +344,7 @@ final class Tracker implements Feed.Listener {
         for (Watch w : watches) {
             if (!id.equals("r:" + w.tail)) continue;
             w.checkedAt = now;
-            if (w.skip && now - w.seenAt > 10 * 60000) w.skip = false;
+            if (now - w.seenAt > 10 * 60000) w.skip = w.passed = false;
         }
         prune();
     }
@@ -351,8 +381,7 @@ final class Tracker implements Feed.Listener {
         if (followed != null && SystemClock.elapsedRealtime() - followSeen > LOST_MS) {
             String name = followed.reg.isEmpty() ? followed.label() : followed.reg;
             boolean watched = watchFor(followed) != null;
-            stopFollowing(false);
-            host.onMessage("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view", true);
+            moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
         }
     }
 

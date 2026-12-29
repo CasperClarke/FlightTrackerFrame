@@ -31,7 +31,7 @@ final class Feed {
         void onRoutes(String code, java.util.Map<String, String[]> routes);
     }
 
-    private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
+    private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, WATCH_ROUND_MS = 100000, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
@@ -163,8 +163,9 @@ final class Feed {
                         if ((station = nextStation(now)) != null) break;
                         if (!watch.isEmpty() && now >= nextWatch) {
                             id = "r:" + watch.get(watchAt++ % watch.size());
-                            // On start, go through the whole list quickly, then settle down.
-                            nextWatch = now + (watchAt < watch.size() ? 1500 : WATCH_MS);
+                            // On start, go through the whole list quickly, then settle down. A long list still gets round
+                            // in under two minutes, or those in the air would count as gone in between.
+                            nextWatch = now + (watchAt < watch.size() ? 1500 : Math.min(WATCH_MS, WATCH_ROUND_MS / watch.size()));
                             if (!id.equals(follow)) break;
                             id = null;
                             continue;
