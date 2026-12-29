@@ -835,6 +835,17 @@ paint('GIPKM', 'Pokemon', 'PK-GMU', 'GIA', body=_waves + [_swirl(*v) for v in ((
          _b('#5a50b0', soft([.565, .3, .595, .1, .62, .3, .62, .5, .595, .56, .57, .46])), _ov('#f4f1fa', .6, .26, .014, .12), _ov('#f4f1fa', .605, .44, .01, .07), _ov('#e14a5c', .624, .42, .008, .06), *_blob('#e9573e', '#f7e0a6', .66, .55, .85), *_pika(.72, .54, 1.05), _ov('#e0263c', .775, .5, .022, .2), _b('#ffffff', 'M.753 .5 L.797 .5 C.797 .64 .79 .7 .775 .7 C.76 .7 .753 .64 .753 .5 Z'), _ov('#8ac53f', .815, .52, .02, .18), _ov('#f7c92c', .845, .46, .016, .15)]
       + letters('POKEMON', '#f2b51c', .13, -1.75, .2, 'r', bold=.1), text={**A['GIA']['text'], 'size': .25, 'x': 1.75, 'y': .3})
 
+# ---- Qatar's Champions League and ANA's Eevee jet, from photos.
+_ub, _ubd, _um = '#1c49c2', '#12237a', '#7a1238'
+paint('QRUCL', 'UEFA Champions League', 'A7-BED', 'QTR', base=_ub, eng='#dfe2e6', win='#0c1a52', text=dict(s='QATAR', c='#ffffff', big=1, size=.55, x=1.0),
+      body=[_b(_ubd, 'M.42 -.2 L.8 -.2 L.8 1.2 L.34 1.2 Z'), _b('#2f7ff0', 'M.46 1.2 C.5 .5 .6 .2 .72 .12 C.66 .4 .7 .8 .74 1.2 Z'), _b('#59b4ff', 'M.53 1.2 C.56 .8 .6 .5 .69 .3 C.64 .6 .66 .9 .68 1.2 Z'), _b(_um, 'M.8 -.2 L1.05 -.2 L1.05 1.2 L.765 1.2 Z'),
+            *stars('#ffffff', ((.115, .36), (.128, .52), (.102, .52), (.122, .7), (.108, .7)), .05), *stars('#bfe0ff', ((.6, .3), (.64, .55), (.57, .6), (.71, .7)), .04)] + letters('CHAMPIONS', '#ffffff', .1, -1.35, .4, 'r', bold=.06) + letters('LEAGUE', '#ffffff', .1, -1.35, .54, 'r', bold=.06))
+def _eevee(x, y, c, ear, k=1.0, ruff='#f3e6c4'):
+    """A small fox: long ears, a ruff, a tail."""
+    d = lambda *v: soft([x + k * a if i % 2 == 0 else y + k * a for i, a in enumerate(v)])
+    return [_b(c, d(.02, .1, .05, -.1, .06, .12, .045, .3, .025, .3)), _ov(c, x + .012 * k, y + .22 * k, .02 * k, .16 * k), _b(ear, d(-.024, -.05, -.036, -.42, -.012, -.16)), _b(ear, d(.004, -.08, .024, -.44, .02, -.06)), _ov(ruff, x, y + .13 * k, .018 * k, .1 * k), _ov(c, x - .002, y, .021 * k, .16 * k), *_face(x - .002, y - .02, .9 * k)]
+paint('NHEEV', 'Eevee Jet', 'JA784A', 'ANA', base='#f7f9fb', body=[q for v in ((.09, .55, '#b9793f', '#7a4a22', 1.1), (.155, .5, '#3fa3d8', '#2b6fae', 1), (.22, .52, '#f0a83c', '#d9622a', 1.05), (.285, .5, '#f6d13a', '#e0b11f', 1), (.35, .52, '#d9a6d8', '#9a63b5', 1), (.62, .5, '#3a3a46', '#d9b23a', 1), (.685, .52, '#8fc06a', '#5b8f3c', 1), (.75, .5, '#8fd6ea', '#4a9cc8', 1), (.815, .5, '#f3b6cf', '#e07fa8', .95)) for q in _eevee(*v)])
+
 # ---- Outsize freighters
 def _beluga(code, name, band, words, top):
     air(code, '', name, None, [['r', band, '#0b3a94'], *words], fin('#0b3a94') + [
@@ -862,6 +873,7 @@ for _c, _h in dict(
         NHPIK=[_w, '#f6d92f', '#2f9a4c', '#f6d92f', _w, '#35b2e8', '#f08a2c', _w, '#1c4fa8', '#1c4fa8'], TRPIK=[_w, '#f7a823', '#fbd52c', '#e9573e', _w, '#9b6fc4', '#fbd52c', _w, '#ffd400', '#ffd400'],
         EKGS=[_w] * 7 + ['#d71a2b', _w, _w], EKNBA=['#20399c'] * 6 + ['#d71a2b', '#d71a2b', _w, _w], QRPSG=['#dfe2e6'], EYWB=['#eee9df'], QFBLU=[_w] * 5 + ['#8fd0ee'] * 3 + ['#e0001b'] * 2, QFBLD=[_w] * 8 + ['#e0001b'] * 2, QFBLF=[_w] * 8 + ['#e0001b'] * 2, JLDSE=[_w, _w] + ['#1c9fb5'] * 6 + [_w, _w],
         AZMIC=[_w, '#17181c', '#17181c', '#d5202b', '#d5202b', '#f7c017', '#f7c017', '#f7c017', _w, _w], AZDAI=[_w] + ['#ee8cc4'] * 5 + [_w] * 4,
-        CFSGE=[_k9, _w] * 5, EWBVB=[_k9], AFJON=[_w], ITOLY=['#0a63bd'], GIPIK=[_w], GIPKM=[_w]).items():
+        CFSGE=[_k9, _w] * 5, EWBVB=[_k9], AFJON=[_w], ITOLY=['#0a63bd'], GIPIK=[_w], GIPKM=[_w],
+        QRUCL=[_ub] * 5 + [_ubd] * 3 + [_um] * 2, NHEEV=[_w]).items():
     A[_c]['top'] = {**A[_c].get('top', {}), 'hull': _h}
 for _c in ('AZMIC', 'AZMIN', 'AZDON', 'AZDAI', 'AZGOO', 'NOZ', 'DYFRE'): A[_c]['top'] = {**A[_c].get('top', {}), 'fin': _w}

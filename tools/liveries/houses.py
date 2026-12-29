@@ -140,6 +140,20 @@ _tn = 'C.3 .52 .5 .62 .7 .56 C.85 .48 .95 .34 1.05 .14 L1.05'
 house('TECN', 'Tecnam', [['b', 'M-.05 .92 ' + _tn + ' 1.3 L-.05 1.3 Z', '#b3a27a'], ['b', 'M.02 .84 ' + _tn + ' .3 C.95 .5 .85 .6 .7 .66 C.5 .7 .3 .6 .02 .84 Z', '#1c1e22'], ['b', 'M.3 .6 C.5 .6 .6 .58 .7 .52 C.85 .43 .95 .28 1.05 .06 L1.05 .14 C.95 .34 .85 .48 .7 .56 C.5 .63 .4 .6 .3 .6 Z', '#e87a1e']],
       [['f', 'M-3 .94 L3 .5 L3 .64 L-3 1.04 Z', '#e87a1e'], ['f', 'M-3 .98 L3 .62 L3 3 L-3 3 Z', '#b3a27a']])
 MAKERS.insert(0, ('TECN', 'P06T'))
+_sy, _sb = '#f3b321', '#1f56a8'
+house('STEA', 'Stearman', [], up=fin(_sy) + [['c', 'M.06 -3 L3 -3 L3 3 L.06 3 Z', W]] + [['c', f('M.06', y, 'L3', y, 'L3', y + .07, 'L.06', y + .07, 'Z'), '#c4202e'] for y in (-.46, -.32, -.18, -.04, .1, .24, .38)], base=_sb)
+A['STEA'].update(wl=_sy, top=dict(hull=[_sb], fin=_sy, wing=_sy))
+_ay = '#f6bf1e'
+house('AGTR', 'Air Tractor', under('#17458f', (-.02, .8), (.25, .82), (.5, .84), (.75, .66), (1.05, .5)) + ribbon(['#17458f'], (-.02, .52, .07), (.3, .52, .08), (.6, .5, .08), (.85, .36, .08), (1.05, .24, .08)), up=fin(_ay) + [['c', 'M.1 -3 L3 -3 L3 3 L.1 3 Z', '#17458f']], base=_ay)
+A['AGTR'].update(wl=_ay, top=dict(hull=[_ay], fin=_ay, wing=_ay))
+_pr = '#c5202b'
+house('PITT', 'Pitts', [['b', 'M-.1 .42 C.2 .5 .5 .62 .75 .5 C.9 .4 1 .3 1.1 .1 L1.1 .5 C.95 .7 .8 .76 .6 .8 C.4 .8 .2 .74 -.1 .7 Z', W]], up=fin(_pr) + [['f', 'M-3 .5 L3 .2 L3 .4 L-3 .7 Z', W]], base=_pr)
+A['PITT'].update(wl=_pr, top=dict(hull=[_pr], fin=_pr, wing=_pr))
+house('EXTR', 'Extra', under('#17356e', (-.02, .5), (.2, .56), (.5, .7), (.75, .62), (1.05, .3)) + ribbon(['#cf2030'], (-.02, .4, .08), (.2, .46, .09), (.5, .6, .09), (.75, .5, .1), (1.05, .16, .12)), up=fin(W) + [['f', 'M-3 .34 L3 .1 L3 .3 L-3 .54 Z', '#cf2030'], ['f', 'M-3 .54 L3 .3 L3 3 L-3 3 Z', '#17356e'], ['f', 'M-3 -3 L3 -3 L3 -.16 L-3 .02 Z', '#17356e']])
+_es = '#c4cbd2'
+house('ERCP', 'Ercoupe', ribbon(['#c4202e'], (-.02, .42, .06), (.4, .44, .08), (.8, .4, .08), (1.05, .36, .08)), up=fin(_es) + [['c', 'M.02 -3 L3 -3 L3 3 L.02 3 Z', '#c4202e']], base=_es)
+A['ERCP'].update(wl='#b3bbc4', top=dict(hull=[_es], fin='#c4202e', wing=_es))
+MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO'), ('PLAIN', 'P51')]
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
 FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL')}
 FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
