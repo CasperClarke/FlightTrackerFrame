@@ -1386,7 +1386,7 @@ final class MapView extends View {
                 c.save();
                 c.translate(x, y);
                 c.rotate(p.showTrack);
-                lights.steady = !prefs.blink;
+                lights.steady = !chosen || !prefs.blink;  // Many flashing at once are too much to look at.
                 lights.above(c, Shapes.formOf(p), Stage.of(p, tracker.airports), now + Lights.apart(p), still ? 0 : sinceFrame, len, alpha);
                 c.restore();
             }

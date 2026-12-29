@@ -30,8 +30,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
   final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
   and taxi lights, flashing as real ones do, and propellers and rotors turn while it runs. Zoomed in, the map shows the
-  lights too, and at night those of a landing aircraft light up the ground ahead of it.
-  With **Settings > Map > Blinking lights** off, beacons and strobes stay on without flashing.
+  lights too, and at night those of a landing aircraft light up the ground ahead of it. On the map only the aircraft that
+  is followed or tapped flashes, the others stay lit. With **Settings > Map > Blinking lights** off, nothing flashes.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).

@@ -412,7 +412,7 @@ final class SettingsPanel extends FrameLayout {
         segments(looks, new String[] {"Edge", "Paint", "Classic"}, prefs.look, 0, i -> { prefs.look = i; changed(); });
         look.addView(looks, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        toggle(g, "Blinking lights", "Off: beacons and strobes stay on without flashing", prefs.blink, () -> prefs.blink = !prefs.blink);
+        toggle(g, "Blinking lights", "On the airplane you follow or tapped. All others stay lit", prefs.blink, () -> prefs.blink = !prefs.blink);
 
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);
