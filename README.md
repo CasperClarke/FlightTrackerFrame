@@ -44,7 +44,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes, or its signal has been lost for 6. The signal is
+  has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low; a helicopter hovering higher up doesn't), or its signal has been lost for 6. The signal is
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
@@ -55,8 +55,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Finding a flight.** The magnifying glass beside the settings button looks up a flight number, typed as AA123 or Delta 456,
   or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
-  can wait at the top of the list, ahead of the watched tails and however far from home. Each shows where it landed and leaves the
-  list the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
+  can wait at the top of the list, ahead of the watched tails and however far from home. Each leaves the list
+  two minutes after it lands, or when FreeFlightMap knows of the landing if nobody heard it here; else the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
   with **Follow automatically** off or beyond **Only near home**. The list also says when the number of a waiting
   flight last left, or usually leaves once two days agree, and in the air when it should land. The departure is left out when the number left at quite another
   time on another day or flies several ways a day. In a sample of 14 flights, yesterday's time was within half an hour for 7. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
@@ -75,14 +75,17 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
-  To try it on another day, type SANTA in the search: a practice flight comes by in 5 minutes and ends after 15.
+  The ✕ on that line takes him off the list and the map until next year.
+  To try it on another day, type SANTA in the search: a practice flight comes by in 5 minutes and ends after 15, or with the ✕. On Christmas Eve that brings him back.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
   The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
-- **At night.** **Settings > Frame > At night** keeps the map as it is, dims it, or shows only a dim clock, between two hours of your choice (10 PM to 7 AM
-  at first). A tap on the clock brings the map back until it hasn't been touched for 2 minutes. Behind the clock nothing is
+- **At night.** **Settings > Frame > At night** keeps the map as it is, dims the screen from sunset to sunrise at the frame's location, or does that and shows
+  only a dim clock between two hours of your choice (10 PM to 7 AM at first). A tap on the clock brings the map back, still dim, until it hasn't been
+  touched for 5 minutes. Where the sun doesn't set or rise for a while, it is dim between those hours instead. A dim map that nobody touches and that follows
+  nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
@@ -110,12 +113,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log and Santa's way on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way and sunset on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -125,6 +128,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Sha
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ReportChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
 ```
 
 ## Install on a frame

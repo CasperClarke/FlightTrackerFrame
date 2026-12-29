@@ -192,7 +192,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private boolean started;
     private NightClock clock;  // Over the map during the night hours, or null.
-    private static final long AWAKE_MS = 2 * 60000;
+    private static final long AWAKE_MS = 5 * 60000;
     private long wokenAt = -AWAKE_MS;
 
     /** Nothing is asked for while the map can't be seen. */
@@ -281,16 +281,17 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private void applyBrightness() {
         long now = android.os.SystemClock.elapsedRealtime();
-        boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null;
+        boolean night = prefs.dim(System.currentTimeMillis()) && panel == null, hours = night && prefs.night == Prefs.CLOCK && prefs.atNight();
         // Not before there is a place, nor while the frame doesn't know the time.
-        showClock(night && prefs.night == Prefs.CLOCK && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        showClock(hours && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        if (map.dim != night) { map.dim = night; map.refresh(); }
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
         float set = prefs.brightness < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : 0.03f + 0.97f * prefs.brightness * prefs.brightness;
         float least = clock != null ? 0.03f : 0.06f, want = !night ? set : prefs.brightness < 0 ? least : Math.min(least, set);
         if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
         handler.removeCallbacks(brightness);
-        handler.postDelayed(brightness, clock == null && night && now - wokenAt < AWAKE_MS ? AWAKE_MS - (now - wokenAt) + 50 : 60000 - System.currentTimeMillis() % 60000 + 100);  // As the minute begins.
+        handler.postDelayed(brightness, clock == null && hours && now - wokenAt < AWAKE_MS ? AWAKE_MS - (now - wokenAt) + 50 : 60000 - System.currentTimeMillis() % 60000 + 100);  // As the minute begins.
     }
 
     /** A wall display has nobody to reopen it, so it reopens itself. */

@@ -29,8 +29,13 @@ public final class SearchChecks {
         return f.format(new java.util.Date(t));
     }
 
-    private static Plane plane(String call, String alt) throws Exception {
-        return Plane.parse(new org.json.JSONObject("{\"hex\":\"a1b2c3\",\"r\":\"N301DN\",\"flight\":\"" + call + "\",\"lat\":40,\"lon\":-80,\"alt_baro\":" + alt + ",\"gs\":400}"), 0);
+    private static Plane plane(String call, String alt) {
+        Plane p = new Plane();
+        p.hex = "a1b2c3"; p.reg = "N301DN"; p.callsign = call;
+        p.lat = 40; p.lon = -80; p.speedKt = 400;
+        p.ground = alt.equals("\"ground\"");
+        p.altFt = p.ground ? 0 : Float.parseFloat(alt);
+        return p;
     }
 
     public static void main(String[] args) throws Exception {

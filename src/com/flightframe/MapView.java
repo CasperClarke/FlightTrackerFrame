@@ -502,7 +502,7 @@ final class MapView extends View {
             String key = eve + " " + santaLat + " " + santaLon + " " + java.util.TimeZone.getDefault().getID();
             if (!key.equals(santaFor)) { santaFor = key; santa = new Santa(eve, santaLat, santaLon, true, java.util.TimeZone.getDefault()); }
         }
-        return santa.on(santaTime()) ? santa : null;
+        return santa.on(santaTime()) && (practice != 0 || prefs.santaGone != santa.eve) ? santa : null;
     }
 
     private long santaCheck, santaPractice;
@@ -511,6 +511,7 @@ final class MapView extends View {
     /** On any day: he comes by in a few minutes, to try it out. On Christmas Eve it is the real one. */
     void practice() {
         practice = 0;
+        if (prefs.santaGone != 0) { prefs.santaGone = 0; prefs.save(); }
         if (prefs.hasHome && santa() == null) {
             practice = santa.home.at - FLYBY_MS - System.currentTimeMillis();
             practiceUntil = SystemClock.elapsedRealtime() + PRACTICE_MS;
@@ -521,6 +522,16 @@ final class MapView extends View {
         visit(null, false);
         tracker.santa(s.eve, practice != 0);
         tracker.followSanta();
+    }
+
+    /** Off the list and the map. Typing his name again brings him back. */
+    private void dismissSanta() {
+        if (practice == 0 && santa() != null) { prefs.santaGone = santa.eve; prefs.save(); }
+        practice = 0;
+        tracker.dismissSanta();
+        if (messageSanta) messageTitle = null;
+        refresh();
+        panels.invalidate();
     }
 
     private void santaTick() {
@@ -593,12 +604,10 @@ final class MapView extends View {
         }
         say(c, "Santa", box.left + 22, top + 36, 18, on ? INK : TEXT, medium);
         text.setTextAlign(Paint.Align.RIGHT);
-        say(c, fit("To " + s.next(santaTime()).name, 14, regular, 160), right - (on ? 22 : 38), top + 35, 14, on ? INK : SOFT, regular);
+        say(c, fit("To " + s.next(santaTime()).name, 14, regular, 130), right - 60, top + 35, 14, on ? INK : SOFT, regular);
         text.setTextAlign(Paint.Align.LEFT);
-        if (!on) {
-            chevron(c, right - 24, top + 30);
-            buttons.add(new Button(area, tracker::followSanta));
-        }
+        if (!on) buttons.add(new Button(area, tracker::followSanta));
+        cross(c, right - 32, top + 30, on, this::dismissSanta);
         return box.bottom + 12;
     }
 
@@ -795,6 +804,8 @@ final class MapView extends View {
         float gone = Math.min(0.5f, (now - lastFrame) / 1000f), dt = Math.min(0.1f, gone);
         lastFrame = now;
         tracker.tick();
+        drowsy = drowsy(now);
+        tracker.feed.setSlow(drowsy);
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
         santaTick();
@@ -922,6 +933,14 @@ final class MapView extends View {
         return k * 31 + System.identityHashCode(tracker.path(p));
     }
 
+    boolean dim;             // The screen is, for the night.
+    private boolean drowsy;  // Dim, with nobody there and nothing followed: everything goes slower.
+    private static final long DROWSY_MS = 5 * 60000, DROWSY_REST_MS = 1000;
+
+    private boolean drowsy(long now) {
+        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && tracker.open == null && !tracker.santa && log == null;
+    }
+
     private boolean easing;   // A name is fading, or an aircraft turning.
     private double quickest;  // Of the aircraft on the screen, in pixels a millisecond.
 
@@ -931,7 +950,7 @@ final class MapView extends View {
      */
     private long rest() {
         if (easing || !prefs.hasHome) return 80;
-        return (long) Math.max(80, Math.min(tracker.santa ? 200 : 300, 0.35 / Math.max(1e-6, quickest)));
+        return (long) Math.max(80, Math.min(drowsy ? DROWSY_REST_MS : tracker.santa ? 200 : 300, 0.35 / Math.max(1e-6, quickest)));
     }
 
     private void drawPanels(Canvas c) {
@@ -2234,14 +2253,17 @@ final class MapView extends View {
         c.drawLine(x + 2, y, x - 4, y + 6, paint);
     }
 
-    private void cross(Canvas c, float bx, float by, Runnable action) {
+    private void cross(Canvas c, float bx, float by, Runnable action) { cross(c, bx, by, false, action); }
+
+    /** white: what it is on. */
+    private void cross(Canvas c, float bx, float by, boolean white, Runnable action) {
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(held(bx, by) ? 0x66ffffff : 0x33ffffff);
+        paint.setColor(white ? held(bx, by) ? 0x33000000 : 0x14000000 : held(bx, by) ? 0x66ffffff : 0x33ffffff);
         c.drawCircle(bx, by, 18, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeWidth(2.2f);
-        paint.setColor(TEXT);
+        paint.setColor(white ? INK : TEXT);
         c.drawLine(bx - 5.5f, by - 5.5f, bx + 5.5f, by + 5.5f, paint);
         c.drawLine(bx + 5.5f, by - 5.5f, bx - 5.5f, by + 5.5f, paint);
         buttons.add(new Button(new RectF(bx - 30, by - 30, bx + 30, by + 30), action));

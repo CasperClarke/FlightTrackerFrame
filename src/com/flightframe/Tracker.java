@@ -90,7 +90,7 @@ final class Tracker implements Feed.Listener {
         flights = new Flights(feed::ask, () -> routeFor = "");
         landings = new Landings(prefs, flights, feed::ask);
         landings.log = log;
-        reports = new Reports(flights, feed::ask);
+        reports = new Reports(flights, feed::askWeather);
         tailsChanged();
     }
 
@@ -170,7 +170,7 @@ final class Tracker implements Feed.Listener {
     /** Flights that are over go away, and those of an earlier day are let go. */
     private void checkTrips() {
         long now = System.currentTimeMillis();
-        for (Trip t : new ArrayList<>(prefs.trips)) if (t.over(now)) remove(t);
+        for (Trip t : new ArrayList<>(prefs.trips)) if (t.over(now)) remove(t); else if (arrived(t, now)) finish(t);
         for (Trip t : prefs.trips) {  // On its day, whether the number still leaves at the same time.
             if (t.first > 0 || t.picked || t.calls.isEmpty() || now < t.from - 20 * 3600000L || now > t.until) continue;
             flights.want(t.calls.get(0));
@@ -187,6 +187,32 @@ final class Tracker implements Feed.Listener {
             moveOn(prefs.called(w.tail) + " in the air is an earlier flight", "Still watching for the one you chose");
         }
         askFor();
+    }
+
+    /** Whether it has landed for good: a moment ago as far as the frame saw, or by FreeFlightMap when nobody heard it here. */
+    private boolean arrived(Trip t, long now) {
+        if (t.first == 0) return false;
+        if (t.landed > 0) return now - t.landed > LANDED_MS;
+        for (Watch w : watches) if (w.trip == t && w.live()) return false;
+        Landings.Landing l = landings.of(t.number);
+        // Without an airport it may only have gone out of hearing, over an ocean for one.
+        return l != null && !l.own && !l.code.isEmpty() && l.at >= t.first && l.at > t.seen - 10 * 60000;
+    }
+
+    /** A flight that has landed leaves the list. A tail stays, for its next flight. */
+    private void finish(Trip t) {
+        String called = prefs.called(t.number);
+        boolean here = false;
+        for (Watch w : watches) here |= w.trip == t && followed != null && w.plane == followed;
+        Landings.Landing l = landings.of(t.number);
+        Airports.Airport a = l == null || airports == null ? null : airports.find(l.code);
+        prefs.trips.remove(t);
+        landings.forget(t.number);
+        prefs.save();
+        tailsChanged();
+        version++;
+        if (here) moveOn(called + " is on the ground", "Back to the home view");
+        else host.onMessage(called + " has landed" + (a == null ? "" : " at " + a.shown()), "Taken off the list", false);
     }
 
     private boolean is(Watch w, Plane p) {
@@ -227,8 +253,9 @@ final class Tracker implements Feed.Listener {
         return "";
     }
 
-    /** What to call it in a message. */
+    /** What to call it in a message: a flight that was looked up by its number, whichever aircraft flies it. */
     private String called(Plane p) {
+        for (Watch w : watches) if (w.plane == p && w.trip != null) return prefs.called(w.tail);
         String n = nickname(p);
         return !n.isEmpty() ? n : p.reg.isEmpty() ? p.label() : p.reg;
     }
@@ -462,6 +489,12 @@ final class Tracker implements Feed.Listener {
         return true;
     }
 
+    /** He is off the list: for tonight, or this practice flight. A plane that is followed instead isn't let go. */
+    void dismissSanta() {
+        if (santa) stopFollowing(true);
+        santa(0, false);
+    }
+
     void followSanta() {
         if (followed != null) stopFollowing(false);
         if (!practising && prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
@@ -498,6 +531,7 @@ final class Tracker implements Feed.Listener {
     private Plane take(Plane n) {
         Plane p = planes.get(n.hex);
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
+        p.hovering = p.hovers(airports);
         boolean chosen = p == followed || p == selected;
         for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
@@ -531,9 +565,9 @@ final class Tracker implements Feed.Listener {
                 if (w.trip == null) log.landed(w.tail, path(p), at);
                 landings.landed(w.tail, at, System.currentTimeMillis() - (p.downAt > 0 ? now - p.downAt : p.age(now)));
             }
-            if (w.trip != null) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
             w.upAt = -1;
         }
+        if (w.trip != null && !p.airborne() && w.trip.first > 0 && w.trip.landed == 0) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
         boolean go = w.go;
         w.go = false;
         if (!p.airborne()) { w.skip = w.passed = false; return; }
@@ -692,7 +726,9 @@ final class Tracker implements Feed.Listener {
         closeCard(now);
         // Also without further reports: many switch off at the gate. One picked by hand while parked is waited for.
         if (followed != null && groundSince > 0 && now - groundSince > LANDED_MS && (flown || watchFor(followed) != null)) {
-            moveOn(called(followed) + " is on the ground", "Back to the home view");
+            Trip over = null;
+            for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
+            if (over != null) finish(over); else moveOn(called(followed) + " is on the ground", "Back to the home view");
         } else if (followed != null && now - followSeen > LOST_MS) {
             String name = called(followed);
             boolean watched = watchFor(followed) != null;

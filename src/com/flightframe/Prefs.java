@@ -16,15 +16,16 @@ final class Prefs {
     final SharedPreferences store;
     private boolean gone;
     long santaOff;               // The Christmas Eve on which nobody wants to follow Santa any more.
+    long santaGone;              // The one on which he was taken off the list.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
     long zoneAt;                 // When.
     boolean rare;                // Whether rare aircraft near the view are pointed out.
-    int night;                   // What the frame does during the night hours.
+    int night;                   // What the frame does at night: nothing, dim from sunset to sunrise, or that and a clock during the night hours.
     static final int USUAL = 0, DIM = 1, CLOCK = 2;
-    int nightFrom, nightUntil;   // Those hours, in minutes after midnight.
+    int nightFrom, nightUntil;   // Those hours, in minutes after midnight. Also for dimming where there is no sunset.
     boolean hasHome, miles, autoFollow, nearOnly, nightMap, weather, airportAlerts, autoUpdate;
     double homeLat, homeLon;
     float homeZoom, brightness;  // Brightness from 0 to 1 as the eye sees it, or -1 to leave it to the system.
@@ -63,6 +64,7 @@ final class Prefs {
         landings = store.getString("landings", "");
         blink = store.getBoolean("blink", true);
         santaOff = store.getLong("santaOff", 0);
+        santaGone = store.getLong("santaGone", 0);
         wholeDay = store.getBoolean("wholeDay", false);
         zone = store.getString("zone", "");
         zoneFor = store.getString("zoneFor", "");
@@ -116,6 +118,20 @@ final class Prefs {
         return atNight(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
     }
 
+    private final Sun sun = new Sun();
+
+    /** Whether there is a sunset to go by: not before there is a place, nor in a far northern summer or winter. */
+    boolean sunSets(long now) {
+        sun.set(now);
+        return hasHome && sun.sets(homeLat);
+    }
+
+    /** Whether the screen is dim now: from sunset to sunrise at home, and for as long as the clock shows. */
+    boolean dim(long now) {
+        if (night == USUAL) return false;
+        return sunSets(now) ? sun.down(homeLat, homeLon) || night == CLOCK && atNight() : atNight();
+    }
+
     /** Forgets everything. This one is of no use afterwards: make a new one. */
     void reset() {
         gone = true;
@@ -129,7 +145,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 

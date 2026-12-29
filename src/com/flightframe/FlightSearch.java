@@ -80,7 +80,7 @@ final class FlightSearch {
         try {
             f.plane = first(Net.find("registration", java.util.Arrays.asList(tail)));
             f.looked = true;
-        } catch (IOException | JSONException | RuntimeException e) { f.looked = missing(e); }
+        } catch (IOException | RuntimeException e) { f.looked = missing(e); }
         try {
             JSONObject o = new JSONObject(Net.text("https://api.adsbdb.com/v0/aircraft/" + URLEncoder.encode(tail, "UTF-8"))).getJSONObject("response").getJSONObject("aircraft");
             f.type = (o.optString("manufacturer") + " " + o.optString("type")).trim();
@@ -119,7 +119,7 @@ final class FlightSearch {
                 f.sure = sure;
             }
             f.looked = true;
-        } catch (IOException | JSONException | RuntimeException e) { f.looked = missing(e); }
+        } catch (IOException | RuntimeException e) { f.looked = missing(e); }
 
         // Where it went last. A number flown for several airlines is only looked up when it is certain who flies it.
         List<String> ask = f.plane != null && f.sure ? java.util.Arrays.asList(f.plane.callsign) : f.calls.subList(0, Math.min(3, certain));
@@ -151,10 +151,10 @@ final class FlightSearch {
         return false;
     }
 
-    private static Plane first(String json) throws JSONException {
+    private static Plane first(byte[] json) throws IOException {
         List<Plane> all = all(json);
         return all.isEmpty() ? null : all.get(0);
     }
 
-    private static List<Plane> all(String json) throws JSONException { return Feed.parse(json, null, 0); }
+    private static List<Plane> all(byte[] json) throws IOException { return Feed.parse(json, null, 0); }
 }

@@ -1,10 +1,12 @@
 package com.flightframe;
 
+import android.util.JsonReader;
+import android.util.JsonToken;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 /** The path one aircraft has flown on its current flight. */
 final class Track {
@@ -22,23 +24,50 @@ final class Track {
     Track(String hex) { this.hex = hex; }
 
     /** Adds the rows of a trace file that are newer than what is already here. */
-    void read(String json) throws JSONException {
-        JSONObject o = new JSONObject(json);
-        double base = o.getDouble("timestamp");
-        JSONArray rows = o.getJSONArray("trace");
-        for (int i = 0; i < rows.length(); i++) {
-            JSONArray r = rows.getJSONArray(i);
-            double t = base + r.getDouble(0);
+    void read(byte[] json) throws IOException {
+        double base = Double.NaN;
+        List<double[]> rows = new ArrayList<>();  // Taken in only once the whole file has been read.
+        try (JsonReader in = new JsonReader(new InputStreamReader(new ByteArrayInputStream(json), "UTF-8"))) {
+            in.beginObject();
+            while (in.hasNext()) {
+                String name = in.nextName();
+                if (name.equals("timestamp")) base = in.nextDouble();
+                else if (name.equals("trace")) {
+                    in.beginArray();
+                    while (in.hasNext()) rows.add(row(in));
+                    in.endArray();
+                } else in.skipValue();
+            }
+            in.endObject();
+        }
+        if (Double.isNaN(base)) throw new IOException("no time in the path");
+        for (double[] r : rows) {
+            double t = base + r[0];
             if (t <= lastT) continue;
-            boolean newLeg = (r.optInt(6) & 2) != 0;
+            boolean newLeg = ((int) r[4] & 2) != 0;
             boolean longGap = !fixes.isEmpty() && t - lastT > 5 * 3600;
             if (newLeg || longGap) fixes.clear();
-            float alt = "ground".equals(r.opt(3)) ? 0 : air((float) r.optDouble(3, Double.NaN));
-            fixes.add(new Fix(t, r.getDouble(1), r.getDouble(2), alt));
+            fixes.add(new Fix(t, r[1], r[2], (float) r[3]));
             lastT = t;
         }
         dropEarlier();
         simplify();
+    }
+
+    /** Seconds, latitude, longitude, altitude and flags of one row, which has much more. */
+    private static double[] row(JsonReader in) throws IOException {
+        double[] out = {0, 0, 0, Double.NaN, 0};
+        in.beginArray();
+        for (int i = 0; i < 3; i++) out[i] = in.nextDouble();
+        for (int i = 3; in.hasNext(); i++) {
+            JsonToken kind = in.peek();
+            if (i == 3 && kind == JsonToken.STRING) out[3] = in.nextString().equals("ground") ? 0 : Double.NaN;
+            else if (i == 3 && kind == JsonToken.NUMBER) out[3] = air((float) in.nextDouble());
+            else if (i == 6 && kind == JsonToken.NUMBER) out[4] = in.nextInt();
+            else in.skipValue();
+        }
+        in.endArray();
+        return out;
     }
 
     /** Altitudes are by air pressure, so at a sea level airport they can be below 0 in flight. Here 0 means on the ground. */

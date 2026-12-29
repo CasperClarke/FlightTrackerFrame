@@ -84,7 +84,8 @@ final class Trip {
     /** Whether an aircraft with its number can be this flight now. */
     boolean open(long now) {
         if (now < from) return false;
-        return now <= until || first > 0 && landed == 0 && now - seen < 12 * HOUR;
+        // Just after a landing too: one odd report from the ground is taken back by the next.
+        return now <= until || first > 0 && (landed == 0 ? now - seen < 12 * HOUR : now - landed < HOUR / 12);
     }
 
     /** The callsigns to look for now. */
@@ -110,7 +111,7 @@ final class Trip {
         return true;
     }
 
-    /** It goes off the list the day after. */
+    /** When nobody saw it land, it goes off the list the day after. */
     boolean over(long now) {
         if (first == 0) return now > until + 12 * HOUR;
         long last = landed > 0 ? landed : seen;

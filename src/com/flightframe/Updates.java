@@ -90,6 +90,9 @@ final class Updates {
                 Log.w(TAG, "update: " + e);
                 if (e instanceof Refused) readyName = null;  // So the button looks again instead of offering the same file.
                 say(e instanceof Refused ? e.getMessage() : "Couldn't reach GitHub");
+            } catch (OutOfMemoryError e) {
+                Log.w(TAG, "update: " + e);
+                say("Short of memory just now. Try again later");
             }
             MAIN.post(() -> { busy = false; changed(); });
         }, "update").start();

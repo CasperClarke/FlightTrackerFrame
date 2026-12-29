@@ -220,7 +220,7 @@ final class Net {
     static boolean waiting() { return TURNS.waiting(SystemClock.elapsedRealtime()); }
 
     /** Positions are soon out of date: better the other service, or the next try, than a long wait. */
-    private static String soon(String url) throws IOException { return new String(get(url, null, 5000, 6000), "UTF-8"); }
+    private static byte[] soon(String url) throws IOException { return get(url, null, 5000, 6000); }
 
     private static final Gate FI = new Gate(), LOL = new Gate(), GLOBE = new Gate();
 
@@ -229,11 +229,11 @@ final class Net {
      * frames, a Flight Dial or the Fireplace Pi in the same house have used up its limit, this throws, and waiting()
      * says until when. When adsb.fi doesn't work, adsb.lol stands in. Only one thread asks.
      */
-    static String aircraft(String path) throws IOException {
+    static byte[] aircraft(String path) throws IOException {
         if (!FI.resting()) {
             FI.pass();
             try {
-                String s = soon("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
+                byte[] s = soon("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
                 FI.result(true);
                 TURNS.answered();
                 backup = false;
@@ -253,13 +253,13 @@ final class Net {
     }
 
     /** The same from adsb.lol, which answers in the same format. Its 500 requests a day are for the whole house too. */
-    static String backup(String path) throws IOException {
+    static byte[] backup(String path) throws IOException {
         // Past the first couple of hundred, spread them out.
         long now = SystemClock.elapsedRealtime();
         if (now < lolNext) throw new Saving();
         LOL.pass();
         try {
-            String s = soon("https://api.adsb.lol/v2/" + path);
+            byte[] s = soon("https://api.adsb.lol/v2/" + path);
             backup = true;
             return s;
         } catch (HttpError e) {
@@ -290,13 +290,13 @@ final class Net {
      * when few requests are left for the day, and after a refusal it isn't asked for this again for a while: first a
      * minute, as it often refuses just once, then up to 15. Only one thread asks.
      */
-    static String more(String place) throws IOException {
+    static byte[] more(String place) throws IOException {
         long now = SystemClock.elapsedRealtime();
         // With few left, one an hour finds out when the day's requests are back.
         if (now < moreAfter || now < lolNext || lolLeft >= 0 && lolLeft <= LOL_KEPT && now - lolToldAt < 3600000) throw new Saving();
         LOL.pass();
         try {
-            String s = soon("https://api.adsb.lol/v2/" + place);
+            byte[] s = soon("https://api.adsb.lol/v2/" + place);
             moreRest = 0;
             return s;
         } catch (IOException e) {
@@ -310,7 +310,7 @@ final class Net {
      * Every aircraft with one of these callsigns or tail numbers, for a search. kind: "callsign" or "registration". Both
      * services take them all in one request, but refuse now and then. Somebody is waiting, so each is tried twice.
      */
-    static String find(String kind, java.util.List<String> names) throws IOException {
+    static byte[] find(String kind, java.util.List<String> names) throws IOException {
         String path = kind + "/" + android.text.TextUtils.join(",", names);
         for (int attempt = 0; ; attempt++) {
             if (attempt == 2) SystemClock.sleep(2000);
@@ -330,11 +330,11 @@ final class Net {
      * One more circle of a wide view. Only from adsb.fi, and never at the cost of the main requests: when refused it
      * just throws, and the caller waits.
      */
-    static String sweep(double lat, double lon) throws IOException {
+    static byte[] sweep(double lat, double lon) throws IOException {
         if (FI.resting() || waiting()) throw new IOException("adsb.fi is resting");
         FI.pass();
         try {
-            return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
+            return get(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
         } catch (HttpError e) {
             if (e.code == 429) TURNS.slower();
             throw e;
@@ -350,12 +350,12 @@ final class Net {
     }
 
     /** A path file from adsb.fi's map. Tries again a few times, since it is only asked for once per flight. */
-    static String trace(String url, Wanted wanted) throws IOException {
+    static byte[] trace(String url, Wanted wanted) throws IOException {
         for (int attempt = 0; ; attempt++) {
             if (!wanted.still()) throw new IOException("no longer wanted");
             GLOBE.pass();
             try {
-                return new String(get(url, "https://globe.adsb.fi/"), "UTF-8");
+                return get(url, "https://globe.adsb.fi/");
             } catch (IOException e) {
                 if (attempt == 3 || (e instanceof HttpError && ((HttpError) e).code == 404)) throw e;
                 SystemClock.sleep(3000L << attempt);
