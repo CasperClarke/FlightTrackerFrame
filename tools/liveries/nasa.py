@@ -173,6 +173,14 @@ LINE = [['b', 'M-.1 .5 L.6 .5 C.8 .5 .9 .42 1.1 .3 L1.1 .4 C.9 .52 .8 .61 .6 .61
 air('NASA', '', 'NASA', None, LINE, fin(W) + mark(.42, .02, .02), W, None, reg=['#24304f', 'body', W])
 # The C-20A carries its old colors: blue from below the windows down.
 air('NAS20', '', 'NASA', None, [['b', 'M-.1 .62 L.5 .6 C.75 .58 .88 .5 1.1 .3 L1.1 1.4 L-.1 1.4 Z', '#4d7fb5'], ['b', 'M-.1 .6 L.5 .58 C.75 .56 .88 .48 1.1 .28 L1.1 .3 C.88 .5 .75 .58 .5 .6 L-.1 .62 Z', '#c9a24a']], fin(W) + word(.36, .02, -.02, '#24282e', worm=True), W, None, reg=['#24304f', 'fin'])
+# The H135s, from a photo of N442NA: the line runs along the cabin and up to the boom, and the badge is on the door.
+from private import H135
+from special import outline
+air('NASHE', '', 'NASA', None, [['b', on(H135, d), c] for d, c in (('M104 500 C150 470 200 446 270 442 L610 450 C650 440 720 360 800 300 L1100 318 L1100 330 L806 314 C730 372 656 456 612 464 L270 456 C200 460 156 482 122 506 Z', '#2347b5'), ('M700 246 L760 262 L794 286 L1100 304 L1100 314 L790 298 L720 300 Z', '#2f62d8'))]
+    + [['b', on(H135, 'M%d 447 C%d %d %d %d 362 %d C%d %d %d %d %d 447 C%d %d %d %d 362 %d C%d %d %d %d %d 447 Z' % (326, 326, 427, 342, 411, 411, 382, 411, 398, 427, 398, 398, 467, 382, 483, 483, 342, 483, 326, 467, 326)), INK]] + [['b', on(H135, outline('NASA', 23, 362, 455)), '#ffffff']]
+    + [['b', on(H135, 'M330 474 C356 466 384 444 404 418 C388 450 362 472 330 478 Z'), RED]],
+    fin(W) + [['c', 'M-.16 -.27 L.05 -.27 L.03 -.14 L-.2 -.14 Z', '#c8323a'], ['c', 'M-.17 -.24 L.04 -.24 M-.18 -.2 L.04 -.2 M-.19 -.165 L.03 -.165', '#ffffff', .012], ['c', 'M-.16 -.27 L-.07 -.27 L-.09 -.2 L-.18 -.2 Z', '#2a4a9c']], W, None, reg=['#24408f', 'body'])
+
 # The 777: the red worm across its windows, and from the wing back the deep blue of the globe, its edge sweeping down in a curve.
 SEA = 'C.45 .0 .49 .06 .543 .23 C.58 .36 .6 .62 .632 .8 C.65 .9 .67 .95 .7 1.05'
 LAND = ('M.648 .33 L.664 .29 L.676 .3 L.69 .28 L.694 .33 L.684 .4 L.68 .44 L.673 .43 L.676 .49 L.669 .47 L.658 .4 Z M.697 .26 L.709 .25 L.704 .33 L.698 .32 Z M.68 .51 L.688 .51 L.696 .57 L.688 .67 L.684 .77 L.68 .72 L.677 .58 Z '
@@ -183,6 +191,6 @@ air('NAS77', '', 'NASA', dict(s='National Aeronautics and Space Administration',
 
 TAILS = {
  **{'N%dNA' % n: 'NAS38' for n in [*range(901, 905), *range(906, 911), *range(913, 919), 920, 921, 923, 924, 955, 956, *range(959, 964), 966, 864]},
- 'N806NA': 'NASU2', 'N809NA': 'NASU2', 'N941NA': 'NASSG', 'N926NA': 'NAS57', 'N927NA': 'NAS57', 'N928NA': 'NAS57', **{'N%dNA' % n: 'NAS18' for n in (843, 846, 850, 853, 862, 867, 868, 869)}, 'N577NA': 'NAS77', 'N802NA': 'NAS20',
+ 'N806NA': 'NASU2', 'N809NA': 'NASU2', 'N941NA': 'NASSG', 'N926NA': 'NAS57', 'N927NA': 'NAS57', 'N928NA': 'NAS57', **{'N%dNA' % n: 'NAS18' for n in (843, 846, 850, 853, 862, 867, 868, 869)}, 'N577NA': 'NAS77', 'N435NA': 'NASHE', 'N442NA': 'NASHE', 'N802NA': 'NAS20',
  **{'N%dNA' % n: 'NAS15' for n in (836, 884, 885, 897)}, 'N602NA': 'NAS34', 'N865NA': 'NAS34',
- **{'N%dNA' % n: 'NASA' for n in (520, 522, 992, 804, 808, 946, 814, 815, 524, 529, 7, 801, 606, 426, 436, 439, 425, 435, 442, 837, 501, 507)}}
+ **{'N%dNA' % n: 'NASA' for n in (520, 522, 992, 804, 808, 946, 814, 815, 524, 529, 7, 801, 606, 426, 436, 439, 425, 837, 501, 507)}}

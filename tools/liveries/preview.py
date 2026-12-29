@@ -1,5 +1,5 @@
 """Draws shapes and liveries as SVG the way Livery.java does, for looking at them on a computer."""
-import subprocess, os, tempfile, html
+import subprocess, os, tempfile, html, math
 def color(c):
     if c.startswith('#') and len(c) == 9: return 'fill="#%s" fill-opacity="%.2f"' % (c[3:], int(c[1:3], 16) / 255)
     return 'fill="%s"' % c
@@ -21,6 +21,10 @@ def paint(ops, sh, defs):
         elif fr == 'r': x, y, d = sh['r']; m = (d, 0, 0, d, x, y)
         elif fr == 't': x, y, d = sh['t'][:3]; m = (d, 0, 0, d, x, y)
         else: a, b, c, d, e, f = sh['f']; m = (c - a, d - b, e - a, f - b, a, b)
+        if path[0] == '=':
+            size, tx, ty, bold, slant, turn = o[3:]; a, b, c, d, e, g = m
+            out += f'<g transform="matrix({a:.4f} {b:.4f} {c:.4f} {d:.4f} {e:.4f} {g:.4f}) translate({tx} {ty}) rotate({turn * 57.2958:.2f}) scale({size / 100}) skewX({-math.degrees(math.atan(slant)):.2f})"><text text-anchor="middle" font-family="Figtree" font-size="100" {color(col)} stroke="{col}" stroke-width="{bold * 100:.1f}">{html.escape(path[1:])}</text></g>'
+            continue
         t = 'transform="matrix(%s)"' % ' '.join('%.4f' % v for v in m)
         if '>' in col:
             c1, c2 = col.split('>'); uid[0] += 1; g = 'q%d' % uid[0]

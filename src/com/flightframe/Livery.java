@@ -293,11 +293,34 @@ final class Livery {
             return m;
         }
 
+        /** Lettering in the paint: frame, "=words", color, size, x of the middle, y of the feet, boldness, slant, turn in radians. */
+        private void words(JSONArray o, Matrix m) throws JSONException {
+            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+            t.setTypeface(font);
+            t.setTextSize(100);
+            String s = o.getString(1).substring(1);
+            float size = num(o, 3), sin = (float) Math.sin(num(o, 8)), cos = (float) Math.cos(num(o, 8));
+            Path q = new Path();
+            t.getTextPath(s, 0, s.length(), -t.measureText(s) / 2, 0, q);
+            Matrix place = new Matrix();
+            place.setSkew(-num(o, 7), 0);
+            place.postScale(size / 100, size / 100);
+            place.postConcat(turned(sin, cos));
+            place.postTranslate(num(o, 4), num(o, 5));
+            place.postConcat(m);
+            q.transform(place);
+            fill(q, color(o.getString(2)));
+            if (num(o, 6) > 0) line(q, color(o.getString(2)), m.mapRadius(size * num(o, 6)));
+        }
+
+        private Matrix turned(float sin, float cos) { Matrix m = new Matrix(); m.setSinCos(sin, cos); return m; }
+
         private void livery(String part) throws JSONException {
             JSONArray all = livery.getJSONArray(part);
             for (int i = 0; i < all.length(); i++) {
                 JSONArray o = all.getJSONArray(i);
                 Matrix m = frame(o.getString(0));
+                if (o.getString(1).startsWith("=")) { words(o, m); continue; }
                 Path q = path(o.getString(1));
                 q.transform(m);
                 String[] col = o.getString(2).split(">");

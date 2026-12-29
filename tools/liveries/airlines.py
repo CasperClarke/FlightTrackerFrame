@@ -97,7 +97,15 @@ air('AAL', 'AA', 'American', ('American', '#2f5d7a', dict(size=.5, big=1, x=.52)
     _aa(), '#c9d1d8', '#d3dbe2', 'ENY JIA PDT', base='#dbe4ea')
 air('DAL', 'DL', 'Delta', ('DELTA', '#0b2a5b', dict(sp=.1)), B('#0b2a5b'), fin('#0b2a5b') + poly([(-.75, .55), (.3, -.62), (.36, .06)], '#d11f3c') + poly([(.3, -.62), (.9, .5), (.36, .06)], '#a3142f'), '#0b2a5b', '#0b2a5b', 'EDV')
 air('UAL', 'UA', 'United', ('UNITED', '#0a33a8', dict(big=1, size=.5)), swoop('#0a33a8') + B(GREY, .88, .42), fin('#0a2fa0>#1f86dc') + arcs('#8ed0f5'), '#0a33a8', '#0a33a8', 'GJS UCA ASH')
-air('SWA', 'WN', 'Southwest', ('Southwest', '#ffffff', dict(big=1, size=.42)), tail('#dfe3ea', '#ffbf27', '#d5152e', w=.2, at=-2.2), fin('#304cb2') + diag('#dfe3ea', '#ffbf27', '#d5152e', x=-.18, w=.12, lean=.62), '#304cb2', '#d5152e', base='#304cb2', win='#10193a')
+def _heart():
+    """Southwest's tail, copied from a photo of N8642E: yellow, red, then blue again, with silver lines between."""
+    k = lambda px, py: ('%.3f' % ((px - 1302) / 137), '%.3f' % ((py - 55) / 137))
+    def edge(c, a, b, m, d, e, dx=0): return ['r', f("M", *k(a[0] + dx, a[1]), "C", *k(b[0] + dx, b[1]), *k(m[0] + dx, m[1]), *k(d[0] + dx, d[1]), "L", *k(e[0] + dx, e[1]), "L 3 1.6 L 3 -.3 Z"), c]
+    o = []
+    for c, *p in (('#ffb81c', (1075, 20), (1052, 105), (1000, 160), (905, 188), (860, 200)), ('#d5152e', (1160, 20), (1134, 105), (1080, 155), (975, 186), (930, 200)), ('#304cb2', (1275, 20), (1235, 100), (1165, 158), (1060, 183), (1010, 200))): o += [edge('#d3d9e3', *p, dx=-6), edge(c, *p, dx=6)]
+    b = lambda c, *q: ['f', f("M", *q[0], "Q", *q[1], *q[2], "L3", q[2][1], "L3 -1 Z"), c]
+    return o, fin('#304cb2') + [b('#d3d9e3', (-.24, -.1), (-.2, .3), (-.3, 2)), b('#ffb81c', (-.18, -.1), (-.14, .3), (-.24, 2)), b('#d3d9e3', (.2, -.1), (.25, .3), (.05, 1.1)), b('#d5152e', (.26, -.1), (.31, .3), (.1, 1.1)), b('#d3d9e3', (.72, -.1), (.82, .1), (.92, .4)), b('#304cb2', (.78, -.1), (.88, .1), (.98, .4))]
+air('SWA', 'WN', 'Southwest', ('Southwest', '#ffffff', dict(big=1, size=.55)), *_heart(), '#304cb2', '#d5152e', base='#304cb2', win='#10193a')
 air('JBU', 'B6', 'JetBlue', ('jetBlue', '#ffffff', BIG), [], fin('#0a2f8f') + sum([disc('#4f9be8', .035, x * .13 - .3, y * .13 - .36) for x in range(6) for y in range(6) if (x + y) % 2 == 0], []), '#0a2f8f', '#4f9be8', base='#0b3aa5', win='#071a4a')
 air('ASA', 'AS', 'Alaska', ('Alaska', '#01426a', dict(big=1, i=1)), swoop('#00a7c7', -4.4) + swoop('#8bd12b', -4.0) + swoop('#01426a', -3.7), fin('#01426a') + flick('#00a7c7', .05, .1, 1.1) + flick('#8bd12b', .2, .2, .8), '#01426a', '#01426a', 'QXE')
 air('HAL', 'HA', 'Hawaiian', ('HAWAIIAN', '#413691', dict(big=1, size=.36)), swoop('#c9cfe0', -5) , fin('#413691') + disc('#b9287f', .26, .06, -.02) + disc('#f3c9a5', .15, .02, 0) + petals('#e8408c', 5, .1, .16, -.1), '#413691', '#b9287f')
