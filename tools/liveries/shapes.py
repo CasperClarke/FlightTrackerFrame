@@ -259,7 +259,7 @@ SHAPES = {
  'a359': lambda: wide(66.8, 6.0, winglet='raked', nose='a350', fin=9.2, chord=7.2, tip=3.1, dorsal=.2, foot=.58, over=-.05, wing=(.34, .325), engines=[(.318, .0, 7.8, 3.8)]), 'a35k': lambda: wide(73.8, 6.0, winglet='raked', nose='a350', fin=9.2, chord=7.2, tip=3.1, dorsal=.2, foot=.58, over=-.05, wing=(.36, .3), engines=[(.34, .0, 8.0, 3.9)]),
  'a346': lambda: wide(68, 5.64, winglet='small', fin=8.8, wing=(.35, .3), engines=[(.335, .06, 5.8, 2.7), (.425, -.12, 5.8, 2.7)], full=True),
  'b707': lambda: jet(45, 3.8, 6.6, 5.6, 2.4, nose='737', wing=(.32, .37), rise=.55, winglet='none', engines=[(.32, .06, 4.8, 1.9), (.44, -.12, 4.8, 1.9)]),
- 'a388': lambda: wide(72.7, 8.4, nose='a380', winglet='fence', fin=11.5, chord=11, tip=4.6, decks=2, wing=(.31, .38), rise=.55, windows=(1.0, 1.7, .075), engines=[(.315, .02, 7.2, 3.7), (.43, -.12, 7.2, 3.7)], cone=2.2, z=1.3),
+ 'a388': lambda: wide(72.7, 8.4, nose='a380', winglet='fence', fin=13.0, chord=11.6, tip=4.8, decks=2, wing=(.31, .38), rise=.55, windows=(1.0, 1.7, .075), engines=[(.315, .02, 7.2, 3.7), (.43, -.12, 7.2, 3.7)], cone=2.2, z=1.3),
  'md11': lambda: wide(59, 6.0, winglet='up', nose='777', nx=1.1, fin=8.6, chord=7.0, tip=3.0, center=True, wing=(.36, .3), engines=[(.33, .02, 6.6, 3.1)]),
  'crj2': lambda: tjet(24.2, 2.7, nose='crj', nx=1, fin=3.2, chord=3.0, tip=2.1, foot=.25, over=-.23, behind=2.6, aft=3.3, dorsal=.55, rear=(.70, 3.5, 1.35, .24), wing=(.40, .26)),
  'crj7': lambda: tjet(29.8, 2.7, nose='crj', nx=1, fin=3.3, chord=3.0, tip=2.1, foot=.25, over=-.23, behind=2.7, aft=3.3, dorsal=.55, rear=(.74, 4.0, 1.45, .24), wing=(.41, .27)),
