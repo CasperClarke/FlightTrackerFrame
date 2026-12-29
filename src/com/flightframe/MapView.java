@@ -1341,12 +1341,13 @@ final class MapView extends View {
         Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
         float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
         if (zoom > 5) for (Plane p : list) drawTrail(c, p, special);
+        if (zoom >= LIT_ZOOM && prefs.look != Prefs.CLASSIC) for (Plane p : list) shineAhead(c, p, airliner);
         int ringed = 0;
         for (Plane p : list) {
             put(p);
             float x = px, y = py;
             boolean chosen = p == special || p == tracker.followed;
-            float len = shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1);
+            float len = length(p, airliner, chosen);
             float alpha = p.fade;
             if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
             else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
@@ -1398,6 +1399,23 @@ final class MapView extends View {
     private static final float LIT_ZOOM = 8;  // Further out, lights would be a blur on aircraft this small.
     private long sinceFrame;
     private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+
+    private float length(Plane p, float airliner, boolean chosen) { return shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1); }
+
+    /** At night the landing lights of an arriving aircraft light up the map ahead of it, below all aircraft. Never causes a redraw. */
+    private void shineAhead(Canvas c, Plane p, float airliner) {
+        if (p.wide || Shapes.formOf(p) == null) return;
+        boolean on = Stage.arriving(p, tracker.airports);
+        if (!on && p.stage.beam == 0) return;
+        float dark = sun.dark(p.mapX(), p.mapY());
+        p.stage.beam = Math.max(0, Math.min(1, p.stage.beam + (on ? 1 : -1) * (still ? 1 : sinceFrame / 800f)));
+        if (dark * p.stage.beam < 0.02f || !put(p)) return;
+        c.save();
+        c.translate(px, py);
+        c.rotate(p.showTrack);
+        lights.ahead(c, length(p, airliner, p == tracker.shown() || p == tracker.followed), dark * p.stage.beam * p.fade);
+        c.restore();
+    }
 
     /**
      * Rotors turn a step whenever the map is redrawn anyway, a few times a second, and never cause a redraw themselves:

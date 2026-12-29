@@ -26,6 +26,13 @@ public final class StageChecks {
         System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : ": " + got + ", not " + want));
     }
 
+    /** Whether its landing lights shine on the map at night. */
+    private static void shines(boolean want) {
+        if (Stage.arriving(p, airports) == want) return;
+        failed++;
+        System.out.println("WRONG light on the map: " + !want);
+    }
+
     public static void main(String[] args) throws Exception {
         airports = new Airports(new FileInputStream("assets/airports.txt"));
         fresh();
@@ -34,6 +41,7 @@ public final class StageChecks {
         is("pushed back", -1, 1, 5, 0, 9, "taxi");
         is("holding short", -1, 1, 0, 0, 40, "taxi");
         is("rolling", -1, 1, 110, 0, 20, "runway");
+        shines(false);
         is("just off the ground, climb not told yet", 750, 2, 150, 0, 9, "takeoff");
         is("climbing out", 1200, 4, 160, 2200, 9, "takeoff");
         is("one report higher up", 2600, 7, 190, 2500, 9, "takeoff");
@@ -42,10 +50,13 @@ public final class StageChecks {
         is("coming back", 9000, 40, 280, -1500, 900, "low");
         is("still far out", 4000, 25, 200, -800, 120, "low");
         is("on final", 2300, 10, 145, -750, 120, "final");
+        shines(true);
         is("leveling off on final", 1900, 8, 140, 0, 9, "final");
         is("over the threshold", 750, 1.5, 130, -600, 60, "final");
         is("touched down", -1, 0, 120, 0, 9, "runway");
+        shines(true);
         is("leaving the runway", -1, 1, 20, 0, 40, "taxi");
+        shines(false);
         is("just stopped", -1, 1, 0, 0, 30, "taxi");
         is("at the gate", -1, 1, 0, 0, 90, "parked");
         fresh();

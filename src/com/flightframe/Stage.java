@@ -10,6 +10,8 @@ final class Stage {
 
     private int now = -1, away;
     private long fixAt = -1, movedAt = -1;
+    private boolean came;  // It was on final approach last time it flew.
+    float beam;            // How much of its light ahead shows on the map: comes on and goes off softly.
 
     /** The wheels are down. */
     static boolean down(int stage) { return stage < LOW || stage == FINAL; }
@@ -18,6 +20,12 @@ final class Stage {
     static boolean strobes(int stage) { return stage > TAXI; }
     static boolean landing(int stage) { return stage > TAXI && stage != HIGH; }
     static boolean taxi(int stage) { return down(stage) && stage != PARKED; }
+
+    /** On final approach, and after touching down until it has slowed. */
+    static boolean arriving(Plane p, Airports airports) {
+        int now = of(p, airports);
+        return now == FINAL || now == RUNWAY && p.stage.came;
+    }
 
     /** Only looks again when there is a new report. Main thread. */
     static int of(Plane p, Airports airports) {
@@ -28,6 +36,7 @@ final class Stage {
             boolean moves = p.speedKt >= 3;
             if (moves || s.now > TAXI) s.movedAt = p.fixAt;  // It may have just landed.
             s.away = 0;
+            if (p.speedKt < 45) s.came = false;
             return s.now = p.speedKt >= 45 ? RUNWAY : moves || s.movedAt >= 0 && p.fixAt - s.movedAt < STOPPED_MS ? TAXI : PARKED;
         }
         s.movedAt = -1;
@@ -35,6 +44,7 @@ final class Stage {
         // One odd report, as from a small plane going round the pattern, doesn't take the wheels up.
         if (next >= LOW && next != FINAL && s.now >= 0 && down(s.now) && s.now != PARKED && ++s.away < 2) return s.now;
         s.away = 0;
+        s.came = next == FINAL;
         return s.now = next;
     }
 

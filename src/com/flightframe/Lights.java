@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -78,6 +80,28 @@ final class Lights {
         at.set(x - len, y - len * 0.117f, x, y + len * 0.216f);
         image.setAlpha(255);
         c.drawBitmap(beam, null, at, image);
+    }
+
+    private Bitmap cone;
+    private final Paint light = new Paint(Paint.FILTER_BITMAP_FLAG);
+    { light.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD)); }  // Brightens the ground and hides nothing.
+
+    /** The landing lights on the dark ground ahead. The canvas is already turned with the aircraft, its middle at 0, 0. */
+    void ahead(Canvas c, float len, float strength) {
+        if (cone == null) {  // Made once: the aircraft is below the middle of its lower edge.
+            int wide = 96, tall = 128;
+            int[] dots = new int[wide * tall];
+            for (int y = 0; y < tall; y++) for (int x = 0; x < wide; x++) {
+                float side = x + 0.5f - wide / 2f, out = tall - y - 0.5f, far = (float) Math.hypot(side, out) / tall;
+                float off = Math.abs(side) / (3 + out * 0.34f), across = Math.max(0, 1 - off * off), along = Math.max(0, 1 - far);
+                dots[y * wide + x] = (int) (255 * across * (float) Math.sqrt(along) * (0.4f + 0.6f * along) * Math.min(1, out / 6)) << 24 | 0xfff3d6;
+            }
+            cone = Bitmap.createBitmap(dots, wide, tall, Bitmap.Config.ARGB_8888);
+        }
+        float nose = -len * 0.42f, reach = Math.max(64, len * 2.4f);
+        at.set(-reach * 0.375f, nose - reach, reach * 0.375f, nose);
+        light.setAlpha((int) (235 * strength));
+        c.drawBitmap(cone, null, at, light);
     }
 
     /** On a side view whose corner is here, k pixels to one of its units. Returns how long it stays as it is, or 0 when nothing flashes. */
