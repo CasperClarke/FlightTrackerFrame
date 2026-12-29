@@ -1,0 +1,66 @@
+# Aircraft the map points out when they are near what it shows. Only what is really worth getting up for.
+# Tabs in between: T types (ICAO), R tail numbers as adsb.fi gives them, or A paints of the livery file; then the title and a sentence.
+T	BLCF	A Dreamlifter is nearby	This stretched 747 carries whole wings and fuselages for Boeing
+T	A3ST A337	A Beluga is nearby	Airbus made this whale to carry wings between its factories
+T	A124	An Antonov 124 is nearby	One of the largest cargo planes in the world
+T	AN22	An Antonov 22 is nearby	The largest propeller plane ever built
+T	SGUP	The Super Guppy is nearby	NASA carries rocket parts in its giant nose. It is the last one flying
+T	SLCH	Stratolaunch Roc is nearby	Two fuselages, and the widest wings of any aircraft
+T	U2	A U-2 is nearby	A spy plane built to fly at 70,000 feet. NASA has two for science
+T	WB57	A WB-57 is nearby	NASA flies the last of these high altitude jets from the 1950s
+T	X59	The X-59 is nearby	NASA's test plane for going supersonic without the boom
+T	B2	A B-2 stealth bomber is nearby	A flying wing. Only about 20 were ever built
+T	B1	A B-1 bomber is nearby	A supersonic bomber with wings that swing back
+T	B52	A B-52 is nearby	A bomber with eight engines, flying since the 1950s
+T	F117	An F-117 stealth fighter is nearby	Officially retired in 2008, but some still fly
+T	F22	An F-22 Raptor is nearby	A stealth fighter that only the US Air Force has
+T	B29	A B-29 Superfortress is nearby	A bomber from World War II. Only two still fly
+T	B17	A B-17 Flying Fortress is nearby	A bomber from World War II. Only a few still fly
+T	B24	A B-24 Liberator is nearby	A bomber from World War II. Only a couple still fly
+T	LANC	A Lancaster is nearby	A British bomber from World War II. Only two still fly
+T	B25	A B-25 Mitchell is nearby	A twin-engine bomber from World War II
+T	B26	An A-26 Invader is nearby	A twin-engine attack plane from World War II
+T	MOSQ	A Mosquito is nearby	A fast British plane from World War II, made of wood
+T	P51	A P-51 Mustang is nearby	The famous American fighter from World War II
+T	P38	A P-38 Lightning is nearby	The World War II fighter with two tail booms
+T	P40	A P-40 Warhawk is nearby	An American fighter from World War II
+T	P47	A P-47 Thunderbolt is nearby	An American fighter from World War II
+T	P63	A P-63 Kingcobra is nearby	A fighter from World War II with its engine behind the pilot
+T	CORS	A Corsair is nearby	The World War II Navy fighter with bent wings
+T	WCAT HCAT BCAT	A Grumman Navy fighter is nearby	A carrier fighter from the 1940s
+T	TBM	A TBM Avenger is nearby	A torpedo bomber from World War II
+T	SBD	A Dauntless is nearby	A Navy dive bomber from World War II
+T	P61	A P-61 Black Widow is nearby	A night fighter from World War II. Very few are left
+T	SPIT	A Spitfire is nearby	The famous British fighter from World War II
+T	HURI	A Hurricane is nearby	A British fighter from World War II
+T	ZERO	A Zero is nearby	The Japanese fighter from World War II
+T	ME09	A Messerschmitt 109 is nearby	The German fighter from World War II
+T	JU52	A Junkers 52 is nearby	A German airliner from the 1930s with three engines
+T	MG15 MG17	An old MiG is nearby	A Soviet jet fighter from around 1950
+T	F86	An F-86 Sabre is nearby	A jet fighter from the Korean War
+T	F4	An F-4 Phantom is nearby	A jet fighter from the Vietnam War
+T	F104	An F-104 Starfighter is nearby	A fighter from the 1950s, called a missile with a man in it
+T	CAT	A Catalina is nearby	A flying boat from World War II
+T	C46	A C-46 Commando is nearby	A transport plane from World War II
+T	DC3	A DC-3 is nearby	The airliner of the 1930s that is still at work
+T	DC6	A DC-6 is nearby	A propeller airliner from the 1940s
+T	C97	A Stratofreighter is nearby	A Boeing with four piston engines, from the 1940s
+T	CONI	A Constellation is nearby	The elegant propeller airliner with three tail fins
+T	L101	The last flying TriStar is nearby	It launches rockets into space from under its belly
+T	B74S	A 747SP is nearby	The short 747. Only 45 were built
+T	B721 B722	A Boeing 727 is nearby	A classic from the 1960s with three engines at the tail
+T	SHIP	An airship is nearby	Slow and low, so there is time to go outside and look
+R	82-8000 92-9000	Air Force One is nearby	The 747 that carries the president
+R	73-1676 73-1677 74-0787 75-0125	A Doomsday Plane is nearby	A 747 made to run the country from the air
+R	N42RF N43RF	A Hurricane Hunter is nearby	NOAA flies this one straight through hurricanes
+R	170000	Fat Albert is nearby	The transport plane of the Blue Angels
+A	NASA	A NASA plane is nearby	One of the agency's own, for training or research
+A	ASTOY	The Pixar Pier plane is nearby	An Alaska Airlines jet painted with Pixar characters
+A	ASTS5	The Toy Story 5 plane is nearby	An Alaska Airlines jet painted for the movie
+A	ASSTW	The Star Wars plane is nearby	An Alaska Airlines jet painted for Star Wars
+A	ASSAL	Salmon People is nearby	An Alaska Airlines jet that is painted as a salmon
+A	AASPB	The SpongeBob plane is nearby	An Allegiant jet painted for SpongeBob
+A	AATWA	The TWA retro jet is nearby	An American 737 in the old colors of TWA
+A	FXPAN	The Panda Express is nearby	The FedEx 777 that brings pandas across the ocean
+A	NHPOK NHGRN NHPIK CIPIK GIPIK TRPIK	A Pokemon plane is nearby	An airliner covered in Pokemon
+A	SWFR SWIN SWLI	A Southwest flag plane is nearby	One of the few jets painted with an American flag

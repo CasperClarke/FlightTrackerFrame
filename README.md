@@ -48,7 +48,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
-  next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
+  next when one lands. Change it with the arrows beside each one. Flights that were looked up have an order of their own, ahead of the tails. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
@@ -57,19 +57,37 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each shows where it landed and leaves the
   list the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
-  with **Follow automatically** off or beyond **Only near home**. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
+  with **Follow automatically** off or beyond **Only near home**. The list also says when the number of a waiting
+  flight last left, or usually leaves once two days agree, and in the air when it should land. The departure is left out when the number left at quite another
+  time on another day or flies several ways a day. In a sample of 14 flights, yesterday's time was within half an hour for 7. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
   time; and many flights within Europe use another number on the radio, so only their tail number works.
 - **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
   them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
   and misses some: then it says when the aircraft was last heard. What is known is kept until the next flight.
+- **Names.** Tap a watched tail or flight in **Settings > Aircraft** to give it a name, like Dad's plane. The list, the card, the map
+  and the messages use it, with the tail number beside it on the card.
+- **Flight log.** The last 3 days of the watched tails, up to 7 flights on the card: airports, time and how long. **Flights** on a watched aircraft's
+  card opens it, or a tap on one in the list that isn't flying. The map shows the paths: the picked one in the colors of its altitude,
+  a straight thin line where only the airports are known. The sources go back a day or two and miss some, so the first days can have gaps.
+- **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
+  within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
+  `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.
+- **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
+  25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
+  **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
+  To try it on another day, type SANTA in the search: a practice flight comes by in 5 minutes and ends after 15.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
+  The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
+- **At night.** **Settings > Frame > At night** keeps the map as it is, dims it, or shows only a dim clock, between two hours of your choice (10 PM to 7 AM
+  at first). A tap on the clock brings the map back until it hasn't been touched for 2 minutes. Behind the clock nothing is
+  asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, units) and *Frame*
-  (brightness, night dimming, Wi-Fi, 12 or 24 hours, time zone, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, rare aircraft, units) and *Frame*
+  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -92,18 +110,21 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard and sharing requests on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log and Santa's way on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ShortFinalChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SharingChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ReportChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
 ```
 
 ## Install on a frame
@@ -190,6 +211,8 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Airline names, whose paint a regional jet wears, flight and tail numbers that are looked up | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
+| Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
+| Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
@@ -205,7 +228,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
@@ -287,6 +310,11 @@ the listed destination for 191 of 197.
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
 | `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |
 | `Flights.java`, `History.java` | where a flight number went lately, and airport delays |
+| `Landings.java`, `FlightLog.java` | where watched tails last landed, and their flights of the last 3 days |
+| `Report.java`, `Reports.java` | the weather at an airport |
+| `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
+| `NightClock.java` | the dim clock |
+| `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |

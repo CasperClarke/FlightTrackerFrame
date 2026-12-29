@@ -40,6 +40,8 @@ final class Landings {
         boolean flying;    // The newest flight isn't over yet.
         long ended;        // When its last finished flight was over, or 0.
         String code = "";  // Where that was, or "" when it isn't known.
+        String hex = "";
+        List<FlightLog.Flight> all = new java.util.ArrayList<>();  // Every finished flight it lists.
     }
 
     private static final String BASE = "https://api.freeflightmap.com/v1/aircraft";
@@ -49,6 +51,7 @@ final class Landings {
     private final Prefs prefs;
     private final Flights flights;  // Shares its limit on requests.
     private final Executor worker;
+    FlightLog log;  // Told about the flights in the same answer, or null.
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Landing> known = new HashMap<>();  // By tail.
     private final Map<String, Long> askedAt = new HashMap<>(), dueAt = new HashMap<>();
@@ -87,7 +90,7 @@ final class Landings {
 
     /** reg: of the aircraft. since: landings before that belong to other flights. */
     private void ask(final String tail, final String reg, final long since, Landing l) {
-        final long checked = l == null ? 0 : l.checked;
+        final long checked = l == null || since == 0 && log != null && !log.heard(tail) ? 0 : l.checked;  // The log wants the whole list once.
         worker.execute(() -> {
             Answer a = null;
             try {
@@ -102,6 +105,7 @@ final class Landings {
             main.post(() -> {
                 busy = false;
                 if (found == null) { dueAt.put(tail, SystemClock.elapsedRealtime() + AGAIN_MS); return; }
+                if (log != null && since == 0) log.told(tail, found.hex, found.all);
                 Landing n = merge(known.get(tail), found, System.currentTimeMillis());
                 if (n != null) { known.put(tail, n); save(); }
             });
@@ -110,7 +114,7 @@ final class Landings {
 
     private static Answer look(String tail, long checked) throws IOException, JSONException {
         Answer a = new Answer();
-        String hex = newest(Net.text(BASE + "?registration=" + URLEncoder.encode(tail, "UTF-8")), a);
+        String hex = a.hex = newest(Net.text(BASE + "?registration=" + URLEncoder.encode(tail, "UTF-8")), a);
         if (!hex.isEmpty() && a.seen > checked && System.currentTimeMillis() - a.seen < WINDOW_MS) flights(Net.text(BASE + "/" + hex + "/flights"), a);
         return a;
     }
@@ -137,11 +141,22 @@ final class Landings {
             JSONObject f = all.getJSONObject(i);
             long ended = time(f, "ended");
             if (ended == 0) { a.flying |= i == 0; continue; }
-            a.ended = ended;
+            FlightLog.Flight one = new FlightLog.Flight();
+            one.left = time(f, "started"); one.landed = ended;
             // Where it only meant to go doesn't count.
-            if ("recorded".equals(f.optString("destinationBasis")) && !f.isNull("destination")) a.code = f.optString("destination");
-            return;
+            one.from = recorded(f, "departure"); one.to = recorded(f, "destination");
+            one.sureFrom = !one.from.isEmpty(); one.sureTo = !one.to.isEmpty();
+            if (one.left > 0 && one.left < ended) a.all.add(one);
+            if (a.ended > 0) continue;
+            a.ended = ended;
+            a.code = one.to;
         }
+    }
+
+    private static String recorded(JSONObject f, String end) {
+        JSONObject seen = f.optJSONObject("recorded");  // Given beside a filed one, too.
+        if (seen != null && !seen.isNull(end)) return seen.optString(end);
+        return "recorded".equals(f.optString(end + "Basis")) && !f.isNull(end) ? f.optString(end) : "";
     }
 
     /** "2026-12-29T02:14:38.707Z" in milliseconds, or 0. */
@@ -233,6 +248,12 @@ final class Landings {
         int days = days(l.at, now);
         String when = days == 0 ? clock.at(l.at / 1000.0) : day(l.at, days, "EEEE");
         return l.code.isEmpty() ? "Last seen " + when : code + " \u00b7 " + when;
+    }
+
+    /** For the flight log: "Today 2:10 PM", "Mon 9:14 PM". */
+    static String when(long at, long now, Route.Clock clock) {
+        String d = day(at, days(at, now), "EEE");
+        return Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + clock.at(at / 1000.0);
     }
 
     /** For Settings: "Landed KFCI, yesterday 9:14 PM". */

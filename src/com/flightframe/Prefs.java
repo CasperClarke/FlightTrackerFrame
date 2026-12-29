@@ -3,20 +3,29 @@ package com.flightframe;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Everything the frame remembers. */
 final class Prefs {
     static final int MAX_TAILS = 8, MAX_AIRPORTS = 4, MAX_TRIPS = 4;
     final SharedPreferences store;
     private boolean gone;
+    long santaOff;               // The Christmas Eve on which nobody wants to follow Santa any more.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
     long zoneAt;                 // When.
-    boolean hasHome, miles, autoFollow, nearOnly, nightDim, nightMap, weather, airportAlerts, autoUpdate;
+    boolean rare;                // Whether rare aircraft near the view are pointed out.
+    int night;                   // What the frame does during the night hours.
+    static final int USUAL = 0, DIM = 1, CLOCK = 2;
+    int nightFrom, nightUntil;   // Those hours, in minutes after midnight.
+    boolean hasHome, miles, autoFollow, nearOnly, nightMap, weather, airportAlerts, autoUpdate;
     double homeLat, homeLon;
     float homeZoom, brightness;  // Brightness from 0 to 1 as the eye sees it, or -1 to leave it to the system.
     String homeName;
@@ -25,6 +34,8 @@ final class Prefs {
     String landings;             // Where watched tails last landed, as Landings packs it.
     final List<String> tails = new ArrayList<>(), airports = new ArrayList<>();
     final List<Trip> trips = new ArrayList<>();  // Flights that were looked up, the newest first.
+    static final int MAX_NAME = 24;
+    private final Map<String, String> names = new HashMap<>();  // What people call a tail or flight. Those taken off the list stay until a restart, for Undo.
 
     Prefs(Context c) {
         store = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
@@ -37,7 +48,10 @@ final class Prefs {
         miles = store.getBoolean("miles", true);
         autoFollow = store.getBoolean("autoFollow", true);
         nearOnly = store.getBoolean("nearOnly", false);
-        nightDim = store.getBoolean("nightDim", true);
+        rare = store.getBoolean("rare", true);
+        night = Math.max(USUAL, Math.min(CLOCK, store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL)));
+        nightFrom = store.getInt("nightFrom", 22 * 60);
+        nightUntil = store.getInt("nightUntil", 7 * 60);
         nightMap = store.getBoolean("nightMap", true);
         weather = store.getBoolean("weather", true);
         airportAlerts = store.getBoolean("airportAlerts", true);
@@ -48,6 +62,7 @@ final class Prefs {
         }
         landings = store.getString("landings", "");
         blink = store.getBoolean("blink", true);
+        santaOff = store.getLong("santaOff", 0);
         wholeDay = store.getBoolean("wholeDay", false);
         zone = store.getString("zone", "");
         zoneFor = store.getString("zoneFor", "");
@@ -57,6 +72,48 @@ final class Prefs {
         look = store.getInt("aircraft", store.getInt("look", RIMMED) == CLASSIC ? CLASSIC : PAINTED);
         for (String a : store.getString("airports", "").split(",")) if (!a.isEmpty()) airports.add(a);
         for (String t : store.getString("tails", "").split(",")) if (!t.isEmpty()) tails.add(t);
+        try {
+            JSONObject all = new JSONObject(store.getString("names", "{}"));
+            for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) { String k = it.next(); names.put(k, all.getString(k)); }
+        } catch (JSONException e) { }  // Then they go by their tail numbers.
+    }
+
+    private static String key(String tail) { return tail.replace("-", "").toUpperCase(Locale.US); }
+
+    /** What people call this tail or flight, or "". */
+    String nickname(String tail) {
+        String n = names.isEmpty() || tail.isEmpty() ? null : names.get(key(tail));
+        return n == null ? "" : n;
+    }
+
+    /** The nickname, or else the tail itself. */
+    String called(String tail) {
+        String n = nickname(tail);
+        return n.isEmpty() ? tail : n;
+    }
+
+    /** An empty name takes it away. */
+    void name(String tail, String name) {
+        String n = name.trim().replaceAll("\\s+", " ");
+        if (n.isEmpty()) names.remove(key(tail)); else names.put(key(tail), n.length() > MAX_NAME ? n.substring(0, MAX_NAME).trim() : n);
+        save();
+    }
+
+    /** Only of what is on the list. */
+    private String packNames() {
+        JSONObject out = new JSONObject();
+        List<String> all = new ArrayList<>(tails);
+        for (Trip t : trips) all.add(t.number);
+        try { for (String t : all) if (!nickname(t).isEmpty()) out.put(key(t), nickname(t)); } catch (JSONException e) { throw new IllegalStateException(e); }
+        return out.toString();
+    }
+
+    /** Whether it is within the night hours. minute: after midnight. They may go past it. */
+    boolean atNight(int minute) { return nightFrom <= nightUntil ? minute >= nightFrom && minute < nightUntil : minute >= nightFrom || minute < nightUntil; }
+
+    boolean atNight() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return atNight(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
     }
 
     /** Forgets everything. This one is of no use afterwards: make a new one. */
@@ -72,13 +129,20 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putBoolean("nightDim", nightDim).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 
     void setHome(double lat, double lon, String name) {
         homeLat = lat; homeLon = lon; homeName = name; hasHome = true;
         save();
+    }
+
+    /** A time of day, in minutes after midnight: "10 PM", "6:30 AM" or "22:00". */
+    String hour(int minute) {
+        int h = minute / 60, m = minute % 60;
+        if (wholeDay) return String.format(Locale.US, "%d:%02d", h, m);
+        return (h % 12 == 0 ? 12 : h % 12) + (m == 0 ? "" : String.format(Locale.US, ":%02d", m)) + (h < 12 ? " AM" : " PM");
     }
 
     /** "3:45 PM" or "15:45". */

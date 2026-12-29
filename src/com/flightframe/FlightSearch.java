@@ -33,6 +33,7 @@ final class FlightSearch {
         String start = "", end = "", startCity = "", endCity = "";  // Airports of its last flight, else of its listing.
         double startLon = Double.NaN;
         long left;                       // When it last took off, or 0.
+        boolean several;                 // The number is used on more than one way, so at several times.
         boolean known() { return plane != null || !start.isEmpty() || left > 0 || !type.isEmpty(); }
     }
 
@@ -124,9 +125,11 @@ final class FlightSearch {
         List<String> ask = f.plane != null && f.sure ? java.util.Arrays.asList(f.plane.callsign) : f.calls.subList(0, Math.min(3, certain));
         for (String call : ask) {
             try {
-                JSONObject last = new JSONObject(Net.text("https://api.freeflightmap.com/v1/routes/" + call)).optJSONObject("latest");
+                String json = Net.text("https://api.freeflightmap.com/v1/routes/" + call);
+                JSONObject last = new JSONObject(json).optJSONObject("latest");
                 if (last == null) continue;
                 f.left = Landings.time(last, "started");
+                f.several = History.read(json).ways.length > 1;
                 String from = last.isNull("departure") ? "" : last.optString("departure"), to = last.isNull("destination") ? "" : last.optString("destination");
                 if (!from.isEmpty() && !to.isEmpty() && !(from.equals(f.start) && to.equals(f.end))) {
                     f.start = from; f.end = to;

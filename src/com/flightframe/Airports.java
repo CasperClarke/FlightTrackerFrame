@@ -78,7 +78,8 @@ final class Airports {
         return (float) (minus ? -v : v);
     }
 
-    private Airport get(int i) {
+    /** The flight log asks too, from its own thread. */
+    private synchronized Airport get(int i) {
         Airport a = ready.get(i);
         if (a == null) {
             if (ready.size() >= 1000) ready.clear();

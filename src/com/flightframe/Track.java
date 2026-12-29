@@ -98,13 +98,15 @@ final class Track {
         return 0;
     }
 
-    private void simplify() {
-        double eps = 1.5e-7;  // About 6 m.
+    private void simplify() { line = simplify(fixes, 1.5e-7, 600); }  // From about 6 m.
+
+    /** Leaves out points that lie on the way between others, by eps or more until at most so many are left. */
+    static List<Fix> simplify(List<Fix> fixes, double eps, int most) {
         List<Fix> out;
         do {
             out = new ArrayList<>();
             int n = fixes.size();
-            if (n < 3) { line = new ArrayList<>(fixes); return; }
+            if (n < 3) return new ArrayList<>(fixes);
             boolean[] keep = new boolean[n];
             keep[0] = keep[n - 1] = true;
             java.util.ArrayDeque<int[]> spans = new java.util.ArrayDeque<>();
@@ -130,7 +132,7 @@ final class Track {
             }
             for (int i = 0; i < n; i++) if (keep[i]) out.add(fixes.get(i));
             eps *= 2;
-        } while (out.size() > 600);
-        line = out;
+        } while (out.size() > most);
+        return out;
     }
 }

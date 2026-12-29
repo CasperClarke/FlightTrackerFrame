@@ -52,13 +52,19 @@ final class Flights {
         if (p == null) { open = ""; return; }
         if (!p.callsign.equals(open)) { open = p.callsign; openSince = now; }
         if (now - openSince < LINGER_MS || now < restUntil || !Route.airline(p.callsign)) return;  // A quick look costs nothing.
-        Long asked = askedAt.get(p.callsign);
-        if (asked == null || now - asked > (known.containsKey(p.callsign) ? OLD_MS : AGAIN_MS)) {
-            if (askedAt.size() > 200) { askedAt.clear(); known.clear(); }
-            askedAt.put(p.callsign, now);
-            flight(p.callsign);
-        }
+        want(p.callsign);
         if (r != null && r.to != null && american(r.to) && (delaysAsked == 0 || now - delaysAsked > DELAYS_MS)) { delaysAsked = now; airports(); }
+    }
+
+    /** Asks where this number went, unless that was done lately. */
+    void want(String callsign) {
+        long now = SystemClock.elapsedRealtime();
+        if (now < restUntil || !Route.airline(callsign)) return;
+        Long asked = askedAt.get(callsign);
+        if (asked != null && now - asked <= (known.containsKey(callsign) ? OLD_MS : AGAIN_MS)) return;
+        if (askedAt.size() > 200) { askedAt.clear(); known.clear(); }
+        askedAt.put(callsign, now);
+        flight(callsign);
     }
 
     private void flight(final String callsign) {
