@@ -92,10 +92,39 @@ final class Tiles {
     private boolean gone(long key) { synchronized (lock) { return !wanted.contains(key); } }
     volatile int version;
 
+    private static File folder(Context c) { return new File(c.getCacheDir(), "map-" + STYLE); }
+
+    /** Deletes all saved pictures. Call it after close and before there is a new one. failed runs on the main thread if some stay. */
+    static void forget(Context c, Runnable failed) {
+        final File all = c.getCacheDir(), old = new File(all, OLD + System.currentTimeMillis());
+        if (folder(c).exists() && !folder(c).renameTo(old)) {  // Thousands of files: too slow to wait for.
+            Log.w("FlightFrame", "the saved map could not be put aside");
+            failed.run();
+        }
+        sweep(all, failed);
+    }
+
+    private static final String OLD = "old-map-";
+
+    private static void sweep(final File all, final Runnable failed) {
+        final File[] old = all.listFiles((d, name) -> name.startsWith(OLD));
+        if (old == null || old.length == 0) return;
+        new Thread(() -> {
+            for (File d : old) {
+                File[] files = d.listFiles();
+                if (files != null) for (File f : files) f.delete();
+                if (d.delete() || !d.exists()) continue;
+                Log.w("FlightFrame", "part of the saved map is still there");
+                if (failed != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(failed);
+            }
+        }, "forget map").start();
+    }
+
     Tiles(Context context, Runnable changed) {
         this.changed = changed;
-        folder = new File(context.getCacheDir(), "map-" + STYLE);
+        folder = folder(context);
         folder.mkdirs();
+        sweep(context.getCacheDir(), null);  // What was left when the frame was switched off meanwhile.
         budget = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3);
         memory = new LruCache<Long, Tile>(budget) {
             @Override protected int sizeOf(Long key, Tile t) { return t.bitmap.getByteCount() / 1024 + 8; }
@@ -446,6 +475,7 @@ final class Tiles {
     }
 
     private void toDisk(Tile t, File picture, File names) {
+        if (closed) return;
         try {
             JSONArray a = new JSONArray();
             for (Label l : t.labels) a.put(l.kind).put(l.rank).put(l.text).put(l.x).put(l.y);

@@ -24,13 +24,14 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
 - **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
-  the colors of their livery with an edge in the color of their altitude. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
+  the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
-  looks: **Paint**, without the edge, and **Classic**, one-color silhouettes by altitude.
+  looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
   final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
   and taxi lights, flashing as real ones do, and propellers and rotors turn while it runs. Zoomed in, the map shows the
-  lights too, and at night those of a landing aircraft light up the ground ahead of it.
+  lights too, and at night those of a landing aircraft light up the ground ahead of it. On the map only the aircraft that
+  is followed or tapped flashes, the others stay lit. With **Settings > Map > Blinking lights** off, nothing flashes.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
@@ -68,7 +69,15 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, units) and *Frame*
-  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness, night dimming, Wi-Fi, 12 or 24 hours, time zone, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+- **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
+  wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
+  the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
+  that ask for a user name need Android's own settings, and those with only WPA3 don't work with Android 6.
+- **Start over.** **Settings > Frame > Start over** clears the location, everything watched and all settings, and shows the first screen again.
+  The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
+- **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
+  elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
 ## Build
@@ -124,8 +133,8 @@ restart, use `-MakeHome`. `-Undo` removes the app and switches Frameo back on. A
 ### A whole new frame (DPF102, Android 6.0.1)
 
 `setup.ps1` does everything in one go: the app, Frameo and the maker's test programs off, Flight Frame as the home app, the
-startup pictures, a restart, and a check of each step. It needs this folder, the internet, and `adb` from the Android
-SDK: `platform-tools\adb.exe` in `%LOCALAPPDATA%\Android\Sdk` or in the folder `ANDROID_HOME` names.
+startup pictures, a restart, and a check of each step. It needs this folder, the internet, and `adb` in the Android SDK,
+in `C:\adb` or on the path.
 
 1. On the frame, join Wi-Fi. Then **Settings > About > Beta Program**, and turn on **ADB access**.
 2. Connect it with a **USB-A to USB-C data cable**, and accept the message on its screen, if there is one.
@@ -139,9 +148,9 @@ SDK: `platform-tools\adb.exe` in `%LOCALAPPDATA%\Android\Sdk` or in the folder `
 5. For the next frame, unplug this one and start again at 1.
 
 `-Check` only looks at the frame. Newer liveries arrive within about half an hour, and new versions overnight. Frames of this model can all have the same
-serial number, so connect one at a time.
+serial number, so connect one at a time. It says so if two have the same Wi-Fi address, because they can't both stay on one Wi-Fi.
 
-It installs the latest release from GitHub, so nothing has to be built first. `-LocalApp` installs `build/flight-frame.apk` instead.
+It installs the latest release from GitHub, so nothing has to be built first, and only installs an app signed with the right key. `-LocalApp` installs `build/flight-frame.apk` instead.
 
 It also lets the app install its own updates (as Android's "device owner"), and removes a computer the maker left with debugging access to the frame.
 
@@ -190,6 +199,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
 | Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
 | Place search | Open-Meteo, freeairportdb | |
+| Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
 | Updates | GitHub releases | asked once a night |
 | Font | [Figtree](https://github.com/erikdkennedy/figtree) | OFL, `assets/Figtree-LICENSE.txt` |
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
@@ -287,6 +297,8 @@ the listed destination for 191 of 197.
 | `LiveryFile.java`, `tools/publish_liveries.py` | newer liveries without a new version of the app; see [LIVERIES.md](LIVERIES.md) |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
+| `Networks.java` | the Wi-Fi page: finding, joining and forgetting networks |
+| `Zones.java` | the time zone |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
 | `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |
