@@ -1589,26 +1589,31 @@ final class MapView extends View {
         }
     }
 
-    /** Only aircraft that can be followed now are listed; the rest are counted. */
+    String clockTime(double unixSeconds) { return DateFormat.getTimeFormat(getContext()).format(new Date((long) (unixSeconds * 1000))); }
+
+    /** First the aircraft that can be followed now, then where up to four parked ones last landed; the rest are counted. */
     private float watchList(Canvas c, boolean draw) {
         if (tracker.watches.isEmpty()) return 94;
         List<Tracker.Watch> live = new ArrayList<>();
         for (Tracker.Watch t : tracker.watches) if (t.live()) live.add(t);
-        int quiet = tracker.watches.size() - live.size();
-        String rest = live.isEmpty() ? quiet == 1 ? "Watching for " + tracker.watches.get(0).tail : "Watching for " + quiet + " tails"
-                : quiet + (live.size() > 0 ? " more not flying" : "");
-        float row = 48, wide = 270, right = w - 22, top = 94;
-        if (live.isEmpty()) {
+        List<Tracker.Watch> parked = new ArrayList<>();
+        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.landings.of(t.tail) != null) parked.add(t);
+        boolean pill = live.isEmpty() && parked.isEmpty();
+        int quiet = tracker.watches.size() - live.size() - parked.size();
+        String rest = pill ? quiet == 1 ? "Watching for " + tracker.watches.get(0).tail : "Watching for " + quiet + " tails"
+                : quiet + " more not flying";
+        float row = 48, low = 40, wide = 270, right = w - 22, top = 94;
+        if (pill) {
             text.setTypeface(medium);
             text.setTextSize(16);
             wide = text.measureText(rest) + 60;
         }
-        float tall = live.size() * row + (quiet > 0 || live.isEmpty() ? 44 : 0) + (live.isEmpty() ? 0 : 12);
+        float tall = live.size() * row + parked.size() * low + (quiet > 0 ? 44 : 0) + (pill ? 0 : 12);
         RectF box = new RectF(right - wide, top, right, top + tall);
         taken.add(new RectF(box));
         if (!draw) return box.bottom + 12;
-        panel(c, box, live.isEmpty() ? 22 : 28);
-        float x = box.left + 22, y = top + (live.isEmpty() ? 0 : 6);
+        panel(c, box, pill ? 22 : 28);
+        float x = box.left + 22, y = top + (pill ? 0 : 6);
         for (final Tracker.Watch t : live) {
             boolean on = tracker.followed != null && t.plane == tracker.followed;
             RectF area = new RectF(box.left + 6, y, box.right - 6, y + row);
@@ -1630,9 +1635,17 @@ final class MapView extends View {
             }
             y += row;
         }
+        for (Tracker.Watch t : parked) {
+            say(c, t.tail, x, y + 26, 16, TEXT, medium);
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, Landings.brief(tracker.landings.of(t.tail), System.currentTimeMillis(), this::clockTime), box.right - 22, y + 25.5f, 14, SOFT, regular);
+            text.setTextAlign(Paint.Align.LEFT);
+            buttons.add(new Button(new RectF(box.left, y, box.right, y + low), actions::openWatching));
+            y += low;
+        }
         if (quiet > 0) {
-            if (live.isEmpty()) dot(c, x + 2, y + 22, SOFT);
-            say(c, rest, x + (live.isEmpty() ? 18 : 0), y + 28, live.isEmpty() ? 16 : 14, live.isEmpty() ? TEXT : SOFT, live.isEmpty() ? medium : regular);
+            if (pill) dot(c, x + 2, y + 22, SOFT);
+            say(c, rest, x + (pill ? 18 : 0), y + 28, pill ? 16 : 14, pill ? TEXT : SOFT, pill ? medium : regular);
             buttons.add(new Button(new RectF(box.left, y, box.right, y + 48), actions::openWatching));
         }
         return box.bottom + 12;

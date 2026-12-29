@@ -305,7 +305,7 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
         words.addView(label(name, 20, TEXT, medium));
-        TextView d = label(detail, 15, SOFT, regular);
+        TextView d = label(detail, 14, SOFT, regular);
         d.setSingleLine();
         d.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(d);

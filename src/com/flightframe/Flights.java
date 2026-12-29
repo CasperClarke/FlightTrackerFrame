@@ -77,7 +77,10 @@ final class Flights {
         });
     }
 
-    private void rest(int code) {
+    boolean resting() { return SystemClock.elapsedRealtime() < restUntil; }
+
+    /** Refused: leave the service alone for a while. From any thread. */
+    void rest(int code) {
         Log.i("FlightFrame", "FreeFlightMap: HTTP " + code);
         main.post(() -> restUntil = SystemClock.elapsedRealtime() + (code == 429 ? 60000 : 10 * 60000));
     }

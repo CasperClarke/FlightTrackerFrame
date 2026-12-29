@@ -283,7 +283,10 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void settingsChanged() { map.postInvalidate(); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
-        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.state(tracker.followed);
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
+            Landings.Landing l = w.live() ? null : tracker.landings.of(tail);
+            return l == null ? w.state(tracker.followed) : Landings.full(l, System.currentTimeMillis(), map::clockTime);
+        }
         return "";
     }
 }

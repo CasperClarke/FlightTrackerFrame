@@ -15,6 +15,7 @@ final class Tracker implements Feed.Listener {
         long seenAt = -1;      // elapsedRealtime of the last report while transmitting.
         long checkedAt = -1;
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
+        long upAt = -1;        // elapsedRealtime of the last report in the air.
         boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
         Watch(String tail) { this.tail = tail; }
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
@@ -57,6 +58,7 @@ final class Tracker implements Feed.Listener {
     private long newsAt = -NEWS_GAP_MS;
     private Route route;
     final Flights flights;
+    final Landings landings;
     private String routeFor = "";
     private long routeAt;
     Livery livery;        // Also knows flight numbers.
@@ -77,6 +79,7 @@ final class Tracker implements Feed.Listener {
         this.host = host;
         feed = new Feed(this);
         flights = new Flights(feed::ask, () -> routeFor = "");
+        landings = new Landings(prefs, flights, feed::ask);
         tailsChanged();
     }
 
@@ -333,6 +336,12 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000) return;
         w.plane = p;
         w.seenAt = p.fixAt;
+        if (p.airborne()) w.upAt = p.fixAt;
+        else if (p.ground && w.upAt >= 0) {
+            // Unless it was out of sight for long: then it may have landed elsewhere in between.
+            if (p.fixAt - w.upAt < 10 * 60000 && airports != null) landings.landed(w.tail, airports.best(p.lat, p.lon, 5, true, (a, km) -> km), System.currentTimeMillis() - p.age(now));
+            w.upAt = -1;
+        }
         if (!p.airborne()) { w.skip = w.passed = false; return; }
         if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
@@ -406,6 +415,7 @@ final class Tracker implements Feed.Listener {
         announce(SystemClock.elapsedRealtime());
         Plane card = shown();
         flights.tick(card, card == null ? null : route(card));
+        landings.tick(watches);
         if (followed != null && SystemClock.elapsedRealtime() - followSeen > LOST_MS) {
             String name = followed.reg.isEmpty() ? followed.label() : followed.reg;
             boolean watched = watchFor(followed) != null;
