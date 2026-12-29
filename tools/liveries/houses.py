@@ -201,7 +201,23 @@ MAKERS[:0] = [('DOUG', 'DC3[ST]?|C47|LI2'), ('MUST', 'P51'), ('TEXN', 'T6|HARV|B
 MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO')]
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
 FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL', 'PURD', 'ALPA', 'KSTA', 'AUBU', 'LIBU', 'CHIP', 'BRIS')}
-FLEET_NAMES = {'alpine aviation inc': 'ALPA', 'alpine air express': 'ALPA', 'kansas state univ': 'KSTA', 'auburn univ': 'AUBU', 'liberty university': 'LIBU', 'california highway patrol': 'CHIP', 'department of california highway': 'CHIP', 'dept of california highway': 'CHIP', 'state of california highway': 'CHIP', 'bristow': 'BRIS', 'trustees of purdue': 'PURD', 'purdue university': 'PURD', 'purdue aviation': 'PURD', 'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
+# Ultralights and powered parachutes: bright cloth, as they are mostly sold.
+def _cloth(xs, cs): return [['c', 'M%s -3 L%s -3 L%s 3 L%s 3 Z' % (a, b, b, a), c] for a, b, c in zip(xs, xs[1:], cs)]
+house('ULTR', 'Ultralight', [], up=_cloth([-6, -2.6, -1.4, 1.2, 6], ['#c4202e', '#f2b81f', W, '#1f55a5']), base='#1f55a5')
+house('CANO', 'Powered parachute', [], up=_cloth([-6, -1.63, -.46, .75, 1.9, 6], ['#c4202e', '#f08a1d', '#f2d21f', '#2f9e4f', '#1f55a5']), base='#c4202e')
+A['ULTR'].update(top=dict(hull=['#1f55a5'], fin='#c4202e', wing='#c4202e')); A['CANO'].update(top=dict(hull=['#c4202e'], fin='#f08a1d', wing='#f08a1d'))
+def _star(x, y, r=.13):
+    """The white star on blue with bars, in the frame of a long body: x is squeezed."""
+    import math
+    q = .19; at = lambda k, t: '%.4f %.4f' % (x + q * k * math.sin(t), y - k * math.cos(t))
+    disc = 'M' + ' L'.join(at(r, i * math.pi / 8) for i in range(16)) + ' Z'; star = 'M' + ' L'.join(at(r * (.94 if i % 2 == 0 else .37), i * math.pi / 5) for i in range(10)) + ' Z'
+    w = 2.1 * r * q; b = 'M%.4f %.4f L%.4f %.4f L%.4f %.4f L%.4f %.4f Z'
+    return [['b', b % (x - w * 1.08, y - r * .4, x + w * 1.08, y - r * .4, x + w * 1.08, y + r * .4, x - w * 1.08, y + r * .4), '#1b2a4e'], ['b', b % (x - w, y - r * .26, x + w, y - r * .26, x + w, y + r * .26, x - w, y + r * .26), W], ['b', disc, '#1b2a4e'], ['b', star, W]]
+# A wartime B-25: olive above, grey below, the star behind the wing.
+house('MITC', 'B-25', [['b', 'M-.1 .74 C.3 .7 .7 .76 1.1 .6 L1.1 1.3 L-.1 1.3 Z', '#8d969c'], *_star(.745, .42)], up=[], base='#5a5f3f')
+A['MITC'].update(wl='#5a5f3f', top=dict(hull=['#5a5f3f'], fin='#5a5f3f', wing='#5a5f3f', eng='#5a5f3f'))
+MAKERS[:0] = [('ULTR', 'ULAC|TRIK'), ('CANO', 'PARA'), ('MITC', 'B25'), ('GREY', 'H64|A129|TIGR|V22|A10|B52|PC21|E314|C295|CN35|C27J|AN32|AN26'), ('TECN', 'TWEN|P212|GOLF|ASTO'), ('EXTR', 'EXNG'), ('DIAM', 'DIMO'), ('PLAIN', 'C212|PNR[23]|P149|PC6T|P750|PZ04|PELI|PTMS|B72[12]|B46[123]|RJ[178][0H]|RJ85')]
+FLEET_NAMES = {'alpine aviation inc': 'ALPA', 'alpine air express': 'ALPA', 'kansas state univ': 'KSTA', 'auburn univ': 'AUBU', 'liberty university': 'LIBU', 'california highway patrol': 'CHIP', 'department of california highway': 'CHIP', 'dept of california highway': 'CHIP', 'state of california highway': 'CHIP', '=bristow': 'BRIS', 'bristow llc': 'BRIS', 'bristow us': 'BRIS', 'bristow u s': 'BRIS', 'bristow u.s.': 'BRIS', 'bristow group': 'BRIS', 'bristow helicopters': 'BRIS', 'bristow norway': 'BRIS', 'bristow alaska': 'BRIS', 'trustees of purdue': 'PURD', 'purdue university': 'PURD', 'purdue aviation': 'PURD', 'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
                'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH',
                'phi health': 'PHIH', 'phi air medical': 'PHIH', 'phi aviation': 'PHIH', 'life flight network': 'LIFN', 'reach air medical': 'RCHM', 'guardian flight': 'GDNF', 'skyborne': 'SKYB', 'hillsboro aero': 'HILL', 'hyannis air service': 'KAP',
                **{k: 'CBPA' for k in ('department of homeland security', 'us department of homeland security', 'u s department of homeland security', 'u s dept of homeland security', 'dept of homeland security', 'us customs', 'customs and border protection', 'united states customs')}}

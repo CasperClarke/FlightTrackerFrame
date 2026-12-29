@@ -225,6 +225,17 @@ def wide(L, D, **k):
 def tjet(L, D, **k):
     a = dict(fin=4.0, chord=4.0, tip=2.6, tee=True, nose='737', nx=1.2, wing=(.42, .27), rise=.4, winglet='up', dorsal=.5); a.update(k); return jet(L, D, a.pop('fin'), a.pop('chord'), a.pop('tip'), **a)
 
+def trijet():
+    """The 727: the middle engine breathes through a duct at the fin's foot and blows out under the tail."""
+    a = tjet(46.7, 3.76, fin=5.4, chord=5.4, tip=3.8, rear=(.69, 6.0, 1.6, .3), winglet='none', wing=(.40, .27))
+    x, y, w, d = a['b']; f0 = a['f'][0]; e = x + w
+    X = lambda v: f0 + v * d; Y = lambda v: y + v * d
+    duct = P('M{} {} C{} {} {} {} {} {} L{} {} L{} {} Z', X(-1.0), Y(.06), X(-1.04), Y(-.3), X(-.98), Y(-.42), X(-.72), Y(-.42), X(.5), Y(-.3), X(1.0), Y(.08))
+    i = a['steps'].index(['body'])
+    a['steps'][i:i] = [['p', P('M{} {} L{} {} L{} {} L{} {} Z', e - .5 * d, Y(.14), e + .1 * d, Y(.22), e + .1 * d, Y(.52), e - .5 * d, Y(.5)), '#5c6570']]
+    a['steps'][i + 2:i + 2] = [['eng', duct, X(-1.0), Y(-.42), X(1.0), Y(.08), 1], ['s', duct, '#40303c4a', 1.1], ['p', P('M{} {} C{} {} {} {} {} {} L{} {} L{} {} Z', X(-1.0), Y(.04), X(-1.04), Y(-.28), X(-.98), Y(-.4), X(-.86), Y(-.4), X(-.8), Y(-.3), X(-.84), Y(.04)), '#27313c']]
+    return a
+
 def orion():
     """P-3, from a photo of NASA's N426NA and its measurements: straight wing, four propellers, and the long boom behind the tail."""
     a = jet(33.2, 3.45, 6.4, 5.4, 2.0, nose='737', wing=(.33, .15), rise=.2, winglet='none', props=[(.3, .62, 6.0, 1.25, 2.05), (.355, .5, 6.0, 1.25, 2.05)], windows=(0, 0, 0), dorsal=1.6, cone=3.4, foot=.75, over=.1)
@@ -269,6 +280,10 @@ SHAPES = {
  'atr': lambda: tjet(27.2, 2.75, nose='boeing', nx=1, fin=4.6, chord=4.2, tip=2.4, dorsal=2.2, wing=(.40, .11), high=True, winglet='none', props=[(.34, .06, 4.6, 1.1, 1.95)], cone=3.2),
  'dh8': lambda: tjet(32.8, 2.75, nose='boeing', nx=1, fin=4.8, chord=4.6, tip=2.8, dorsal=1.6, wing=(.42, .11), high=True, winglet='none', props=[(.345, .1, 6.6, 1.2, 2.05)], cone=3.4),
  'saab': lambda: jet(19.7, 2.4, 4.2, 3.4, 1.4, nose='sharp', dorsal=1.8, wing=(.38, .16), rise=.22, winglet='none', props=[(.29, .78, 4.4, 1.0, 1.65)], windows=(3.0, 2.8, .33)),
+ 'b727': lambda: trijet(),
+ 'bae146': lambda: tjet(28.6, 3.56, nx=1.1, fin=4.7, chord=4.2, tip=3.0, wing=(.34, .16), high=True, winglet='none', engines=[(.30, .22, 2.8, 1.45), (.385, .2, 2.8, 1.45)], cone=3.0),
+ 'c295': lambda: jet(24.5, 2.9, 4.8, 4.2, 2.2, nose='boeing', dorsal=1.5, wing=(.36, .13), high=True, winglet='none', props=[(.29, .02, 4.6, 1.0, 1.95)], windows=(2.6, 3.6, .5), cone=3.6),
+ 'b52': lambda: jet(48.5, 3.6, 7.6, 7.4, 3.8, nose='round', cockpit=.9, wing=(.26, .34), high=True, winglet='none', engines=[(.25, .32, 5.4, 1.5), (.39, .26, 5.4, 1.5)], windows=(0, 0, 0), dorsal=.6, cone=3.0),
  'fighter': lambda: small('fighter'),
  'p3': lambda: orion(),
  'c130': lambda: jet(29.8, 4.2, 7.0, 6.0, 2.6, nose='round', cockpit=.8, dorsal=1.2, wing=(.34, .13), high=True, winglet='none', props=[(.27, .0, 4.4, 1.0, 2.05), (.30, .06, 4.4, 1.0, 2.05)], windows=(0, 0, 0), cone=2.9),

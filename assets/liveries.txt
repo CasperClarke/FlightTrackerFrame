@@ -1,4 +1,4 @@
-V 1 2026122971
+V 1 2026122976
 O P A320 37.57 35.8 3.95 12.3 27 6.3 1.6 1.6 12.45 31.48 4.2 1.4 32 - j,5.75,11.78,4.4,2.4,0
 O P A20N 37.57 35.8 3.95 12.3 27 6.3 1.6 1.6 12.45 31.48 4.2 1.4 32 - j,5.75,11.55,4.7,2.8,0
 O P A318 31.44 35.8 3.95 9.9 27 6.3 1.6 1.6 12.45 25.35 4.2 1.4 32 - j,5.75,9.38,4.4,2.4,0
@@ -554,14 +554,30 @@ O P AC80 13.1 15.89 1.4 4.2 2 2.2 0.8 0 6.5 11.07 1.4 0.8 10 ub p,2.4,2.84,3.4,0
 O P U21 10.82 15.32 1.37 3.5 4 2.2 1 0 5.25 8.64 1.5 0.75 12 b p,2.35,2.1,3.6,0.85,2.36
 O P GA8 8.95 12.28 1.4 2.3 0 1.6 1.5 0 4 7.35 1.1 0.9 4 ulb n,0,0,0,0,2.13
 O P FA62,PT22,RYST 8.2 10.6 1 2 2 1.9 1.3 0 3.7 6.46 1.2 0.9 6 lb n,0,0,0,0,2.2
+O P ULAC,TRIK 3.4 10 0.8 0.6 26 1.9 0.5 0 0.9 2.67 0.5 0.4 0 ul
+O P PARA 3.4 10.8 0.9 0.5 8 2.6 1.6 0 0.9 2.67 0.5 0.4 0 ul
+O P WT9,AAT3,A210,AURA,BR23,BREZ,ESCP,EUPA,FAET,G115,G120,GOLF,GP3,LXR,MCR1,MCR4,PNR2,PNR3,SD4,TEXA,TRDO,CUCA,FB1A 6.8 9 1.05 1.9 1 1.4 1 0 2.9 5.57 0.85 0.65 4 lb n,0,0,0,0,1.75
+O P CP30,D11,D140,D250,DR10,DR30,HR20,R200,TOUR,SUBA,B209,GY80,CT4,P149,Z42,Z43 7.4 9.2 1.1 2.1 0 1.6 1.4 0 3.1 6.02 0.95 0.8 2 lb n,0,0,0,0,1.88
+O P T51,TB30,YK50,YK55,Z26,EXNG 7.2 8.6 0.95 1.9 1 1.7 1 0 3.1 5.75 1 0.7 6 lb n,0,0,0,0,2.1
+O P E314,G12T 9.8 11.1 1 3.3 2 2.2 1.2 0 4.7 7.92 1.3 0.9 6 lb n,0,0,0,0,2.4
+O P DA50 9.23 13.41 1.3 2.8 2 1.6 0.8 0 4.2 8.03 1 0.7 6 tlb n,0,0,0,0,2
+O P C42,ASTO,FK9,FK14,G3,JAB2,JABI,NNJA,PELI,SKRA,SYMP,TL30,ALGR,DV1,JUNR 6.4 9.6 1.1 1.8 0 1.25 1.15 0 2.7 5.24 0.8 0.7 0 ulb n,0,0,0,0,1.75
+O P TWEN 8 10.3 1.2 2.2 0 1.45 1.1 0 3.4 6.7 0.9 0.7 2 ulb n,0,0,0,0,1.9
+O P J1,BUSH,CMAS,MR35 7.4 11 1.1 1.9 0 1.6 1.5 0 3.2 5.81 1.1 0.8 8 ulb n,0,0,0,0,2
+O P PZ04,PC6T,FU24 10 13.5 1.4 2.7 0 1.8 1.75 0 4.6 8.12 1.3 1 2 ulb n,0,0,0,0,2.5
+O P BIPL,MA5,PTMS,SV4,TVL4 6.6 8 0.95 1.5 3 1.2 1.15 0 2.8 5.15 1 0.75 8 ulb n,0,0,0,0,1.95
+O P DIMO,SF25,G109,RF10,RF5,RF6,L13M 7.9 16.4 0.95 2.2 1 1.2 0.55 0 3.2 6.81 0.75 0.55 3 lb n,0,0,0,0,1.65
 T gyro A002 A205 AC10 ADEL BR54 CDUS CHSY CLD2 CLON CMD1 CMDE CMDT DEAG ELA7 GOBU GYRO HA2 HAW3 HW4P HW4T J4B2 JE2 MM14 MM16 MM19 MM21 MM22 MM24 MMAX MT OKHO PAV4 PCA2 PHIX RAF2 REV6 RPUP SCII SNAD SPGY SPHA SSC TSTR UFHT UM18 XNON
+T warthog A10
 T a109 A109 A119
 T an124 A124 A225
-T twinheli A129 A149 A2RT AC31 AC33 ALH ALO2 ALO3 ANST AS65 B105 B150 B525 BK17 BSTP DJIN DYH2 EC55 EC75 EGL3 ELTO ES11 EXPL FH11 FREL H160 H2 H21 H43A H43B HSMT HUCO HX2 IS2 JAG2 K126 K209 K226 KA25 KA26 KA27 KA50 KA52 KA62 KMAX LAMA LCH LR2T LYNX M74 MD60 MH20 MI10 MI2 MI26 MI28 MI34 MI4 MI6 NA40 OH1 PHIL PSW4 R4 RMOU RP1 S51 S52 S55P S55T S58P S58T S62 S64 S97 SCOU SH09 SH4 SUCO SURN SYCA V500 W3 WASP WESX WG30 WZ10 X2 X3 X49 YNHL ZA6
+T apache A129 H64 TIGR
 T aw139 A139 A169 A189 S76
+T twinheli A149 A2RT AC31 AC33 ALH ALO2 ALO3 ANST AS65 B105 B150 B525 BK17 BSTP DJIN DYH2 EC55 EC75 EGL3 ELTO ES11 EXPL FH11 FREL H160 H2 H21 H43A H43B HSMT HUCO HX2 IS2 JAG2 K126 K209 K226 KA25 KA26 KA27 KA50 KA52 KA62 KMAX LAMA LCH LR2T LYNX M74 MD60 MH20 MI10 MI2 MI26 MI28 MI34 MI4 MI6 NA40 OH1 PHIL PSW4 R4 RMOU RP1 S51 S52 S55P S55T S58P S58T S62 S64 S97 SCOU SH09 SH4 SUCO SURN SYCA V500 W3 WASP WESX WG30 WZ10 X2 X3 X49 YNHL ZA6
 T a319 A19N A318 A319
-T glider A20J A32E A32P A33E A33P A34E ARCE ARCP AS14 AS16 AS20 AS21 AS22 AS24 AS25 AS26 AS28 AS29 AS30 AS31 DG1T DG80 DISC DUOD GLID GLIM JANU LK17 LK19 LK20 LS10 LS8 LS9 NIMB PK20 QINT S10S S12 S12S S6 TS1J VENT VNTE
+T glider A20J A32E A32P A33E A33P A34E ARCE ARCP AS14 AS16 AS20 AS21 AS22 AS24 AS25 AS26 AS28 AS29 AS30 AS31 DG1T DG80 DIMO DISC DUOD G109 GLID GLIM JANU L13M LK17 LK19 LK20 LS10 LS8 LS9 NIMB PK20 QINT RF10 RF5 RF6 S10S S12 S12S S6 SF25 TS1J VENT VNTE
 T a320 A20N A320 C919
+T pa28 A210 AA1 AA5 AAT3 ALIG ALTO AP32 AURA B209 BDOG BE19 BE23 BE24 BE77 BR23 BREZ CH2T CH65 CP30 CRUZ D11 D140 D250 DR10 DR30 DR40 EUPA EVSS FAET FB1A G115 GA7 GOLF GP3 GY80 HR20 LEG2 LNC2 LNC4 LNCE LXR MCR1 MCR4 MOR2 NG5 P149 P208 P28A P28B P28R P28S P28T P28U P32R P32T PA24 PA28 PA32 PA38 PISI PNR2 PNR3 PULS R200 RALL SD4 SIRA SLG2 SLG4 SUBA T51 TAMP TB20 TB21 TEXA TL20 TOBA TOUR TRDO VL3 WT9 XL2 Z42 Z43 ZEPH
 T a321 A21N A321
 T a332 A306 A30B A310 A330 A332 A338
 T a333 A333 A339
@@ -575,30 +591,37 @@ T fighter A4 AJET EUFI F16 F22 F22A F35 HAWK MIR2 MRF1 RFAL SB39 TOR VF35
 T a400 A400
 T icon A5 AVTR RC3 SREY
 T r44 A600 B305 BABY BRB2 CH12 CH14 CH7 CHIF COMU DRAG EXEJ G2CA R22 R44 R66 S274 S278 S285 S330 S360 S434 SCOR UHEL ULTS
-T pa28 AA1 AA5 ALIG AP32 BDOG BE19 BE23 BE24 BE77 CH2T CH65 CRUZ DR40 EVSS LEG2 LNC2 LNC4 LNCE MOR2 NG5 P208 P28A P28B P28R P28S P28T P28U P32R P32T PA24 PA28 PA32 PA38 PISI PULS RALL SIRA SLG2 SLG4 TAMP TB20 TB21 TL20 TOBA VL3 XL2 ZEPH
 T bonanza AC11 B14A B36T BE33 BE36 BL17 BT36 NAVI T36T
-T baron AC50 B58T BE50 BE55 BE58 BE65 BE70 BE80 BE95 C303 C310 C320 P68 PA23 PA27 PA30 PA34
+T baron AC50 B58T BE50 BE55 BE58 BE65 BE70 BE80 BE95 C303 P68 PA23 PA27 PA30 PA34
 T navajo AC80 AC90 AC95 AEST BE60 C335 C340 C402 C404 C411 C414 C421 C425 C441 PA31 PAY1 PAY2 PAY3 PAY4
-T pitts ACR2 BLKS BOLT DSA1 EAGL PTS1 PTS2 SA30
+T pitts ACR2 BLKS BOLT DSA1 EAGL PTMS PTS1 PTS2 SA30
+T crj9 AJ27 CRJ9 CRJX
+T c150 ALGR AP22 ASTO BD4 C150 C152 C162 C42 CH80 COY2 DV1 ECHO ESCP FDCT FK14 FK9 G3 GLST GX JAB2 JAB4 JABI JUNR NNJA PA22 PELI PIAT PIVI SKRA SVNH SYMP TL30 VTRA
+T c130 AN12 C130 C30J
+T biplane AN2 BE17 BIPL BU31 BU33 CB1 DH82 G164 MA5 N3N ST75 SV4 TVL4 WACC WACF WACO
+T c295 AN24 AN26 AN32 C212 C27J C295 CN35
 T otter AN28 BN2P D228 DHC6 L410 SC7 Y12
-T c150 AP22 BD4 C150 C152 C162 CH80 COY2 ECHO FDCT GLST GX JAB4 PA22 PIAT PIVI SVNH VTRA
 T cub AR11 AR15 AR65 AR6T AVID CAMP CC11 CC19 EFOX FNKB FOX HIGH J2 J3 J4 J5 L5 L8 PA11 PA12 PA14 PA15 PA16 PA17 PA18 PA20 S1 SKYR TAYB TAYD TF19
 T s92 AS32 AS3B EC25 EH10 H53 H53S MI14 MI38 MI8 NH90 PUMA S61 S61R S65C S92
 T as350 AS50 AS55
 T g100 ASTR WW24
-T cropduster AT3P AT3T AT5P AT5T AT6T AT8T C188 M18 M18T PA25 PA36 SS2P SS2T
-T atr AT43 AT44 AT45 AT46 AT72 AT73 AT75 AT76 F50
+T cropduster AT3P AT3T AT5P AT5T AT6T AT8T C188 CRES FU24 M18 M18T PA25 PA36 SS2P SS2T
+T atr AT43 AT44 AT45 AT46 AT72 AT73 AT75 AT76 D328 F50
 T b407 B06 B06T B407 B505 EN28 EN48 EXEC H269 H500 MD52
 T beech18 B18T BE18
 T king350 B190 B350 BE30 BE99 SW3
 T huey B212 B214 B412 UH1 UH1Y
 T b429 B222 B230 B427 B429 B430
+T mitchell B25
 T b737 B37M B731 B732 B736 B737 E737
 T b38m B38M
 T b39m B39M B3XM
+T bae146 B461 B462 B463 RJ1H RJ70 RJ85
 T bell47 B47G B47J B47T H12T KH4 UH12
+T b52 B52
 T b707 B701 B703 C135 DC85 DC86 DC87 E3CF E3TF E6 K35E K35R R135
 T b712 B712 F100 F70
+T b727 B721 B722
 T b733 B733 B734 B735
 T b738 B738 P8
 T b739 B739
@@ -614,21 +637,20 @@ T b789 B789 B78X
 T balloon BALL
 T bcs BCS1 BCS3
 T king90 BE10 BE9L BE9T U21
-T biplane BE17 BU31 BU33 CB1 DH82 G164 N3N ST75 WACC WACF WACO
 T kingair BE20
 T vtail BE35
 T cj BE40 C25A C25B C25C C25M C500 C501 C510 C525 C526 C550 C551 EA50 MU30 PRM1 SBR1 SBR2
 T seminole BE76 DA42 DA62 PA44
-T taildragger BEAR BL8 C120 C140 C170 C180 C185 C190 C195 CH70 CH75 CH7A CH7B COUR CRER DG15 FA24 HUSK M4 M5 M6 M7 MUS2 O1 RBEL RELI RS20 S10 S108 SAKO SSTL TAIL
+T taildragger BEAR BL8 BUSH C120 C140 C170 C180 C185 C190 C195 CH70 CH75 CH7A CH7B CMAS COUR CRER DG15 FA24 HUSK J1 M4 M5 M6 M7 MR35 MUS2 O1 PZ04 RBEL RELI RS20 S10 S108 SAKO SAVG SSTL TAIL
 T dreamlifter BLCF
 T texan BT7 T6 VALI
 T kc390 C1 E390 KC2
-T c130 C130 C30J
 T c17 C141 C17
-T c172 C172 C175 C177 C182 EV97 SHRK VO10
+T c172 C172 C175 C177 C182 EV97 SHRK TWEN VO10
 T c206 C205 C206 C207 C210 C72R C77R C82R C82S C82T GA8 P210 T206 T210
-T caravan C208 DHC2 DHC3 K100 KODI
-T cirrus C240 COL3 COL4 GLAS S22T SR20 SR22
+T caravan C208 DHC2 DHC3 FBA2 K100 KODI P750 PC6T
+T cirrus C240 COL3 COL4 DA50 GLAS S22T SR20 SR22
+T c310 C310 C320
 T skymaster C336 C337 P337
 T courier C408 SH36
 T xls C55B C560 C56X
@@ -636,15 +658,15 @@ T c5 C5M
 T citation C650 C700 C750
 T latitude C680 C68A
 T rv CASS CH60 GC1 HROC KR2 MIMU ONEX RV10 RV12 RV14 RV3 RV4 RV4T RV6 RV7 RV8 RV9 RVAL SONX SRAI T18 VP2 WAIX
-T t34 CJ6 DHC1 F260 PC7 PC9 T28 T34P T34T TEX2 TUCA YK52
+T t34 CJ6 CT4 DHC1 E314 F260 G120 G12T PC21 PC7 PC9 T28 T34P T34T TB30 TEX2 TUCA YK52
 T cl30 CL30 CL35
 T cl60 CL60
 T mustang CORS HURI P40 P47 P51 SPIT
 T longez COZY LGEZ VELO VEZE
-T aerobat CP10 E200 E230 E300 EDGE G2T1 SU26 SU29 SU31 XA41
+T aerobat CP10 E200 E230 E300 EDGE EXNG G2T1 SU26 SU29 SU31 XA41 YK50 YK55 Z26
 T crj2 CRJ1 CRJ2
 T crj7 CRJ7
-T crj9 CRJ9 CRJX
+T ercoupe CUCA ERCO
 T diamond DA40 DV20
 T md11 DC10 MD11
 T dc3 DC3 DC3S DC3T
@@ -658,7 +680,6 @@ T tbm E500 EPIC EVOT LNP4 M600 P46T PA46 TBM7 TBM8 TBM9
 T phenom E50P E55P
 T praetor E545 E550
 T ec35 EC20 EC30 EC35 EC45 GAZL
-T ercoupe ERCO
 T f15 F15
 T f18 F18 F18H F18S
 T falcon F2TH FA10 FA20 FA6X
@@ -691,13 +712,16 @@ T lake LA25 LA4
 T lear LJ23 LJ24 LJ25 LJ28 LJ31 LJ35 LJ40 LJ45 LJ55 LJ60 LJ70 LJ75 LJ85
 T mooney M200 M203 M20P M20T MITE
 T mu2 MU2
-T tecnam P06T
+T tecnam P06T P212
 T avanti P180
+T parachute PARA
 T pc12 PC12
 T pc24 PC24
 T vision SF50
 T guppy SGUP
+T trike TRIK ULAC
 T er2 U2
+T osprey V22
 T wb57 WB57
 C AAL AAL AA
 C ENY AAL AA
@@ -1042,6 +1066,7 @@ N CXK airline transport professionals
 N CBPA department of homeland security
 N CBPA u s dept of homeland security
 N CBPA customs and border protection
+N DAL delta air transport heritage
 N OXF cae aviation academy phoenix
 N CHIP state of california highway
 N ATN air transport international
@@ -1051,21 +1076,52 @@ N USCG united states coast guard
 N CHIP california highway patrol
 N CBPA dept of homeland security
 N KSTA kansas state university
+N OAE omni air international
 N PIA pakistan international
+N ERAU embry-riddle air lines
 N HILL hillsboro aero academy
 N UPS united parcel service
 N CBPA united states customs
 N ARG aerolineas argentinas
 N AUI ukraine international
+N ERAU embry-riddle airlines
 N NASA national aeronautics
+N AMX aeromexico air lines
+N BHS bahamasair air lines
+N ICE icelandair air lines
+N TVS smartwings air lines
+N SXS sunexpress air lines
 N MEA middle east airlines
+N CNS planesense air lines
+N ERAU embry-riddle airline
+N ERAU embry-riddle airways
 N SWR swiss international
 N ALPA alpine aviation inc
+N BRIS bristow helicopters
 N LIFN life flight network
 N KAP hyannis air service
+N SWA southwest air lines
+N AAY allegiant air lines
+N AMX aeromexico airlines
+N BWA caribbean air lines
+N BHS bahamasair airlines
 N EZS easyjet switzerland
+N DLH lufthansa air lines
+N EWG eurowings air lines
+N EDW edelweiss air lines
+N TRA transavia air lines
+N NOZ norwegian air lines
+N ICE icelandair airlines
+N TVS smartwings airlines
+N SXS sunexpress airlines
+N BTI airbaltic air lines
 N AHY azerbaijan airlines
+N ETH ethiopian air lines
+N SFR flysafair air lines
 N PAL philippine airlines
+N SFJ starflyer air lines
+N ALK srilankan air lines
+N CNS planesense airlines
 N ACA air canada express
 N DLH lufthansa cityline
 N AMX aeromexico connect
@@ -1074,306 +1130,834 @@ N ALPA alpine air express
 N LIBU liberty university
 N PURD trustees of purdue
 N WUP wheels up partners
+N AAL american air lines
+N HAL hawaiian air lines
+N FFT frontier air lines
+N AAY allegiant airlines
+N CJT cargojet air lines
+N AMX aeromexico airline
+N AMX aeromexico airways
+N JAT jetsmart air lines
+N BWA caribbean airlines
+N BHS bahamasair airline
+N BHS bahamasair airways
+N DLH lufthansa airlines
+N OCN discover air lines
+N EWG eurowings airlines
+N AUA austrian air lines
+N EDW edelweiss airlines
+N OAW helvetic air lines
+N TRA transavia airlines
+N NOZ norwegian airlines
+N ICE icelandair airline
+N ICE icelandair airways
+N TVS smartwings airline
+N TVS smartwings airways
+N AFL aeroflot air lines
+N SXS sunexpress airline
+N SXS sunexpress airways
+N CAI corendon air lines
+N BTI airbaltic airlines
+N CLX cargolux air lines
+N LOG loganair air lines
 N UZB uzbekistan airways
+N UAE emirates air lines
+N FDB flydubai air lines
+N FAD flyadeal air lines
+N ETH ethiopian airlines
+N SFR flysafair airlines
+N MSR egyptair air lines
+N TAR tunisair air lines
+N RWD rwandair air lines
 N SIA singapore airlines
+N CTV citilink air lines
 N CRK hong kong airlines
+N SFJ starflyer airlines
+N SNJ solaseed air lines
+N SEJ spicejet air lines
+N ALK srilankan airlines
+N CNS planesense airline
+N CNS planesense airways
+N VJT vistajet air lines
+N SKYB skyborne air lines
+N BUC bulgaria air lines
+N BUC bulgaria air cargo
 N HAL hawaiian airlines
+N AAY allegiant air llc
 N KSTA kansas state univ
 N PURD purdue university
 N RCHM reach air medical
+N AAL american airlines
+N SWA southwest airline
+N SWA southwest airways
+N JBU jetblue air lines
+N FFT frontier airlines
+N AAY allegiant airline
+N AAY allegiant airways
 N NCR national airlines
+N WJA westjet air lines
+N CJT cargojet airlines
+N VOI volaris air lines
+N AVA avianca air lines
+N JAT jetsmart airlines
+N BWA caribbean airline
+N BWA caribbean airways
+N EZY easyjet air lines
+N RYR ryanair air lines
+N DLH lufthansa airline
+N DLH lufthansa airways
+N OCN discover airlines
+N EWG eurowings airline
+N EWG eurowings airways
+N AUA austrian airlines
+N EDW edelweiss airline
+N EDW edelweiss airways
+N OAW helvetic airlines
 N BEL brussels airlines
+N TRA transavia airline
+N TRA transavia airways
+N CRL corsair air lines
+N VLG vueling air lines
+N VOE volotea air lines
+N NOZ norwegian airline
+N NOZ norwegian airways
+N FIN finnair air lines
+N AFL aeroflot airlines
+N PGT pegasus air lines
+N CAI corendon airlines
+N BTI airbaltic airline
+N BTI airbaltic airways
+N CLX cargolux airlines
+N WIF widerøe air lines
+N LOG loganair airlines
+N AUR aurigny air lines
+N UAE emirates airlines
+N FDB flydubai airlines
+N FAD flyadeal airlines
+N JZR jazeera air lines
+N ETH ethiopian airline
+N ETH ethiopian airways
+N SFR flysafair airline
+N SFR flysafair airways
+N MSR egyptair airlines
+N TAR tunisair airlines
+N RWD rwandair airlines
 N MAS malaysia airlines
+N AXM airasia air lines
+N CTV citilink airlines
+N VJC vietjet air lines
 N CSZ shenzhen airlines
+N SKY skymark air lines
+N SFJ starflyer airline
+N SFJ starflyer airways
+N SNJ solaseed airlines
+N SJX starlux air lines
 N AXB air india express
+N SEJ spicejet airlines
+N ALK srilankan airline
+N ALK srilankan airways
+N JST jetstar air lines
+N EJA netjets air lines
+N LXJ flexjet air lines
+N ERAU =embry-riddle air
+N VJT vistajet airlines
 N EVAC air evac lifeteam
+N SKYB skyborne airlines
 N AUBU auburn university
+N BRIS bristow air lines
+N CKS kalitta air lines
+N CKS kalitta air cargo
+N OAL olympic air lines
+N OAL olympic air cargo
+N DKH juneyao air lines
+N DKH juneyao air cargo
 N DAL delta connection
 N CAP civil air patrol
+N AAL american airline
+N AAL american airways
+N UAL united air lines
+N JBU jetblue airlines
+N ASA alaska air lines
+N HAL hawaiian airline
+N HAL hawaiian airways
+N NKS spirit air lines
+N FFT frontier airline
+N FFT frontier airways
+N MXY breeze air lines
 N ROU air canada rouge
+N WJA westjet airlines
+N POE porter air lines
+N CJT cargojet airline
+N CJT cargojet airways
+N VOI volaris airlines
+N AVA avianca airlines
+N JAT jetsmart airline
+N JAT jetsmart airways
+N EZY easyjet airlines
+N RYR ryanair airlines
+N OCN discover airline
+N OCN discover airways
+N CFG condor air lines
+N AUA austrian airline
+N AUA austrian airways
+N OAW helvetic airline
+N OAW helvetic airways
 N TVF transavia france
+N CRL corsair airlines
+N IBE iberia air lines
+N VLG vueling airlines
+N VOE volotea airlines
+N BBN binter air lines
 N TAP tap air portugal
+N FIN finnair airlines
+N AFL aeroflot airline
+N AFL aeroflot airways
+N AEE aegean air lines
 N THY turkish airlines
+N PGT pegasus airlines
+N CAI corendon airline
+N CAI corendon airways
+N LGL luxair air lines
 N CTN croatia airlines
+N CLX cargolux airline
+N CLX cargolux airways
+N WIF widerøe airlines
+N LOG loganair airline
+N LOG loganair airways
+N AUR aurigny airlines
+N UAE emirates airline
+N UAE emirates airways
+N ETD etihad air lines
+N SVA saudia air lines
+N FDB flydubai airline
+N FDB flydubai airways
+N KNE flynas air lines
+N FAD flyadeal airline
+N FAD flyadeal airways
+N JZR jazeera airlines
+N MSR egyptair airline
+N MSR egyptair airways
+N TAR tunisair airline
+N TAR tunisair airways
+N RWD rwandair airline
+N RWD rwandair airways
+N AXM airasia airlines
 N GIA garuda indonesia
+N CTV citilink airline
+N CTV citilink airways
 N HVN vietnam airlines
+N VJC vietjet airlines
 N CSC sichuan airlines
+N SKY skymark airlines
+N ADO air do air lines
+N SNJ solaseed airline
+N SNJ solaseed airways
+N AAR asiana air lines
+N ESR eastar air lines
+N SJX starlux airlines
+N IGO indigo air lines
+N SEJ spicejet airline
+N SEJ spicejet airways
 N BBC biman bangladesh
+N QFA qantas air lines
+N JST jetstar airlines
 N VOZ virgin australia
-N ERAU embry-riddle air
+N EJA netjets airlines
+N LXJ flexjet airlines
+N VJT vistajet airline
+N VJT vistajet airways
+N SKYB skyborne airline
+N SKYB skyborne airways
+N BRIS bristow airlines
 N ADB antonov airlines
+N RXI riyadh air lines
+N RXI riyadh air cargo
+N KAL korean air lines
+N KAL korean air cargo
+N ALPA alpine air lines
+N ALPA alpine air cargo
 N DAL delta air lines
 N FDX federal express
 N ASA alaska airlines
+N CKS kalitta air llc
 N PURD purdue aviation
 N PHIH phi air medical
 N GDNF guardian flight
+N UAL united airlines
+N JBU jetblue airline
+N JBU jetblue airways
+N NKS spirit airlines
+N MXY breeze airlines
+N VXP avelo air lines
+N FDX fedex air lines
+N WJA westjet airline
+N WJA westjet airways
+N POE porter airlines
+N FLE flair air lines
+N AMX =aeromexico air
+N VOI volaris airline
+N VOI volaris airways
+N AVA avianca airline
+N AVA avianca airways
+N LAN latam air lines
+N BHS =bahamasair air
 N BAW british airways
 N VIR virgin atlantic
+N EZY easyjet airline
+N EZY easyjet airways
+N RYR ryanair airline
+N RYR ryanair airways
 N GEC lufthansa cargo
+N CFG condor airlines
+N SWR swiss air lines
+N CRL corsair airline
+N CRL corsair airways
+N IBE iberia airlines
+N VLG vueling airline
+N VLG vueling airways
+N VOE volotea airline
+N VOE volotea airways
+N BBN binter airlines
+N NBT norse air lines
+N FIN finnair airline
+N FIN finnair airways
+N ICE =icelandair air
+N TVS =smartwings air
+N ROT tarom air lines
+N AEE aegean airlines
+N PGT pegasus airline
+N PGT pegasus airways
+N SXS =sunexpress air
+N LGL luxair airlines
+N WIF widerøe airline
+N WIF widerøe airways
+N AUR aurigny airline
+N AUR aurigny airways
+N ETD etihad airlines
+N SVA saudia airlines
 N RJA royal jordanian
+N ELY el al air lines
+N KNE flynas airlines
+N JZR jazeera airline
+N JZR jazeera airways
 N RAM royal air maroc
+N TGW scoot air lines
+N AXM airasia airline
+N AXM airasia airways
+N VJC vietjet airline
+N VJC vietjet airways
 N CHH hainan airlines
 N CXA xiamen airlines
 N CQH spring airlines
+N SKY skymark airline
+N SKY skymark airways
+N APJ peach air lines
+N ADO air do airlines
+N AAR asiana airlines
+N TWB t'way air lines
+N ESR eastar airlines
+N SJX starlux airline
+N SJX starlux airways
 N TTW tigerair taiwan
+N IGO indigo airlines
+N QFA qantas airlines
+N JST jetstar airline
+N JST jetstar airways
 N ANZ air new zealand
+N EJA netjets airline
+N EJA netjets airways
+N LXJ flexjet airline
+N LXJ flexjet airways
+N CNS =planesense air
+N RCHM reach air lines
+N BRIS bristow airline
+N BRIS bristow airways
+N GTI atlas air lines
+N GTI atlas air cargo
+N CKS kalitta air inc
+N PRIME prime air lines
+N PRIME prime air cargo
+N ENT enter air lines
+N ENT enter air cargo
+N BUC bulgaria air co
+N MXD batik air lines
+N MXD batik air cargo
+N AKJ akasa air lines
+N AKJ akasa air cargo
 N AAL american eagle
 N UAL united express
 N WJA westjet encore
 N KLM klm cityhopper
 N IBE iberia express
 N USCG us coast guard
+N BRIS bristow norway
+N BRIS bristow alaska
 N HILL hillsboro aero
+N DAL delta airlines
+N UAL united airline
+N UAL united airways
+N SWA =southwest air
+N ASA alaska airline
+N ASA alaska airways
+N NKS spirit airline
+N NKS spirit airways
+N AAY =allegiant air
+N MXY breeze airline
+N MXY breeze airways
+N VXP avelo airlines
+N FDX fedex airlines
 N SIL silver airways
-N AMX aeromexico air
-N BHS bahamasair air
+N POE porter airline
+N POE porter airways
+N FLE flair airlines
+N VIV viva air lines
+N CMP copa air lines
+N LAN latam airlines
+N AZU azul air lines
+N BWA =caribbean air
 N CAY cayman airways
 N EJU easyjet europe
-N ICE icelandair air
+N EXS jet2 air lines
+N DLH =lufthansa air
+N EWG =eurowings air
+N CFG condor airline
+N CFG condor airways
+N SWR swiss airlines
+N EDW =edelweiss air
+N TRA =transavia air
+N IBE iberia airline
+N IBE iberia airways
+N BBN binter airline
+N BBN binter airways
+N NOS neos air lines
+N NOZ =norwegian air
+N NBT norse airlines
 N CSA czech airlines
-N TVS smartwings air
-N SXS sunexpress air
+N ROT tarom airlines
+N AEE aegean airline
+N AEE aegean airways
+N BTI =airbaltic air
+N LGL luxair airline
+N LGL luxair airways
+N ETD etihad airline
+N ETD etihad airways
+N SVA saudia airline
+N SVA saudia airways
 N KAC kuwait airways
+N ELY el al airlines
+N KNE flynas airline
+N KNE flynas airways
+N ETH =ethiopian air
+N SFR =flysafair air
+N TGW scoot airlines
 N BAV bamboo airways
 N CPA cathay pacific
 N CSN china southern
 N JAL japan airlines
+N APJ peach airlines
+N SFJ =starflyer air
+N ADO air do airline
+N ADO air do airways
+N AAR asiana airline
+N AAR asiana airways
+N TWB t'way airlines
+N ESR eastar airline
+N ESR eastar airways
 N CAL china airlines
+N IGO indigo airline
+N IGO indigo airways
+N ALK =srilankan air
 N MGL miat mongolian
+N QFA qantas airline
+N QFA qantas airways
 N THT air tahiti nui
-N CNS planesense air
+N RCHM reach airlines
+N WZZ wizz air lines
+N WZZ wizz air cargo
+N CKS kalitta air co
+N OAE omni air lines
+N OAE omni air cargo
+N KAP cape air lines
+N KAP cape air cargo
+N OAL olympic air co
+N GFA gulf air lines
+N GFA gulf air cargo
+N OMA oman air lines
+N OMA oman air cargo
+N LNI lion air lines
+N LNI lion air cargo
+N DKH juneyao air co
+N JJA jeju air lines
+N JJA jeju air cargo
+N GTI atlas air inc
+N GTI atlas air llc
+N BRIS bristow group
 N WUP wheels up llc
 N NDU und aerospace
-N SWA southwest air
-N AAY allegiant air
-N BWA caribbean air
-N DLH lufthansa air
-N EWG eurowings air
-N EDW edelweiss air
-N TRA transavia air
-N NOZ norwegian air
-N BTI airbaltic air
+N AAL =american air
+N DAL delta airline
+N DAL delta airways
+N HAL =hawaiian air
+N FFT =frontier air
+N VXP avelo airline
+N VXP avelo airways
+N FDX fedex airline
+N FDX fedex airways
+N UPS ups air lines
+N JSX jsx air lines
+N FLE flair airline
+N FLE flair airways
+N CJT =cargojet air
+N VIV viva airlines
+N CMP copa airlines
+N LAN latam airline
+N LAN latam airways
+N GLO gol air lines
+N AZU azul airlines
+N JAT =jetsmart air
+N SKU sky air lines
+N EXS jet2 airlines
+N TOM tui air lines
+N OCN =discover air
+N AUA =austrian air
+N SWR swiss airline
+N SWR swiss airways
+N OAW =helvetic air
+N KLM klm air lines
+N NOS neos airlines
+N SAS sas air lines
+N NBT norse airline
+N NBT norse airways
+N ROT tarom airline
+N ROT tarom airways
+N AFL =aeroflot air
+N CAI =corendon air
+N BCS dhl air lines
+N CLX =cargolux air
+N LOG =loganair air
+N UAE =emirates air
 N QTR qatar airways
-N ETH ethiopian air
+N FDB =flydubai air
+N ELY el al airline
+N ELY el al airways
+N FAD =flyadeal air
 N KQA kenya airways
 N SAA south african
-N SFR flysafair air
+N MSR =egyptair air
+N TAR =tunisair air
+N RWD =rwandair air
+N TGW scoot airline
+N TGW scoot airways
+N CTV =citilink air
 N CES china eastern
+N ANA ana air lines
+N APJ peach airline
+N APJ peach airways
 N JJP jetstar japan
-N SFJ starflyer air
-N ALK srilankan air
+N SNJ =solaseed air
+N TWB t'way airline
+N TWB t'way airways
+N SEJ =spicejet air
+N RXA rex air lines
+N CXK atp air lines
 N ERAU =embry-riddle
+N OXF cae air lines
+N VJT =vistajet air
+N PHIH phi air lines
+N RCHM reach airline
+N RCHM reach airways
+N SKYB =skyborne air
+N PRIME prime air inc
+N PRIME prime air llc
+N ABX abx air lines
+N ABX abx air cargo
+N BUC =bulgaria air
+N RXI riyadh air co
+N KAL korean air co
+N JNA jin air lines
+N JNA jin air cargo
+N EVA eva air lines
+N EVA eva air cargo
+N ALPA alpine air co
 N BAW ba cityflyer
+N BRIS bristow u.s.
 N CXK atp aircraft
 N CXK career track
 N ERAU embry-riddle
 N ERAU embry riddle
 N EVAC air evac ems
 N PHIH phi aviation
-N AAL american air
-N HAL hawaiian air
-N FFT frontier air
-N CJT cargojet air
-N JAT jetsmart air
-N OCN discover air
-N AUA austrian air
-N OAW helvetic air
+N JBU =jetblue air
+N UPS ups airlines
+N JSX jsx airlines
+N WJA =westjet air
+N VOI =volaris air
+N VIV viva airline
+N VIV viva airways
+N AVA =avianca air
+N CMP copa airline
+N CMP copa airways
+N GLO gol airlines
+N AZU azul airline
+N AZU azul airways
+N SKU sky airlines
+N EZY =easyjet air
+N RYR =ryanair air
+N EXS jet2 airline
+N EXS jet2 airways
+N TOM tui airlines
+N KLM klm airlines
+N CRL =corsair air
+N VLG =vueling air
+N VOE =volotea air
+N NOS neos airline
+N NOS neos airways
 N DLA air dolomiti
-N AFL aeroflot air
-N CAI corendon air
-N BUC bulgaria air
-N CLX cargolux air
+N SAS sas airlines
+N FIN =finnair air
+N SBI s7 air lines
+N PGT =pegasus air
+N BCS dhl airlines
 N TAY asl airlines
-N LOG loganair air
-N UAE emirates air
-N FDB flydubai air
-N FAD flyadeal air
-N MSR egyptair air
-N TAR tunisair air
-N RWD rwandair air
+N WIF =widerøe air
+N AUR =aurigny air
+N JZR =jazeera air
+N AXM =airasia air
 N THA thai airways
-N CTV citilink air
 N CEB cebu pacific
-N SNJ solaseed air
+N VJC =vietjet air
+N ANA ana airlines
+N SKY =skymark air
 N NCA nippon cargo
-N SEJ spicejet air
+N SJX =starlux air
+N JST =jetstar air
+N RXA rex airlines
 N FJI fiji airways
-N VJT vistajet air
-N SKYB skyborne air
+N EJA =netjets air
+N LXJ =flexjet air
+N CXK atp airlines
+N OXF cae airlines
+N PHIH phi airlines
+N BRIS =bristow air
+N GTI atlas air co
+N CKS =kalitta air
+N PRIME prime air co
+N OAE omni air inc
+N OAE omni air llc
+N KAP cape air inc
+N KAP cape air llc
+N ENT enter air co
+N OAL =olympic air
+N MXD batik air co
+N DKH =juneyao air
+N AKJ akasa air co
 N CES china cargo
 N AUBU auburn univ
+N BRIS bristow llc
+N BRIS bristow u s
 N AMTH air methods
-N JBU jetblue air
+N UAL =united air
+N ASA =alaska air
+N NKS =spirit air
 N SCX sun country
-N CKS kalitta air
-N WJA westjet air
+N MXY =breeze air
+N UPS ups airline
+N UPS ups airways
+N JSX jsx airline
+N JSX jsx airways
+N POE =porter air
 N TSC air transat
 N AMX =aeromexico
-N VOI volaris air
-N AVA avianca air
+N GLO gol airline
+N GLO gol airways
+N SKU sky airline
+N SKU sky airways
 N BHS =bahamasair
-N EZY easyjet air
-N RYR ryanair air
-N CRL corsair air
+N TOM tui airline
+N TOM tui airways
+N CFG =condor air
+N KLM klm airline
+N KLM klm airways
 N CCM air corsica
-N VLG vueling air
-N VOE volotea air
+N IBE =iberia air
+N BBN =binter air
 N ITY ita airways
-N FIN finnair air
+N SAS sas airline
+N SAS sas airways
 N ICE =icelandair
 N WUK wizz air uk
 N TVS =smartwings
-N OAL olympic air
-N PGT pegasus air
+N SBI s7 airlines
+N AEE =aegean air
 N SXS =sunexpress
-N WIF widerøe air
-N AUR aurigny air
-N JZR jazeera air
+N LGL =luxair air
+N BCS dhl airline
+N BCS dhl airways
+N ETD =etihad air
+N SVA =saudia air
+N KNE =flynas air
 N DAH air algerie
-N AXM airasia air
-N VJC vietjet air
-N DKH juneyao air
-N SKY skymark air
-N SJX starlux air
-N JST jetstar air
-N EJA netjets air
-N LXJ flexjet air
+N ANA ana airline
+N ANA ana airways
+N ADO =air do air
+N AAR =asiana air
+N ESR =eastar air
+N IGO =indigo air
+N QFA =qantas air
+N RXA rex airline
+N RXA rex airways
+N CXK atp airline
+N CXK atp airways
 N CNS =planesense
-N BRIS bristow air
+N OXF cae airline
+N OXF cae airways
+N PHIH phi airline
+N PHIH phi airways
+N WZZ wizz air co
+N ABX abx air inc
+N ABX abx air llc
+N OAE omni air co
+N KAP cape air co
+N GFA gulf air co
+N OMA oman air co
+N RXI =riyadh air
+N LNI lion air co
+N KAL =korean air
+N JJA jeju air co
+N ALPA =alpine air
+N PRIME =prime air
 N QFA qantaslink
 N LAN tam linhas
+N GTI =atlas air
 N ANA all nippon
+N BRIS bristow us
 N CNS planesense
 N PHIH phi health
 N CBPA us customs
-N UAL united air
+N DAL =delta air
 N SWA =southwest
-N ASA alaska air
-N NKS spirit air
 N AAY =allegiant
-N MXY breeze air
+N VXP =avelo air
+N FDX =fedex air
 N ACA air canada
-N POE porter air
+N FLE =flair air
+N LAN =latam air
 N BWA =caribbean
 N DLH =lufthansa
 N EWG =eurowings
-N CFG condor air
+N SWR =swiss air
 N EDW =edelweiss
 N AFR air france
 N TRA =transavia
 N FBU french bee
-N IBE iberia air
 N AEA air europa
-N BBN binter air
 N NOZ =norwegian
+N NBT =norse air
 N LOT lot polish
-N AEE aegean air
+N ROT =tarom air
+N SBI s7 airline
+N SBI s7 airways
 N EIN aer lingus
 N BTI =airbaltic
-N LGL luxair air
 N ASL air serbia
 N KZR air astana
-N ETD etihad air
-N SVA saudia air
+N ELY =el al air
 N ABY air arabia
-N KNE flynas air
-N RXI riyadh air
 N ETH =ethiopian
 N SFR =flysafair
+N TGW =scoot air
 N HKE hk express
+N APJ =peach air
 N SFJ =starflyer
-N ADO air do air
-N KAL korean air
-N AAR asiana air
-N ESR eastar air
+N TWB =t'way air
 N APZ air premia
-N IGO indigo air
 N ALK =srilankan
-N QFA qantas air
-N ALPA alpine air
-N PRIME prime air
-N GTI atlas air
+N RCHM =reach air
+N ABX abx air co
+N ENT =enter air
+N MXD =batik air
+N JNA jin air co
+N EVA eva air co
+N AKJ =akasa air
 N AAL =american
-N DAL delta air
 N HAL =hawaiian
 N FFT =frontier
-N VXP avelo air
-N FDX fedex air
-N FLE flair air
 N CJT =cargojet
-N LAN latam air
+N VIV =viva air
+N CMP =copa air
+N AZU =azul air
 N JAT =jetsmart
+N EXS =jet2 air
 N OCN =discover
 N AUA =austrian
-N SWR swiss air
 N OAW =helvetic
-N NBT norse air
-N ENT enter air
-N ROT tarom air
+N NOS =neos air
 N AFL =aeroflot
 N CAI =corendon
 N CLX =cargolux
 N LOG =loganair
 N UAE =emirates
 N FDB =flydubai
-N ELY el al air
 N FAD =flyadeal
 N MSR =egyptair
 N TAR =tunisair
 N RWD =rwandair
-N TGW scoot air
-N MXD batik air
 N CTV =citilink
 N CCA air china
-N APJ peach air
 N SNJ =solaseed
-N TWB t'way air
 N AIC air india
 N SEJ =spicejet
-N AKJ akasa air
 N WUP wheels up
 N VJT =vistajet
-N RCHM reach air
 N SKYB =skyborne
-N WZZ wizz air
+N WZZ =wizz air
+N OAE =omni air
+N KAP =cape air
+N GFA =gulf air
+N OMA =oman air
+N LNI =lion air
+N JJA =jeju air
+N BRIS =bristow
 N SKYB skyborne
 N JBU =jetblue
-N OAE omni air
-N KAP cape air
+N UPS =ups air
+N JSX =jsx air
 N WJA =westjet
 N VOI =volaris
-N VIV viva air
 N AVA =avianca
-N CMP copa air
-N AZU azul air
+N GLO =gol air
+N SKU =sky air
 N EZY =easyjet
 N RYR =ryanair
-N EXS jet2 air
+N TOM =tui air
+N KLM =klm air
 N CRL =corsair
 N VLG =vueling
 N VOE =volotea
-N NOS neos air
+N SAS =sas air
 N FIN =finnair
 N PGT =pegasus
+N BCS =dhl air
 N WIF =widerøe
 N AUR =aurigny
-N GFA gulf air
-N OMA oman air
 N JZR =jazeera
 N AXM =airasia
-N LNI lion air
 N VJC =vietjet
+N ANA =ana air
 N SKY =skymark
-N JJA jeju air
 N SJX =starlux
 N JST =jetstar
+N RXA =rex air
 N EJA =netjets
 N LXJ =flexjet
-N BRIS =bristow
+N CXK =atp air
+N OXF =cae air
+N PHIH =phi air
+N ABX =abx air
+N JNA =jin air
+N EVA =eva air
 N TOM tui fly
 N JBU jetblue
-N BRIS bristow
 N EJA netjets
 N LXJ flexjet
 N CXK atp taa
@@ -1381,36 +1965,21 @@ N UAL =united
 N ASA =alaska
 N NKS =spirit
 N MXY =breeze
-N UPS ups air
-N ABX abx air
-N JSX jsx air
 N POE =porter
-N GLO gol air
-N SKU sky air
-N TOM tui air
 N CFG =condor
-N KLM klm air
 N IBE =iberia
 N BBN =binter
-N SAS sas air
+N SBI =s7 air
 N AEE =aegean
 N LGL =luxair
-N BCS dhl air
 N ETD =etihad
 N SVA =saudia
 N KNE =flynas
-N ANA ana air
 N ADO =air do
 N AAR =asiana
-N JNA jin air
 N ESR =eastar
-N EVA eva air
 N IGO =indigo
 N QFA =qantas
-N RXA rex air
-N CXK atp air
-N OXF cae air
-N PHIH phi air
 N PRIME amazon
 N DAL =delta
 N VXP =avelo
@@ -1420,7 +1989,6 @@ N LAN =latam
 N SWR =swiss
 N NBT =norse
 N ROT =tarom
-N SBI s7 air
 N ELY =el al
 N TGW =scoot
 N APJ =peach
@@ -1457,7 +2025,7 @@ M army
 M national guard
 M luftwaffe
 M nato
-P goose cornell b429 a109 huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider as350 aw139 tecnam c150 seminole navajo praetor hawker vision diamond rv h60 pc24 hondajet otter courier g1 g280 g100 g150 g200 g2 g3 g4 g5 g650 g700 g400 g500 g600 global cl60 cl30 citation latitude cj xls phenom lear falcon falcon3 c172 c206 taildragger caravan cub pa28 bonanza vtail mooney cirrus baron kingair king350 king90 pc12 tbm r44 b407 ec35 twinheli t38 er2 guppy f15 wb57 t34 f18 fighter
+P c310 trike parachute apache osprey mitchell warthog goose cornell b429 a109 huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider as350 aw139 tecnam c150 seminole navajo praetor hawker vision diamond rv h60 pc24 hondajet otter courier g1 g280 g100 g150 g200 g2 g3 g4 g5 g650 g700 g400 g500 g600 global cl60 cl30 citation latitude cj xls phenom lear falcon falcon3 c172 c206 taildragger caravan cub pa28 bonanza vtail mooney cirrus baron kingair king350 king90 pc12 tbm r44 b407 ec35 twinheli t38 er2 guppy f15 wb57 t34 f18 fighter
 F EJA LXJ CXK WUP CNS NDU CAP ERAU OXF VJT EVAC AMTH FDX PHIH LIFN RCHM CBPA GDNF SKYB HILL PURD ALPA KSTA AUBU LIBU CHIP BRIS VJA KAP NASA
 R N565AB N565AB
 R N249BA LCF
@@ -3284,6 +3852,14 @@ R N414SY ASA
 H LCF BLCF
 H BELUG A3ST
 H BELXL A337
+H ULTR ULAC|TRIK
+H CANO PARA
+H MITC B25
+H GREY H64|A129|TIGR|V22|A10|B52|PC21|E314|C295|CN35|C27J|AN32|AN26
+H TECN TWEN|P212|GOLF|ASTO
+H EXTR EXNG
+H DIAM DIMO
+H PLAIN C212|PNR[23]|P149|PC6T|P750|PZ04|PELI|PTMS|B72[12]|B46[123]|RJ[178][0H]|RJ85
 H HOND HDJT
 H DIAM DA[0-9]+|DV20
 H STEA ST75|N3N
@@ -3365,6 +3941,10 @@ S b712 {"h":242,"body":"M15 200.7 C16 194.5 25.5 189.3 35.9 185 C46.4 180.6 54.8
 S atr {"h":288,"body":"M15 245.8 C18.9 230.1 46.4 214.4 79.7 202.7 C105.2 189.9 134.6 184 177.8 184 L671.2 184 C787.3 184 894 193.9 972.3 205.6 C985 208.6 985 217.4 973.2 220.3 C897.1 237 784.2 282.1 658.6 282.1 L168 282.1 C85.6 282.1 22.8 271.3 15 245.8 Z","fin":"M565.5 185 C684.2 182.1 810.7 155.3 836.5 97.7 L875 28 Q881 20 890.6 20 L957 20 Q965 20 964 28 L931.1 205.6 L781.3 199.7 Z","steps":[["fin"],["s","M935.9 20 L889.1 193.9","#38000000",1.3],["body"],["s","M144.5 208.6 L161.1 208.6 L161.1 250.7 L144.5 250.7 Z","#663a4757",1.2],["s","M808.5 208.6 L825.1 208.6 L825.1 250.7 L808.5 250.7 Z","#663a4757",1.2],["win",186.6,788.9,217.4,13.7,6.1,9.8],["p","M60.1 212.5 L87.6 200.7 L117 199.2 L121.9 214 L68 219.8 Q55.2 218.9 60.1 212.5 Z","#111b27"],["s","M86.6 201.7 L90.5 216.9 M104.2 200.2 L108.2 215.4","#dde6ecf2",2.2],["text"],["reg"],["g","M866.6 24 C888 15 922.2 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M403 189.9 C409.4 174.2 435 171.3 467 175.2 L509.7 186 C488.4 193.9 435 195.8 403 189.9 Z","#e3e9ef","#747f8c",172.3,195.8],["eng","M344.8 181.3 C354.6 174.2 374.3 170.3 403.9 170.3 L436.7 171.1 C469.5 173.5 492.4 182.1 508.8 189.9 C485.9 200.1 462.9 208 433.4 209.5 L387.5 209.5 C361.2 208.8 348.1 204.1 344.8 198.6 Z",344.8,170.3,508.8,209.5,1],["s","M344.8 181.3 C354.6 174.2 374.3 170.3 403.9 170.3 L436.7 171.1 C469.5 173.5 492.4 182.1 508.8 189.9 C485.9 200.1 462.9 208 433.4 209.5 L387.5 209.5 C361.2 208.8 348.1 204.1 344.8 198.6 Z","#4a1c2733",1.4],["p","M387.5 194.6 L413.7 196.2 L413.7 201.7 L390.7 200.5 Z","#5c6570"],["p","M338.1 189.9 C334.7 165.6 335.8 134.3 338.9 120.4 L342.3 120.4 C345.7 141.2 345.2 169.1 342.8 189.9 Z","#8f9ba8"],["p","M337.8 127.3 L338.9 120.4 L342.3 120.4 L343.6 127.3 Z","#e9edf1"],["p","M338.1 189.9 C334.7 214.3 335.8 245.6 338.9 259.5 L342.3 259.5 C345.7 238.6 345.2 210.8 342.8 189.9 Z","#8f9ba8"],["p","M337.8 252.5 L338.9 259.5 L342.3 259.5 L343.6 252.5 Z","#e9edf1"],["g","M345.4 181.3 C337.9 182.2 331 186.5 331 189.9 C331 193.4 337.9 197.7 345.4 198.6 Z","#dbe1e7","#737f8c",181.3,198.6]],"b":[15.0,184.0,970.0,98.1],"f":[781.3,197.8,931.1,197.8,879.4,20.0],"c":[895.2,108.9,177.8],"r":[931.1,184.0,98.1],"n":[837.9,225.2,12.7],"t":[193.5,184.0,98.1,271.2]}
 S dh8 {"h":249,"body":"M15 213.2 C18.3 200.2 41 187.2 68.7 177.4 C89.8 166.8 114.2 162 150 162 L708.5 162 C810.8 162 904.8 170.1 974.4 179.8 C985 182.3 985 189.6 975.2 192 C907.6 205.9 808 243.3 697.4 243.3 L141.9 243.3 C73.6 243.3 21.5 234.3 15 213.2 Z","fin":"M674.1 162.8 C745.7 160.3 821.3 144.6 836.5 109.9 L878.1 28 Q883.8 20 893.4 20 L957 20 Q965 20 964 28 L940.3 179.8 L804.2 175 Z","steps":[["fin"],["s","M936.8 20 L902.2 170.1","#38000000",1.3],["body"],["s","M122.4 182.3 L136.2 182.3 L136.2 217.3 L122.4 217.3 Z","#663a4757",1.2],["s","M838.6 182.3 L852.4 182.3 L852.4 217.3 L838.6 217.3 Z","#663a4757",1.2],["win",157.3,822.3,189.6,11.4,5.0,8.1],["p","M52.4 185.5 L75.2 175.8 L99.6 174.6 L103.6 186.8 L58.9 191.6 Q48.3 190.8 52.4 185.5 Z","#111b27"],["s","M74.4 176.6 L77.6 189.2 M89 175.4 L92.3 188","#dde6ecf2",1.8],["text"],["reg"],["g","M869.8 24 C890.5 15 923.6 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M422.4 166.8 C428.8 153.8 454.4 151.4 486.4 154.6 L529.1 163.6 C507.8 170.1 454.4 171.7 422.4 166.8 Z","#e3e9ef","#747f8c",152.2,171.7],["eng","M349.6 162.3 C361.4 155.9 384.8 152.3 419.9 152.3 L459 153 C498 155.2 525.3 163 544.8 170.1 C517.5 179.3 490.2 186.4 455 187.8 L400.4 187.8 C369.2 187.1 353.6 182.9 349.6 177.9 Z",349.6,152.3,544.8,187.8,1],["s","M349.6 162.3 C361.4 155.9 384.8 152.3 419.9 152.3 L459 153 C498 155.2 525.3 163 544.8 170.1 C517.5 179.3 490.2 186.4 455 187.8 L400.4 187.8 C369.2 187.1 353.6 182.9 349.6 177.9 Z","#4a1c2733",1.4],["p","M400.4 174.3 L431.6 175.8 L431.6 180.7 L404.3 179.7 Z","#5c6570"],["p","M343.7 170.1 C340.7 148.9 341.7 121.6 344.4 109.5 L347.3 109.5 C350.3 127.6 349.8 151.9 347.8 170.1 Z","#8f9ba8"],["p","M343.4 115.5 L344.4 109.5 L347.3 109.5 L348.5 115.5 Z","#e9edf1"],["p","M343.7 170.1 C340.7 191.3 341.7 218.6 344.4 230.7 L347.3 230.7 C350.3 212.5 349.8 188.3 347.8 170.1 Z","#8f9ba8"],["p","M343.4 224.6 L344.4 230.7 L347.3 230.7 L348.5 224.6 Z","#e9edf1"],["g","M350.2 162.3 C343.4 163.1 337.2 167 337.2 170.1 C337.2 173.2 343.4 177.1 350.2 177.9 Z","#dbe1e7","#737f8c",162.3,177.9]],"b":[15.0,162.0,970.0,81.3],"f":[804.2,173.3,940.3,173.3,882.2,20.0],"c":[903.4,96.7,153.3],"r":[940.3,162.0,81.3],"n":[863.0,196.1,10.6],"t":[163.0,162.0,81.3,288.7]}
 S saab {"h":398,"body":"M15 301.5 C44.5 280.3 97.7 268.4 139.1 257.8 C174.5 230.6 215.9 218.8 275 218.8 L654.1 218.8 C776.5 218.8 889 230.6 969.6 244.8 C985 248.3 985 259 970.8 262.5 C892.4 282.6 773.2 337 640.9 337 L251.3 337 C145 337 50.5 327.5 15 301.5 Z","fin":"M555.2 220 C672.2 216.4 804.6 190.4 834.4 133.7 L908.8 20 Q915.7 12 925.3 12 L975 12 Q983 12 982 20 L935.4 244.8 L768 237.7 Z","steps":[["fin"],["s","M959.6 12 L888.5 230.6","#38000000",1.3],["body"],["s","M269.1 248.3 L289.2 248.3 L289.2 299.2 L269.1 299.2 Z","#663a4757",1.2],["win",369.5,654.1,259.0,39.0,7.3,11.8],["p","M152.1 250.7 L185.2 236.5 L220.6 234.8 L226.5 252.5 L161.5 259.6 Q146.2 258.4 152.1 250.7 Z","#111b27"],["s","M184 237.7 L188.7 256 M205.3 235.9 L210 254.3","#dde6ecf2",2.6],["text"],["reg"],["g","M801.8 261.3 C813.1 255.4 831.8 251.9 856.1 249.5 L972.2 233.6 Q992.7 231.8 975.9 239.5 L921.6 256 C895.4 262.5 854.2 266.7 824.3 266.7 Q803.7 266.7 801.8 261.3 Z","#f4f6f8","#8b97a4",230.6,267.3],["g","M383.6 333.4 C391.4 325.2 399.1 316.2 414.6 311 L504.7 312.8 C517.1 313.6 523.3 321.4 546.6 331.1 L492.2 340.5 C507.8 339.3 414.6 342.9 383.6 333.4 Z","#eef2f6","#747f8c",311.0,341.7],["eng","M296.3 300.1 C309.3 291.3 335.3 286.4 374.3 286.4 L417.6 287.3 C461 290.3 491.3 301.1 512.9 311 C482.6 323.8 452.3 333.6 413.3 335.6 L352.6 335.6 C318 334.6 300.6 328.7 296.3 321.8 Z",296.3,286.4,512.9,335.6,1],["s","M296.3 300.1 C309.3 291.3 335.3 286.4 374.3 286.4 L417.6 287.3 C461 290.3 491.3 301.1 512.9 311 C482.6 323.8 452.3 333.6 413.3 335.6 L352.6 335.6 C318 334.6 300.6 328.7 296.3 321.8 Z","#4a1c2733",1.4],["p","M352.6 316.9 L387.3 318.9 L387.3 325.7 L357 324.3 Z","#5c6570"],["p","M288.1 311 C284.2 282.5 285.4 246 289.1 229.7 L293 229.7 C297 254.1 296.4 286.6 293.6 311 Z","#8f9ba8"],["p","M287.7 237.9 L289.1 229.7 L293 229.7 L294.5 237.9 Z","#e9edf1"],["p","M288.1 311 C284.2 339.4 285.4 376 289.1 392.2 L293 392.2 C297 367.8 296.4 335.3 293.6 311 Z","#8f9ba8"],["p","M287.7 384.1 L289.1 392.2 L293 392.2 L294.5 384.1 Z","#e9edf1"],["g","M296.9 300.1 C287.6 301.2 279 306.6 279 311 C279 315.3 287.6 320.7 296.9 321.8 Z","#dbe1e7","#737f8c",300.1,321.8]],"b":[15.0,218.8,970.0,118.2],"f":[768.0,235.3,935.4,235.3,914.1,12.0],"c":[906.8,123.7,223.3],"r":[935.4,218.8,118.2],"n":[807.7,268.4,15.4],"t":[322.2,218.8,118.2,414.6]}
+S b727 {"h":216,"body":"M15 179 C15.9 173.6 24.4 168.9 33.7 165 C43.1 161.1 50.6 158.7 58.1 154 C69.4 146.2 80.6 140.8 94.7 136.8 C108.7 132.9 122.8 132.2 146.2 132.2 L766.3 132.2 C847.2 132.2 921.6 140 974.8 149.3 C985 151.7 985 158.7 975.6 161.1 C923.8 174.3 845 210.3 757.6 210.3 L136.8 210.3 C99.3 210.3 60 205.6 38.4 198.5 C24.4 193.1 15 187.6 15 179 Z","fin":"M790.8 132.9 C812.3 130.6 836.4 127 842 116.5 L882.4 28 Q887.7 20 897.3 20 L957 20 Q965 20 964 28 L942 149.3 L829.9 144.7 Z","steps":[["fin"],["s","M938.2 20 L910.6 140","#38000000",1.3],["p","M946 143.1 L992.8 149.3 L992.8 172.8 L946 171.2 Z","#5c6570"],["body"],["eng","M751.8 136.8 C748.7 108.7 753.3 99.4 773.7 99.4 L868.9 108.7 L908 138.4 Z",751.8,99.4,908.0,138.4,1],["s","M751.8 136.8 C748.7 108.7 753.3 99.4 773.7 99.4 L868.9 108.7 L908 138.4 Z","#40303c4a",1.1],["p","M751.8 135.3 C748.7 110.3 753.3 100.9 762.7 100.9 L767.4 108.7 L764.3 135.3 Z","#27313c"],["p","M371.8 208.7 C403 194.6 455.4 188.4 520.9 186.8 L565.4 189.2 C591.6 194.6 617.8 207.1 534 212.3 Z","#2006101c"],["s","M127.5 151.7 L140.7 151.7 L140.7 185.3 L127.5 185.3 Z","#663a4757",1.2],["s","M832.7 151.7 L846 151.7 L846 185.3 L832.7 185.3 Z","#663a4757",1.2],["win",151.7,817.1,158.7,10.9,4.8,7.8],["p","M53.4 161.1 L61.9 152.9 L84.4 149 L92.8 151.7 L90.9 162.6 L68.4 165 Z","#111b27"],["s","M67.5 151.3 L70.3 164.6 M78.7 149.7 L80.6 163.4","#dde6ecf2",1.2],["text"],["reg"],["g","M874.2 24 C894 15 925.5 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["eng","M684.3 155.6 C684.3 143.9 695.6 140 716.7 139.3 C747.4 138.6 776.6 141.3 799.2 147.8 L808.9 155.6 L799.2 163.4 C776.6 170.6 747.4 172.5 716.7 171.9 C695.6 171.2 684.3 167.3 684.3 155.6 Z",684.3,139.0,808.9,172.2],["g","M403 197.8 C407.8 193.1 424.6 189.5 452.3 185.4 L549.6 174.2 L657.7 166.5 L664.9 167.1 L661.3 170.1 L608.4 178.3 C590.4 181.9 578.4 186.6 565.2 194.2 C554.4 198.9 530.3 200.7 508.7 200.7 L440.2 201.3 C422.2 201.3 405.4 200.7 403 197.8 Z","#dfe5ea","#76828f",166.5,202.5],["s","M403 197.8 C407.8 193.1 424.6 189.5 452.3 185.4 L549.6 174.2 L657.7 166.5","#ccffffff",1.7],["s","M440.2 200.7 C494.3 200.1 536.4 198.4 560.4 192.5 L608.4 178.3","#40303c4a",1]],"b":[15.0,132.2,970.0,78.1],"f":[829.9,143.1,942.0,143.1,886.1,20.0],"c":[910.2,81.5,123.1],"r":[942.0,132.2,78.1],"n":[867.9,165.0,10.2],"t":[157.1,132.2,78.1,455.4]}
+S bae146 {"h":306,"body":"M15 251.9 C16.3 243.4 28.3 236.2 41.6 230.1 C54.8 224.1 65.5 220.5 76.1 213.2 C92 201.1 108 192.7 127.9 186.7 C147.8 180.6 167.7 179.4 200.9 179.4 L622.8 179.4 C756.8 179.4 880 191.5 969.3 206 C985 209.6 985 220.5 970.5 224.1 C883.6 244.6 753.2 300.1 608.3 300.1 L187.7 300.1 C134.5 300.1 78.8 292.9 48.2 282 C28.3 273.6 15 265.1 15 251.9 Z","fin":"M715.8 180.6 C749 177 788.5 171.4 796.4 155.3 L859.3 28 Q864.9 20 874.5 20 L957 20 Q965 20 964 28 L918.6 206 L776.1 198.7 Z","steps":[["fin"],["s","M930.4 20 L878.7 191.5","#38000000",1.3],["body"],["s","M174.4 209.6 L194.9 209.6 L194.9 261.5 L174.4 261.5 Z","#663a4757",1.2],["s","M749.6 209.6 L770.1 209.6 L770.1 261.5 L749.6 261.5 Z","#663a4757",1.2],["win",226.3,725.4,220.5,16.9,7.5,12.1],["p","M69.5 224.1 L81.4 211.4 L113.3 205.4 L125.2 209.6 L122.6 226.5 L90.7 230.1 Z","#111b27"],["s","M89.4 209 L93.4 229.5 M105.3 206.6 L108 227.7","#dde6ecf2",1.9],["text"],["reg"],["g","M848 24 C873.4 15 914.1 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M344.8 186.7 C354.1 167.3 391.4 163.7 437.9 168.5 L500 181.8 C469 191.5 391.4 193.9 344.8 186.7 Z","#e3e9ef","#747f8c",164.9,193.9],["p","M344 198.4 L424.7 181.2 L439 193.5 L377.2 218 Z","#8a95a2"],["eng","M306 218 C306 200.7 314.6 194.9 330.7 193.9 C354.1 193 376.3 196.8 393.6 206.5 L401 218 L393.6 229.6 C376.3 240.2 354.1 243.1 330.7 242.1 C314.6 241.2 306 235.4 306 218 Z",306.0,193.5,401.0,242.6],["p","M426.4 196 L507.2 178.7 L521.4 191 L459.7 215.6 Z","#8a95a2"],["eng","M388.4 215.6 C388.4 198.3 397.1 192.5 413.1 191.5 C436.5 190.6 458.7 194.4 476 204.1 L483.4 215.6 L476 227.2 C458.7 237.8 436.5 240.7 413.1 239.7 C397.1 238.8 388.4 233 388.4 215.6 Z",388.4,191.0,483.4,240.2]],"b":[15.0,179.4,970.0,120.7],"f":[776.1,196.3,918.6,196.3,863.3,20.0],"c":[886.4,108.2,176.3],"r":[918.6,179.4,120.7],"n":[803.9,230.1,15.7],"t":[234.7,179.4,120.7,375.8]}
+S c295 {"h":323,"body":"M15 274.4 C19.6 256 51.7 237.6 90.8 223.9 C120.6 208.9 155.1 202 205.6 202 L571.7 202 C724.6 202 865.1 213.5 970.1 227.3 C985 230.7 985 241.1 971.2 244.5 C869.3 264 720.5 316.9 555.1 316.9 L194.1 316.9 C97.7 316.9 24.2 304.2 15 274.4 Z","fin":"M598.3 203.2 C693 199.7 799.2 179.1 822.2 133.2 L891 20 Q897.5 12 907.1 12 L975 12 Q983 12 982 20 L936.8 227.3 L770.5 220.4 Z","steps":[["fin"],["s","M953.4 12 L890.2 213.5","#38000000",1.3],["body"],["s","M166.6 230.7 L186.1 230.7 L186.1 280.1 L166.6 280.1 Z","#663a4757",1.2],["s","M778.3 230.7 L797.8 230.7 L797.8 280.1 L778.3 280.1 Z","#663a4757",1.2],["win",313.5,571.7,241.1,57.4,7.1,11.5],["p","M67.8 235.3 L100 221.6 L134.4 219.8 L140.1 237.1 L77 243.9 Q62.1 242.8 67.8 235.3 Z","#111b27"],["s","M98.8 222.7 L103.4 240.5 M119.5 221 L124.1 238.8","#dde6ecf2",2.5],["text"],["reg"],["g","M807 243.4 C818 237.6 836.1 234.2 859.8 231.9 L972.6 216.4 Q992.6 214.7 976.3 222.1 L923.5 238.2 C898 244.5 858 248.5 828.9 248.5 Q808.9 248.5 807 243.4 Z","#f4f6f8","#8b97a4",213.5,249.1],["g","M364.2 208.9 C371.8 190.6 402 187.1 439.9 191.7 L490.3 204.3 C465.1 213.5 402 215.8 364.2 208.9 Z","#e3e9ef","#747f8c",188.3,215.8],["eng","M296.3 195.6 C307.2 188.5 329.1 184.5 361.9 184.5 L398.3 185.3 C434.7 187.7 460.2 196.4 478.4 204.3 C452.9 214.6 427.4 222.5 394.6 224.1 L343.7 224.1 C314.5 223.3 299.9 218.6 296.3 213 Z",296.3,184.5,478.4,224.1,1],["s","M296.3 195.6 C307.2 188.5 329.1 184.5 361.9 184.5 L398.3 185.3 C434.7 187.7 460.2 196.4 478.4 204.3 C452.9 214.6 427.4 222.5 394.6 224.1 L343.7 224.1 C314.5 223.3 299.9 218.6 296.3 213 Z","#4a1c2733",1.4],["p","M343.7 209.1 L372.8 210.7 L372.8 216.2 L347.3 215 Z","#5c6570"],["p","M289.3 204.3 C285.6 177.3 286.7 142.6 290.2 127.1 L294 127.1 C297.7 150.3 297.2 181.2 294.6 204.3 Z","#8f9ba8"],["p","M288.9 134.9 L290.2 127.1 L294 127.1 L295.4 134.9 Z","#e9edf1"],["p","M289.3 204.3 C285.6 231.4 286.7 266.1 290.2 281.5 L294 281.5 C297.7 258.4 297.2 227.5 294.6 204.3 Z","#8f9ba8"],["p","M288.9 273.8 L290.2 281.5 L294 281.5 L295.4 273.8 Z","#e9edf1"],["g","M296.9 195.6 C289.3 196.5 282.4 200.9 282.4 204.3 C282.4 207.8 289.3 212.2 296.9 213 Z","#dbe1e7","#737f8c",195.6,213.0]],"b":[15.0,202.0,970.0,114.8],"f":[770.5,218.1,936.8,218.1,895.9,12.0],"c":[903.2,115.1,206.1],"r":[936.8,202.0,114.8],"n":[812.8,250.3,14.9],"t":[224.0,202.0,114.8,210.2]}
+S b52 {"h":242,"body":"M15 207.2 C16.4 194.2 29.4 183.4 48.1 174.8 C65.4 166.9 87 164 115.8 164 L769 164 C848.9 164 922.4 171.2 975.6 179.8 C985 182 985 188.5 976.4 190.6 C924.5 202.9 846.8 236 760.4 236 L115.8 236 C58.2 236 17.9 227.4 15 207.2 Z","fin":"M763.6 164.7 C787.3 162.6 816.3 158.2 823.7 146.7 L902.1 20 Q908.6 12 918.2 12 L975 12 Q983 12 982 20 L954.8 179.8 L806.8 175.5 Z","steps":[["fin"],["s","M957.2 12 L913.3 171.2","#38000000",1.3],["body"],["s","M110 182 L122.3 182 L122.3 213 L110 213 Z","#663a4757",1.2],["s","M855.4 182 L867.6 182 L867.6 213 L855.4 213 Z","#663a4757",1.2],["p","M42.8 181.3 L60.9 173.5 L80.4 172.5 L83.6 182.3 L48 186.1 Q39.6 185.5 42.8 181.3 Z","#111b27"],["s","M60.3 174.2 L62.9 184.2 M72 173.2 L74.5 183.2","#dde6ecf2",1.4],["text"],["reg"],["g","M873.4 189.9 C880.3 186.3 891.9 184.2 906.9 182.7 L978.6 173 Q991.3 171.9 980.9 176.6 L947.4 186.7 C931.2 190.6 905.8 193.2 887.3 193.2 Q874.6 193.2 873.4 189.9 Z","#f4f6f8","#8b97a4",171.2,193.5],["g","M267.2 168.3 C287 156.8 366.1 154.6 465.1 157.5 L597 165.4 C531 171.2 366.1 172.6 267.2 168.3 Z","#e3e9ef","#747f8c",155.4,172.6],["p","M300.7 182.2 L392.5 171.7 L408.7 179.2 L338.5 194.2 Z","#8a95a2"],["eng","M257.5 194.2 C257.5 183.7 267.3 180.1 285.6 179.5 C312.2 178.9 337.4 181.3 357.1 187.2 L365.5 194.2 L357.1 201.3 C337.4 207.8 312.2 209.5 285.6 208.9 C267.3 208.4 257.5 204.8 257.5 194.2 Z",257.5,179.2,365.5,209.2],["p","M436.5 177.9 L528.3 167.4 L544.5 174.9 L474.3 189.9 Z","#8a95a2"],["eng","M393.3 189.9 C393.3 179.3 403.1 175.8 421.4 175.2 C448 174.6 473.2 177 492.9 182.9 L501.3 189.9 L492.9 197 C473.2 203.4 448 205.2 421.4 204.6 C403.1 204 393.3 200.5 393.3 189.9 Z",393.3,174.9,501.3,204.9]],"b":[15.0,164.0,970.0,72.0],"f":[806.8,174.1,954.8,174.1,907.0,12.0],"c":[918.8,93.0,162.1],"r":[954.8,164.0,72.0],"n":[877.0,194.2,9.4],"t":[146.0,164.0,72.0,333.2]}
 S fighter {"h":222,"body":"M12 174 C60 160 130 148 196 142 L340 132 C430 128 560 134 700 142 L936 152 L942 190 L820 206 C700 214 520 214 400 212 C300 210 180 202 100 190 C60 184 30 180 12 174 Z","fin":"M676 146 C700 142 716 134 730 118 L806 36 Q812 30 820 30 L872 30 Q880 30 878 38 L864 154 L676 150 Z","steps":[["fin"],["s","M838 30 L822 146","#38000000",1.3],["body"],["p","M192 143 C226 114 266 101 300 101 C352 101 402 118 446 134 C360 140 270 147 192 143 Z","#111b27"],["p","M232 124 C258 110 284 106 304 107 C270 114 250 122 238 134 Z","#40cfe0ee"],["s","M284 102 L294 143","#8b959e",4],["s","M102 157 L104 190 M640 140 L646 212 M760 146 L764 210","#40101820",1.3],["p","M372 168 L540 170 L700 184 L640 211 L396 212 Z","#22101820"],["p","M362 166 L380 167 L400 212 L384 211 Z","#20262d"],["g","M250 160 C320 152 400 154 470 162 L700 172 L716 178 L500 180 C400 176 310 170 250 160 Z","#bac4cd","#5f6a75",154,180],["p","M560 178 L742 176 L752 179 L742 183 L560 184 Z","#5a6570"],["g","M808 174 L890 166 L964 172 L958 179 L840 182 Z","#bac4cd","#5f6a75",166,182],["p","M932 152 L980 159 L980 184 L938 190 Z","#3b434c"],["s","M948 155 L950 188 M964 157 L965 186","#66aab4be",1.3]],"b":[12,128,930,86],"f":[712,146,864,146,810,30],"c":[816,88,116],"r":[864,138,80],"t":[430,150,60,640]}
 S p3 {"h":299,"body":"M21.7 237.4 C22.6 230.9 31 225.5 40.2 220.8 C49.4 216.2 56.8 213.5 64.2 207.9 C75.3 198.6 86.3 192.2 100.1 187.6 C114 183 127.8 182.1 150.8 182.1 L595.7 182.1 C711.7 182.1 818.3 191.3 897.3 202.4 C909.3 205.1 909.3 213.5 898.2 216.2 C821.4 231.9 708.6 274.3 583.2 274.3 L141.6 274.3 C104.7 274.3 66 268.7 44.8 260.5 C31 254 21.7 247.6 21.7 237.4 Z","fin":"M548.2 183 C629.4 180.3 728.3 162.4 754 123.1 L838.8 18.3 Q846.2 11 855 11 L890.9 11 Q898.2 11 897.3 18.3 L840.1 202.4 L695.7 196.8 Z","steps":[["g","M869.3 200.7 L975 204.7 Q988 205.7 988 209.7 Q988 213.7 975 214.7 L869.3 218.7 Z","#eef2f6","#8b97a4",200.7,218.7],["fin"],["s","M880.1 11 L799.7 191.3","#38000000",1.3],["body"],["s","M132.4 205.1 L148.1 205.1 L148.1 244.8 L132.4 244.8 Z","#663a4757",1.2],["s","M729.4 205.1 L745.1 205.1 L745.1 244.8 L729.4 244.8 Z","#663a4757",1.2],["p","M59.5 216.2 L67.8 206.5 L90 201.9 L98.3 205.1 L96.4 218 L74.3 220.8 Z","#111b27"],["s","M73.3 204.7 L76.2 220.3 M84.4 202.9 L86.3 219","#dde6ecf2",1.6],["text"],["reg"],["g","M766.4 215.3 C775.1 210.6 789.8 207.9 808.8 206.1 L899.8 193.6 Q915.9 192.2 902.7 198.2 L860.1 211.1 C839.6 216.2 807.3 219.4 783.9 219.4 Q767.8 219.4 766.4 215.3 Z","#f4f6f8","#8b97a4",191.3,219.9],["g","M314.6 271.6 C321.3 265.1 328 259.6 341.2 255.8 L418.5 257.1 C429.1 257.7 434.5 263.2 454.4 269.7 L407.9 277.1 C421.1 276.1 341.2 278.9 314.6 271.6 Z","#eef2f6","#747f8c",255.9,278.0],["eng","M288 231.9 C297.6 225.9 316.9 222.5 345.7 222.5 L377.8 223.3 C409.9 225.2 432.4 232.6 448.4 239.3 C426 248 403.5 254.6 374.6 255.9 L329.7 255.9 C304 255.3 291.2 251.3 288 246.6 Z",288.0,222.5,448.4,256.0,1],["s","M288 231.9 C297.6 225.9 316.9 222.5 345.7 222.5 L377.8 223.3 C409.9 225.2 432.4 232.6 448.4 239.3 C426 248 403.5 254.6 374.6 255.9 L329.7 255.9 C304 255.3 291.2 251.3 288 246.6 Z","#4a1c2733",1.4],["p","M329.7 243.3 L355.3 244.6 L355.3 249.2 L332.9 248.2 Z","#5c6570"],["p","M282.5 239.3 C279.8 220.1 280.6 195.4 283 184.5 L285.8 184.5 C288.4 200.9 288 222.8 286.2 239.3 Z","#8f9ba8"],["p","M282.1 190 L283 184.5 L285.8 184.5 L286.8 190 Z","#e9edf1"],["p","M282.5 239.3 C279.8 258.4 280.6 283.1 283 294.1 L285.8 294.1 C288.4 277.6 288 255.7 286.2 239.3 Z","#8f9ba8"],["p","M282.1 288.6 L283 294.1 L285.8 294.1 L286.8 288.6 Z","#e9edf1"],["g","M288.5 231.9 C282.1 232.7 276.2 236.3 276.2 239.3 C276.2 242.2 282.1 245.9 288.5 246.6 Z","#dbe1e7","#737f8c",231.9,246.6],["eng","M336.8 220.9 C346.5 214.8 365.7 211.5 394.6 211.5 L426.6 212.2 C458.7 214.1 481.1 221.5 497.3 228.2 C474.7 236.9 452.3 243.6 423.4 244.9 L378.5 244.9 C352.9 244.2 340.1 240.2 336.8 235.5 Z",336.8,211.5,497.2,244.9,1],["s","M336.8 220.9 C346.5 214.8 365.7 211.5 394.6 211.5 L426.6 212.2 C458.7 214.1 481.1 221.5 497.3 228.2 C474.7 236.9 452.3 243.6 423.4 244.9 L378.5 244.9 C352.9 244.2 340.1 240.2 336.8 235.5 Z","#4a1c2733",1.4],["p","M378.5 232.2 L404.2 233.5 L404.2 238.2 L381.7 237.2 Z","#5c6570"],["p","M331.3 228.2 C328.6 209 329.4 184.4 331.9 173.4 L334.6 173.4 C337.2 189.9 336.9 211.7 335 228.2 Z","#8f9ba8"],["p","M331 178.9 L331.9 173.4 L334.6 173.4 L335.6 178.9 Z","#e9edf1"],["p","M331.3 228.2 C328.6 247.4 329.4 272 331.9 283 L334.6 283 C337.2 266.5 336.9 244.7 335 228.2 Z","#8f9ba8"],["p","M331 277.5 L331.9 283 L334.6 283 L335.6 277.5 Z","#e9edf1"],["g","M337.3 220.9 C330.9 221.6 325 225.3 325 228.2 C325 231.1 330.9 234.8 337.3 235.5 Z","#dbe1e7","#737f8c",220.8,235.5]],"b":[21.7,182.1,887.6,92.2],"f":[695.7,195.0,840.1,195.0,844.8,11.0],"c":[825.5,103.0,184.0],"r":[840.1,182.1,92.2],"n":[650.0,204.7,12.0],"t":[189.6,182.1,92.2,341.2]}
 S c130 {"h":383,"body":"M15 321.9 C17.7 297.3 42.3 276.8 77.9 260.4 C110.7 245.3 151.7 239.9 206.4 239.9 L588.5 239.9 C735.2 239.9 870 253.5 967.2 269.9 C985 274 985 286.3 968.6 290.4 C874 313.7 731.3 376.6 572.7 376.6 L206.4 376.6 C97 376.6 20.5 360.2 15 321.9 Z","fin":"M568.2 241.2 C658.5 237.1 765.2 218 789.3 174.2 L893 20 Q900 12 909.6 12 L975 12 Q983 12 982 20 L927.6 269.9 L732.3 261.7 Z","steps":[["fin"],["s","M954.2 12 L872.9 253.5","#38000000",1.3],["body"],["s","M195.5 274 L218.7 274 L218.7 332.8 L195.5 332.8 Z","#663a4757",1.2],["s","M738.9 274 L762.2 274 L762.2 332.8 L738.9 332.8 Z","#663a4757",1.2],["p","M74.1 271.3 L104.7 258.2 L137.5 256.5 L143 272.9 L82.8 279.5 Q68.6 278.4 74.1 271.3 Z","#111b27"],["s","M103.6 259.3 L108 276.2 M123.3 257.6 L127.7 274.6","#dde6ecf2",2.4],["text"],["reg"],["g","M773.1 289.1 C786.1 282.2 807.6 278.1 835.7 275.4 L969.6 256.9 Q993.3 254.9 973.9 263.8 L911.3 282.9 C881 290.4 833.6 295.2 799 295.2 Q775.3 295.2 773.1 289.1 Z","#f4f6f8","#8b97a4",253.5,295.9],["g","M344.8 248.1 C352.4 226.2 382.6 222.1 420.5 227.5 L470.9 242.6 C445.7 253.5 382.6 256.3 344.8 248.1 Z","#e3e9ef","#747f8c",223.4,256.3],["eng","M276.9 232.7 C285.5 226.8 302.7 223.6 328.5 223.6 L357.1 224.2 C385.7 226.2 405.8 233.3 420.1 239.9 C400.1 248.3 380 254.8 354.2 256.1 L314.1 256.1 C291.2 255.5 279.8 251.6 276.9 247 Z",276.9,223.6,420.1,256.1,1],["s","M276.9 232.7 C285.5 226.8 302.7 223.6 328.5 223.6 L357.1 224.2 C385.7 226.2 405.8 233.3 420.1 239.9 C400.1 248.3 380 254.8 354.2 256.1 L314.1 256.1 C291.2 255.5 279.8 251.6 276.9 247 Z","#4a1c2733",1.4],["p","M314.1 243.8 L337.1 245.1 L337.1 249.6 L317 248.6 Z","#5c6570"],["p","M271.1 239.9 C267.8 216.5 268.8 186.5 271.8 173.1 L275.1 173.1 C278.3 193.1 277.8 219.8 275.6 239.9 Z","#8f9ba8"],["p","M270.7 179.8 L271.8 173.1 L275.1 173.1 L276.3 179.8 Z","#e9edf1"],["p","M271.1 239.9 C267.8 263.2 268.8 293.2 271.8 306.6 L275.1 306.6 C278.3 286.6 277.8 259.9 275.6 239.9 Z","#8f9ba8"],["p","M270.7 299.9 L271.8 306.6 L275.1 306.6 L276.3 299.9 Z","#e9edf1"],["g","M277.5 232.7 C271.2 233.4 265.4 237 265.4 239.9 C265.4 242.7 271.2 246.3 277.5 247 Z","#dbe1e7","#737f8c",232.7,247.0],["eng","M306 240.9 C314.6 235 331.8 231.8 357.6 231.8 L386.2 232.4 C414.8 234.4 434.9 241.5 449.2 248.1 C429.2 256.5 409.1 263 383.3 264.3 L343.2 264.3 C320.3 263.7 308.9 259.8 306 255.2 Z",306.0,231.8,449.2,264.3,1],["s","M306 240.9 C314.6 235 331.8 231.8 357.6 231.8 L386.2 232.4 C414.8 234.4 434.9 241.5 449.2 248.1 C429.2 256.5 409.1 263 383.3 264.3 L343.2 264.3 C320.3 263.7 308.9 259.8 306 255.2 Z","#4a1c2733",1.4],["p","M343.2 252 L366.2 253.3 L366.2 257.8 L346.1 256.8 Z","#5c6570"],["p","M300.2 248.1 C296.9 224.7 297.9 194.7 300.9 181.3 L304.2 181.3 C307.4 201.3 306.9 228 304.7 248.1 Z","#8f9ba8"],["p","M299.8 188 L300.9 181.3 L304.2 181.3 L305.4 188 Z","#e9edf1"],["p","M300.2 248.1 C296.9 271.4 297.9 301.4 300.9 314.8 L304.2 314.8 C307.4 294.8 306.9 268.1 304.7 248.1 Z","#8f9ba8"],["p","M299.8 308.1 L300.9 314.8 L304.2 314.8 L305.4 308.1 Z","#e9edf1"],["g","M306.6 240.9 C300.3 241.6 294.5 245.2 294.5 248.1 C294.5 250.9 300.3 254.5 306.6 255.2 Z","#dbe1e7","#737f8c",240.9,255.2]],"b":[15.0,239.9,970.0,136.7],"f":[732.3,259.0,927.6,259.0,898.4,12.0],"c":[893.1,135.5,247.0],"r":[927.6,239.9,136.7],"n":[779.9,297.3,17.8],"t":[263.8,239.9,136.7,174.4]}
@@ -3374,6 +3954,13 @@ S il76 {"h":317,"body":"M15 264.8 C17.3 243.8 38.3 226.3 68.6 212.3 C96.6 199.5 
 S a400 {"h":331,"body":"M15 275.5 C17.5 253.1 39.9 234.3 72.4 219.4 C102.3 205.7 139.7 200.7 189.6 200.7 L598.3 200.7 C741.4 200.7 872.9 213.1 968.8 228.1 C985 231.9 985 243.1 970 246.8 C876.7 268 737.5 325.4 582.8 325.4 L189.6 325.4 C89.8 325.4 20 310.4 15 275.5 Z","fin":"M632.5 201.9 C701.1 198.2 775.8 184 789.8 150.8 L849.3 28 Q854.8 20 864.4 20 L957 20 Q965 20 964 28 L916.4 228.1 L757.2 220.6 Z","steps":[["fin"],["s","M927 20 L871.8 213.1","#38000000",1.3],["body"],["s","M179.7 231.9 L200.9 231.9 L200.9 285.5 L179.7 285.5 Z","#663a4757",1.2],["s","M760.5 231.9 L781.7 231.9 L781.7 285.5 L760.5 285.5 Z","#663a4757",1.2],["p","M80.4 226.9 L101.3 217.9 L123.8 216.8 L127.5 228 L86.4 232.5 Q76.6 231.7 80.4 226.9 Z","#111b27"],["s","M100.6 218.6 L103.6 230.2 M114 217.5 L117 229.1","#dde6ecf2",1.6],["text"],["reg"],["g","M836.4 24 C864.3 15 909.1 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M335.1 208.1 C345.6 188.2 387.5 184.4 439.9 189.4 L509.7 203.2 C474.8 213.1 387.5 215.6 335.1 208.1 Z","#e3e9ef","#747f8c",185.7,215.6],["eng","M272.1 198.6 C279.3 192.8 293.7 189.5 315.4 189.5 L339.5 190.2 C363.6 192.1 380.4 199.2 392.5 205.7 C375.6 214 358.8 220.5 337.1 221.8 L303.4 221.8 C284.1 221.1 274.5 217.3 272.1 212.8 Z",272.1,189.5,392.5,221.8,1],["s","M272.1 198.6 C279.3 192.8 293.7 189.5 315.4 189.5 L339.5 190.2 C363.6 192.1 380.4 199.2 392.5 205.7 C375.6 214 358.8 220.5 337.1 221.8 L303.4 221.8 C284.1 221.1 274.5 217.3 272.1 212.8 Z","#4a1c2733",1.4],["p","M303.4 209.5 L322.6 210.8 L322.6 215.3 L305.8 214.4 Z","#5c6570"],["p","M266.6 205.7 C263.8 185.7 264.7 160.1 267.2 148.7 L270 148.7 C272.8 165.8 272.3 188.6 270.4 205.7 Z","#8f9ba8"],["p","M266.3 154.4 L267.2 148.7 L270 148.7 L271.1 154.4 Z","#e9edf1"],["p","M266.6 205.7 C263.8 225.6 264.7 251.3 267.2 262.7 L270 262.7 C272.8 245.6 272.3 222.8 270.4 205.7 Z","#8f9ba8"],["p","M266.3 257 L267.2 262.7 L270 262.7 L271.1 257 Z","#e9edf1"],["g","M272.7 198.6 C266.4 199.3 260.7 202.8 260.7 205.7 C260.7 208.5 266.4 212 272.7 212.8 Z","#dbe1e7","#737f8c",198.6,212.8],["eng","M310.8 206 C318.1 200.2 332.5 197 354.2 197 L378.3 197.7 C402.4 199.6 419.2 206.7 431.3 213.1 C414.4 221.5 397.6 228 375.9 229.3 L342.2 229.3 C322.9 228.6 313.3 224.8 310.8 220.2 Z",310.8,197.0,431.3,229.3,1],["s","M310.8 206 C318.1 200.2 332.5 197 354.2 197 L378.3 197.7 C402.4 199.6 419.2 206.7 431.3 213.1 C414.4 221.5 397.6 228 375.9 229.3 L342.2 229.3 C322.9 228.6 313.3 224.8 310.8 220.2 Z","#4a1c2733",1.4],["p","M342.2 217 L361.4 218.3 L361.4 222.8 L344.6 221.9 Z","#5c6570"],["p","M305.4 213.1 C302.6 193.2 303.5 167.5 306 156.1 L308.8 156.1 C311.6 173.2 311.1 196 309.2 213.1 Z","#8f9ba8"],["p","M305.1 161.8 L306 156.1 L308.8 156.1 L309.9 161.8 Z","#e9edf1"],["p","M305.4 213.1 C302.6 233.1 303.5 258.7 306 270.1 L308.8 270.1 C311.6 253 311.1 230.2 309.2 213.1 Z","#8f9ba8"],["p","M305.1 264.4 L306 270.1 L308.8 270.1 L309.9 264.4 Z","#e9edf1"],["g","M311.4 206 C305.2 206.8 299.5 210.3 299.5 213.1 C299.5 216 305.2 219.5 311.4 220.2 Z","#dbe1e7","#737f8c",206.0,220.2]],"b":[15.0,200.7,970.0,124.7],"f":[757.2,218.1,916.4,218.1,853.2,20.0],"c":[879.3,119.1,198.1],"r":[916.4,200.7,124.7],"n":[770.4,253.1,16.2],"t":[242.0,200.7,124.7,178.5]}
 S kc390 {"h":351,"body":"M15 294.5 C17.5 271.6 40.4 252.6 73.3 237.4 C103.7 223.5 141.8 218.4 192.5 218.4 L604.7 218.4 C745.4 218.4 874.7 231.1 968.5 246.3 C985 250.1 985 261.5 969.8 265.3 C878.5 286.9 741.6 345.2 589.5 345.2 L192.5 345.2 C91.1 345.2 20.1 330 15 294.5 Z","fin":"M619.3 219.7 C682.1 215.9 750 203.2 762.5 172.8 L829.1 28 Q834.3 20 843.9 20 L957 20 Q965 20 964 28 L915.3 246.3 L733.4 238.7 Z","steps":[["fin"],["s","M920 20 L864.4 231.1","#38000000",1.3],["body"],["s","M182.3 250.1 L203.9 250.1 L203.9 304.6 L182.3 304.6 Z","#663a4757",1.2],["s","M756.8 250.1 L778.4 250.1 L778.4 304.6 L756.8 304.6 Z","#663a4757",1.2],["p","M75.6 246.3 L100.4 235.6 L127.1 234.3 L131.5 247.6 L82.7 253 Q71.2 252.1 75.6 246.3 Z","#111b27"],["s","M99.5 236.5 L103.1 250.3 M115.5 235.2 L119.1 249","#dde6ecf2",2.0],["text"],["reg"],["g","M812.9 24 C846 15 898.9 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M335.1 226 C349.7 205.7 407.9 201.9 480.6 207 L577.6 220.9 C529.1 231.1 407.9 233.6 335.1 226 Z","#e3e9ef","#747f8c",203.2,233.6],["p","M373 230 L494.8 206.8 L516.3 223.4 L423.2 256.4 Z","#8a95a2"],["eng","M315.7 256.4 C315.7 233.1 328.7 225.3 352.9 224 C388.3 222.7 421.8 227.9 447.8 240.9 L459 256.4 L447.8 272 C421.8 286.3 388.3 290.2 352.9 288.9 C328.7 287.6 315.7 279.8 315.7 256.4 Z",315.7,223.4,459.0,289.5]],"b":[15.0,218.4,970.0,126.8],"f":[733.4,236.2,915.3,236.2,832.7,20.0],"c":[868.9,128.1,216.2],"r":[915.3,218.4,126.8],"n":[794.9,271.6,16.5],"t":[245.7,218.4,126.8,383.6]}
 S c17 {"h":282,"body":"M15 226.4 C17.5 204 39.9 185.4 72.2 170.4 C102.1 156.8 139.5 151.8 189.2 151.8 L624.1 151.8 C757.6 151.8 880.3 164.2 968.8 179.2 C985 182.9 985 194.1 970.1 197.8 C883.9 219 754 276.2 609.7 276.2 L189.2 276.2 C89.7 276.2 20 261.3 15 226.4 Z","fin":"M702.8 153 C743.9 149.3 793.9 141.8 804.4 121.9 L857.9 28 Q864.1 20 873.7 20 L957 20 Q965 20 964 28 L916.6 179.2 L777.5 171.7 Z","steps":[["fin"],["s","M930.2 20 L877.6 164.2","#38000000",1.3],["body"],["s","M179.3 182.9 L200.4 182.9 L200.4 236.4 L179.3 236.4 Z","#663a4757",1.2],["s","M761 182.9 L782.1 182.9 L782.1 236.4 L761 236.4 Z","#663a4757",1.2],["p","M83.1 177.3 L102.2 169.1 L122.8 168 L126.2 178.3 L88.6 182.4 Q79.7 181.7 83.1 177.3 Z","#111b27"],["s","M101.6 169.8 L104.3 180.4 M113.9 168.7 L116.6 179.3","#dde6ecf2",1.5],["text"],["reg"],["g","M847.1 24 C872.8 15 913.8 13 965 15 L981 20 Q983 24 975 25 L955 26 Z","#e3e9ef","#aeb8c4",14.0,26.0],["g","M335.1 159.2 C352.6 139.3 422.4 135.6 509.7 140.6 L626.1 154.3 C567.9 164.2 422.4 166.7 335.1 159.2 Z","#e3e9ef","#747f8c",136.8,166.7],["p","M367.9 165.1 L458.1 148.4 L474 160.3 L405 184.1 Z","#8a95a2"],["eng","M325.4 184.1 C325.4 167.3 335.1 161.7 353 160.8 C379.2 159.9 404 163.6 423.3 172.9 L431.6 184.1 L423.3 195.3 C404 205.6 379.2 208.4 353 207.5 C335.1 206.5 325.4 200.9 325.4 184.1 Z",325.4,160.3,431.6,207.9],["p","M474.6 162.6 L564.8 146 L580.7 157.8 L511.7 181.6 Z","#8a95a2"],["eng","M432.1 181.6 C432.1 164.8 441.8 159.2 459.7 158.3 C485.9 157.4 510.7 161.1 530 170.4 L538.3 181.6 L530 192.8 C510.7 203.1 485.9 205.9 459.7 205 C441.8 204 432.1 198.4 432.1 181.6 Z",432.1,157.8,538.3,205.4]],"b":[15.0,151.8,970.0,124.5],"f":[777.5,169.2,916.6,169.2,862.5,20.0],"c":[885.9,94.6,149.2],"r":[916.6,151.8,124.5],"n":[770.9,204.0,16.2],"t":[241.5,151.8,124.5,343.5]}
+S c310 {"h":315,"body":"M12 205.4 C22 185.4 82.1 167.3 152.3 155.3 L262.5 141.3 L322.6 97.2 C352.7 83.2 392.8 81.2 442.9 83.2 C533.1 87.2 593.2 107.2 653.3 123.2 L913.8 155.3 L943.9 167.3 L933.9 183.4 C773.6 207.4 653.3 237.5 533.1 247.5 L212.4 247.5 C102.2 243.5 22 227.5 12 205.4 Z","fin":"M663.3 129.3 C733.5 127.2 773.6 117.2 803.6 91.2 L883.8 17 Q893.8 9 907.8 9 L974 9 Q988 9 986 21 L943.9 177.3 L853.7 177.3 Z","steps":[["fin"],["s","M943.9 9 L903.8 171.3","#38000000",1.3],["body"],["p","M274.5 139.3 L326.6 101.2 L342.7 97.2 L336.7 145.3 Z","#111b27"],["s","M274.5 139.3 L326.6 101.2 L342.7 97.2 L336.7 145.3 Z","#55dfe7ee",1.1],["p","M350.7 95.2 L422.8 93.2 L426.9 147.3 L346.7 147.3 Z","#111b27"],["s","M350.7 95.2 L422.8 93.2 L426.9 147.3 L346.7 147.3 Z","#55dfe7ee",1.1],["p","M438.9 93.2 L503 97.2 L511 145.3 L440.9 147.3 Z","#111b27"],["s","M438.9 93.2 L503 97.2 L511 145.3 L440.9 147.3 Z","#55dfe7ee",1.1],["p","M521 101.2 C553.1 107.2 573.1 117.2 589.2 137.3 L525.1 145.3 Z","#111b27"],["s","M521 101.2 C553.1 107.2 573.1 117.2 589.2 137.3 L525.1 145.3 Z","#55dfe7ee",1.1],["s","M162.3 157.3 L162.3 241.5 M432.9 87.2 L432.9 227.5 M342.7 147.3 L342.7 227.5","#50384554",1.1],["text"],["reg"],["g","M793.6 147.3 C823.7 135.3 893.8 135.3 964 149.3 L964 157.3 L833.7 161.3 Z","#ffffff","#8b97a4",135.3,161.3],["eng","M187.4 195.4 L342.7 191.4 C402.8 195.4 452.9 205.4 493 217.4 L442.9 237.5 L212.4 245.5 Q182.3 241.5 182.3 219.4 Z",182.3,191.4,493.0,245.5,1],["s","M187.4 195.4 L342.7 191.4 C402.8 195.4 452.9 205.4 493 217.4 L442.9 237.5 L212.4 245.5 Q182.3 241.5 182.3 219.4 Z","#50303c4a",1.3],["p","M184.4 223.4 L202.4 223.4 L204.4 237.5 L188.4 237.5 Z","#27313c"],["g","M302.6 223.4 C322.6 209.4 392.8 205.4 462.9 209.4 L503 217.4 L493 225.4 L332.7 233.5 Z","#e6ebf0","#7d8996",205.4,233.5],["wl","M242.5 191.4 C272.5 177.3 332.7 171.3 402.8 173.3 L533.1 177.3 L563.1 169.3 L555.1 187.4 C493 203.4 412.8 211.4 332.7 209.4 C282.6 207.4 252.5 201.4 242.5 191.4 Z"],["s","M242.5 191.4 C272.5 177.3 332.7 171.3 402.8 173.3 L533.1 177.3 L563.1 169.3 L555.1 187.4 C493 203.4 412.8 211.4 332.7 209.4 C282.6 207.4 252.5 201.4 242.5 191.4 Z","#50303c4a",1.3],["p","M167 219.4 C162.3 185.4 163.8 141.7 168.1 122.2 L172.9 122.2 C177.6 151.4 176.9 190.3 173.6 219.4 Z","#8f9ba8"],["p","M166.5 132 L168.1 122.2 L172.9 122.2 L174.7 132 Z","#e9edf1"],["p","M167 219.4 C162.3 253.5 163.8 297.2 168.1 316.6 L172.9 316.6 C177.6 287.5 176.9 248.6 173.6 219.4 Z","#8f9ba8"],["p","M166.5 306.9 L168.1 316.6 L172.9 316.6 L174.7 306.9 Z","#e9edf1"],["g","M178.9 203.4 C165.5 205 152.7 213 152.7 219.4 C152.7 225.8 165.5 233.9 178.9 235.5 Z","#dbe1e7","#737f8c",203.4,235.5]],"b":[12.0,87.2,921.9,160.3],"f":[773.6,137.3,943.9,137.3,893.8,9.0],"c":[901.8,73.1,128.3],"r":[943.9,87.2,160.3],"t":[519.0,165.3,80.2,933.9],"n":[663.3,181.4,27.1]}
+S trike {"h":677,"body":"M30.4 533.7 C67.2 485.8 140.9 463.7 205.4 456.3 L251.4 489.5 L472.4 500.5 C527.6 511.6 527.6 555.8 472.4 570.5 L159.3 581.6 C85.7 577.9 30.4 563.1 30.4 533.7 Z","fin":"M159.3 88 C214.6 43.8 325.1 21.7 454 25.4 L932.8 121.2 L969.6 135.9 L803.8 132.2 L398.7 117.5 Z","steps":[["fin"],["s","M159.3 88 C214.6 43.8 325.1 21.7 454 25.4 L932.8 121.2 L969.6 135.9 L803.8 132.2 L398.7 117.5 Z","#50303c4a",1.3],["s","M398.7 25.4 L435.5 117.5 M582.9 51.2 L601.3 124.9 M748.6 84.3 L759.7 128.5","#30000000",1.1],["s","M454 511.6 L435.5 117.5 M196.2 467.4 L435.5 135.9 M233 320.1 L435.5 117.5 L877.5 124.9 L233 320.1","#8a95a2",3],["p","M269.8 485.8 L258.8 393.7 L306.6 356.9 L347.2 393.7 L361.9 485.8 Z M380.3 485.8 L372.9 356.9 L420.8 331.1 L454 375.3 L454 485.8 Z","#27313c"],["p","M266.1 331.1 C266.1 314.9 279.4 301.6 295.6 301.6 C311.8 301.6 325.1 314.9 325.1 331.1 C325.1 347.3 311.8 360.6 295.6 360.6 C279.4 360.6 266.1 347.3 266.1 331.1 Z","#e9edf1"],["p","M384 305.3 C384 289.1 397.2 275.9 413.4 275.9 C429.7 275.9 442.9 289.1 442.9 305.3 C442.9 321.5 429.7 334.8 413.4 334.8 C397.2 334.8 384 321.5 384 305.3 Z","#c4202e"],["s","M288.2 393.7 L214.6 327.4","#27313c",6],["body"],["p","M140.9 467.4 L188.8 393.7 L207.2 393.7 L214.6 463.7 Z","#a0b9cbd8"],["text"],["reg"],["p","M472.4 412.1 L575.5 419.5 L575.5 500.5 L472.4 504.2 Z","#4a5561"],["p","M588.7 456.3 C581.2 402.2 583.5 332.6 590.4 301.6 L598 301.6 C605.5 348 604.4 409.9 599.1 456.3 Z","#8f9ba8"],["p","M587.9 317.1 L590.4 301.6 L598 301.6 L600.9 317.1 Z","#e9edf1"],["p","M588.7 456.3 C581.2 510.5 583.5 580.1 590.4 611 L598 611 C605.5 564.6 604.4 502.7 599.1 456.3 Z","#8f9ba8"],["p","M587.9 595.5 L590.4 611 L598 611 L600.9 595.5 Z","#e9edf1"],["g","M586 441.6 C598.3 443.1 610.1 450.4 610.1 456.3 C610.1 462.2 598.3 469.6 586 471.1 Z","#dbe1e7","#737f8c",441.6,471.1],["s","M159.3 559.5 L122.5 633.1","#9aa5b1",12.9],["p","M85.7 633.1 C85.7 612.9 102.2 596.3 122.5 596.3 C142.7 596.3 159.3 612.9 159.3 633.1 C159.3 653.4 142.7 669.9 122.5 669.9 C102.2 669.9 85.7 653.4 85.7 633.1 Z","#1b232c"],["g","M52.5 633.1 C56.2 596.3 100.4 583.4 133.5 585.2 C174.1 588.9 218.2 611 236.7 629.4 C196.2 647.8 67.2 655.2 52.5 633.1 Z","#f7f9fb","#aab4bf",585.2,651.5],["s","M435.5 559.5 L465 629.4","#9aa5b1",12.9],["p","M424.5 629.4 C424.5 607.1 442.7 588.9 465 588.9 C487.3 588.9 505.5 607.1 505.5 629.4 C505.5 651.7 487.3 669.9 465 669.9 C442.7 669.9 424.5 651.7 424.5 629.4 Z","#1b232c"],["g","M388 629.4 C392.1 588.9 440.7 574.7 477.2 576.8 C521.7 580.8 570.3 605.1 590.6 625.4 C546 645.6 404.2 653.7 388 629.4 Z","#f7f9fb","#aab4bf",576.8,649.7]],"b":[30.4,456.3,497.2,125.2],"f":[196.2,117.5,932.8,117.5,288.2,25.4],"c":[536.8,71.5,92.1],"r":[932.8,456.3,125.2],"t":[193.9,524.8,62.6,527.6],"n":[306.6,537.4,29.5]}
+S parachute {"h":874,"body":"M320.2 767.3 C345.9 739 384.4 726.2 422.9 726.2 L577.1 736.4 C602.7 744.1 602.7 777.5 577.1 787.8 L384.4 798.1 C345.9 795.5 320.2 785.2 320.2 767.3 Z","fin":"M37.7 161.1 C63.4 71.2 217.5 19.8 422.9 19.8 C654.1 25 859.6 84.1 962.3 173.9 L949.5 194.5 C756.8 161.1 474.3 148.3 243.2 166.2 L63.4 199.6 Q24.8 191.9 37.7 161.1 Z","steps":[["s","M89.1 194.5 L512.8 623.4","#70a3adb8",1.2],["s","M256 166.2 L512.8 623.4","#70a3adb8",1.2],["s","M448.6 156 L512.8 623.4","#70a3adb8",1.2],["s","M654.1 161.1 L512.8 623.4","#70a3adb8",1.2],["s","M898.1 186.8 L512.8 623.4","#70a3adb8",1.2],["fin"],["s","M217.5 55.8 L230.3 166.2 M397.3 19.8 L397.3 156 M589.9 37.8 L577.1 158.5 M769.7 84.1 L756.8 168.8","#40000000",1.4],["s","M384.4 739 L512.8 623.4 L589.9 751.8 M512.8 623.4 L512.8 751.8","#8a95a2",3],["p","M397.3 739 L397.3 682.5 L422.9 661.9 L448.6 682.5 L453.8 739 Z M474.3 739 L474.3 661.9 L500 644 L525.7 667.1 L525.7 739 Z","#27313c"],["p","M401.1 646.5 C401.1 635.9 409.7 627.3 420.4 627.3 C431 627.3 439.6 635.9 439.6 646.5 C439.6 657.2 431 665.8 420.4 665.8 C409.7 665.8 401.1 657.2 401.1 646.5 Z","#e9edf1"],["p","M480.7 626 C480.7 615.3 489.3 606.7 500 606.7 C510.7 606.7 519.3 615.3 519.3 626 C519.3 636.6 510.7 645.3 500 645.3 C489.3 645.3 480.7 636.6 480.7 626 Z","#c4202e"],["body"],["text"],["reg"],["p","M538.5 687.6 L602.7 687.6 L602.7 744.1 L538.5 744.1 Z","#4a5561"],["p","M610.4 597.7 L633.6 597.7 L633.6 810.9 L610.4 810.9 Z","#30a3adb8"],["s","M610.4 597.7 L633.6 597.7 L633.6 810.9 L610.4 810.9 Z","#8a95a2",2],["p","M616.9 704.3 C612.2 671.1 613.7 628.3 617.9 609.3 L622.6 609.3 C627.2 637.8 626.5 675.8 623.3 704.3 Z","#8f9ba8"],["p","M616.4 618.8 L617.9 609.3 L622.6 609.3 L624.4 618.8 Z","#e9edf1"],["p","M616.9 704.3 C612.2 737.6 613.7 780.4 617.9 799.4 L622.6 799.4 C627.2 770.8 626.5 732.8 623.3 704.3 Z","#8f9ba8"],["p","M616.4 789.9 L617.9 799.4 L622.6 799.4 L624.4 789.9 Z","#e9edf1"],["g","M615 695.3 C622.8 696.2 630 700.7 630 704.3 C630 707.9 622.8 712.4 615 713.3 Z","#dbe1e7","#737f8c",695.3,713.3],["s","M384.4 790.4 L358.7 839.2","#9aa5b1",9.0],["p","M330.5 839.2 C330.5 823.6 343.2 810.9 358.7 810.9 C374.3 810.9 387 823.6 387 839.2 C387 854.7 374.3 867.4 358.7 867.4 C343.2 867.4 330.5 854.7 330.5 839.2 Z","#1b232c"],["p","M346.9 839.2 C346.9 832.6 352.2 827.4 358.7 827.4 C365.3 827.4 370.6 832.6 370.6 839.2 C370.6 845.7 365.3 851 358.7 851 C352.2 851 346.9 845.7 346.9 839.2 Z","#c3ccd5"],["s","M564.2 790.4 L564.2 836.6","#9aa5b1",9.0],["p","M533.4 836.6 C533.4 819.6 547.3 805.8 564.2 805.8 C581.2 805.8 595 819.6 595 836.6 C595 853.6 581.2 867.4 564.2 867.4 C547.3 867.4 533.4 853.6 533.4 836.6 Z","#1b232c"],["p","M551.2 836.6 C551.2 829.4 557 823.6 564.2 823.6 C571.4 823.6 577.2 829.4 577.2 836.6 C577.2 843.8 571.4 849.6 564.2 849.6 C557 849.6 551.2 843.8 551.2 836.6 Z","#c3ccd5"]],"b":[320.2,726.2,282.5,71.9],"f":[50.5,173.9,949.5,173.9,166.1,19.8],"c":[467.9,96.9,154.1],"r":[949.5,726.2,71.9],"t":[409.6,757.5,36.0,602.7],"n":[474.3,764.7,1.3]}
+S apache {"h":284,"body":"M112 189.3 C112 171.6 129.6 163.4 153.1 159.9 L206 126.9 L258.9 118.7 L288.3 95.2 L358.9 83.4 L517.6 87 C552.9 95.2 564.7 124.6 600 136.3 L823.4 154 L876.3 171.6 L811.6 197.5 L588.2 206.9 C552.9 218.7 517.6 223.4 482.4 223.4 L223.7 221 C188.4 218.7 159 210.4 153.1 204.6 Z","fin":"M735.2 165.7 L794 154 L841 48.2 Q844.5 42.3 852.8 42.3 L893.9 42.3 L864.5 177.5 L811.6 197.5 Z","steps":[["p","M397.1 89.3 L400 50.5 L417.7 50.5 L421.2 89.3 Z","#5c6773"],["fin"],["body"],["p","M162.5 158.7 L207.2 130.5 L253.1 124.6 L253.1 165.7 L170.7 168.1 Z","#111b27"],["s","M162.5 158.7 L207.2 130.5 L253.1 124.6 L253.1 165.7 L170.7 168.1 Z","#55dfe7ee",1.1],["p","M260.1 121.1 L290.7 98.7 L335.4 91.7 L347.1 136.3 L261.3 139.9 Z","#111b27"],["s","M260.1 121.1 L290.7 98.7 L335.4 91.7 L347.1 136.3 L261.3 139.9 Z","#55dfe7ee",1.1],["s","M206 130.5 L206 165.7 M300.1 97.5 L300.1 137.5","#5c6773",2],["p","M112 189.3 C106.1 177.5 117.8 165.7 135.5 165.7 L153.1 171.6 L153.1 197.5 L129.6 201 Z","#27313c"],["s","M235.4 230.4 L159 238.7","#27313c",4],["p","M217.8 219.8 L258.9 219.8 L253.1 235.1 L223.7 235.1 Z","#3b434c"],["s","M370.7 148.1 L541.2 148.1","#40101820",1.3],["text"],["reg"],["eng","M370.7 101.1 C376.5 91.7 400 89.3 429.4 90.5 L517.6 98.7 L535.3 112.8 L517.6 130.5 L394.2 132.8 C376.5 130.5 368.3 118.7 370.7 101.1 Z",370.7,89.3,535.3,132.8,1],["s","M370.7 101.1 C376.5 91.7 400 89.3 429.4 90.5 L517.6 98.7 L535.3 112.8 L517.6 130.5 L394.2 132.8 C376.5 130.5 368.3 118.7 370.7 101.1 Z","#50303c4a",1.2],["p","M370.7 101.1 C376.5 94 382.4 91.7 391.8 91.1 L391.8 132.2 C376.5 129.3 369.5 118.7 370.7 101.1 Z","#27313c"],["p","M394.2 161 L476.5 163.4 L476.5 172.8 L394.2 174 Z","#3b434c"],["p","M370.7 182.2 L482.4 182.2 L488.2 194 L482.4 204.6 L370.7 204.6 L358.9 194 Z","#59646f"],["p","M365.9 193.4 C365.9 190.1 368.6 187.5 371.8 187.5 C375.1 187.5 377.7 190.1 377.7 193.4 C377.7 196.6 375.1 199.3 371.8 199.3 C368.6 199.3 365.9 196.6 365.9 193.4 Z","#27313c"],["s","M435.3 172.8 L435.3 183.4","#3b434c",5],["g","M799.9 177.5 L888 177.5 L882.2 185.7 L811.6 185.7 Z","#ffffff","#8b97a4",177.5,185.7],["s","M335.4 212.8 L276.6 255.1","#9aa5b1",4.1],["p","M254.2 255.1 C254.2 242.8 264.2 232.8 276.6 232.8 C288.9 232.8 298.9 242.8 298.9 255.1 C298.9 267.5 288.9 277.5 276.6 277.5 C264.2 277.5 254.2 267.5 254.2 255.1 Z","#1b232c"],["p","M267.2 255.1 C267.2 249.9 271.4 245.7 276.6 245.7 C281.8 245.7 286 249.9 286 255.1 C286 260.3 281.8 264.5 276.6 264.5 C271.4 264.5 267.2 260.3 267.2 255.1 Z","#c3ccd5"],["s","M817.5 195.1 L829.3 263.3","#9aa5b1",4.1],["p","M815.1 263.3 C815.1 255.6 821.5 249.2 829.3 249.2 C837 249.2 843.4 255.6 843.4 263.3 C843.4 271.1 837 277.5 829.3 277.5 C821.5 277.5 815.1 271.1 815.1 263.3 Z","#1b232c"],["p","M823.3 263.3 C823.3 260.1 826 257.4 829.3 257.4 C832.5 257.4 835.2 260.1 835.2 263.3 C835.2 266.6 832.5 269.3 829.3 269.3 C826 269.3 823.3 266.6 823.3 263.3 Z","#c3ccd5"],["p","M805.7 71.7 C805.7 37.6 833.4 9.9 867.5 9.9 C901.6 9.9 929.2 37.6 929.2 71.7 C929.2 105.8 901.6 133.4 867.5 133.4 C833.4 133.4 805.7 105.8 805.7 71.7 Z","#40d5dde6"],["s","M846.5 13.6 L888.5 129.7","#c8d1da",5],["p","M860.1 71.7 C860.1 67.6 863.4 64.3 867.5 64.3 C871.6 64.3 874.9 67.6 874.9 71.7 C874.9 75.8 871.6 79.1 867.5 79.1 C863.4 79.1 860.1 75.8 860.1 71.7 Z","#7a8592"],["p","M14.9 49.3 L408.9 42.9 L829.3 49.3 L829.3 51.7 L408.9 47 Z","#d0cfd8e1"],["p","M395.9 41.1 L421.8 41.1 L418.3 51.7 L399.5 51.7 Z","#5c6773"]],"b":[106.1,87.0,764.3,136.4],"f":[764.6,159.9,864.5,159.9,841.0,42.3],"c":[842.8,101.1,117.6],"r":[864.5,87.0,136.4],"t":[547.7,160.3,68.2,870.4],"n":[670.5,174.0,17.6]}
+S osprey {"h":427,"body":"M12 280.3 C14.8 258 45.5 241.2 78.9 230.1 L118 198.9 C140.3 185.5 168.2 182.1 201.6 182.1 L647.8 183.2 C725.9 185.5 804 191 915.5 198.9 L926.7 218.9 L882 235.7 L703.6 302.6 C670.1 313.7 647.8 316 614.3 316 L112.4 316 C51 313.7 14.8 302.6 12 280.3 Z","fin":"M804 135.3 L837.4 90.7 Q843 82.8 854.1 82.8 L954.5 85.1 Q963.5 85.1 962.3 94 L937.8 246.8 L820.7 252.4 L787.2 202.2 Z","steps":[["body"],["p","M83.4 227.9 L119.1 201.1 L140.3 196.6 L134.7 233.4 Z","#111b27"],["s","M83.4 227.9 L119.1 201.1 L140.3 196.6 L134.7 233.4 Z","#55dfe7ee",1.1],["p","M145.9 195.5 L184.9 195.5 L184.9 235.7 L141.4 235.7 Z","#111b27"],["s","M145.9 195.5 L184.9 195.5 L184.9 235.7 L141.4 235.7 Z","#55dfe7ee",1.1],["s","M23.2 269.1 L12 269.1 M212.8 202.2 L212.8 297 L268.5 297 L268.5 202.2 Z M681.3 185.5 L882 232.3","#50384554",1.3],["p","M338.3 233.4 C338.3 228.8 342 225.1 346.6 225.1 C351.3 225.1 355 228.8 355 233.4 C355 238.1 351.3 241.8 346.6 241.8 C342 241.8 338.3 238.1 338.3 233.4 Z","#1d2834"],["s","M338.3 233.4 C338.3 228.8 342 225.1 346.6 225.1 C351.3 225.1 355 228.8 355 233.4 C355 238.1 351.3 241.8 346.6 241.8 C342 241.8 338.3 238.1 338.3 233.4 Z","#66b9c4cf",1.1],["p","M382.9 233.4 C382.9 228.8 386.6 225.1 391.2 225.1 C395.9 225.1 399.6 228.8 399.6 233.4 C399.6 238.1 395.9 241.8 391.2 241.8 C386.6 241.8 382.9 238.1 382.9 233.4 Z","#1d2834"],["s","M382.9 233.4 C382.9 228.8 386.6 225.1 391.2 225.1 C395.9 225.1 399.6 228.8 399.6 233.4 C399.6 238.1 395.9 241.8 391.2 241.8 C386.6 241.8 382.9 238.1 382.9 233.4 Z","#66b9c4cf",1.1],["p","M427.5 233.4 C427.5 228.8 431.2 225.1 435.9 225.1 C440.5 225.1 444.2 228.8 444.2 233.4 C444.2 238.1 440.5 241.8 435.9 241.8 C431.2 241.8 427.5 238.1 427.5 233.4 Z","#1d2834"],["s","M427.5 233.4 C427.5 228.8 431.2 225.1 435.9 225.1 C440.5 225.1 444.2 228.8 444.2 233.4 C444.2 238.1 440.5 241.8 435.9 241.8 C431.2 241.8 427.5 238.1 427.5 233.4 Z","#66b9c4cf",1.1],["p","M472.1 233.4 C472.1 228.8 475.9 225.1 480.5 225.1 C485.1 225.1 488.8 228.8 488.8 233.4 C488.8 238.1 485.1 241.8 480.5 241.8 C475.9 241.8 472.1 238.1 472.1 233.4 Z","#1d2834"],["s","M472.1 233.4 C472.1 228.8 475.9 225.1 480.5 225.1 C485.1 225.1 488.8 228.8 488.8 233.4 C488.8 238.1 485.1 241.8 480.5 241.8 C475.9 241.8 472.1 238.1 472.1 233.4 Z","#66b9c4cf",1.1],["p","M516.7 233.4 C516.7 228.8 520.5 225.1 525.1 225.1 C529.7 225.1 533.5 228.8 533.5 233.4 C533.5 238.1 529.7 241.8 525.1 241.8 C520.5 241.8 516.7 238.1 516.7 233.4 Z","#1d2834"],["s","M516.7 233.4 C516.7 228.8 520.5 225.1 525.1 225.1 C529.7 225.1 533.5 228.8 533.5 233.4 C533.5 238.1 529.7 241.8 525.1 241.8 C520.5 241.8 516.7 238.1 516.7 233.4 Z","#66b9c4cf",1.1],["p","M561.3 233.4 C561.3 228.8 565.1 225.1 569.7 225.1 C574.3 225.1 578.1 228.8 578.1 233.4 C578.1 238.1 574.3 241.8 569.7 241.8 C565.1 241.8 561.3 238.1 561.3 233.4 Z","#1d2834"],["s","M561.3 233.4 C561.3 228.8 565.1 225.1 569.7 225.1 C574.3 225.1 578.1 228.8 578.1 233.4 C578.1 238.1 574.3 241.8 569.7 241.8 C565.1 241.8 561.3 238.1 561.3 233.4 Z","#66b9c4cf",1.1],["p","M302 269.1 C324.3 258 380.1 258 491.6 260.2 L580.9 269.1 L569.7 308.2 L324.3 311.5 Q302 297 302 269.1 Z","#28101820"],["s","M302 269.1 C324.3 258 380.1 258 491.6 260.2 L580.9 269.1 L569.7 308.2 L324.3 311.5 Q302 297 302 269.1 Z","#50303c4a",1.2],["text"],["reg"],["fin"],["s","M915.5 85.1 L898.8 241.2","#38000000",1.3],["p","M341.1 185.5 C357.8 157.6 402.4 149.8 447 152 L536.3 168.7 L547.4 185.5 Z","#6b7682"],["eng","M235.1 157.6 C240.7 131.9 274.1 121.9 313.2 121.9 L469.3 127.5 L541.8 142 L553 163.2 L525.1 185.5 L346.6 202.2 C279.7 202.2 235.1 185.5 235.1 157.6 Z",235.1,121.9,553.0,202.2,1],["s","M235.1 157.6 C240.7 131.9 274.1 121.9 313.2 121.9 L469.3 127.5 L541.8 142 L553 163.2 L525.1 185.5 L346.6 202.2 C279.7 202.2 235.1 185.5 235.1 157.6 Z","#50303c4a",1.4],["s","M307.6 123 L302 197.7 M452.6 127.5 L452.6 193.3","#40303c4a",1.2],["p","M525.1 143.1 L553 148.7 L553 172.1 L525.1 179.9 Z","#4a535e"],["p","M263 185.5 L307.6 188.8 L313.2 197.7 L279.7 195.5 Z","#27313c"],["p","M213.3 157.6 C206.1 105.7 208.3 38.9 215 9.2 L222.2 9.2 C229.5 53.7 228.4 113.1 223.4 157.6 Z","#8f9ba8"],["p","M212.6 24.1 L215 9.2 L222.2 9.2 L225 24.1 Z","#e9edf1"],["p","M213.3 157.6 C206.1 209.5 208.3 276.3 215 305.9 L222.2 305.9 C229.5 261.4 228.4 202.1 223.4 157.6 Z","#8f9ba8"],["p","M212.6 291.1 L215 305.9 L222.2 305.9 L225 291.1 Z","#e9edf1"],["g","M234.6 126.4 C209 129.5 184 145.1 184 157.6 C184 170.1 209 185.7 234.6 188.8 Z","#dbe1e7","#737f8c",126.4,188.8]],"b":[12.0,182.1,909.1,133.9],"f":[804.0,202.2,943.4,202.2,848.6,82.8],"c":[882.0,142.5,119.4],"r":[943.4,182.1,133.9],"t":[611.0,222.3,66.9,921.1],"n":[731.5,235.7,19.0]}
+S mitchell {"h":299,"body":"M12 188.9 C15 164.6 48.4 146.4 90.8 136.7 L151.4 128.2 L193.9 91.9 C212 82.2 242.4 79.7 278.7 82.2 L654.6 95.5 L884.9 110.1 L951.6 122.2 C975.9 130.7 975.9 158.6 951.6 164.6 L836.4 176.7 L581.8 219.2 L460.6 232.5 L157.5 232.5 C66.6 228.9 15 216.7 12 188.9 Z","fin":"M794 134.3 C800.1 79.7 824.3 31.2 860.7 19.1 L921.3 15.5 C951.6 19.1 957.7 43.4 957.7 79.7 L951.6 170.7 C945.6 201 921.3 213.1 884.9 209.5 C830.4 201 794 176.7 794 134.3 Z","steps":[["body"],["p","M14.4 182.8 C18.1 164.6 48.4 148.9 90.8 139.2 L90.8 219.2 C48.4 219.2 15.6 207 14.4 188.9 Z","#111b27"],["s","M14.4 182.8 C18.1 164.6 48.4 148.9 90.8 139.2 L90.8 219.2 C48.4 219.2 15.6 207 14.4 188.9 Z","#55dfe7ee",1.1],["p","M157.5 124.6 L196.3 94.3 L212 90.7 L208.4 130.7 Z","#111b27"],["s","M157.5 124.6 L196.3 94.3 L212 90.7 L208.4 130.7 Z","#55dfe7ee",1.1],["p","M218.1 89.4 L272.7 89.4 L272.7 130.7 L214.5 130.7 Z","#111b27"],["s","M218.1 89.4 L272.7 89.4 L272.7 130.7 L214.5 130.7 Z","#55dfe7ee",1.1],["s","M42.3 154.9 L42.3 216.7 M66.6 145.2 L66.6 219.2 M15.6 182.8 L90.8 180.4","#c0ced6de",2],["p","M333.3 84.6 C339.4 57.9 363.6 49.4 381.8 49.4 C406 49.4 424.2 61.6 430.3 88.2 Z","#111b27"],["s","M333.3 84.6 C339.4 57.9 363.6 49.4 381.8 49.4 C406 49.4 424.2 61.6 430.3 88.2","#c0ced6de",1.6],["s","M351.5 67.6 L296.9 61.6","#27313c",3],["p","M581.8 128.2 L636.4 131.9 L636.4 158.6 L581.8 156.1 Z","#111b27"],["s","M581.8 128.2 L636.4 131.9 L636.4 158.6 L581.8 156.1 Z","#55dfe7ee",1.1],["text"],["reg"],["fin"],["s","M903.1 16.7 L897.1 208.3","#38000000",1.3],["s","M794 134.3 C800.1 79.7 824.3 31.2 860.7 19.1 L921.3 15.5 C951.6 19.1 957.7 43.4 957.7 79.7 L951.6 170.7 C945.6 201 921.3 213.1 884.9 209.5 C830.4 201 794 176.7 794 134.3 Z","#50303c4a",1.2],["g","M278.7 170.7 C296.9 156.1 363.6 152.5 424.2 156.1 L545.5 170.7 L545.5 179.2 L436.3 188.9 L315.1 188.9 Q272.7 185.2 278.7 170.7 Z","#eef2f5","#7f8b97",152.5,188.9],["s","M278.7 170.7 C296.9 156.1 363.6 152.5 424.2 156.1 L545.5 170.7 L545.5 179.2 L436.3 188.9 L315.1 188.9 Q272.7 185.2 278.7 170.7 Z","#50303c4a",1.2],["eng","M193.9 152.5 C198.7 142.8 208.4 142.8 218.1 142.8 L284.8 147.6 C418.2 152.5 498.2 171.9 551.5 191.3 C471.5 225.2 364.8 237.4 284.8 237.4 L218.1 239.8 C208.4 239.8 198.7 239.8 193.9 230.1 Z",193.9,142.8,551.5,239.8,1],["s","M193.9 152.5 C198.7 142.8 208.4 142.8 218.1 142.8 L284.8 147.6 C418.2 152.5 498.2 171.9 551.5 191.3 C471.5 225.2 364.8 237.4 284.8 237.4 L218.1 239.8 C208.4 239.8 198.7 239.8 193.9 230.1 Z","#50303c4a",1.2],["p","M193.9 152.5 L200.7 150.6 L200.7 232 L193.9 230.1 Z","#2c343d"],["s","M266.6 144.2 L266.6 238.3","#50303c4a",1.4],["p","M184.1 191.3 C178.4 150.6 180.2 98.2 185.4 74.9 L191.1 74.9 C196.8 109.8 195.9 156.4 192 191.3 Z","#8f9ba8"],["p","M183.5 86.5 L185.4 74.9 L191.1 74.9 L193.3 86.5 Z","#e9edf1"],["p","M184.1 191.3 C178.4 232 180.2 284.4 185.4 307.7 L191.1 307.7 C196.8 272.8 195.9 226.2 192 191.3 Z","#8f9ba8"],["p","M183.5 296 L185.4 307.7 L191.1 307.7 L193.3 296 Z","#e9edf1"],["g","M194.5 179.6 C184.6 180.8 175.2 186.6 175.2 191.3 C175.2 195.9 184.6 201.8 194.5 202.9 Z","#dbe1e7","#737f8c",179.6,202.9]],"b":[12.0,82.2,957.8,150.3],"f":[800.1,152.5,951.6,152.5,848.6,19.1],"c":[884.9,85.8,133.4],"r":[951.6,82.2,150.3],"t":[579.9,133.8,75.2,969.8],"n":[715.2,148.9,30.3]}
+S warthog {"h":255,"body":"M12 157.6 C42.1 142 84.3 131.1 126.5 121.5 C162.6 90.1 204.8 75.7 253 76.9 C289.1 79.3 313.2 93.8 349.4 97.4 L674.7 103.4 L939.8 121.5 L976 133.5 L951.9 143.2 L674.7 187.7 L554.2 197.4 L120.4 196.2 C60.2 191.4 18 181.7 12 157.6 Z","fin":"M807.3 127.5 L849.4 31.1 Q855.5 15.4 873.5 15.4 L957.9 15.4 Q969.9 15.4 969.9 27.5 L969.9 157.6 Q969.9 169.7 951.9 169.7 L867.5 167.3 Z","steps":[["s","M12 174.5 L54.2 174.5","#27313c",6],["body"],["p","M130.1 120.3 C162.6 91.3 204.8 78.1 247 79.3 C277.1 81.7 295.2 91.3 313.2 102.2 L228.9 119.1 Z","#111b27"],["s","M130.1 120.3 C162.6 91.3 204.8 78.1 247 79.3 C277.1 81.7 295.2 91.3 313.2 102.2 L228.9 119.1 Z","#55dfe7ee",1.1],["s","M174.7 90.1 L184.3 120.3 M253 79.3 L259 115.4","#6f7a86",2.4],["s","M325.3 103.4 L325.3 192.6 M686.8 105.8 L686.8 184.1","#50384554",1.2],["text"],["reg"],["eng","M548.2 73.3 C548.2 49.2 560.2 37.1 584.3 35.9 L710.9 39.5 L765.1 52.8 L765.1 91.3 L710.9 109.4 L584.3 113 C560.2 110.6 548.2 97.4 548.2 73.3 Z",548.2,35.9,765.1,113.0,1],["s","M548.2 73.3 C548.2 49.2 560.2 37.1 584.3 35.9 L710.9 39.5 L765.1 52.8 L765.1 91.3 L710.9 109.4 L584.3 113 C560.2 110.6 548.2 97.4 548.2 73.3 Z","#50303c4a",1.4],["p","M548.2 73.3 C549.4 51.6 557.8 41.9 568.7 38.3 L568.7 110.6 C557.8 107 549.4 95 548.2 73.3 Z","#27313c"],["p","M761.5 55.2 L795.2 62.4 L795.2 82.9 L761.5 90.1 Z","#4a535e"],["g","M361.4 173.3 C373.5 157.6 433.7 151.6 494 155.2 L566.3 166.1 L566.3 174.5 L494 181.7 L385.5 184.1 Q355.4 181.7 361.4 173.3 Z","#eef2f5","#7f8b97",151.6,184.1],["s","M361.4 173.3 C373.5 157.6 433.7 151.6 494 155.2 L566.3 166.1 L566.3 174.5 L494 181.7 L385.5 184.1 Q355.4 181.7 361.4 173.3 Z","#50303c4a",1.2],["g","M331.3 187.7 C343.4 173.3 373.5 169.7 409.6 172.1 L530.1 179.3 L542.2 193.8 L518.1 205.8 L361.4 208.2 C337.3 205.8 325.3 197.4 331.3 187.7 Z","#c2cad2","#6d7884",169.7,208.2],["s","M331.3 187.7 C343.4 173.3 373.5 169.7 409.6 172.1 L530.1 179.3 L542.2 193.8 L518.1 205.8 L361.4 208.2 C337.3 205.8 325.3 197.4 331.3 187.7 Z","#50303c4a",1.2],["fin"],["s","M927.8 16.6 L921.7 166.1","#38000000",1.3],["s","M807.3 127.5 L849.4 31.1 Q855.5 15.4 873.5 15.4 L957.9 15.4 Q969.9 15.4 969.9 27.5 L969.9 157.6 Q969.9 169.7 951.9 169.7 L867.5 167.3 Z","#50303c4a",1.2]],"b":[12.0,97.4,951.9,100.0],"f":[825.3,121.5,969.9,121.5,861.5,15.4],"c":[901.2,68.5,106.0],"r":[969.9,97.4,100.0],"t":[669.1,132.0,50.0,963.9],"n":[759.1,142.0,18.1]}
 S goose {"h":410,"body":"M12 290.6 C16.2 257.3 53.7 236.4 112.1 226.4 L158 184.7 C187.2 168 228.9 161.3 287.3 161.3 L512.5 164.7 C646 174.7 779.5 201.4 896.2 219.7 L971.3 231.4 L963 248.1 C812.8 284.8 696 323.2 562.6 336.5 L504.2 378.2 L178.8 378.2 C95.4 361.5 20.3 331.5 12 290.6 Z","fin":"M671 184.7 C737.7 183 771.1 161.3 796.1 119.6 L846.2 44.5 C862.9 22.8 887.9 14.5 912.9 16.2 C954.6 22.8 979.7 61.2 984.7 119.6 L979.7 236.4 L896.2 241.4 L779.5 219.7 Z","steps":[["fin"],["s","M901.2 16.2 L887.9 228.1","#38000000",1.3],["body"],["p","M115.4 226.4 L157.1 189.7 L178.8 181.3 L175.5 233.1 Z","#111b27"],["s","M115.4 226.4 L157.1 189.7 L178.8 181.3 L175.5 233.1 Z","#55dfe7ee",1.1],["p","M185.5 178 L237.2 171.3 L237.2 233.1 L183.8 233.1 Z","#111b27"],["s","M185.5 178 L237.2 171.3 L237.2 233.1 L183.8 233.1 Z","#55dfe7ee",1.1],["p","M304 206.4 L354 206.4 L354 248.1 L304 248.1 Z","#111b27"],["s","M304 206.4 L354 206.4 L354 248.1 L304 248.1 Z","#55dfe7ee",1.1],["p","M387.4 206.4 L437.4 206.4 L437.4 248.1 L387.4 248.1 Z","#111b27"],["s","M387.4 206.4 L437.4 206.4 L437.4 248.1 L387.4 248.1 Z","#55dfe7ee",1.1],["p","M470.8 206.4 L520.9 206.4 L520.9 248.1 L470.8 248.1 Z","#111b27"],["s","M470.8 206.4 L520.9 206.4 L520.9 248.1 L470.8 248.1 Z","#55dfe7ee",1.1],["s","M20.3 303.1 C145.5 306.5 395.7 311.5 562.6 306.5","#50384554",1.4],["s","M545.9 186.4 L545.9 278.1 L604.3 273.1 L604.3 194.7 Z","#50384554",1.2],["p","M308.1 321.5 C308.1 303.1 323.1 288.1 341.5 288.1 C359.9 288.1 374.9 303.1 374.9 321.5 C374.9 339.9 359.9 354.9 341.5 354.9 C323.1 354.9 308.1 339.9 308.1 321.5 Z","#1b232c"],["text"],["reg"],["g","M787.8 194.7 C829.5 181.3 929.6 181.3 979.7 194.7 L979.7 201.4 L829.5 206.4 Z","#ffffff","#8b97a4",181.3,206.4],["s","M370.7 336.5 L362.4 169.7 M429.1 336.5 L437.4 169.7","#a3adb8",4],["g","M312.3 351.5 C329 334.8 370.7 328.2 412.4 331.5 L520.9 344.8 L520.9 353.2 L462.5 369.9 L345.7 373.2 Q312.3 368.2 312.3 351.5 Z","#ffffff","#93a0ad",328.2,373.2],["s","M312.3 351.5 C329 334.8 370.7 328.2 412.4 331.5 L520.9 344.8 L520.9 353.2 L462.5 369.9 L345.7 373.2 Q312.3 368.2 312.3 351.5 Z","#50303c4a",1.2],["g","M253.9 158 C270.6 141.3 345.7 136.3 412.4 143 L504.2 156.3 L504.2 163 L412.4 169.7 L278.9 169.7 Q252.2 166.3 253.9 158 Z","#eef2f5","#7f8b97",136.3,169.7],["s","M253.9 158 C270.6 141.3 345.7 136.3 412.4 143 L504.2 156.3 L504.2 163 L412.4 169.7 L278.9 169.7 Q252.2 166.3 253.9 158 Z","#50303c4a",1.2],["eng","M153.8 110.1 C158.7 100.4 168.3 100.4 178 100.4 L237.2 105.3 C308.1 110.1 350.7 129.5 379 148.8 C336.5 182.7 279.8 194.8 237.2 194.8 L178 197.2 C168.3 197.2 158.7 197.2 153.8 187.5 Z",153.8,100.4,379.0,197.2,1],["s","M153.8 110.1 C158.7 100.4 168.3 100.4 178 100.4 L237.2 105.3 C308.1 110.1 350.7 129.5 379 148.8 C336.5 182.7 279.8 194.8 237.2 194.8 L178 197.2 C168.3 197.2 158.7 197.2 153.8 187.5 Z","#50303c4a",1.2],["p","M153.8 110.1 L160.6 108.2 L160.6 189.4 L153.8 187.5 Z","#2c343d"],["s","M226.4 101.8 L226.4 195.8","#50303c4a",1.4],["p","M144.5 148.8 C139.4 112.3 141 65.4 145.7 44.5 L150.7 44.5 C155.8 75.8 155 117.5 151.5 148.8 Z","#8f9ba8"],["p","M143.9 55 L145.7 44.5 L150.7 44.5 L152.7 55 Z","#e9edf1"],["p","M144.5 148.8 C139.4 185.3 141 232.2 145.7 253.1 L150.7 253.1 C155.8 221.8 155 180.1 151.5 148.8 Z","#8f9ba8"],["p","M143.9 242.7 L145.7 253.1 L150.7 253.1 L152.7 242.7 Z","#e9edf1"],["g","M154.4 137.2 C144.5 138.4 135.2 144.2 135.2 148.8 C135.2 153.5 144.5 159.3 154.4 160.4 Z","#dbe1e7","#737f8c",137.2,160.4]],"b":[12.0,161.3,959.3,216.9],"f":[754.4,194.7,963.0,194.7,862.9,16.2],"c":[892.1,105.4,178.5],"r":[963.0,161.3,216.9],"t":[509.2,238.1,108.4,971.3],"n":[704.4,259.8,26.7]}
 S cornell {"h":352,"body":"M62.8 176.2 C85.3 151.4 141.8 137.9 209.5 131.1 L322.3 122.1 L581.8 126.6 C728.5 137.9 863.9 158.2 942.9 176.2 L954.2 192 L705.9 239.4 C548 266.5 390 275.5 254.6 271 L130.5 250.7 C85.3 239.4 62.8 210.1 62.8 176.2 Z","fin":"M751.1 146.9 C807.5 142.4 830 119.8 852.6 86 C875.2 52.1 897.7 40.8 925.9 43.1 C965.4 52.1 982.4 86 982.4 131.1 L965.4 192 L886.5 198.8 Z","steps":[["p","M390 97.3 C390 87.9 397.5 80.3 406.9 80.3 C416.3 80.3 423.8 87.9 423.8 97.3 C423.8 106.6 416.3 114.2 406.9 114.2 C397.5 114.2 390 106.6 390 97.3 Z","#5a4632"],["p","M525.4 99.5 C525.4 90.2 532.9 82.6 542.3 82.6 C551.7 82.6 559.2 90.2 559.2 99.5 C559.2 108.9 551.7 116.4 542.3 116.4 C532.9 116.4 525.4 108.9 525.4 99.5 Z","#5a4632"],["p","M384.3 126.6 L394.5 108.5 L423.8 108.5 L435.1 126.6 Z M519.7 128.9 L529.9 110.8 L559.2 110.8 L570.5 128.9 Z","#27313c"],["fin"],["s","M904.5 43.1 L897.7 198.8","#38000000",1.3],["s","M367.4 124.3 L446.4 49.9 M469 124.3 L446.4 49.9","#5c6773",3],["body"],["p","M340.3 124.3 L374.2 90.5 L381 90.5 L378.7 124.3 Z M478 126.6 L509.6 92.8 L516.4 92.8 L514.1 126.6 Z","#a0b9cbd8"],["s","M232 131.1 L232 266.5 M322.3 124.3 L322.3 268.8","#50384554",1.2],["text"],["reg"],["g","M830 160.5 C863.9 149.2 931.6 149.2 976.7 162.7 L976.7 169.5 L863.9 174 Z","#ffffff","#8b97a4",149.2,174.0],["s","M897.7 210.1 L925.9 264.3","#87929e",5],["p","M916.9 277.8 C916.9 269.7 923.5 263.1 931.6 263.1 C939.7 263.1 946.3 269.7 946.3 277.8 C946.3 285.9 939.7 292.5 931.6 292.5 C923.5 292.5 916.9 285.9 916.9 277.8 Z","#1b232c"],["s","M288.4 243.9 L265.9 307.1","#9aa5b1",7.9],["p","M227.5 307.1 C227.5 285.9 244.7 268.8 265.9 268.8 C287.1 268.8 304.2 285.9 304.2 307.1 C304.2 328.3 287.1 345.5 265.9 345.5 C244.7 345.5 227.5 328.3 227.5 307.1 Z","#1b232c"],["p","M249.7 307.1 C249.7 298.2 257 291 265.9 291 C274.8 291 282 298.2 282 307.1 C282 316 274.8 323.3 265.9 323.3 C257 323.3 249.7 316 249.7 307.1 Z","#c3ccd5"],["p","M49.6 198.8 C43.5 155.4 45.4 99.5 51 74.7 L57 74.7 C63.1 111.9 62.1 161.6 57.9 198.8 Z","#8f9ba8"],["p","M48.9 87.1 L51 74.7 L57 74.7 L59.3 87.1 Z","#e9edf1"],["p","M49.6 198.8 C43.5 242.3 45.4 298.1 51 322.9 L57 322.9 C63.1 285.7 62.1 236 57.9 198.8 Z","#8f9ba8"],["p","M48.9 310.5 L51 322.9 L57 322.9 L59.3 310.5 Z","#e9edf1"],["g","M63.4 180.8 C48.3 182.6 33.9 191.6 33.9 198.8 C33.9 206 48.3 215.1 63.4 216.9 Z","#dbe1e7","#737f8c",180.8,216.9],["wl","M254.6 243.9 C277.2 223.6 367.4 219.1 446.4 225.9 L548 241.7 L548 250.7 L435.1 257.5 L288.4 257.5 Q250.1 255.2 254.6 243.9 Z"],["s","M254.6 243.9 C277.2 223.6 367.4 219.1 446.4 225.9 L548 241.7 L548 250.7 L435.1 257.5 L288.4 257.5 Q250.1 255.2 254.6 243.9 Z","#50303c4a",1.2]],"b":[62.8,122.1,891.4,148.9],"f":[807.5,151.4,965.4,151.4,886.5,43.1],"c":[910.1,97.3,108.3],"r":[965.4,122.1,148.9],"t":[543.7,179.4,74.5,954.2],"n":[677.7,194.3,29.3]}
 S b429 {"h":306,"body":"M123.1 215.4 C137 194.6 171.8 177.9 199.6 159.8 C234.3 132 262.1 120.9 296.8 116.8 L324.6 111.2 C345.4 89 366.3 82 401 82 L498.3 86.2 C539.9 93.1 560.8 114 595.5 127.9 L901.2 143.2 L908.1 159.8 L609.4 176.5 C567.7 194.6 533 234.8 484.4 248.7 L213.5 250.1 C164.8 247.4 123.1 234.8 123.1 215.4 Z","fin":"M845.6 145.9 L880.3 139 L922 55.6 L953.3 55.6 L922 145.9 L946.3 208.5 L915.1 208.5 L873.4 159.8 Z","steps":[["p","M397.5 83.4 L402.4 52.2 L421.9 52.2 L428.8 83.4 Z","#5c6773"],["fin"],["body"],["p","M352.4 94.5 L387.1 90.4 L387.1 108.4 L345.4 111.2 Z M491.3 87.6 L539.9 97.3 L539.9 114 L491.3 111.2 Z","#38424d"],["s","M303.8 115.4 L533 118.1 C567.7 122.3 595.5 132 637.2 134.8","#803a4757",1.3],["p","M185.7 173.7 C213.5 150.1 241.2 133.4 269 127.9 L262.1 194.6 C234.3 197.3 199.6 190.4 185.7 173.7 Z","#111b27"],["s","M185.7 173.7 C213.5 150.1 241.2 133.4 269 127.9 L262.1 194.6 C234.3 197.3 199.6 190.4 185.7 173.7 Z","#55dfe7ee",1.1],["p","M278.8 126.5 L324.6 125.1 L324.6 193.2 L273.2 194.6 Z","#111b27"],["s","M278.8 126.5 L324.6 125.1 L324.6 193.2 L273.2 194.6 Z","#55dfe7ee",1.1],["p","M341.3 129.3 L391.3 129.3 L391.3 187.6 L341.3 187.6 Z","#111b27"],["s","M341.3 129.3 L391.3 129.3 L391.3 187.6 L341.3 187.6 Z","#55dfe7ee",1.1],["p","M405.2 129.3 L456.6 130.6 L467.7 159.8 L456.6 187.6 L405.2 187.6 Z","#111b27"],["s","M405.2 129.3 L456.6 130.6 L467.7 159.8 L456.6 187.6 L405.2 187.6 Z","#55dfe7ee",1.1],["s","M270.4 125.1 L267.6 247.4 M332.9 122.3 L332.9 247.4 M398.2 125.1 L398.2 247.4 M474.6 132 L474.6 243.2","#803a4757",1.3],["text"],["reg"],["g","M734.4 150.1 L817.8 145.9 L817.8 152.9 L741.4 157 Z","#ffffff","#8b97a4",145.9,157.0],["p","M797 134.8 L815 134.8 L808.1 180.7 L798.4 180.7 Z","#dfe5eb"],["s","M248.2 247.4 L237.8 293.2","#8a95a2",6],["s","M408 247.4 L418.4 293.2","#8a95a2",6],["s","M170.4 279.3 Q177.3 293.2 192.6 293.2 L449.6 293.2","#8a95a2",7],["p","M873.4 114 C873.4 83.3 898.2 58.4 929 58.4 C959.7 58.4 984.5 83.3 984.5 114 C984.5 144.7 959.7 169.6 929 169.6 C898.2 169.6 873.4 144.7 873.4 114 Z","#40d5dde6"],["s","M910.1 61.7 L947.8 166.2","#c8d1da",5],["p","M922.3 114 C922.3 110.3 925.3 107.3 929 107.3 C932.6 107.3 935.6 110.3 935.6 114 C935.6 117.7 932.6 120.6 929 120.6 C925.3 120.6 922.3 117.7 922.3 114 Z","#7a8592"],["p","M18.9 45.9 L412.1 38.3 L790 45.9 L790 48.7 L412.1 43.1 Z","#d0cfd8e1"],["p","M396.8 36.2 L427.4 36.2 L423.2 48.7 L401 48.7 Z","#5c6773"]],"b":[123.1,114.0,785.0,136.2],"f":[859.5,145.9,915.1,145.9,922.0,55.6],"c":[913.0,100.8,90.3],"r":[915.1,114.0,136.2],"t":[535.5,146.2,68.1,908.1],"n":[658.0,159.8,15.3]}
@@ -3513,6 +4100,10 @@ G b712 {"h":269,"lamps":{"tip":[684.3,187.4],"tail":[980.3,174.1],"beacon":[441.
 G atr {"h":313,"lamps":{"tip":[509.7,186.0],"tail":[979.9,213.0],"beacon":[616.4,183.0,517.5,283.1],"land":[415.8,180.1],"taxi":[73.7,285.4]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"under":[["s","M93.3 267.8 L76.6 287.8","#87929e",2.3],["s","M77.9 267.8 L75.6 299.8","#b4bec8",3.9],["s","M76.4 287.8 L75.6 299.8","#f2f5f8",2.1],["p","M59.6 266.1 L91.7 271.7 L88.5 284.6 L62 284.6 Z","#dbe1e7"],["s","M59.6 266.1 L91.7 271.7 L88.5 284.6 L62 284.6 Z","#66303c4a",0.9],["w",75.6,299.8,8.0],["w",459.3,292.5,15.3]],"spin":{"still":[15,16,17,18],"props":[[340.4,189.9,69.5,5.2,6]]}}
 G dh8 {"h":282,"lamps":{"tip":[529.1,163.6],"tail":[980.5,185.9],"beacon":[616.4,161.0,533.1,244.3],"land":[435.2,159.0],"taxi":[60.3,250.1]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M80.5 229.2 L63.3 253.2","#87929e",2.4],["s","M64.6 229.2 L62.3 269","#b4bec8",4.0],["s","M63.1 253.2 L62.3 269","#f2f5f8",2.2],["p","M45.8 227.1 L78.9 233.4 L75.6 246.6 L48.2 246.6 Z","#dbe1e7"],["s","M45.8 227.1 L78.9 233.4 L75.6 246.6 L48.2 246.6 Z","#66303c4a",0.9],["w",62.3,269.0,8.3]],"over":[["s","M451.3 168.3 L474.9 224","#87929e",3.1],["w",474.9,264.9,12.4],["s","M477.3 168.3 L474.9 264.9","#b4bec8",6.2],["s","M476.1 221.5 L474.9 258.7","#f2f5f8",3.4]],"spin":{"still":[15,16,17,18],"props":[[345.7,170.1,60.6,4.5,6]]}}
 G saab {"h":398,"lamps":{"tip":[546.6,331.1],"tail":[979.3,253.7],"beacon":[441.8,217.8,470.9,338.0],"land":[403.2,318.2],"taxi":[81.2,345.2]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M108.8 314 L85.3 350.1","#87929e",3.3],["s","M87.1 314 L83.9 374.9","#b4bec8",5.4],["s","M85.1 350.1 L83.9 374.9","#f2f5f8",3.0],["p","M61.3 311.4 L106.6 319.9 L102.1 337.8 L64.7 337.8 Z","#dbe1e7"],["s","M61.3 311.4 L106.6 319.9 L102.1 337.8 L64.7 337.8 Z","#66303c4a",0.9],["w",83.9,374.9,11.3],["s","M407 324.8 L436 357","#87929e",3.8],["w",436.0,370.9,15.3],["s","M439 324.8 L436 370.9","#b4bec8",7.6],["s","M437.5 354 L436 363.3","#f2f5f8",4.2]],"spin":{"still":[14,15,16,17],"props":[[290.8,311.0,81.3,6.1,4]]}}
+G b727 {"h":240,"lamps":{"tip":[664.9,167.1],"tail":[980.5,155.2],"beacon":[441.8,131.2,470.9,211.3],"land":[434.4,190.3],"taxi":[104.4,216.3]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M124.9 200.9 L107.4 218","#87929e",2.4],["s","M108.7 200.9 L106.4 226.8","#b4bec8",4.0],["s","M107.2 218 L106.4 226.8","#f2f5f8",2.2],["p","M89.6 201.2 L123.2 203.3 L119.9 217.2 L92.1 217.2 Z","#dbe1e7"],["s","M89.6 201.2 L123.2 203.3 L119.9 217.2 L92.1 217.2 Z","#66303c4a",0.9],["w",106.4,226.8,8.4],["s","M480.7 200 L505.2 218.9","#87929e",3.2],["w",505.2,222.3,12.9],["s","M507.8 200 L505.2 222.3","#b4bec8",6.4],["s","M506.5 216.3 L505.2 215.9","#f2f5f8",3.5],["p","M495.4 200 L516 200 L513.4 214.6 L498.5 214.6 Z","#dbe1e7"],["s","M495.4 200 L516 200 L513.4 214.6 L498.5 214.6 Z","#66303c4a",0.9]]}
+G bae146 {"h":329,"lamps":{"tip":[500.0,181.8],"tail":[979.2,215.1],"beacon":[616.4,178.4,510.7,301.1],"land":[363.4,174.1],"taxi":[76.6,298.9]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M105.6 278.3 L80.9 301.1","#87929e",3.4],["s","M82.8 278.3 L79.4 312","#b4bec8",5.7],["s","M80.6 301.1 L79.4 312","#f2f5f8",3.1],["p","M55.7 274.9 L103.2 284.7 L98.4 300 L59.3 300 Z","#dbe1e7"],["s","M55.7 274.9 L103.2 284.7 L98.4 300 L59.3 300 Z","#66303c4a",0.9],["w",79.4,312.0,11.9],["w",452.5,307.3,16.6]]}
+G c295 {"h":348,"lamps":{"tip":[490.3,204.3],"tail":[979.4,235.9],"beacon":[616.4,201.4,470.9,317.9],"land":[379.3,197.1],"taxi":[103.2,319.7]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M132.2 300.5 L107.5 321.6","#87929e",3.4],["s","M109.4 300.5 L106.1 330.7","#b4bec8",5.7],["s","M107.2 321.6 L106.1 330.7","#f2f5f8",3.1],["p","M82.3 299.3 L129.8 305.1 L125.1 320.6 L85.9 320.6 Z","#dbe1e7"],["s","M82.3 299.3 L129.8 305.1 L125.1 320.6 L85.9 320.6 Z","#66303c4a",0.9],["w",106.1,330.7,11.9],["w",354.5,324.8,17.8],["w",404.0,324.8,17.8]],"spin":{"still":[15,16,17,18],"props":[[291.9,204.3,77.2,5.8,6]]}}
+G b52 {"h":265,"lamps":{"tip":[597.0,165.4],"tail":[980.8,185.2],"beacon":[616.4,163.0,470.9,237.0],"land":[306.8,161.6],"taxi":[199.6,239.9]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M234.2 221.8 L204.7 240.9","#87929e",4.1],["s","M207 221.8 L203 245.8","#b4bec8",6.8],["s","M204.4 240.9 L203 245.8","#f2f5f8",3.7],["p","M174.6 224.6 L231.4 224.6 L225.7 240.4 L178.9 240.4 Z","#dbe1e7"],["s","M174.6 224.6 L231.4 224.6 L225.7 240.4 L178.9 240.4 Z","#66303c4a",0.9],["w",203.0,245.8,14.2],["s","M206 224.6 L233 243.7","#87929e",3.5],["w",233.0,245.8,14.2],["s","M235.8 224.6 L233 245.8","#b4bec8",7.1],["s","M234.4 240.9 L233 238.7","#f2f5f8",3.9],["s","M474 224.6 L501 243.7","#87929e",3.5],["w",501.0,245.8,14.2],["s","M503.8 224.6 L501 245.8","#b4bec8",7.1],["s","M502.4 240.9 L501 238.7","#f2f5f8",3.9]]}
 G fighter {"h":278,"lamps":{"tip":[716.0,178.0],"tail":[940.0,190.0],"beacon":[421.2,129.8,601.0,213.8],"land":[305.9,157.7],"taxi":[293.8,228.3]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M328.6 193.9 L298.9 233.4","#87929e",4.1],["s","M301.2 193.9 L297.2 258.6","#b4bec8",6.8],["s","M298.6 233.4 L297.2 258.6","#f2f5f8",3.8],["w",297.2,258.6,14.3],["s","M506.3 196.7 L545.2 236.9","#87929e",5.1],["w",545.2,252.4,20.5],["s","M549.3 196.7 L545.2 252.4","#b4bec8",10.2],["s","M547.2 232.8 L545.2 242.2","#f2f5f8",5.6]]}
 G p3 {"h":315,"lamps":{"tip":[454.4,269.7],"tail":[904.4,209.3],"beacon":[412.2,181.1,438.9,275.3],"land":[331.4,261.5],"taxi":[150.3,284.7]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M175.1 264.1 L153.9 287.3","#87929e",2.9],["s","M155.6 264.1 L152.7 300.2","#b4bec8",4.9],["s","M153.7 287.3 L152.7 300.2","#f2f5f8",2.7],["p","M132.4 266.1 L173 266.2 L169 285.5 L135.4 285.5 Z","#dbe1e7"],["s","M132.4 266.1 L173 266.2 L169 285.5 L135.4 285.5 Z","#66303c4a",0.9],["w",152.7,300.2,10.2],["s","M365.4 262.5 L393.3 287.9","#87929e",3.7],["w",393.3,295.7,14.7],["s","M396.3 262.5 L393.3 295.7","#b4bec8",7.4],["s","M394.8 285 L393.3 288.3","#f2f5f8",4.0]],"spin":{"still":[15,16,17,18,23,24,25,26],"props":[[284.3,239.3,54.8,4.1,4],[333.1,228.2,54.8,4.1,4]]}}
 G c130 {"h":402,"lamps":{"tip":[470.9,242.6],"tail":[978.7,280.1],"beacon":[616.4,239.1,543.9,377.6],"land":[359.9,233.6],"taxi":[138.1,376.8]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M177.4 358.1 L143.9 377.4","#87929e",4.6],["s","M146.5 358.1 L141.9 380.6","#b4bec8",7.7],["s","M143.6 377.4 L141.9 380.6","#f2f5f8",4.3],["p","M109.7 358.1 L174.2 363.1 L167.7 377.1 L114.6 377.1 Z","#dbe1e7"],["s","M109.7 358.1 L174.2 363.1 L167.7 377.1 L114.6 377.1 Z","#66303c4a",0.9],["w",141.9,380.6,16.1],["w",436.2,373.6,23.1],["w",485.7,373.6,23.1]],"spin":{"still":[14,15,16,17,22,23,24,25],"props":[[273.4,239.9,66.8,5.0,4],[302.5,248.1,66.8,5.0,4]]}}
@@ -3522,6 +4113,13 @@ G il76 {"h":341,"lamps":{"tip":[558.2,197.2],"tail":[979.4,229.2],"beacon":[616.
 G a400 {"h":351,"lamps":{"tip":[509.7,203.2],"tail":[979.1,237.5],"beacon":[616.4,199.8,506.6,326.4],"land":[356.1,195.1],"taxi":[124.4,328.1]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"under":[["s","M149.1 312.8 L128.1 329.3","#87929e",2.9],["s","M129.7 312.8 L126.8 335.7","#b4bec8",4.9],["s","M127.9 329.3 L126.8 335.7","#f2f5f8",2.7],["p","M106.6 312.8 L147.1 316.2 L143 328.7 L109.7 328.7 Z","#dbe1e7"],["s","M106.6 312.8 L147.1 316.2 L143 328.7 L109.7 328.7 Z","#66303c4a",0.9],["w",126.8,335.7,10.1],["w",381.7,334.0,11.8],["w",415.0,334.0,11.8],["w",448.4,334.0,11.8]],"spin":{"still":[14,15,16,17,22,23,24,25],"props":[[268.5,205.7,57.0,4.3,8],[307.3,213.1,57.0,4.3,8]]}}
 G kc390 {"h":378,"lamps":{"tip":[577.6,220.9],"tail":[979.0,255.8],"beacon":[616.4,217.5,518.9,346.2],"land":[364.2,212.7],"taxi":[128.1,350.4]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M155 331.9 L132.1 352.3","#87929e",3.2],["s","M133.8 331.9 L130.7 361.7","#b4bec8",5.3],["s","M131.8 352.3 L130.7 361.7","#f2f5f8",2.9],["p","M108.7 331.8 L152.8 335.4 L148.4 351.3 L112 351.3 Z","#dbe1e7"],["s","M108.7 331.8 L152.8 335.4 L148.4 351.3 L112 351.3 Z","#66303c4a",0.9],["w",130.7,361.7,11.0],["w",423.5,357.6,15.2],["w",460.7,357.6,15.2]]}
 G c17 {"h":302,"lamps":{"tip":[626.1,154.3],"tail":[979.1,188.5],"beacon":[616.4,150.8,562.8,277.2],"land":[370.0,146.2],"taxi":[126.2,279.5]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M149 264.6 L129.6 280.9","#87929e",2.7],["s","M131.1 264.6 L128.5 287.9","#b4bec8",4.5],["s","M129.4 280.9 L128.5 287.9","#f2f5f8",2.5],["p","M109.8 264.6 L147.1 267.7 L143.4 280.2 L112.6 280.2 Z","#dbe1e7"],["s","M109.8 264.6 L147.1 267.7 L143.4 280.2 L112.6 280.2 Z","#66303c4a",0.9],["w",128.5,287.9,9.3],["w",458.8,285.7,11.6],["w",504.6,285.7,11.6]]}
+G c310 {"h":315,"lamps":{"tip":[353.4,203.7],"tail":[941.9,167.3],"beacon":[417.6,81.6,445.3,248.5],"land":[326.6,216.7],"taxi":[157.5,261.8]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"under":[["s","M206.4 224.6 L164.7 266.1","#87929e",5.8],["s","M167.9 224.6 L162.3 287.6","#b4bec8",9.6],["s","M164.3 266.1 L162.3 287.6","#f2f5f8",5.3],["w",162.3,287.6,20.0],["s","M362.1 228.3 L407.8 270.3","#87929e",6.0],["w",407.8,283.6,24.0],["s","M412.6 228.3 L407.8 283.6","#b4bec8",12.0],["s","M410.2 265.5 L407.8 271.5","#f2f5f8",6.6]],"spin":{"still":[21,22,23,24],"props":[[170.3,219.4,97.2,7.3,3]]}}
+G trike {"h":677,"lamps":{"tip":[328.7,556.5],"tail":[511.8,534.1],"beacon":[249.2,486.9,264.1,578.9],"land":[204.4,569.0],"taxi":[204.4,569.0]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"spin":{"still":[13,14,15,16],"props":[[593.9,456.3,154.7,11.6,3]]}}
+G parachute {"h":874,"lamps":{"tip":[489.7,783.7],"tail":[594.3,761.1],"beacon":[444.5,726.6,453.0,795.4],"land":[419.1,790.9],"taxi":[419.1,790.9]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"spin":{"still":[17,18,19,20],"props":[[620.1,704.3,95.0,7.1,3]]}}
+G apache {"h":284,"lamps":{"tip":[564.7,196.1],"tail":[874.3,171.6],"beacon":[442.4,84.3,465.3,224.2],"land":[373.6,209.7],"taxi":[373.6,209.7]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"spin":{"still":[29,31],"rotors":[[408.9,42.9,14.9,51.3,829.3,49.7,4]],"tails":[[867.5,71.6,61.7,5,2]]}}
+G osprey {"h":427,"lamps":{"tip":[557.4,289.2],"tail":[924.7,218.9],"beacon":[412.0,181.6,439.3,317.0],"land":[330.2,302.6],"taxi":[159.2,324.2]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M193.3 302.1 L164.3 326.3","#87929e",4.0],["s","M166.5 302.1 L162.6 336.6","#b4bec8",6.7],["s","M164 326.3 L162.6 336.6","#f2f5f8",3.7],["p","M134.7 304.8 L190.5 304.8 L184.9 325.3 L138.9 325.3 Z","#dbe1e7"],["s","M134.7 304.8 L190.5 304.8 L184.9 325.3 L138.9 325.3 Z","#66303c4a",0.9],["w",162.6,336.6,13.9],["w",497.2,330.5,20.1]],"spin":{"still":[30,31,32,33],"props":[[218.3,157.6,148.4,11.1,3]]}}
+G mitchell {"h":316,"lamps":{"tip":[545.5,179.2],"tail":[967.8,144.3],"beacon":[433.4,86.7,462.2,233.3],"land":[310.1,161.8],"taxi":[97.1,252.0]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"under":[["s","M156.3 204.4 L105.8 257.9","#87929e",7.0],["s","M109.7 204.4 L102.9 287.1","#b4bec8",11.6],["s","M105.4 257.9 L102.9 287.1","#f2f5f8",6.4],["p","M54.4 201 L151.4 212.8 L141.7 255 L61.7 255 Z","#dbe1e7"],["s","M54.4 201 L151.4 212.8 L141.7 255 L61.7 255 Z","#66303c4a",0.9],["w",102.9,287.1,24.2],["s","M283.5 203.9 L351.5 261.2","#87929e",8.9],["w",351.5,275.6,35.8],["s","M358.6 203.9 L351.5 275.6","#b4bec8",17.9],["s","M355.1 254 L351.5 257.7","#f2f5f8",9.8]],"spin":{"still":[24,25,26,27],"props":[[188.0,191.3,116.4,8.7,3]]}}
+G warthog {"h":269,"lamps":{"tip":[542.2,193.8],"tail":[974.0,133.5],"beacon":[430.8,97.9,527.0,198.3],"land":[355.3,176.9],"taxi":[224.6,216.1]},"flash":{"beacon":[1250,550],"strobe":[1100,0]},"under":[["s","M268.7 178.4 L231.1 221","#87929e",5.2],["s","M233.9 178.4 L228.9 245.6","#b4bec8",8.7],["s","M230.7 221 L228.9 245.6","#f2f5f8",4.8],["p","M192.7 181.9 L265 182.1 L257.8 216.4 L198.2 216.4 Z","#dbe1e7"],["s","M192.7 181.9 L265 182.1 L257.8 216.4 L198.2 216.4 Z","#66303c4a",0.9],["w",228.9,245.6,18.1],["s","M417.2 175 L469.9 222.1","#87929e",6.9],["w",469.9,235.9,27.7],["s","M475.4 175 L469.9 235.9","#b4bec8",13.9],["s","M472.6 216.6 L469.9 222.1","#f2f5f8",7.6]]}
 G goose {"h":467,"lamps":{"tip":[504.2,163.0],"tail":[969.3,231.4],"beacon":[606.8,173.3,462.9,379.2],"land":[283.9,148.0],"taxi":[283.9,148.0]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"under":[["s","M278.1 351.5 L341.5 409.9","#87929e",8.3],["w",341.5,428.3,33.4],["s","M348.2 351.5 L341.5 428.3","#b4bec8",16.7],["s","M344.8 403.2 L341.5 411.6","#f2f5f8",9.2]],"spin":{"still":[28,29,30,31],"props":[[148.0,148.8,104.3,7.8,3]]}}
 G cornell {"h":352,"lamps":{"tip":[290.4,251.4],"tail":[952.2,192.0],"beacon":[455.0,123.4,481.7,267.3],"land":[374.8,256.1],"taxi":[374.8,256.1]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"spin":{"still":[17,18,19,20],"props":[[53.8,198.8,124.1,9.3,2]]}}
 G b429 {"h":306,"lamps":{"tip":[485,209],"tail":[906.1,159.8],"beacon":[468.5,83.9,492.1,247.1],"land":[397.9,236.5],"taxi":[397.9,236.5]},"flash":{"beacon":[1250,550],"strobe":[1150,0,170]},"spin":{"still":[22,24],"rotors":[[412.1,38.3,18.9,47.9,790.0,46.7,4]],"tails":[[929.0,113.9,55.5,5,2]]}}
@@ -3903,6 +4501,9 @@ A MITS {"iata":"","base":"#f7f9fb","body":[["b","M-.02 .56 C.087 .573 .193 .593 
 A PIAG {"iata":"","base":"#f7f9fb","body":[["b","M-.02 .52 C.07 .54 .16 .567 .25 .58 C.35 .594 .45 .612 .55 .6 C.617 .592 .683 .577 .75 .52 C.8 .477 .85 .387 .9 .3 C.95 .213 1 .1 1.05 0 L1.05 .15 C1 .24 .95 .342 .9 .42 C.85 .498 .8 .583 .75 .62 C.683 .67 .617 .676 .55 .68 C.45 .686 .35 .668 .25 .65 C.16 .634 .07 .603 -.02 .58 Z","#c4202e"],["b","M-.02 .58 C.07 .603 .16 .634 .25 .65 C.35 .668 .45 .686 .55 .68 C.617 .676 .683 .67 .75 .62 C.8 .583 .85 .498 .9 .42 C.95 .342 1 .24 1.05 .15 L1.05 .3 C1 .38 .95 .47 .9 .54 C.85 .61 .8 .689 .75 .72 C.683 .762 .617 .76 .55 .76 C.45 .76 .35 .741 .25 .72 C.16 .701 .07 .667 -.02 .64 Z","#2a63b8"]],"fin":[["b","M-.02 .52 C.07 .54 .16 .567 .25 .58 C.35 .594 .45 .612 .55 .6 C.617 .592 .683 .577 .75 .52 C.8 .477 .85 .387 .9 .3 C.95 .213 1 .1 1.05 0 L1.05 .15 C1 .24 .95 .342 .9 .42 C.85 .498 .8 .583 .75 .62 C.683 .67 .617 .676 .55 .68 C.45 .686 .35 .668 .25 .65 C.16 .634 .07 .603 -.02 .58 Z","#c4202e"],["b","M-.02 .58 C.07 .603 .16 .634 .25 .65 C.35 .668 .45 .686 .55 .68 C.617 .676 .683 .67 .75 .62 C.8 .583 .85 .498 .9 .42 C.95 .342 1 .24 1.05 .15 L1.05 .3 C1 .38 .95 .47 .9 .54 C.85 .61 .8 .689 .75 .72 C.683 .762 .617 .76 .55 .76 C.45 .76 .35 .741 .25 .72 C.16 .701 .07 .667 -.02 .64 Z","#2a63b8"]],"eng":"#f7f9fb","wl":"#d5dce4"}
 A RUTN {"iata":"","base":"#f7f9fb","body":[["b","M-.2 -.2 L.12 -.2 C.3 .4 .6 .55 1.05 .5 L1.05 .62 C.6 .7 .26 .6 -.2 .72 Z","#26236e"],["b","M-.2 .72 C.26 .6 .6 .7 1.05 .62 L1.05 .68 C.6 .76 .26 .67 -.2 .79 Z","#d1303a"]],"fin":[["f","M-3 -1 L3 -1 L3 2 L-3 2 Z","#26236e"]],"eng":"#f7f9fb","wl":"#d5dce4","top":{"hull":["#f7f9fb"],"fin":"#26236e"}}
 A BALN {"iata":"","base":"#c4202e","body":[["b","M-.02 .14 L.062 .24 L.188 .14 L.312 .24 L.438 .14 L.562 .24 L.688 .14 L.812 .24 L.938 .14 L1.02 .14 L1.02 2 L-.02 2 Z","#e8622a"],["b","M-.02 .28 L.062 .38 L.188 .28 L.312 .38 L.438 .28 L.562 .38 L.688 .28 L.812 .38 L.938 .28 L1.02 .28 L1.02 2 L-.02 2 Z","#f3b321"],["b","M-.02 .42 L.062 .52 L.188 .42 L.312 .52 L.438 .42 L.562 .52 L.688 .42 L.812 .52 L.938 .42 L1.02 .42 L1.02 2 L-.02 2 Z","#2f9a5a"],["b","M-.02 .56 L.062 .66 L.188 .56 L.312 .66 L.438 .56 L.562 .66 L.688 .56 L.812 .66 L.938 .56 L1.02 .56 L1.02 2 L-.02 2 Z","#2a63b8"],["b","M-.02 .7 L.062 .8 L.188 .7 L.312 .8 L.438 .7 L.562 .8 L.688 .7 L.812 .8 L.938 .7 L1.02 .7 L1.02 2 L-.02 2 Z","#5b3a96"]],"fin":[],"eng":"#c4202e","wl":"#d5dce4"}
+A ULTR {"iata":"","base":"#1f55a5","body":[],"fin":[["c","M-6 -3 L-2.6 -3 L-2.6 3 L-6 3 Z","#c4202e"],["c","M-2.6 -3 L-1.4 -3 L-1.4 3 L-2.6 3 Z","#f2b81f"],["c","M-1.4 -3 L1.2 -3 L1.2 3 L-1.4 3 Z","#f7f9fb"],["c","M1.2 -3 L6 -3 L6 3 L1.2 3 Z","#1f55a5"]],"eng":"#1f55a5","wl":"#d5dce4","top":{"hull":["#1f55a5"],"fin":"#c4202e","wing":"#c4202e"}}
+A CANO {"iata":"","base":"#c4202e","body":[],"fin":[["c","M-6 -3 L-1.63 -3 L-1.63 3 L-6 3 Z","#c4202e"],["c","M-1.63 -3 L-.46 -3 L-.46 3 L-1.63 3 Z","#f08a1d"],["c","M-.46 -3 L.75 -3 L.75 3 L-.46 3 Z","#f2d21f"],["c","M.75 -3 L1.9 -3 L1.9 3 L.75 3 Z","#2f9e4f"],["c","M1.9 -3 L6 -3 L6 3 L1.9 3 Z","#1f55a5"]],"eng":"#c4202e","wl":"#d5dce4","top":{"hull":["#c4202e"],"fin":"#f08a1d","wing":"#f08a1d"}}
+A MITC {"iata":"","base":"#5a5f3f","body":[["b","M-.1 .74 C.3 .7 .7 .76 1.1 .6 L1.1 1.3 L-.1 1.3 Z","#8d969c"],["b","M.689 .368 L.801 .368 L.801 .472 L.689 .472 Z","#1b2a4e"],["b","M.6931 .3862 L.7969 .3862 L.7969 .4538 L.6931 .4538 Z","#f7f9fb"],["b","M.745 .29 L.7545 .2999 L.7625 .3281 L.7678 .3703 L.7697 .42 L.7678 .4697 L.7625 .5119 L.7545 .5401 L.745 .55 L.7355 .5401 L.7275 .5119 L.7222 .4697 L.7203 .42 L.7222 .3703 L.7275 .3281 L.7355 .2999 Z","#1b2a4e"],["b","M.745 .2978 L.7504 .3811 L.7671 .3822 L.7537 .4349 L.7586 .5189 L.745 .4681 L.7314 .5189 L.7363 .4349 L.7229 .3822 L.7396 .3811 Z","#f7f9fb"]],"fin":[],"eng":"#5a5f3f","wl":"#5a5f3f","top":{"hull":["#5a5f3f"],"fin":"#5a5f3f","wing":"#5a5f3f","eng":"#5a5f3f"}}
 A N565AB {"iata":"","base":"#f8f6f1","body":[["b","M.0564 .8221 C.103 .7344 .1643 .6758 .2164 .6486 C.3605 .5911 .5445 .5174 .71 .463 C.802 .4293 .8755 .3459 .9246 .2025 C.9552 .1262 .9798 .0427 1.0043 -.0614 L1.0043 .0921 C.9736 .1521 .9491 .2143 .9172 .2914 C.8633 .4054 .7897 .4828 .71 .4972 C.5445 .5515 .3605 .6231 .2164 .6753 C.1643 .7005 .103 .7599 .0564 .8324 Z","#33161c"],["b","M.0515 .843 C.103 .7548 .1643 .703 .2164 .6801 C.3605 .6277 .5445 .5579 .71 .5032 C.7897 .4887 .8633 .4131 .9172 .2989 C.9491 .2255 .9761 .1636 1.0043 .1214 L1.0043 .2165 C.9675 .2915 .9368 .3615 .9001 .4172 C.851 .4884 .7897 .522 .71 .5334 C.5445 .5835 .3605 .6506 .2164 .7019 C.1643 .7253 .103 .7751 .0515 .8534 Z","#b08a5a"],["b","M.0478 .864 C.103 .7751 .1643 .7303 .2164 .7068 C.3605 .6574 .5445 .5921 .71 .5415 C.7897 .5298 .851 .4961 .9001 .4248 C.9368 .3727 .9675 .3026 1.0043 .2274 L1.0043 .2823 C.9675 .358 .9368 .4213 .9001 .4739 C.851 .5307 .7897 .5612 .71 .5717 C.5445 .6198 .3605 .6826 .2164 .731 C.1643 .7526 .103 .7955 .0478 .8744 Z","#1b5a31"],["b","M.2146 .1828 Q.2146 .11 .2232 .1123 L.26 .1173 Q.2679 .1194 .2679 .1859 L.2704 .8693 Q.2704 .9262 .2624 .9314 L.2256 .9533 Q.2183 .9539 .2183 .8909 Z M.2177 .1835 L.2219 .8907 Q.2219 .9245 .2256 .9243 L.2624 .9029 Q.2667 .9027 .2667 .8694 L.2649 .1852 Q.2649 .1471 .26 .1459 L.2232 .1413 Q.2177 .1399 .2177 .1835 Z","#b08a5a"]],"fin":[["b","M.0564 .8221 C.103 .7344 .1643 .6758 .2164 .6486 C.3605 .5911 .5445 .5174 .71 .463 C.802 .4293 .8755 .3459 .9246 .2025 C.9552 .1262 .9798 .0427 1.0043 -.0614 L1.0043 .0921 C.9736 .1521 .9491 .2143 .9172 .2914 C.8633 .4054 .7897 .4828 .71 .4972 C.5445 .5515 .3605 .6231 .2164 .6753 C.1643 .7005 .103 .7599 .0564 .8324 Z","#33161c"],["b","M.0515 .843 C.103 .7548 .1643 .703 .2164 .6801 C.3605 .6277 .5445 .5579 .71 .5032 C.7897 .4887 .8633 .4131 .9172 .2989 C.9491 .2255 .9761 .1636 1.0043 .1214 L1.0043 .2165 C.9675 .2915 .9368 .3615 .9001 .4172 C.851 .4884 .7897 .522 .71 .5334 C.5445 .5835 .3605 .6506 .2164 .7019 C.1643 .7253 .103 .7751 .0515 .8534 Z","#b08a5a"],["b","M.0478 .864 C.103 .7751 .1643 .7303 .2164 .7068 C.3605 .6574 .5445 .5921 .71 .5415 C.7897 .5298 .851 .4961 .9001 .4248 C.9368 .3727 .9675 .3026 1.0043 .2274 L1.0043 .2823 C.9675 .358 .9368 .4213 .9001 .4739 C.851 .5307 .7897 .5612 .71 .5717 C.5445 .6198 .3605 .6826 .2164 .731 C.1643 .7526 .103 .7955 .0478 .8744 Z","#1b5a31"],["b","M.2146 .1828 Q.2146 .11 .2232 .1123 L.26 .1173 Q.2679 .1194 .2679 .1859 L.2704 .8693 Q.2704 .9262 .2624 .9314 L.2256 .9533 Q.2183 .9539 .2183 .8909 Z M.2177 .1835 L.2219 .8907 Q.2219 .9245 .2256 .9243 L.2624 .9029 Q.2667 .9027 .2667 .8694 L.2649 .1852 Q.2649 .1471 .26 .1459 L.2232 .1413 Q.2177 .1399 .2177 .1835 Z","#b08a5a"]],"eng":"#f8f6f1","wl":"#dfe6ea","reg":["#1f6b3a","fin"],"tip":[["b","M.7774 .3872 L.9001 .3832 L.9001 .421 L.7774 .4305 Z","#33161c"],["b","M.7774 .4383 L.9001 .4286 L.9001 .4739 L.7774 .4856 Z","#b08a5a"],["b","M.7774 .4934 L.9001 .4815 L.9001 .5155 L.7774 .5288 Z","#1b5a31"]]}
 A LCF {"iata":"","base":"#f7f9fb","body":[["t","M1.21 .2 C1.42 .27 1.45 .6 1.18 .72 C1.33 .58 1.35 .36 1.21 .2 Z","#1c4fae"]],"fin":[["f","M-3 -1 L3 -1 L3 2 L-3 2 Z","#1746a8>#0f3590"]],"eng":"#1a4cb0","wl":"#f7f9fb","text":{"s":"DREAM  LIFTER","c":"#2f4a7d","big":1,"size":0.3,"x":0.1,"sp":0.09}}
 A NAS38 {"iata":"","base":"#f7f9fb","body":[["b","M.0008 .7174 L.0302 .6594 L.1644 .4203 L.2349 .4493 L.1896 .4855 L.0302 .7101 Z","#262b33"],["b","M0 .7029 L.0218 .7029 L.0218 .8116 L0 .8116 Z","#15181c"],["b","M.0302 .7101 L.1644 .6159 L.5 .6196 L.9463 .7029 L.9463 .8333 L.7097 .7971 L.5 .7246 L.1644 .7174 L.0302 .7391 Z","#2c55a5"],["b","M.0386 .7536 L.1644 .7391 L.5 .7464 L.7097 .8188 L.9463 .8551 L.9463 .8768 L.7097 .8406 L.5 .7645 L.1644 .7572 L.0386 .7645 Z","#5b8fd0"]],"fin":[["c","M-.11 -.15 C-.21 -.13 -.16 .15 .01 .31 C.1 .39 .15 .3 .1 .16 C.05 0 -.04 -.15 -.11 -.15","#24304f",0.014],["c","M-.25 .166 L-.25 .034 L-.16 .166 L-.16 .034 M-.122 .166 L-.069 .034 L-.016 .166 M-.101 .124 L-.038 .124 M.024 .162 L.072 .162 C.122 .162 .122 .1 .072 .1 C.021 .1 .021 .038 .072 .038 L.114 .038 M.144 .166 L.197 .034 L.25 .166 M.166 .124 L.229 .124","#24459a",0.0339],["c","M-.31 .18 C-.1 .13 .18 0 .3 -.21 C.23 .05 -.05 .15 -.31 .2 Z","#c8322b"],["c","M-.23 .41 C-.15 .25 -.01 .13 .12 .05","#c8322b",0.015]],"eng":"#f7f9fb","wl":"#d5dce4","reg":["#ffffff","body"]}
