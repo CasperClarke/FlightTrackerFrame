@@ -16,6 +16,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
   The lights are from 2016, not live. It can be turned off in Settings.
+- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Blue is rain, up to yellow
+  and red where it is heaviest; pale blue is snow. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
+  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. It can be turned off in Settings.
 - **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
@@ -25,24 +28,29 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
-- **Liveries.** An aircraft's card shows it from the side in its airline's paint: about 200 airlines, simplified and
-  drawn for this app, on 45 shapes from airliners to Cessnas. Regional jets wear the airline they fly for. Special one-off
-  paint isn't known, private aircraft are plain white, and a type without a shape gets no picture.
+- **Liveries.** An aircraft's card shows it from the side, in the paint that very aircraft wears when its tail number is
+  known here (Atlas Air's 747s and the Dreamlifters, NASA's fleet, single private jets), otherwise in its airline's, and
+  a private aircraft in its maker's style. That is about 200 airlines on some 80 shapes from airliners to Cessnas,
+  simplified and drawn for this app. Regional jets wear the airline they fly for, military aircraft are gray, and a type
+  without a shape gets no picture.
 - **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes, or its signal has been lost for 6. With several in
-  the air, it follows the first; tap another in the list to switch. **Stop following** goes home and leaves the
+  has been on the ground for 2 minutes, or its signal has been lost for 6. The list in Settings is in order of
+  priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
+  next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
+  stands until one higher up takes off. **Stop following** goes home and leaves the
   aircraft that are up now alone until their next flight.
+  Any other aircraft you follow by hand is let go the same way after it lands.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, units) and *Frame*
-  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard.
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, units) and *Frame*
+  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
 ## Build
@@ -56,6 +64,15 @@ python tools/check_api.py
 
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
+
+`tools/checks` tries out the rules for destinations, delays and the age of weather on a computer, after a build, with
+[org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
+
+```powershell
+$jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\android\util\SparseArray.java
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
+```
 
 ## Install on a frame
 
@@ -120,10 +137,13 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 |---|---|---|
 | Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared with any Flight Dial or the Fireplace Pi |
 | Aircraft worldwide, for wide views | [OpenSky Network](https://opensky-network.org) | research and non-commercial; 400 credits a day without an account, 4 per request. Asked every 2 to 15 minutes, only while a wide view is open; aircraft are moved along their course in between |
-| Aircraft, when adsb.fi refuses | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day |
+| Aircraft, when adsb.fi refuses or takes more than a few seconds | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
+| Where flight numbers went in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, and about delays every 10 minutes at most |
+| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
+| Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
@@ -136,8 +156,8 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft and map services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
-the flight number of the aircraft on the card to adsbdb and adsb.lol, and for some airlines its tail number to adsbdb.
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
+the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
 ## From and to
 
@@ -145,14 +165,31 @@ No free source says where a flight is really going, and tables that go by flight
 time. So the card shows only what holds up, and leaves the rest blank:
 
 - **Left** is where the aircraft's own path left the ground.
-- **Likely to** comes from the route table, but only when the table also has the airport the aircraft really left from.
+- **Likely to** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
+  it comes from the route table, but only when the table also has the airport the aircraft really left from.
+  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
 
 Checked in December 2026 on 389 airline flights: halfway there, "Likely to" was shown for 254 and was the wrong airport
 for 2. "Landing at" named a neighboring airport at first for about 1 in 100. Private aircraft have no listed route, so
-they get no "Likely to".
+they get no "Likely to". That was with the route table alone.
+
+On 73 flights that had landed (29 December 2026, 47 in the US), knowing only the airport each had left, the table named the right destination for 59
+and a wrong one for 1. With FreeFlightMap asked first it was 66 and 0; the other 7 stayed blank.
+
+### Expected landing, diversions
+
+The line below the route is the frame's own estimate, not the airline's word. No source that is free and needs no key has today's timetable.
+
+- **Expected** comes from the distance left and the speed, with some time added for lining up to land. On 109
+  flights (29 December 2026, most in the US), 20 to 117 minutes before landing, it was 4 minutes off on average, and within 10 for 101.
+- It doesn't say how late a flight is. Measured against the last time the number flew, 23 of 66 flights came out 15 minutes or more late, and
+  FreeFlightMap called none of those that late.
+- **Off the usual way** and **This flight usually goes to** are the signs of a diversion: the aircraft has left the way to where its number
+  goes, or is landing somewhere else. It isn't called a diversion, because the number may simply have a new route.
+- For US airports, what holds up arrivals there is shown after the expected time.
 
 ## Arrivals and departures
 
@@ -176,15 +213,19 @@ the listed destination for 191 of 197.
 | `MapView.java` | camera, touch, and everything drawn on screen |
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
 | `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
-| `Tiles.java`, `Mvt.java` | imagery, names and runways; memory and disk cache |
+| `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
+| `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
-| `Airports.java`, `Route.java` | the airport list, and where one aircraft came from and is going |
+| `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |
+| `Flights.java`, `History.java` | where a flight number went lately, and airport delays |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
+| `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
-| `Livery.java`, `tools/liveries/` | side views, airline paint, flight numbers; after a change run `python tools/make_liveries.py` |
+| `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
+| `LiveryFile.java`, `tools/publish_liveries.py` | newer liveries without a new version of the app; see [LIVERIES.md](LIVERIES.md) |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |

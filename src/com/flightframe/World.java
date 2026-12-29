@@ -176,6 +176,8 @@ final class World {
     /** The globe's pieces take much memory and are quick to load again. */
     void rest() { if (sharp.size() > 6 * 1024) sharp.trimToSize(6 * 1024); }
 
+    void trim() { sharp.evictAll(); }
+
     private final int[] own = new int[SPOTS];
 
     /** One piece's colors. Android 6 ignores the offset drawBitmapMesh takes, so they have to start at 0. */

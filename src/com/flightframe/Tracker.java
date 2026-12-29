@@ -15,6 +15,7 @@ final class Tracker implements Feed.Listener {
         long seenAt = -1;      // elapsedRealtime of the last report while transmitting.
         long checkedAt = -1;
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
+        boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
         Watch(String tail) { this.tail = tail; }
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
         boolean flying() { return live() && plane.airborne(); }
@@ -44,7 +45,7 @@ final class Tracker implements Feed.Listener {
     final Feed feed;
     private final Host host;
     final Map<String, Plane> planes = new HashMap<>();
-    final List<Watch> watches = new ArrayList<>();
+    final List<Watch> watches = new ArrayList<>();  // In order of priority: the first one flying is followed.
     final Map<String, String> airlines = new HashMap<>();
     private final Map<String, String[]> tables = new HashMap<>();
     Airports airports;
@@ -55,6 +56,7 @@ final class Tracker implements Feed.Listener {
     private final List<News> news = new ArrayList<>();
     private long newsAt = -NEWS_GAP_MS;
     private Route route;
+    final Flights flights;
     private String routeFor = "";
     private long routeAt;
     Livery livery;        // Also knows flight numbers.
@@ -65,13 +67,16 @@ final class Tracker implements Feed.Listener {
     boolean wideView;     // Circles of a wide view come round less often, so aircraft are kept longer.
     Plane followed, selected;
     String followId;
-    Track track;
+    private Track track;           // The path of the followed aircraft, or of the tapped one while none is followed.
+    private Track second;          // The path of one tapped while another is followed.
     private long followSeen, groundSince, prunedAt;
+    private boolean flown;  // The followed one has been in the air while followed.
 
     Tracker(Prefs prefs, Host host) {
         this.prefs = prefs;
         this.host = host;
         feed = new Feed(this);
+        flights = new Flights(feed::ask, () -> routeFor = "");
         tailsChanged();
     }
 
@@ -92,16 +97,42 @@ final class Tracker implements Feed.Listener {
         return null;
     }
 
+    /** Place on the list, 0 first. Aircraft that aren't on it come after all that are. */
+    private int rank(Plane p) {
+        int i = watches.indexOf(watchFor(p));
+        return i < 0 ? watches.size() : i;
+    }
+
+    private boolean wanted(Watch w) {
+        return prefs.autoFollow && !w.skip && w.flying()
+                && !(prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, w.plane.lat, w.plane.lon) > NEAR_KM);
+    }
+
     // ------------------------------------------------------------ choices
 
     void select(Plane p) {
         selected = p;
-        if (p == null) { if (followed == null) { track = null; feed.follow(null); } return; }
+        sortPaths();
+        if (p == null) { if (followed == null) feed.follow(null); return; }
         keep(p);
-        if (followed != null) return;
+        view();
+        if (followed != null) { if (p != followed) loadExtras(p); return; }
         // Its card needs type and owner, which the worldwide picture lacks.
         feed.follow(p.wide ? "h:" + p.hex : null);
         loadExtras(p);
+    }
+
+    /** The path of this aircraft, or null while it isn't here. */
+    Track path(Plane p) {
+        return p == null ? null : track != null && track.hex.equals(p.hex) ? track : second != null && second.hex.equals(p.hex) ? second : null;
+    }
+
+    /** After another was followed or tapped: each path goes where it belongs now, and others are dropped. */
+    private void sortPaths() {
+        Track first = path(followed != null ? followed : selected), other = followed == null ? null : path(selected);
+        track = first;
+        second = other == first ? null : other;
+        feed.chosen = (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex);
     }
 
     /** One from the worldwide picture becomes an aircraft like any other once it is chosen. */
@@ -154,6 +185,7 @@ final class Tracker implements Feed.Listener {
     private void listen() {
         List<double[]> places = new ArrayList<>();
         for (Board b : live()) places.add(new double[] {b.airport.lat, b.airport.lon});
+        view();  // First, or the first answer about a new airport would be thrown away.
         feed.stations(places);
         loadRoutes();
     }
@@ -219,15 +251,23 @@ final class Tracker implements Feed.Listener {
         host.onAirportNews(b.airport, title, names.toString());
     }
 
+    /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
+        for (Watch w : watches) w.passed = w.flying() && w.plane != p;
+        start(p);
+    }
+
+    private void start(Plane p) {
         keep(p);
         followed = p;
         selected = null;
+        sortPaths();
         open = null;  // The map leaves for the aircraft.
         listen();
         followId = p.reg.isEmpty() ? "h:" + p.hex : "r:" + p.reg;
         followSeen = SystemClock.elapsedRealtime();
         groundSince = 0;
+        flown = p.airborne();
         Watch w = watchFor(p);
         if (w != null) w.skip = false;
         feed.follow(followId);
@@ -240,15 +280,28 @@ final class Tracker implements Feed.Listener {
         if (w != null && byHand) w.skip = true;
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
+        for (Watch other : watches) other.passed = false;
         followed = null;
         followId = null;
-        if (selected == null) track = null;
+        sortPaths();
         feed.follow(null);
         host.onFollowChanged();
     }
 
+    /** The followed one has landed or gone quiet: on to the next on the list that is up, else home. */
+    private void moveOn(String title, String home) {
+        stopFollowing(false);
+        for (Watch w : watches) {
+            if (!wanted(w)) continue;
+            start(w.plane);
+            host.onMessage(title, "Now following " + w.tail, true);
+            return;
+        }
+        host.onMessage(title, home, true);
+    }
+
     private void loadExtras(Plane p) {
-        if (track == null || !track.hex.equals(p.hex)) { track = null; feed.track(p.hex); }
+        if (path(p) == null) feed.track(p.hex);
         extrasFor = p.hex + p.callsign;
         extrasAt = SystemClock.elapsedRealtime();
         if (!p.callsign.isEmpty() && !airlines.containsKey(p.callsign)) feed.airline(p.callsign);
@@ -263,13 +316,14 @@ final class Tracker implements Feed.Listener {
         Watch w = watchFor(p);
         if (w != null) report(w, p);
         if (p == followed) followReport(p);
-        if (track != null && track.hex.equals(p.hex)) {
+        Track path = path(p);
+        if (path != null) {
             long now = SystemClock.elapsedRealtime();
-            track.append(p, (System.currentTimeMillis() - p.age(now)) / 1000.0);
+            path.append(p, (System.currentTimeMillis() - p.age(now)) / 1000.0);
         }
         // Again when it starts a flight under a new number, or when something didn't load.
         if (p == (selected != null ? selected : followed) && Route.airline(p.callsign) && (!extrasFor.equals(p.hex + p.callsign)
-                || ((track == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
+                || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
         return p;
     }
 
@@ -279,10 +333,9 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000) return;
         w.plane = p;
         w.seenAt = p.fixAt;
-        if (!p.airborne()) { w.skip = false; return; }
-        if (w.skip || followed != null || !prefs.autoFollow) return;
-        if (prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon) > NEAR_KM) return;
-        follow(p);
+        if (!p.airborne()) { w.skip = w.passed = false; return; }
+        if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
+        start(p);
         String flight = livery == null ? "" : livery.flight(p);
         host.onMessage(w.tail + " is in the air", flight.isEmpty() ? "Now following" : "Now following flight " + flight, true);
     }
@@ -290,12 +343,12 @@ final class Tracker implements Feed.Listener {
     private void followReport(Plane p) {
         long now = SystemClock.elapsedRealtime();
         if (p.age(now) < 120000) followSeen = now;
-        if (p.airborne()) groundSince = 0;
+        if (p.airborne()) { groundSince = 0; flown = true; }
         else if (groundSince == 0) groundSince = now;
         else if (now - groundSince > LANDED_MS) {
             String name = p.reg.isEmpty() ? p.label() : p.reg;
-            boolean auto = watchFor(p) != null;
-            if (auto) { stopFollowing(false); host.onMessage(name + " is on the ground", "Back to the home view", true); }
+            // One picked by hand while parked is waited for.
+            if (flown || watchFor(p) != null) moveOn(name + " is on the ground", "Back to the home view");
         }
     }
 
@@ -314,30 +367,33 @@ final class Tracker implements Feed.Listener {
         for (Watch w : watches) {
             if (!id.equals("r:" + w.tail)) continue;
             w.checkedAt = now;
-            if (w.skip && now - w.seenAt > 10 * 60000) w.skip = false;
+            if (now - w.seenAt > 10 * 60000) w.skip = w.passed = false;
         }
         prune();
     }
 
     @Override public void onTrack(Track t) {
         Plane p = followed != null ? followed : selected;
-        if (p == null || !p.hex.equals(t.hex)) return;
-        track = t;
+        if (p != null && p.hex.equals(t.hex)) track = t; else if (selected != null && selected.hex.equals(t.hex)) second = t;
     }
 
     @Override public void onTable(String callsign, String[] codes) { tables.put(callsign, codes); routeFor = ""; }
 
     @Override public void onAirports(Airports a) { airports = a; routeFor = ""; airportsChanged(); }
 
-    /** Where the aircraft on the card came from and is going, or null until its path is here. */
+    /** Where the aircraft on the card came from and is going, or null until the airports are read. */
     Route route(Plane p) {
-        if (airports == null || track == null || !track.hex.equals(p.hex)) return null;
-        String key = p.hex + p.callsign + System.identityHashCode(track);
+        if (airports == null) return null;
+        // Until its path is here, or when there is none, where it is now has to do.
+        Track known = path(p);
+        String key = p.hex + p.callsign + System.identityHashCode(known);
         long now = SystemClock.elapsedRealtime();
         if (!key.equals(routeFor) || now - routeAt > 4000) {
             routeFor = key;
             routeAt = now;
-            route = Route.work(track.fixes, p.callsign, tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg);
+            route = Route.work(known == null ? java.util.Collections.<Track.Fix>emptyList() : known.fixes, p.callsign,
+                    flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
+            route.delays = p.ground ? "" : flights.delay(route.to);
         }
         return route;
     }
@@ -348,19 +404,41 @@ final class Tracker implements Feed.Listener {
     void tick() {
         if (SystemClock.elapsedRealtime() - prunedAt > 3000) { prune(); loadRoutes(); }
         announce(SystemClock.elapsedRealtime());
+        Plane card = shown();
+        flights.tick(card, card == null ? null : route(card));
         if (followed != null && SystemClock.elapsedRealtime() - followSeen > LOST_MS) {
             String name = followed.reg.isEmpty() ? followed.label() : followed.reg;
             boolean watched = watchFor(followed) != null;
-            stopFollowing(false);
-            host.onMessage("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view", true);
+            moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
         }
+    }
+
+    /** Where the map is, so that aircraft nowhere near it aren't kept. globe: every place may be in view. */
+    void view(boolean globe, double cx, double cy, double halfX, double halfY) {
+        viewGlobe = globe; viewX = cx; viewY = cy; viewHalfX = halfX; viewHalfY = halfY;
+        viewed = true;
+        view();
+    }
+
+    private boolean viewed, viewGlobe;
+    private double viewX, viewY, viewHalfX, viewHalfY;
+
+    /** Again when other aircraft or airports matter, without waiting for the map to say where it is. */
+    private void view() {
+        if (!viewed) return;
+        List<double[]> places = new ArrayList<>();
+        for (Board b : live()) places.add(new double[] {b.airport.lat, b.airport.lon});
+        feed.keep = new Keep(viewGlobe, viewX, viewY, viewHalfX, viewHalfY, places, prefs.tails, (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex + " "));
     }
 
     private void prune() {
         long now = prunedAt = SystemClock.elapsedRealtime();
+        Keep keep = feed.keep;
         for (Iterator<Plane> it = planes.values().iterator(); it.hasNext(); ) {
             Plane p = it.next();
-            if (p != followed && p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000)) {
+            // Those the map has left behind stay a little, in case it comes straight back.
+            boolean away = keep != null && p != selected && p.age(now) > (wideView ? 60000 : 20000) && !keep.wants(p, Keep.OLD);
+            if (p != followed && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
                 if (p == selected) select(null);
                 it.remove();
             }

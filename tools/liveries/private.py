@@ -1,0 +1,611 @@
+"""Private and corporate aircraft, nose left, 1000 units long, drawn from photos and published measurements.
+
+Everything here is in meters: x back from the nose, y up from the ground (or from the belly, when the wheels are up).
+See shapes.py for the steps the drawings are made of.
+"""
+from shapes import P, moved, prop, engine, GLASS, LIGHT, MID, DARK
+TIRE, HUB, STRUT, EDGE = '#1b232c', '#c3ccd5', '#9aa5b1', '#663a4757'
+
+class Draw:
+    """Collects steps, turning meters into the 1000 units."""
+    def __init__(self, long, tall, before=0.0):
+        """before: room in front of the nose, for a spinner or rotor."""
+        self.s = 976 / (long + before); self.long, self.tall, self.before = long, tall, before; self.steps = []
+        self.h = round(tall * self.s + 14)
+    def x(self, v): return 12 + (v + self.before) * self.s
+    def y(self, v): return 7 + (self.tall - v) * self.s
+    def path(self, d): return moved(d, self.x, self.y)
+    def add(self, *step): self.steps.append(list(step)); return self
+    def p(self, d, color): return self.add('p', self.path(d), color)
+    def line(self, d, color=EDGE, wide=1.3): return self.add('s', self.path(d), color, wide)
+    def g(self, d, c1, c2, y1, y2): return self.add('g', self.path(d), c1, c2, self.y(y1), self.y(y2))
+    def glass(self, *ds):
+        for d in ds: self.p(d, GLASS); self.line(d, '#55dfe7ee', 1.1)
+        return self
+    def circle(self, x, y, r, c):
+        k = r * .552
+        return self.p('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z' % (x - r, y, x - r, y + k, x - k, y + r, x, y + r, x + k, y + r, x + r, y + k, x + r, y, x + r, y - k, x + k, y - r, x, y - r, x - k, y - r, x - r, y - k, x - r, y), c)
+    def ovals(self, x0, x1, n, y, wide, high):
+        for i in range(n):
+            x = x0 + (x1 - x0) * i / (n - 1); a, b = wide / 2, high / 2; k = .552
+            d = 'M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z' % (x - a, y, x - a, y + b * k, x - a * k, y + b, x, y + b, x + a * k, y + b, x + a, y + b * k, x + a, y, x + a, y - b * k, x + a * k, y - b, x, y - b, x - a * k, y - b, x - a, y - b * k, x - a, y)
+            self.p(d, '#1d2834'); self.line(d, '#66b9c4cf', 1.1)
+        return self
+    def wheel(self, x, r, leg=None, pants=False):
+        """leg: where the strut meets the body."""
+        if leg: self.line('M%.3f %.3f L%.3f %.3f' % (leg[0], leg[1], x, r), STRUT, max(3, .07 * self.s))
+        self.circle(x, r, r, TIRE)
+        if pants: self.g('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z' % (x - r * 1.9, r * 1.0, x - r * 1.8, r * 2.0, x - r * .6, r * 2.35, x + r * .3, r * 2.3, x + r * 1.4, r * 2.2, x + r * 2.6, r * 1.6, x + r * 3.1, r * 1.1, x + r * 2.0, r * .6, x - r * 1.5, r * .4, x - r * 1.9, r * 1.0), '#f7f9fb', '#aab4bf', r * 2.3, r * .5)
+        else: self.circle(x, r, r * .42, HUB)
+        return self
+    def prop(self, x, y, r, h): self.steps += prop(self.x(x), self.y(y), r * self.s, h * self.s); return self
+    def done(self, body, fin, box, foot, tip, reg, nf=None):
+        """box: x0 x1 y0 y1 of the body's sides. foot: the fin's front x, back x and y. tip: front x and y. reg: where the tail number goes: middle x, y, height.
+        nf: the same for a number on the fin, and its slant."""
+        X, Y, s = self.x, self.y, self.s; x0, x1, y0, y1 = box; d = (y1 - y0) * s; back = foot[1]
+        more = dict(nf=[X(nf[0]), Y(nf[1]), nf[2] * s, nf[3]]) if nf else {}
+        return dict(more, h=self.h, body=self.path(body), fin=self.path(fin), steps=self.steps, b=[X(x0), Y(y1), (x1 - x0) * s, d], f=[X(foot[0]), Y(foot[2]), X(back), Y(foot[2]), X(tip[0]), Y(tip[1])],
+                    c=[(X(foot[0]) + X(back) + 2 * X(tip[0] + .3 * (back - foot[0]))) / 4, (Y(foot[2]) + Y(tip[1])) / 2, (tip[1] - foot[2]) * s], r=[X(back), Y(y1), d],
+                    t=[X(reg[0]) - d * .9, Y(reg[1]) - d * .1, d * .5, X(x1)], n=[X(reg[0]), Y(reg[1]), reg[2] * s])
+
+# ------------------------------------------------------------ corporate jets
+
+def jet(L, D, nose=2.6, screen=(.98, 2.35), door=None, windows=(6, 13, 9, .38, .5), engine_=(12.6, 4.3, 1.25, .62), fin=(14.6, 17.6, 3.6), tip=(17.3, 18.9), wing=(7.4, 5.0, 15.2), winglet=1.0, tail='t', body_end=None, third=False, droop=.22, belly=.12, square=False, tailcone=6.2, rise=.62, scoop=False):
+    """L length over all, D height of the body. screen: where the windshield starts and the roof line begins. windows: first, last, how many, wide, high.
+    engine_: front, long, wide, height of its middle as a part of D. fin: front and back of its foot, height above the body. tip: front and back.
+    wing: front of the root, chord there, back of the tip. rise: how far the tip stands above the root."""
+    low = .16; H = low + D + fin[2] + .12; end = body_end or L - 1.2
+    a = Draw(L, H); top = low + D; F = lambda s, *v: s % v
+    n0 = low + D * droop
+    s0, s1 = screen
+    front = F('M0 %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f', n0, .1, n0 + D * .16, s0 * .55, low + D * .5, s0, low + D * .62, s0 + (s1 - s0) * .62, low + D * .9, s0 + (s1 - s0) * .8, top - D * .015, s1, top, s1 + .7, top)
+    t0 = end - tailcone
+    body = front + F(' L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f', t0 + tailcone * .45, top, t0 + tailcone * .75, top, t0 + tailcone * .9, top - D * .1, end - .06, low + D * .82, end, low + D * .78, end, low + D * .7, end - .08, low + D * .62)
+    body += F(' C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', t0 + tailcone * .7, low + D * .5, t0 + tailcone * .35, low + D * .03, t0 - .3, low, nose, low, nose * .5, low, .12, low + D * .04, 0, n0)
+    fx0, fx1, fh = fin; ft = top + fh; tx0, tx1 = tip
+    f = F('M%.3f %.3f ', fx0 - 1.3, top - .1)
+    f += F('L%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f ', fx0 - 1.15, top + .3, fx0 - 1.05, top + .36, fx0 - .5, top + .32, fx0, top + .36) if scoop else F('C%.3f %.3f %.3f %.3f %.3f %.3f ', fx0 - .8, top + .02, fx0 - .3, top + .08, fx0, top + .36)
+    if tail == 't':
+        f += F('L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f ', tx0 - .12, ft - .55, tx0 + .05, ft - .16, tx0 + .2, ft, tx0 + .6, ft)
+        f += F('C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f ', tx1 - .2, ft, tx1 + .5, ft - .2, tx1 + .9, ft - .36, tx1 + .88, ft - .46, tx1 + .4, ft - .5, tx1, ft - .56, tx1 - .16, ft - .62)
+    else: f += F('L%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f Q%.3f %.3f %.3f %.3f ', tx0 - .06, ft - .2, tx0 + .02, ft, tx0 + .25, ft, tx1 - .1, ft, tx1, ft, tx1 - .02, ft - .15)
+    f += F('L%.3f %.3f L%.3f %.3f Z', fx1, top - D * .22, fx0, top - D * .22)
+    if third:  # The middle engine of a Falcon: its intake in front of the fin, its nozzle at the end.
+        a.p(F('M%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f Z', end - .5, low + D * .86, end + .45, low + D * .82, end + .45, low + D * .52, end - .5, low + D * .5), '#5c6570')
+    a.add('fin')
+    hinge = tx1 - (tx1 - tx0) * .3
+    a.line(F('M%.3f %.3f L%.3f %.3f', hinge, ft - .6, fx1 - (fx1 - fx0) * .27, top + .02), '#38000000')
+    a.add('body')
+    if third:
+        a.add('eng', a.path(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f L%.3f %.3f Z', fx0 - 1.9, top + .02, fx0 - 1.95, top + .5, fx0 - 1.8, top + .72, fx0 - 1.4, top + .72, fx0 + .6, top + .62, fx0 + 1.2, top - .05)), a.x(fx0 - 1.9), a.y(top + .72), a.x(fx0 + 1.2), a.y(top - .05), 1)
+        a.p(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', fx0 - 1.9, top + .06, fx0 - 1.98, top + .5, fx0 - 1.85, top + .7, fx0 - 1.72, top + .7, fx0 - 1.62, top + .6, fx0 - 1.62, top + .2, fx0 - 1.75, top + .06), '#27313c')
+    # Belly fairing over the wing's root.
+    wx, wc, wt = wing
+    a.p(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', wx - .9, low + .02, wx + .2, low + D * .2, wx + 1.2, low + D * .24, wx + wc * .7, low + D * .24, wx + wc * 1.0, low + D * .2, wx + wc * 1.3, low + D * .12, wx + wc * 1.25, low - .02, wx + wc * 1.5, low + .02), '#16101820')
+    # Door.
+    dx, dw = door or (s1 + 1.0, .92)
+    a.line(F('M%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f L%.3f %.3f Z', dx, low + D * .86, dx, low + D * .93, dx + .12, low + D * .93, dx + dw - .12, low + D * .93, dx + dw, low + D * .93, dx + dw, low + D * .86, dx + dw, low + D * .16, dx, low + D * .16), '#80384554', 1.4)
+    a.ovals(windows[0], windows[1], windows[2], low + D * .66, windows[3], windows[4])
+    # Windshield and side windows, split by the post between them.
+    u = s0; v = s1; Yy = lambda q: low + D * q; w = v - u
+    a.glass(F('M%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f Z', u + .05, Yy(.63), u + w * .6, Yy(.875), u + w * .86, Yy(.875), u + w * .62, Yy(.645)),
+            F('M%.3f %.3f L%.3f %.3f L%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f Z', u + w * .7, Yy(.65), u + w * .94, Yy(.87), u + w * 1.22, Yy(.86), u + w * 1.34, Yy(.8), u + w * 1.36, Yy(.68), u + w * .74, Yy(.65)))
+    # Tailplane.
+    if tail == 't': a.g(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', tx0 + .35, ft - .34, tx0 + .7, ft - .16, tx0 + 1.3, ft - .16, tx1 + .5, ft - .2, min(L - .02, tx1 + 1.6), ft - .2, tx1 + .7, ft - .36, tx0 + 1.2, ft - .44, tx0 + .35, ft - .34), '#ffffff', '#8b97a4', ft - .14, ft - .44)
+    else:
+        q = top - D * .16 if tail == 'low' else top + fh * .36; e = min(L - .02, fx1 + 1.5)
+        a.g(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', fx0 + .5, q, fx0 + 1.0, q + .16, fx0 + 1.6, q + .18, fx1 + .3, q + .22, e, q + .24, fx1 + .6, q + .06, fx0 + 1.6, q - .08, fx0 + .5, q), '#ffffff', '#8b97a4', q + .2, q - .1)
+    # Engine and its pylon.
+    ex, el, ew, ey = engine_; ey = low + D * ey; r = ew / 2
+    nac = F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', ex, ey + r * .82, ex + .06, ey + r, ex + .25, ey + r * 1.02, ex + .7, ey + r * 1.03, ex + el * .55, ey + r * 1.03, ex + el * .8, ey + r * .85, ex + el, ey + r * .5, ex + el, ey - r * .42, ex + el * .8, ey - r * .86, ex + el * .5, ey - r * 1.03, ex + .5, ey - r * 1.0, ex + .2, ey - r, ex + .05, ey - r * .95, ex, ey - r * .82)
+    a.p(F('M%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f Z', ex + el * .98, ey + r * .4, ex + el + .3, ey + r * .3, ex + el + .3, ey - r * .24, ex + el * .98, ey - r * .34), '#5c6570')
+    a.add('eng', a.path(nac), a.x(ex), a.y(ey + r), a.x(ex + el), a.y(ey - r), 1)
+    a.p(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', ex, ey + r * .82, ex + .04, ey + r, ex + .12, ey + r, ex + .2, ey + r * 1.0, ex + .2, ey - r * 1.0, ex + .12, ey - r, ex + .04, ey - r, ex, ey - r * .82), '#dfe5eb')
+    a.line(nac, '#38303c4a', 1.2)
+    a.line(F('M%.3f %.3f L%.3f %.3f M%.3f %.3f L%.3f %.3f', ex + el * .34, ey + r, ex + el * .34, ey - r, ex + el * .74, ey + r * .92, ex + el * .74, ey - r * .9), '#38101820')
+    # Wing, swept back and up towards the near tip.
+    y0, y1 = low + D * .1, low + D * .1 + rise; wl = winglet
+    a.g(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', wx, y0, wx + .5, y0 + .16, wx + 1.4, y0 + .22, wx + 2.4, y0 + .3, wt - 1.15, y1 + .05, wt, y1, wt - 1.6, y1 - .24 if wl else y1 - .12, wx + wc + .5, y0 - .02, wx + wc, y0 - .1, wx + wc * .7, y0 - .24, wx + .5, y0 - .2, wx, y0), '#dbe1e8', '#5f6b78', y1, y0 - .2)
+    a.line(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f', wx, y0, wx + .5, y0 + .16, wx + 1.4, y0 + .22, wx + 2.4, y0 + .3, wt - 1.15, y1 + .05), '#ccffffff', 1.8)
+    if wl: a.add('wl', a.path(F('M%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f L%.3f %.3f C%.3f %.3f %.3f %.3f %.3f %.3f Z', wt - 1.2, y1 + .04, wt - .7, y1 + .12, wt - .45, y1 + wl * .4, wt + wl * .12, y1 + wl, wt + wl * .12 + .3, y1 + wl, wt + .22, y1 + wl * .5, wt + .16, y1 + .1, wt, y1)))
+    a.add('text').add('reg')
+    return a.done(body, f, (0, end, low, top), (fx0 - .3, fx1, top), (tx0, ft), (ex + el * .52, ey, ew * .3), nf=(fx0 * .42 + fx1 * .58 + fh * .1, top + fh * .3, fh * .125, .2))
+
+
+# ------------------------------------------------------------ propeller aircraft
+
+def cessna(L=8.28, long=0, window=True, gear='nose', cowl=1.72):
+    """172, 182, 206 and the like: high wing on a strut, fixed wheels."""
+    a = Draw(L, 2.75, .05); e = L - 8.28; top = 2.27; t = L - 8.28
+    body = ('M.32 1.62 C.36 1.72 .5 1.76 .7 1.78 L1.72 1.86 L2.42 2.24 Q2.5 2.28 2.65 2.28 L%.3f 2.28 C%.3f 2.26 %.3f 2.02 %.3f 1.95 L%.3f 1.68 L%.3f 1.62 L%.3f 1.36 L%.3f 1.3 C%.3f 1.05 %.3f .86 %.3f .84 L1.6 .82 C1.2 .82 .7 .9 .42 1.0 C.34 1.04 .32 1.2 .32 1.3 Z'
+            % (3.9 + t, 4.3 + t, 4.7 + t, 5.1 + t, 7.3 + t, 8.0 + t, 7.95 + t, 7.4 + t, 6.0 + t, 5.0 + t, 4.0 + t))
+    fin = 'M%.3f 1.9 C%.3f 1.95 %.3f 2.0 %.3f 2.1 L%.3f 2.66 Q%.3f 2.72 %.3f 2.72 L%.3f 2.72 Q%.3f 2.72 %.3f 2.64 L%.3f 1.3 L%.3f 1.5 Z' % tuple(v + t for v in (5.9, 6.4, 6.7, 6.95, 7.5, 7.56, 7.66, 8.14, 8.24, 8.22, 7.93, 6.4))
+    a.add('fin').line('M%.3f 2.72 L%.3f 1.6' % (7.86 + t, 7.42 + t), '#38000000').add('body')
+    a.glass('M1.84 1.88 L2.44 2.2 L2.62 2.2 L2.56 1.86 Z', 'M2.7 2.18 L3.52 2.18 L3.52 1.8 L2.66 1.82 Z', 'M3.62 2.18 L%.3f 2.16 L%.3f 1.86 L3.62 1.81 Z' % (4.2 + t, 4.5 + t))
+    if window: a.glass('M%.3f 2.14 C%.3f 2.08 %.3f 2.0 %.3f 1.95 L%.3f 1.9 Z' % (4.34 + t, 4.5 + t, 4.7 + t, 4.92 + t, 4.6 + t))
+    a.line('M2.62 1.84 L2.62 1.05 L3.4 1.0 L3.56 1.3 L3.56 1.8').line('M1.62 1.84 L1.66 .84')
+    a.p('M.34 1.5 L.5 1.52 L.5 1.24 L.34 1.24 Z', '#27313c').add('text').add('reg')
+    a.g('M%.3f 1.62 C%.3f 1.7 %.3f 1.7 %.3f 1.64 L%.3f 1.58 L%.3f 1.56 Z' % tuple(v + t for v in (6.75, 6.95, 7.3, 8.1, 8.1, 6.95)), '#ffffff', '#8b97a4', 1.7, 1.55)
+    a.line('M2.75 .98 L2.98 2.26', '#dfe5eb', 7).line('M2.8 .98 L3.03 2.26', '#55000000', 1)
+    a.g('M2.32 2.36 C2.36 2.5 2.6 2.54 2.9 2.54 C3.3 2.54 3.7 2.44 3.98 2.32 L3.98 2.28 C3.4 2.26 2.7 2.24 2.45 2.27 Q2.32 2.29 2.32 2.36 Z', '#ffffff', '#93a0ad', 2.54, 2.24)
+    if gear == 'nose': a.wheel(1.28, .2, (1.2, .86), True).wheel(3.35, .22, (3.1, .88), True)
+    else: a.wheel(1.75, .3, (2.05, .86)).circle(7.75 + t, 1.16, .1, TIRE)
+    a.prop(.32, 1.45, .95, .16)
+    return a.done(body, fin, (.3, 8.0 + t, .82, 2.28), (6.7 + t, 8.0 + t, 1.75), (7.5 + t, 2.72), (6.15 + t, 1.6, .24))
+
+def caravan():
+    a = Draw(11.5, 4.35, .05)
+    body = 'M.45 2.42 C.6 2.56 1.0 2.62 1.5 2.66 L2.45 2.78 L3.05 3.28 Q3.15 3.36 3.35 3.36 L7.3 3.36 C8.4 3.32 9.6 3.0 10.9 2.78 L11.1 2.5 C10.2 2.2 8.8 1.7 7.4 1.48 L2.0 1.44 C1.3 1.46 .7 1.7 .5 1.95 C.44 2.05 .42 2.3 .45 2.42 Z'
+    fin = 'M7.6 3.2 C8.6 3.22 9.1 3.26 9.35 3.5 L10.1 4.24 Q10.16 4.3 10.3 4.3 L11.2 4.3 Q11.34 4.3 11.34 4.2 L11.1 2.5 L9.2 2.7 Z'
+    a.p('M2.6 1.5 C2.9 1.14 3.3 1.06 3.8 1.06 L6.6 1.08 C7.2 1.12 7.7 1.36 7.9 1.56 Z', '#cdd5dd')
+    a.add('fin').line('M10.75 4.3 L10.4 2.8', '#38000000').add('body')
+    a.glass('M2.62 2.8 L3.12 3.24 L3.36 3.24 L3.3 2.78 Z', 'M3.46 3.22 L4.2 3.22 L4.2 2.74 L3.42 2.76 Z')
+    for i in range(6): x = 4.42 + i * .54; a.glass('M%.3f 3.1 L%.3f 3.1 L%.3f 2.72 L%.3f 2.72 Z' % (x, x + .34, x + .34, x))
+    a.line('M3.38 2.74 L3.4 1.6 L4.24 1.6 L4.24 2.72').line('M6.3 3.2 L6.3 1.6 L7.5 1.62 L7.5 3.2')
+    a.p('M1.0 1.66 L1.5 1.5 L1.62 1.6 L1.1 1.78 Z', '#5c6570').add('text').add('reg')
+    a.g('M9.3 2.72 C9.6 2.86 10.2 2.86 11.0 2.8 L11.0 2.7 L9.6 2.64 Z', '#ffffff', '#8b97a4', 2.86, 2.64)
+    a.line('M3.9 1.55 L4.3 3.34', '#dfe5eb', 8).line('M3.95 1.55 L4.35 3.34', '#55000000', 1)
+    a.g('M3.4 3.46 C3.44 3.64 3.8 3.7 4.2 3.7 C4.7 3.7 5.2 3.56 5.5 3.42 L5.5 3.36 C4.8 3.34 3.9 3.32 3.55 3.35 Q3.4 3.38 3.4 3.46 Z', '#ffffff', '#93a0ad', 3.7, 3.32)
+    a.wheel(1.7, .3, (1.75, 1.48)).wheel(5.25, .36, (4.8, 1.1)).prop(.45, 2.18, 1.32, .24)
+    return a.done(body, fin, (.42, 11.1, 1.44, 3.36), (9.1, 11.1, 2.9), (10.1, 4.3), (8.7, 2.5, .34))
+
+def cub(L=6.8):
+    """Fabric taildraggers: Piper Cub, Super Cub, Citabria, Husky."""
+    a = Draw(L, 2.25, .05)
+    body = 'M.3 1.5 C.4 1.58 .6 1.6 .9 1.62 L1.35 1.66 L1.75 1.98 L3.0 2.0 C3.6 1.94 4.4 1.76 5.0 1.66 L6.3 1.46 L6.6 1.2 L6.3 1.12 L4.0 .84 L1.6 .72 C1.1 .74 .6 .84 .4 .98 C.3 1.05 .28 1.35 .3 1.5 Z'
+    fin = 'M5.3 1.58 C5.5 1.62 5.62 1.7 5.72 1.86 C5.86 2.1 6.08 2.2 6.3 2.2 C6.6 2.2 6.76 2.0 6.77 1.75 C6.78 1.5 6.74 1.26 6.6 1.14 L6.2 1.14 Z'
+    a.add('fin').line('M6.18 2.18 L6.2 1.2', '#38000000').add('body')
+    a.glass('M1.44 1.68 L1.78 1.92 L1.94 1.93 L1.92 1.58 L1.46 1.58 Z', 'M2.02 1.93 L2.6 1.93 L2.6 1.5 L2.0 1.56 Z', 'M2.68 1.93 L3.1 1.92 L3.5 1.82 L3.3 1.5 L2.68 1.5 Z')
+    a.line('M1.98 1.56 L2.0 .84 L2.62 .86 L2.64 1.5')
+    for x in (.62, .88): a.g('M%.3f 1.42 L%.3f 1.42 L%.3f 1.18 L%.3f 1.18 Z' % (x, x + .17, x + .17, x), '#7d8893', '#39434d', 1.42, 1.18)
+    a.add('reg').g('M5.55 1.42 C5.7 1.48 6.2 1.48 6.65 1.42 L6.65 1.36 L5.7 1.35 Z', '#ffffff', '#8b97a4', 1.48, 1.35)
+    a.line('M1.95 .78 L2.0 1.96', '#dfe5eb', 5).line('M2.0 .78 L2.5 1.96', '#dfe5eb', 5)
+    a.g('M1.5 2.06 C1.54 2.16 1.75 2.18 2.0 2.18 C2.4 2.18 2.8 2.1 3.05 2.02 L3.05 1.99 C2.5 1.97 1.8 1.97 1.6 1.99 Q1.5 2.01 1.5 2.06 Z', '#ffffff', '#93a0ad', 2.18, 1.97)
+    a.wheel(1.35, .29, (1.7, .78)).circle(6.45, .98, .1, TIRE).prop(.3, 1.28, .92, .13)
+    return a.done(body, fin, (.28, 6.6, .72, 2.0), (5.5, 6.6, 1.5), (5.9, 2.2), (4.75, 1.2, .26))
+
+def lowwing(L=7.25, kind='piper'):
+    """Cherokee and Archer (fixed wheels), Bonanza and Mooney (wheels up), Cirrus (wheel covers)."""
+    k = L / 7.25; fixed = kind in ('piper', 'cirrus'); up = 0 if fixed else -.3
+    a = Draw(L, 2.45 + up, .05); S = lambda d: moved(d, lambda v: v * k, lambda v: v + up)
+    if kind == 'cirrus':
+        body = 'M.3 1.4 C.45 1.55 .9 1.6 1.4 1.63 C1.9 1.8 2.4 2.0 2.9 2.02 C3.5 2.02 4.0 1.8 4.6 1.6 L6.7 1.36 L7.05 1.3 L7.05 1.14 C6.4 1.0 5.2 .8 4.4 .72 C3.4 .62 1.8 .6 1.1 .72 C.7 .8 .4 .95 .32 1.05 Z'
+        glass = ['M1.52 1.62 C1.9 1.78 2.15 1.88 2.34 1.92 L2.3 1.58 Z', 'M2.44 1.93 C2.8 1.97 3.15 1.95 3.4 1.88 L3.42 1.54 L2.4 1.57 Z', 'M3.52 1.85 C3.85 1.76 4.1 1.66 4.28 1.6 L3.54 1.53 Z']
+        fin = 'M5.3 1.45 C5.8 1.46 6.05 1.5 6.2 1.62 L6.62 2.3 Q6.66 2.38 6.76 2.38 L7.12 2.38 Q7.22 2.38 7.21 2.28 L7.05 1.14 L5.8 1.2 Z'; ft = 2.38
+    elif kind == 'piper':
+        body = 'M.3 1.42 C.4 1.5 .6 1.52 .9 1.53 L1.7 1.56 L2.3 1.92 Q2.5 2.0 2.8 2.0 L3.3 1.98 C3.8 1.92 4.3 1.68 4.8 1.56 L6.7 1.34 L6.95 1.28 L6.9 1.1 C6.2 1.0 5.0 .78 4.2 .7 L1.1 .7 C.7 .74 .4 .86 .32 1.0 Z'
+        glass = ['M1.82 1.57 L2.32 1.87 L2.48 1.91 L2.46 1.56 Z', 'M2.56 1.92 L3.1 1.92 L3.12 1.53 L2.54 1.55 Z', 'M3.2 1.91 L3.42 1.87 C3.65 1.8 3.85 1.7 4.05 1.6 L3.95 1.52 L3.2 1.53 Z']
+        fin = 'M5.2 1.5 C5.7 1.5 5.95 1.52 6.1 1.64 L6.5 2.18 Q6.55 2.25 6.65 2.25 L7.0 2.25 Q7.1 2.25 7.1 2.16 L6.93 1.1 L5.7 1.2 Z'; ft = 2.25
+    elif kind == 'mooney':
+        body = 'M.3 1.4 C.45 1.5 .8 1.55 1.3 1.57 C1.7 1.74 2.2 1.94 2.7 1.95 C3.3 1.94 3.9 1.72 4.5 1.56 L6.6 1.34 L6.9 1.26 L6.86 1.12 C6.0 1.0 5.0 .84 4.2 .76 L1.2 .72 C.7 .76 .4 .9 .32 1.04 Z'
+        glass = ['M1.46 1.58 C1.8 1.73 2.05 1.83 2.28 1.87 L2.26 1.54 Z', 'M2.37 1.88 L3.02 1.86 L3.05 1.5 L2.35 1.53 Z', 'M3.12 1.84 C3.45 1.77 3.75 1.66 3.98 1.57 L3.14 1.49 Z']
+        fin = 'M5.5 1.4 L6.24 1.42 L6.3 2.26 Q6.3 2.34 6.4 2.34 L6.72 2.34 Q6.8 2.34 6.83 2.27 L7.14 1.3 L6.86 1.12 L5.8 1.2 Z'; ft = 2.34
+    else:  # Bonanza
+        body = 'M.3 1.42 C.4 1.54 .7 1.58 1.0 1.6 L1.6 1.64 L2.2 1.96 Q2.4 2.04 2.7 2.04 L3.5 2.0 C4.0 1.94 4.5 1.76 5.0 1.62 L6.8 1.4 L7.0 1.3 L6.94 1.18 C6.2 1.04 5.2 .84 4.4 .74 L1.1 .74 C.7 .78 .4 .9 .32 1.04 Z'
+        glass = ['M1.74 1.66 L2.24 1.92 L2.4 1.95 L2.38 1.62 Z', 'M2.48 1.96 L3.06 1.95 L3.08 1.59 L2.47 1.61 Z', 'M3.16 1.95 L3.56 1.91 L3.62 1.58 L3.16 1.59 Z', 'M3.68 1.89 C3.9 1.84 4.1 1.76 4.28 1.68 L4.2 1.58 L3.72 1.58 Z']
+        fin = ('M5.35 1.5 C5.7 1.5 5.95 1.54 6.1 1.66 L6.5 2.24 Q6.55 2.32 6.65 2.32 L7.0 2.32 Q7.1 2.32 7.1 2.23 L6.96 1.18 L5.8 1.2 Z' if kind == 'bonanza' else
+               'M5.5 1.42 L5.75 1.48 L6.45 2.12 Q6.5 2.16 6.6 2.16 L7.06 2.12 Q7.14 2.1 7.12 2.03 L6.96 1.3 L5.8 1.2 Z'); ft = 2.32 if kind == 'bonanza' else 2.16
+    a.add('fin')
+    if kind != 'vtail': a.line(S('M6.84 %.3f L6.55 1.4' % ft), '#38000000')
+    else: a.line(S('M6.86 2.12 L6.5 1.36'), '#48000000')
+    a.add('body').glass(*[S(d) for d in glass])
+    a.line(S('M2.42 1.56 L2.44 .98 L3.2 .94 L3.3 1.5')).line(S('M1.45 1.56 L1.5 .72'))
+    a.p(S('M.33 1.34 L.52 1.36 L.5 1.12 L.34 1.12 Z'), '#27313c').add('text').add('reg')
+    if kind != 'vtail': a.g(S('M6.0 1.3 C6.2 1.37 6.5 1.38 7.1 1.32 L7.1 1.26 L6.2 1.23 Z'), '#ffffff', '#8b97a4', 1.38 + up, 1.23 + up)
+    if fixed: a.wheel(1.2 * k, .19, (1.15 * k, .74), True).wheel(3.0 * k, .2, (2.95 * k, .8), True)
+    a.g(S('M1.95 .82 C2.0 .94 2.3 1.0 2.7 1.02 C3.1 1.04 3.4 1.02 3.7 .96 L3.75 .92 C3.4 .8 2.9 .72 2.4 .72 Q2.0 .72 1.95 .82 Z'), '#ffffff', '#6d7986', 1.03 + up, .72 + up)
+    a.line(S('M1.96 .84 C2.0 .94 2.3 1.0 2.7 1.02 C3.1 1.04 3.4 1.02 3.7 .96'), '#ccffffff', 1.6)
+    a.prop(.3 * k, 1.24 + up, .94, .15)
+    return a.done(S(body), S(fin), (.3 * k, 7.0 * k, .7 + up, 2.0 + up), (5.8 * k, 6.95 * k, 1.42 + up), (6.45 * k, ft + up), (5.05 * k, 1.12 + up, .23))
+
+def twin():
+    """Baron, Seneca, Cessna 310 and the like, wheels up."""
+    a = Draw(9.1, 2.6)
+    body = 'M0 .92 C.1 1.08 .6 1.2 1.2 1.28 L2.0 1.36 L2.7 1.74 Q2.9 1.82 3.2 1.82 L4.6 1.78 C5.4 1.68 6.2 1.48 7.0 1.38 L8.4 1.2 L8.7 1.1 L8.6 .94 C7.6 .8 6.2 .5 5.2 .38 L2.0 .36 C1.2 .4 .4 .62 .1 .78 C0 .84 0 .88 0 .92 Z'
+    fin = 'M6.4 1.36 C7.0 1.36 7.4 1.42 7.65 1.6 L8.3 2.42 Q8.36 2.5 8.48 2.5 L8.95 2.5 Q9.06 2.5 9.05 2.4 L8.66 .96 L7.2 1.0 Z'
+    a.add('fin').line('M8.72 2.5 L8.2 1.2', '#38000000').add('body')
+    a.glass('M2.14 1.38 L2.74 1.68 L2.94 1.73 L2.9 1.36 Z', 'M3.04 1.74 L3.62 1.74 L3.62 1.34 L3.0 1.35 Z', 'M3.74 1.73 L4.34 1.71 L4.34 1.34 L3.74 1.34 Z', 'M4.46 1.7 C4.8 1.66 5.1 1.58 5.4 1.5 L5.3 1.36 L4.46 1.34 Z')
+    a.line('M4.4 1.3 L4.4 .6 L5.3 .66 L5.34 1.32').add('text').add('reg')
+    a.g('M7.5 1.12 C7.8 1.22 8.3 1.22 9.0 1.16 L9.0 1.08 L7.8 1.04 Z', '#ffffff', '#8b97a4', 1.22, 1.04)
+    a.g('M2.3 .56 C2.4 .72 2.8 .78 3.3 .8 C3.8 .82 4.2 .8 4.6 .72 C4.2 .52 3.5 .42 2.9 .42 Q2.4 .44 2.3 .56 Z', '#ffffff', '#6d7986', .82, .42)
+    a.add('eng', a.path('M1.62 .92 C1.68 1.06 1.9 1.12 2.3 1.13 C3.0 1.12 3.7 .98 4.4 .72 C3.8 .58 3.0 .5 2.3 .5 C1.9 .52 1.66 .6 1.62 .72 Z'), a.x(1.62), a.y(1.13), a.x(4.4), a.y(.5), 1)
+    a.p('M1.64 .8 L1.8 .82 L1.8 .64 L1.66 .66 Z', '#27313c').line('M2.5 1.13 L2.52 .5', '#40101820').line('M1.62 .92 C1.68 1.06 1.9 1.12 2.3 1.13 C3.0 1.12 3.7 .98 4.4 .72 C3.8 .58 3.0 .5 2.3 .5', '#50303c4a', 1.4).prop(1.62, .84, .98, .13)
+    return a.done(body, fin, (0, 8.7, .36, 1.82), (7.4, 8.66, 1.36), (8.25, 2.5), (6.3, .98, .26))
+
+def single_turbine(L=14.4, tee=True):
+    """PC-12 (T-tail, cargo door) and the TBM and Malibu family."""
+    k = L / 14.4; a = Draw(L, 3.95 * (k if tee else k * 1.0), .05); S = lambda d: moved(d, lambda v: v * k, lambda v: v * k)
+    body = 'M.55 1.62 C.9 1.78 1.6 1.86 2.3 1.9 L3.0 2.0 L3.8 2.44 Q4.0 2.52 4.3 2.52 L9.0 2.5 C10.2 2.44 11.4 2.2 12.4 2.02 L13.2 1.9 L13.3 1.7 C12.0 1.4 10.2 .8 8.8 .58 L2.6 .54 C1.6 .6 .9 .84 .62 1.06 C.52 1.16 .5 1.5 .55 1.62 Z'
+    if tee: fin = 'M8.8 2.46 C10.0 2.46 10.8 2.52 11.2 2.76 L12.24 3.66 C12.36 3.8 12.5 3.86 12.76 3.86 L13.9 3.78 L13.94 3.62 L13.6 3.56 L13.3 1.7 L11.0 1.9 Z'
+    else: fin = 'M9.4 2.4 C10.6 2.4 11.4 2.5 11.7 2.72 L12.7 3.76 Q12.8 3.86 12.96 3.86 L13.7 3.86 Q13.88 3.86 13.86 3.7 L13.3 1.7 L11.0 1.9 Z'
+    a.add('fin').line(S('M13.2 %.2f L12.6 1.95' % (3.56 if tee else 3.86)), '#38000000').add('body')
+    a.glass(S('M3.16 2.02 L3.84 2.38 L4.08 2.41 L4.0 1.98 Z'), S('M4.18 2.41 L4.7 2.4 L4.78 1.96 L4.1 1.98 Z'))
+    for i in range(9 if tee else 4): x = (5.55 if tee else 5.3) + i * (.52 if tee else .8); w = .3 if tee else .5; a.glass(S('M%.3f 2.2 L%.3f 2.2 L%.3f 1.8 L%.3f 1.8 Z' % (x, x + w, x + w, x)))
+    a.line(S('M4.86 2.3 L4.86 .9 L5.44 .9 L5.44 2.3 Z') if tee else S('M7.7 2.36 L7.7 .9 L8.7 .92 L8.7 2.36 Z'))
+    if tee: a.line(S('M8.52 2.36 L8.52 .86 L10.0 1.0 L10.0 2.34 Z'))
+    a.g(S('M1.3 1.2 C1.5 1.3 1.9 1.3 2.2 1.2 L2.1 1.02 L1.4 1.04 Z'), '#8a95a1', '#3b444e', 1.3 * k, 1.0 * k).p(S('M.62 1.0 L1.1 .82 L1.16 .98 L.62 1.18 Z'), '#27313c').add('text').add('reg')
+    if tee: a.g(S('M12.3 3.74 C12.6 3.86 13.2 3.88 14.3 3.84 L14.3 3.78 L12.9 3.64 Z'), '#ffffff', '#8b97a4', 3.88 * k, 3.64 * k)
+    else: a.g(S('M11.8 1.98 C12.2 2.1 12.9 2.12 14.1 2.04 L14.1 1.94 L12.4 1.88 Z'), '#ffffff', '#8b97a4', 2.12 * k, 1.88 * k)
+    a.g(S('M4.9 .78 C5.0 .98 5.6 1.06 6.3 1.08 C7.0 1.08 7.6 1.02 8.1 .9 C7.4 .68 6.4 .56 5.7 .56 Q5.0 .58 4.9 .78 Z'), '#ffffff', '#6d7986', 1.08 * k, .56 * k)
+    a.line(S('M4.92 .8 C5.0 .98 5.6 1.06 6.3 1.08 C7.0 1.08 7.6 1.02 8.1 .9'), '#ccffffff', 1.6).prop(.55 * k, 1.36 * k, 1.3 if tee else 1.15, .3 * k)
+    return a.done(S(body), S(fin), (.5 * k, 13.3 * k, .54 * k, 2.52 * k), (11.0 * k, 13.3 * k, 2.2 * k), (12.3 * k, 3.86 * k), (10.9 * k, 1.62 * k, .36 * k))
+
+def pilatus():
+    """PC-12, from a photo of NASA's N606NA."""
+    a = Trace(190, 1254, 448, 684)
+    body = 'M226 568 C250 563 280 561 310 560 L376 556 L436 524 Q446 519 470 519 L640 526 C720 532 830 544 900 552 L1000 572 L1070 588 L1165 578 L1140 636 L1050 640 C1000 645 940 654 900 660 C860 668 820 677 780 678 C730 679 690 674 650 668 L500 655 L340 646 C310 642 290 636 272 628 L238 610 Q226 604 226 590 Z'
+    fin_ = 'M872 549 C920 541 990 538 1040 531 C1060 528 1068 516 1074 504 L1092 468 L1218 470 L1165 578 L1140 636 L1080 640 L1056 588 Z'
+    a.add('fin').line('M1182 472 L1096 604 L1080 636', '#40000000').add('body')
+    a.glass('M381 556 L398 545 L402 562 L386 563 Z', 'M401 543 L424 536 L438 536 L440 562 Q424 568 406 566 Z')
+    a.round_windows(510, 56.5, 5, 571, 21, 30).line('M548 548 Q548 543 554 543 L590 545 Q596 546 595 552 L588 594 Q587 600 581 600 L556 598 Q550 598 550 592 Z').line('M795 548 L795 640 L892 636 L892 556', '#38303c4a')
+    a.p('M246 584 C256 578 270 578 280 586 C270 592 256 592 246 584 Z M278 602 C284 598 300 598 318 600 L318 622 C300 624 282 616 278 602 Z', '#27313c').add('text').add('reg')
+    a.p('M850 656 L1000 655 L1020 640 L930 648 Z', '#c3cbd3')
+    a.g('M1074 459 Q1080 452 1096 451 L1180 453 L1254 466 L1210 475 L1110 474 Q1080 468 1074 459 Z', '#ffffff', '#8b97a4', 451, 475)
+    a.wing('M424 652 C434 636 470 628 520 624 L650 612 C672 606 676 590 682 574 L692 574 C692 594 690 612 676 622 C650 640 600 656 540 664 C500 668 430 664 424 652 Z', 'M424 652 C434 636 470 628 520 624 L650 612 C672 606 676 590 682 574', 610, 664)
+    a.prop(226, 580, 88, 28)
+    return a.done(body, fin_, (226, 1160, 519, 680), (1056, 1160, 590), (1092, 468), (850, 604, 26))
+
+def king(more=0, small=False):
+    """King Air 200, from a photo of NASA's N7NA. more: how much longer the cabin of a 350 is. small: the 90 and 100, with a plain tail and fewer windows."""
+    a = Trace(0, 1242 + more if not small else 1200 + more, 126 if not small else 96, 505)
+    S = lambda d: moved(d, lambda v: v + (more if v > 610 else 0), lambda v: v)
+    body = S('M2 396 C20 374 70 354 150 342 C220 334 290 332 326 331 L352 304 Q360 296 376 296 L720 298 C830 302 940 318 1010 329 L1104 347 L1060 366 L1022 398 L900 409 C840 420 780 446 700 452 L250 452 C160 450 60 432 14 410 Q-2 403 2 396 Z')
+    if small: fin_ = S('M720 302 C800 296 860 286 910 268 L1040 104 Q1048 96 1060 96 L1138 98 Q1146 100 1144 110 L1104 347 L1050 380 L960 330 Z')
+    else: fin_ = S('M700 303 C780 293 870 284 952 272 L1058 148 L1196 150 L1104 347 L1040 372 L980 332 Z')
+    a.add('fin').line(S('M1132 152 L1016 330') if not small else S('M1092 98 L1024 330'), '#40000000').line(S('M1016 332 L996 396'), '#40000000').add('body')
+    a.glass('M330 334 L356 306 L360 334 Z', 'M364 336 L366 312 Q376 306 388 312 L390 332 Q380 338 364 336 Z')
+    n = 4 if small else 5
+    a.round_windows(454, 37, n, 328, 27, 31)
+    if more: a.round_windows(454 + 37 * n, 37, round(more / 37), 328, 27, 31)
+    a.round_windows(742 + more, 40, 1, 334, 30, 25).line(S('M654 306 Q656 302 662 302 L710 304 Q716 304 715 310 L693 426 Q692 432 686 432 L634 430 Q627 430 628 422 Z'), '#803a4757', 2.2)
+    a.p(S('M830 404 L1000 384 L960 400 L836 414 Z'), '#c3cbd3').add('text').add('reg')
+    if small: a.g(S('M960 338 Q966 328 990 326 L1180 318 L1200 322 L1130 340 L1000 346 Q966 346 960 338 Z'), '#ffffff', '#8b97a4', 318, 346)
+    else: a.g(S('M1032 139 Q1040 131 1060 130 L1180 127 L1240 132 L1200 146 L1070 151 Q1040 148 1032 139 Z'), '#ffffff', '#8b97a4', 127, 151)
+    a.wing('M400 440 C410 420 450 410 520 406 L640 392 L652 396 L640 408 C600 430 560 446 500 456 C450 460 404 452 400 440 Z', 'M400 440 C410 420 450 410 520 406 L640 392', 392, 458)
+    d = 'M252 366 C264 352 300 346 340 346 C440 346 540 366 640 398 C560 424 480 438 390 438 C320 438 262 428 254 412 Z'
+    a.add('eng', a.path(d), a.x(252), a.y(346), a.x(640), a.y(438), 1)
+    a.p('M262 408 C274 398 296 398 306 404 L304 424 C286 424 268 418 262 408 Z', '#27313c').g('M310 366 L352 362 Q362 364 360 374 L316 384 Z', '#9aa4ae', '#3b444e', 362, 384).line('M392 347 L394 438', '#40101820').line(d, '#50303c4a', 1.4).prop(252, 388, 118, 22)
+    return a.done(body, fin_, (0, 1104 + more, 296, 452), (980 + more, 1104 + more, 336), ((1058 if not small else 1040) + more, 148 if not small else 96), (840 + more, 374, 24))
+
+# ------------------------------------------------------------ helicopters
+
+def blades(a, x, y, back, front):
+    a.p('M%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f Z' % (front, y - .06, x, y + .05, back, y - .06, back, y - .1, x, y - .02), '#d0cfd8e1')
+    return a.p('M%.3f %.3f L%.3f %.3f L%.3f %.3f L%.3f %.3f Z' % (x - .22, y + .08, x + .22, y + .08, x + .16, y - .1, x - .16, y - .1), '#5c6773')
+
+def tailrotor(a, x, y, r): return a.circle(x, y, r, '#40d5dde6').line('M%.3f %.3f L%.3f %.3f' % (x - r * .34, y + r * .94, x + r * .34, y - r * .94), '#c8d1da', 5).circle(x, y, r * .12, '#7a8592')
+
+def skids(a, x0, x1, legs, top, y=.08):
+    for u, v in legs: a.line('M%.3f %.3f L%.3f %.3f' % (u, top, v, y), '#8a95a2', 6)
+    return a.line('M%.3f %.3f Q%.3f %.3f %.3f %.3f L%.3f %.3f' % (x0 - .22, y + .2, x0 - .12, y, x0 + .1, y, x1, y), '#8a95a2', 7)
+
+def robinson():
+    a = Draw(9.1, 3.3, 2.2)
+    body = 'M.05 1.3 C.1 1.7 .7 2.18 1.3 2.24 L2.6 2.24 C3.0 2.2 3.4 1.9 3.8 1.66 L6.6 1.6 L6.6 1.42 L3.7 1.26 C3.4 .9 3.0 .66 2.6 .6 L1.0 .58 C.5 .64 .02 .96 .05 1.3 Z'
+    fin = 'M6.1 1.5 L6.55 2.16 L6.85 2.16 L6.66 1.5 L6.8 .86 L6.5 .86 Z'
+    a.p('M1.75 2.2 L1.95 2.98 L2.2 2.98 L2.7 2.2 Z', '#dfe5eb')
+    a.add('fin').add('body').glass('M.18 1.42 C.4 1.76 .8 2.06 1.2 2.13 L1.16 1.22 C.8 1.18 .3 1.2 .18 1.42 Z', 'M1.28 2.14 L1.94 2.14 L1.98 1.24 L1.24 1.24 Z', 'M2.06 2.14 L2.6 2.12 C2.8 2.0 2.95 1.8 3.02 1.6 L2.9 1.24 L2.08 1.24 Z')
+    a.line('M1.22 2.14 L1.2 .7 M2.02 2.14 L2.02 .66 M2.96 1.24 L2.9 .8').p('M2.9 1.2 L3.5 1.28 L3.5 1.06 L3.0 .8 Z', '#4a5561').add('text').add('reg')
+    skids(a, .5, 3.2, [(1.1, .95), (2.6, 2.75)], .62); tailrotor(a, 6.62, 1.52, .74); blades(a, 2.07, 3.1, 6.9, -2.15)
+    return a.done(body, fin, (0, 6.6, .58, 2.24), (6.1, 6.7, 1.5), (6.55, 2.16), (4.9, 1.45, .16))
+
+def bell(L=9.6):
+    """Bell 206 and 407, and with a longer tail the Airbus H125."""
+    a = Draw(L + .3, 3.35, .9); t = L - 9.6
+    body = 'M.02 1.2 C.1 1.5 .6 1.78 1.0 2.0 C1.4 2.26 1.8 2.36 2.2 2.36 L3.6 2.36 C4.0 2.3 4.4 2.0 4.9 1.92 L%.3f 1.76 L%.3f 1.56 L5.0 1.4 C4.6 1.0 4.0 .72 3.5 .66 L1.2 .62 C.6 .66 0 .9 .02 1.2 Z' % (9.0 + t, 9.0 + t)
+    fin = 'M%.3f 1.7 L%.3f 2.56 L%.3f 2.56 L%.3f 1.66 L%.3f .8 L%.3f .8 Z' % tuple(v + t for v in (8.2, 8.95, 9.35, 8.95, 9.15, 8.85))
+    a.g('M1.9 2.34 C2.1 2.7 2.4 2.82 2.8 2.84 L4.0 2.8 C4.5 2.72 4.8 2.4 5.1 1.96 L3.6 2.3 Z', '#ffffff', '#8b97a4', 2.84, 2.0).p('M4.0 2.62 L4.5 2.7 L4.56 2.54 L4.1 2.46 Z', '#4a5561').p('M2.55 2.8 L2.62 3.1 L2.86 3.1 L2.95 2.8 Z', '#5c6773')
+    a.add('fin').add('body').glass('M.2 1.3 C.5 1.6 1.0 1.92 1.36 2.14 L1.42 1.36 C1.0 1.2 .4 1.16 .2 1.3 Z', 'M1.5 2.18 C1.7 2.24 1.9 2.26 2.1 2.26 L2.12 1.46 L1.5 1.44 Z', 'M2.26 2.24 L2.96 2.24 L2.96 1.5 L2.26 1.48 Z', 'M3.08 2.24 L3.6 2.22 C3.75 2.1 3.85 1.9 3.9 1.7 L3.8 1.5 L3.08 1.5 Z')
+    a.line('M1.45 2.16 L1.45 .72 M2.18 2.26 L2.2 .7 M3.02 2.26 L3.02 .72 M3.9 1.6 L3.8 .82').g('M%.3f 1.72 C%.3f 1.8 %.3f 1.8 %.3f 1.74 L%.3f 1.66 L%.3f 1.64 Z' % tuple(v + t for v in (6.9, 7.1, 7.5, 7.7, 7.7, 7.0)), '#ffffff', '#8b97a4', 1.8, 1.64).add('text').add('reg')
+    skids(a, .8, 3.9, [(1.5, 1.35), (3.3, 3.45)], .66); tailrotor(a, 9.0 + t, 1.72, .82); blades(a, 2.74, 3.16, 7.8, -.85)
+    return a.done(body, fin, (0, 9.0 + t, .62, 2.36), (8.3 + t, 9.0 + t, 1.7), (8.95 + t, 2.56), (6.0, 1.5, .2))
+
+def twin_helicopter(L=10.2, fenestron=True):
+    """EC135 and EC145 with their shrouded tail rotor; also stands in for other twins."""
+    a = Draw(L + (.1 if fenestron else -1.3), 3.5 if fenestron else 3.95, .5)
+    body = 'M.02 1.3 C.1 1.6 .6 1.96 1.0 2.16 C1.4 2.4 1.7 2.46 2.0 2.46 L4.4 2.46 C5.0 2.4 5.6 2.24 6.2 2.16 L9.0 1.94 L9.0 1.6 L6.0 1.72 C5.4 1.5 5.0 1.0 4.6 .76 L1.2 .66 C.6 .7 0 .96 .02 1.3 Z'
+    fin = 'M7.9 1.96 L8.6 2.3 L9.35 3.2 L9.8 3.2 L9.72 2.2 C10.1 1.9 10.1 1.2 9.6 1.0 L9.2 .72 L8.9 1.1 L8.5 1.6 Z'
+    a.g('M1.7 2.44 C1.9 2.8 2.3 2.94 2.8 2.96 L4.4 2.92 C5.2 2.84 5.7 2.5 6.0 2.18 L4.4 2.4 Z', '#ffffff', '#8b97a4', 2.96, 2.2).p('M4.5 2.78 L5.1 2.8 L5.2 2.58 L4.6 2.54 Z', '#4a5561').p('M2.75 2.94 L2.82 3.24 L3.1 3.24 L3.2 2.94 Z', '#5c6773')
+    a.add('fin').add('body').glass('M.22 1.42 C.5 1.74 1.0 2.06 1.36 2.26 L1.5 1.2 C1.1 1.08 .4 1.14 .22 1.42 Z', 'M1.56 2.32 C1.75 2.36 1.95 2.37 2.2 2.37 L2.24 1.4 L1.62 1.36 Z', 'M2.38 2.36 L3.2 2.36 L3.2 1.5 L2.38 1.5 Z', 'M3.34 2.36 L4.2 2.34 L4.4 1.9 L4.2 1.5 L3.34 1.5 Z')
+    a.line('M2.3 2.38 L2.32 .76 M3.27 2.38 L3.27 .78 M4.5 2.0 L4.4 .9').add('text').add('reg')
+    if fenestron: a.circle(9.36, 1.58, .5, '#1f2933').circle(9.36, 1.58, .13, '#aab4bf').line('M9.36 2.06 L9.36 1.1 M8.88 1.58 L9.84 1.58 M9.02 1.92 L9.7 1.24 M9.02 1.24 L9.7 1.92', '#7a8592', 2)
+    else: tailrotor(a, 9.5, 2.95, .9)
+    skids(a, .8, 4.3, [(1.6, 1.45), (3.7, 3.85)], .74); blades(a, 2.96, 3.3, 8.0, -.45)
+    return a.done(body, fin, (0, 9.6, .66, 2.46), (8.3, 9.2, 1.95), (9.35, 3.2), (6.9, 1.78, .22))
+
+H135 = (-18, 1092, 178, 536)
+def h135():
+    """The H135, from a photo of NASA's N442NA."""
+    a = Trace(-62, 1338, 58, 640)
+    body = 'M-18 408 C-10 385 20 352 60 325 C100 300 150 284 200 270 L300 238 L350 220 C370 206 385 188 420 183 C470 177 530 178 562 180 L590 222 L690 248 C730 254 770 270 792 289 L1090 306 L1092 352 L810 368 C770 372 730 395 700 422 L620 500 Q600 526 570 530 C480 538 340 536 230 526 C160 518 100 490 60 456 L6 436 Q-20 424 -18 408 Z'
+    fin_ = 'M1074 305 C1110 280 1138 244 1154 216 L1236 66 Q1240 58 1250 58 L1326 66 Q1336 68 1333 78 L1286 224 C1306 250 1332 290 1333 318 C1332 352 1310 385 1280 405 C1256 422 1216 430 1184 418 C1150 404 1120 384 1088 353 Z'
+    a.p('M402 136 C410 116 430 112 452 112 C478 112 496 118 504 134 L500 142 L406 142 Z', '#e4e9ee').p('M408 140 L498 140 L490 162 L468 168 L468 184 L436 184 L436 168 L414 160 Z', '#4a5561')
+    a.p('M-62 172 L420 142 L420 152 L-62 176 Z M484 142 L1190 178 L1190 183 L484 152 Z', '#c4cdd5').p('M676 151 L752 155 L752 163 L676 160 Z M888 161 L968 165 L968 172 L888 170 Z', '#e08a2c')
+    a.add('fin').line('M1168 216 L1284 224', '#30000000', 1.4).add('body')
+    a.glass('M26 398 C40 350 110 306 180 290 L262 280 L284 286 C240 300 212 330 188 366 C168 398 150 430 118 434 C80 436 40 432 28 420 Z', 'M176 420 C190 380 216 340 252 322 L302 316 L302 410 Z', 'M322 316 L426 316 Q434 317 434 326 L432 400 L326 410 L318 406 Z', 'M478 326 L536 332 L510 396 L476 394 Z', 'M22 446 L132 442 L104 488 C74 484 44 466 22 446 Z')
+    a.line('M190 384 L302 372 M214 350 L302 344', '#dfe5ea', 3).line('M312 308 L308 492 L440 494 M446 312 L440 494 M446 428 L588 430', '#60303c4a', 1.6).line('M190 292 C240 268 300 262 350 236 M584 222 L600 330 L700 372', '#30303c4a', 1.4)
+    a.p('M606 238 L652 244 L656 346 L612 326 Z', '#4c4440').p('M714 262 C740 260 764 276 772 298 L760 304 C736 304 716 290 714 262 Z', '#3a3f46').circle(719, 341, 16, '#8a95a0').circle(752, 341, 14, '#8a95a0').add('text').add('reg')
+    a.circle(1210, 320, 66, '#1f2933').line('M1210 256 L1210 384 M1146 320 L1274 320 M1165 275 L1255 365 M1165 365 L1255 275 M1186 260 L1234 380 M1186 380 L1234 260', '#c3ccd4', 2.4).circle(1210, 320, 17, '#e4e9ee')
+    a.g('M1004 342 Q1012 336 1040 338 L1180 352 L1180 358 L1060 358 Q1016 354 1004 342 Z M1028 356 L1054 358 L1062 402 L1042 402 Z', '#ffffff', '#9aa5b0', 336, 402)
+    a.line('M262 530 L268 622 M546 530 L560 614', '#7c8792', 8).line('M196 616 Q204 628 226 628 L644 614', '#7c8792', 9).line('M214 536 L586 536', '#7c8792', 6)
+    return a.done(body, fin_, H135, (1082, 1290, 305), (1240, 58), (912, 339, 33), (1238, 160, 24, 0))
+
+# ------------------------------------------------------------ the G280, traced
+
+def level(x, y):
+    """A point of a side photo of N565AB (1920 wide), with the lens's slant taken out: roof at 440, belly at 665."""
+    roof, belly = 468.8 - .04 * x, 656 + .0123 * x; k = 225 / (belly - roof)
+    return x, 440 + (y - roof) * k
+def traced(d):
+    """A path in photo points, turned into the 1000 units."""
+    o, have = [], []
+    for w in d.split():
+        if w[0].isalpha(): o.append(w[0]); w = w[1:]
+        if not w: continue
+        have.append(float(w))
+        if len(have) == 2: x, y = level(*have); o.append('%.1f %.1f' % (12 + (x - 12) * .523, 8 + (y - 158) * .523)); have = []
+    return ' '.join(o)
+def g280():
+    s = []; T = traced; at = lambda x, y: [float(v) for v in T('M%s %s' % (x, y)).split()[1:]]
+    p = lambda d, c: s.append(['p', T(d), c]); l = lambda d, c=EDGE, w=1.3: s.append(['s', T(d), c, w])
+    g = lambda d, a, b, y0, y1, x: s.append(['g', T(d), a, b, at(x, y0)[1], at(x, y1)[1]])
+    body = T('M12 632 C24 606 64 582 110 562 C135 552 156 544 175 535 L246 490 C278 472 316 462 372 454 L700 440.8 L1100 424.8 L1400 416 C1480 418 1560 426 1630 430 Q1643 434 1644 446 L1644 474 Q1640 482 1628 486 C1580 502 1500 526 1440 545 C1360 570 1280 592 1200 616 C1130 640 1080 660 1000 667 L700 664 L320 660 C250 660 180 661 130 659 C70 656 22 650 12 632 Z')
+    fin = T('M1240 440 L1301 417 L1299 397 L1312 391 L1360 383 Q1382 378 1396 358 L1526 172 C1538 152 1552 141 1582 140 L1640 141 C1700 146 1756 154 1804 166 L1813 178 L1800 191 L1742 210 L1706 222 L1634 402 L1636 445 L1400 450 Z')
+    s.append(['fin']); l('M1622 241 L1700 241 M1622 241 L1610 262 L1528 408 L1552 428', '#48303c4a', 1.1); s.append(['reg']); s.append(['body'])
+    # Where the wing's fairing swells out of the belly.
+    p('M452 640 C560 620 660 590 760 582 C900 576 1040 580 1160 584 C1240 588 1260 596 1200 616 C1130 640 1080 660 1000 667 L700 664 L452 662 Z', '#0c101820')
+    l('M452 642 C560 622 660 592 760 584', '#22101820', 1.4)
+    l('M364 492 Q364 480 376 480 L436 479 Q447 479 447 490 L450 634 Q450 643 440 644 L380 648 Q371 648 371 638 Z', '#50584a38', 1.5)
+    for x, y in ((489, 528), (557, 525), (625, 522), (692, 519), (759, 516), (826, 512.5), (892, 509), (958, 506), (1023, 503)):
+        a, b, k = 13.5, 16.5, .552; d = ' '.join(str(round(v, 1)) for v in (x - a, y, x - a, y - b * k, x - a * k, y - b, x, y - b, x + a * k, y - b, x + a, y - b * k, x + a, y, x + a, y + b * k, x + a * k, y + b, x, y + b, x - a * k, y + b, x - a, y + b * k, x - a, y))
+        d = d.split(); d = 'M%s %s ' % tuple(d[:2]) + ' '.join('C' + ' '.join(d[2 + 6 * i:8 + 6 * i]) for i in range(4)) + ' Z'
+        p(d, '#4a545e'); l(d, '#88283038', 1.2); p('M%s %s L%s %s L%s %s L%s %s Z' % (x - 9, y + 2, x - 4, y - 11, x + 3, y - 12, x - 4, y + 7), '#30ffffff')
+    p('M168 541 L240 489 L344 486 L346 531 L300 533 Z', '#c4ccd4')
+    for d in ('M178 536 Q206 508 242 496 L273 494 L247 530 Z', 'M269 528 L292 494 L334 492 L338 524 Z'): p(d, GLASS)
+    p('M196 530 L238 502 L252 500 L226 531 Z', '#38a9c0cc'); p('M286 526 L304 497 L318 496 L302 525 Z', '#30a9c0cc')
+    # Tailplane, on the fin's housing.
+    p('M1562 196 C1580 204 1680 198 1740 182 L1700 200 L1600 208 Z', '#1a101820')
+    g('M1556 189 C1570 182 1640 172 1716 160 C1770 152 1830 147 1868 146 L1868 148 C1830 158 1770 170 1716 180 C1650 192 1580 198 1556 189 Z', '#ffffff', '#98a3ae', 160, 196, 1650)
+    # Engine.
+    nac = T('M1174 452 C1175 436 1181 428 1192 426 C1240 419 1320 419 1400 424 C1450 428 1490 436 1503 448 L1508 488 C1480 512 1430 530 1370 540 C1310 547 1240 545 1200 538 C1184 532 1175 516 1174 500 Z')
+    x0, y0 = at(1174, 420); x1, y1 = at(1508, 545)
+    p('M1500 452 L1514 458 L1516 482 L1504 488 Z', '#6a737c')
+    s.append(['eng', nac, x0, y0, x1, y1, 1]); s.append(['s', nac, '#40303c4a', 1.2])
+    p('M1174 452 C1175 436 1181 428 1192 431 C1197 450 1197 512 1192 529 C1181 528 1174 512 1174 500 Z', '#c9d1d8'); p('M1176 456 C1177 444 1181 437 1186 438 C1190 456 1190 508 1187 520 C1181 520 1177 508 1176 498 Z', '#2b3138')
+    l('M1236 422 L1236 543 M1405 425 L1405 534', '#28101820', 1.1)
+    # Wing, polished in front, and its winglet.
+    g('M735 632 C733 618 744 609 768 609 C800 610 1000 607 1180 598 L1306 590 L1312 602 C1260 612 1200 630 1130 640 C1080 648 1020 652 960 654 C880 656 800 652 760 650 C742 648 736 642 735 632 Z', '#eef2f5', '#59636e', 594, 652, 1000)
+    g('M735 632 C733 618 744 609 768 609 C800 610 1000 607 1180 598 L1306 590 L1307 594 L1180 604 C1000 616 860 624 790 628 C772 630 764 640 760 650 C742 648 736 642 735 632 Z', '#ffffff', '#8b96a1', 606, 640, 760)
+    s.append(['wl', T('M1298 598 C1330 588 1358 566 1384 540 L1440 482 L1463 479 C1448 512 1428 556 1408 586 L1312 602 Z')])
+    l('M1298 598 C1330 588 1358 566 1384 540 L1440 482 L1463 479 C1448 512 1428 556 1408 586 L1312 602', '#70404c58', 1.2)
+    x, y = at(1492, 353); r = at(1632, 430)
+    return dict(h=276, body=body, fin=fin, steps=s, b=[12, 8 + 282 * .523, 1631 * .523, 225 * .523], f=[*at(1330, 430), *at(1632, 430), *at(1526, 160)], c=[*at(1550, 285), 145], r=[r[0], r[1], 117.7], t=[330, 200, 60, 600], n=[*at(1340, 484), 20], nf=[x, y, 22, .22])
+
+# ------------------------------------------------------------ traced from photos and drawings
+
+class Trace(Draw):
+    """For copying a picture: every point is where it is in that picture, so y grows downwards. x0 x1: nose and tail. top bottom: all there is to see."""
+    def __init__(self, x0, x1, top, bottom):
+        self.s = 976 / (x1 - x0); self.x0, self.top = x0, top; self.h = round(14 + (bottom - top) * self.s); self.steps = []
+    def x(self, v): return 12 + (v - self.x0) * self.s
+    def y(self, v): return 7 + (v - self.top) * self.s
+    def shaded(self, d, c1, c2, y0, y1): return self.g(d, c1, c2, y0, y1)
+    def wing(self, d, edge, y0, y1): return self.g(d, '#e6ebf0', '#5f6b78', y0, y1).line(edge, '#ccffffff', 1.6)
+    def tailplane(self, d, y0, y1): return self.g(d, '#ffffff', '#8b97a4', y0, y1)
+    def winglet(self, d): return self.add('wl', self.path(d)).line(d, '#50404c58', 1.1)
+    def jet_engine(self, d, x0, y0, x1, y1, lip, panels=()):
+        """lip: how wide the bare metal ring in front is."""
+        m = (y0 + y1) / 2; r = (y1 - y0) / 2; f = '%.2f '.__mod__
+        self.p('M' + f(x1 - lip) + f(m - r * .42) + 'L' + f(x1 + lip * .7) + f(m - r * .3) + 'L' + f(x1 + lip * .7) + f(m + r * .3) + 'L' + f(x1 - lip) + f(m + r * .42) + 'Z', '#5c6570')
+        self.add('eng', self.path(d), self.x(x0), self.y(y0), self.x(x1), self.y(y1), 1)
+        k = lambda v, q, e=1: f(x0 + lip * v) + f(m + r * q * e)
+        self.p('M' + k(0, -.6) + 'C' + k(.1, -.85) + k(.4, -.93) + k(1, -.95) + 'L' + k(1, .95) + 'C' + k(.4, .93) + k(.1, .85) + k(0, .6) + 'Z', '#d3dae1')
+        self.p('M' + k(.05, -.55) + 'C' + k(.2, -.8) + k(.4, -.82) + k(.5, -.8) + 'C' + k(.75, -.4) + k(.75, .4) + k(.5, .8) + 'C' + k(.4, .82) + k(.2, .8) + k(.05, .55) + 'Z', '#27313c')
+        self.line(d, '#40303c4a', 1.2)
+        for v in panels: self.line('M' + f(v) + f(y0 + r * .06) + 'L' + f(v) + f(y1 - r * .06), '#30101820', 1.1)
+        return self
+    def round_windows(self, first, step, n, y, wide, high):
+        """first: the middle of the first one."""
+        w, h = wide / 2, high / 2; f = '%.2f '.__mod__
+        for i in range(n):
+            x = first + i * step
+            self.p('M' + f(x) + f(y - h) + 'C' + f(x + w * 1.1) + f(y - h) + f(x + w * 1.1) + f(y + h) + f(x) + f(y + h) + 'C' + f(x - w * 1.1) + f(y + h) + f(x - w * 1.1) + f(y - h) + f(x) + f(y - h) + 'Z', '#24303d')
+        return self
+    def done(self, body, fin, box, foot, tip, reg, nf=None):
+        """box: x0 x1 and top and bottom of the body's sides. foot: the fin's front x, back x and y. tip: front x and y. reg, nf: as in Draw."""
+        X, Y, s = self.x, self.y, self.s; x0, x1, y0, y1 = box; d = (y1 - y0) * s
+        more = dict(nf=[X(nf[0]), Y(nf[1]), nf[2] * s, nf[3]]) if nf else {}
+        return dict(more, h=self.h, body=self.path(body), fin=self.path(fin), steps=self.steps, b=[X(x0), Y(y0), (x1 - x0) * s, d], f=[X(foot[0]), Y(foot[2]), X(foot[1]), Y(foot[2]), X(tip[0]), Y(tip[1])],
+                    c=[(X(foot[0]) + X(foot[1]) + 2 * X(tip[0] + .3 * (foot[1] - foot[0]))) / 4, (Y(foot[2]) + Y(tip[1])) / 2, (foot[2] - tip[1]) * s], r=[X(foot[1]), Y(y0), d],
+                    t=[X(reg[0]) - d * .9, Y(reg[1]) - d * .1, d * .5, X(x1)], n=[X(reg[0]), Y(reg[1]), reg[2] * s])
+
+def global_():
+    """Global 7500, from a three-view drawing."""
+    a = Trace(17, 943, 283, 477)
+    body = 'M17 441 C18 436 22 433 27 430 L60 412 L82 397 C95 389 112 384 133 384 L620 384 L740 388 C780 394 820 402 831 408 Q836 413 829 418 C815 423 790 428 745 435 L640 455 C620 458 600 466 580 470 C555 475 530 477 500 477 L345 477 C310 475 285 468 265 459 L100 459 C60 457 35 452 21 446 Q17 444 17 441 Z'
+    fin = 'M640 385 L662 384 L662 378 C690 376 705 370 718 359 L770 313 C785 297 795 283 818 283 C840 283 865 288 886 296 L885 304 C875 307 868 311 862 316 L806 405 L700 400 Z'
+    a.add('fin').line('M823 322 L765 394', '#30000000').add('body')
+    a.p('M265 459 C268 446 290 434 330 432 L520 432 C560 434 600 440 640 455 C620 458 600 466 580 470 C555 475 530 477 500 477 L345 477 C310 475 285 468 265 459 Z', '#0e101820')
+    a.line('M134 397 Q134 393 138 393 L155 393 Q159 393 159 397 L159 446 Q159 450 155 450 L138 450 Q134 450 134 446 Z', '#70384554', 1.2)
+    a.round_windows(183.5, 25, 14, 411.5, 10, 15).glass('M60 413 L82 400.5 L89 400.5 L79 413 Z', 'M83 413 L92 400.5 L109 400.5 L105 413 Z')
+    a.tailplane('M785 304 C800 301 830 301 860 303 L942 315 C943 317 941 318 930 318 C900 318 870 317 850 314 C820 311 800 309 785 304 Z', 301, 318)
+    a.jet_engine('M619 390 Q620 385 626 384 C650 382 670 382 690 383 C715 385 735 391 743 394 L741 429 C710 434 660 435 626 434 Q620 434 619 428 C617 415 617 402 619 390 Z', 618, 382, 743, 435, 9, (650, 712))
+    a.wing('M328 452 C333 443 350 444 375 445 C450 446 540 441 612 437 L640 428 L664 434 L612 441 C560 448 540 456 500 468 C440 471 370 467 328 452 Z', 'M328 452 C333 443 350 444 375 445 C450 446 540 441 612 437', 440, 470)
+    a.winglet('M606 438 C640 432 660 412 680 398 L691 398 C686 410 676 425 664 433 L612 441 Z').add('text').add('reg')
+    return a.done(body, fin, (17, 832, 384, 459), (690, 806, 384), (785, 283), (684, 408, 15), (770, 358, 15, .3))
+
+def gulfstream():
+    """Gulfstream IV to G650, from a three-view drawing of the G500 (the long one with six windows)."""
+    a = Trace(10, 731, 16, 171)
+    body = 'M10 143 C12 139 20 135 40 127 L53 120 L70 107 C80 101 88 100 95 100 L450 100 L574 107 L620 112 L648 117 Q652 121 647 126 L560 146 L470 160 C440 166 400 171 320 171 C290 171 275 164 262 160 C250 158 240 158 230 158 L110 158 C80 158 60 155 40 153 L13 148 Q10 146 10 143 Z'
+    fin = 'M500 102 L515 93 C545 92 560 90 570 82 L598 45 L600 36 C600 24 606 16 620 16 C650 16 690 18 711 23 L712 29 L681 32 L645 119 L540 112 Z'
+    a.add('fin').line('M658 35 L618 108', '#30000000').add('body')
+    a.p('M234 158 C234 146 250 136 275 134 L385 134 C420 136 450 142 470 152 L470 160 C440 166 400 171 320 171 C290 171 275 164 262 160 C250 158 240 158 234 158 Z', '#0e101820')
+    a.line('M132 111 Q132 107 136 107 L152 107 Q156 107 156 111 L156 147 Q156 151 152 151 L136 151 Q132 151 132 147 Z', '#70384554', 1.2)
+    a.round_windows(196, 30.3, 6, 125.5, 18, 13).glass('M54 119.5 L71 108 L79 108 L67 119.5 Z', 'M71 119.5 L82 108 L88 108 L88 119.5 Z')
+    a.tailplane('M613 27.5 C616 24 640 24 700 25.5 L731 27 L712 29.5 C680 31 650 31 630 30.5 Q615 30 613 27.5 Z', 24, 31)
+    a.jet_engine('M449 98 Q450 94 456 93 C480 88 520 89 550 94 L574 100 L574 123 C545 132 500 138 470 136 L455 134 Q449 132 449 125 Z', 448, 90, 574, 137, 8, (478, 548))
+    a.wing('M276 160 C274 154 280 151 290 151 L400 151.5 L466 149.5 L498 152 C460 157 420 163 380 166 C340 168.5 285 168 276 160 Z', 'M276 160 C274 154 280 151 290 151 L400 151.5 L466 149.5', 149, 167)
+    a.winglet('M460 151 C480 146 495 125 508 108 L518 107 L498 152 L470 156 Z').add('text').add('reg')
+    return a.done(body, fin, (10, 650, 100, 158), (575, 646, 103), (603, 16), (505, 114, 13), (612, 74, 13, .35))
+
+def challenger():
+    """Challenger 300 and 350, from a photo of N535FX."""
+    a = Trace(70, 911, 178, 392)
+    body = 'M70 357 C74 349 85 343 100 337 L135 317 L165 296 C180 287 200 283 225 283 L560 281 L700 288 L816 303 L819 308 L818 321 C800 326 780 332 760 336 L700 352 C670 362 630 378 590 386 C540 392 400 392 330 382 C310 378 300 376 285 376 L150 376 C120 374 90 370 78 366 Q70 362 70 357 Z'
+    fin = 'M650 284 L652 276 C670 272 690 272 702 268 L757 224 C768 206 775 190 785 183 C795 178 830 178 850 182 L902 194 L900 205 C885 208 870 211 862 217 L808 302 L740 297 L690 291 Z'
+    a.add('fin').line('M836 208 L772 296', '#38000000').add('body')
+    a.p('M285 376 C310 356 350 350 400 352 L560 352 C600 354 620 366 640 370 C620 380 600 385 590 386 C540 392 400 392 330 382 C310 378 300 376 285 376 Z', '#0e101820')
+    a.line('M221 294 Q221 290 225 290 L248 290 Q252 290 252 294 L252 363 Q252 367 248 367 L225 367 Q221 367 221 363 Z', '#70384554', 1.2)
+    a.round_windows(292, 33.4, 6, 314.5, 12, 17).glass('M134 316 L161 298 L170 298 L156 313 Z', 'M160 312.5 L173 298 L194 298 L193 307 Z')
+    a.tailplane('M780 200 C800 195 840 191 868 190 L910 189 C905 193 870 196 850 199 C820 204 795 206 780 203 Z', 189, 205)
+    a.jet_engine('M568 284 Q569 279 575 278 C600 274 640 276 670 283 C690 287 705 291 714 296 L713 316 C690 325 650 329 600 329 L575 328 Q569 326 568 320 C566 308 566 296 568 284 Z', 567, 275, 714, 329, 10, (606, 672))
+    a.wing('M379 376 C378 369 383 366 394 364 C440 353 490 342 540 334 L592 324 L612 315 L604 326 C590 340 560 354 536 364 C500 379 440 385 400 384 Q382 383 379 376 Z', 'M379 376 C378 369 383 366 394 364 C440 353 490 342 540 334 L592 324', 325, 384)
+    a.winglet('M578 327 C594 318 602 288 615 268 L627 267 C622 284 618 300 612 316 L604 326 Z').add('text').add('reg')
+    return a.done(body, fin, (70, 819, 281, 376), (690, 808, 290), (775, 178), (650, 302, 15), (757, 250, 15, .3))
+
+def latitude():
+    """Citation Latitude and Sovereign, from a photo of N563QS."""
+    a = Trace(50, 926, 133, 392)
+    body = 'M50 347 C54 338 70 332 90 326 L136 311 L160 294 C175 280 200 272 225 270 C300 265 420 267 520 268 L700 273 L800 283 L884 293 Q888 298 885 310 C860 320 830 328 800 336 L700 360 C660 372 620 383 590 387 C540 392 440 392 380 380 C340 372 300 372 270 372 L180 368 C120 366 80 364 62 360 Q50 354 50 347 Z'
+    fin = 'M680 277 L687 263 C700 261 715 263 726 259 L750 240 L836 142 Q843 133 855 133 L913 133 Q921 133 920 141 L881 294 L760 290 Z'
+    a.p('M740 342 L792 326 L801 351 L775 358 L704 342 Z', '#c3ccd5')
+    a.add('fin').line('M893 134 L842 238 M838 254 L818 288', '#38000000').add('body')
+    a.p('M360 376 C380 358 420 356 470 358 L560 366 C600 372 620 378 610 383 C540 392 440 392 380 380 Z', '#0e101820')
+    a.line('M243 285 Q243 280 248 280 L275 280 Q280 280 280 285 L280 356 Q280 361 275 361 L248 361 Q243 361 243 356 Z', '#70384554', 1.2)
+    a.round_windows(310, 29.4, 5, 309, 13, 20).glass('M137 310 L164 291 L174 289 L160 309 Z', 'M164 309 L179 289 L198 290 Q200 299 193 307 Z')
+    a.tailplane('M768 246 C780 241 800 240 840 241 L926 239 L924 243 C900 247 880 249 860 251 C820 254 785 253 768 246 Z', 239, 253)
+    a.jet_engine('M549 300 C550 288 560 285 580 285 C620 284 660 290 690 299 L708 308 L705 327 C690 336 650 344 600 345 C570 345 550 340 549 325 Z', 548, 284, 708, 345, 10, (584, 676))
+    a.wing('M401 378 C403 367 420 364 445 365 L500 371 L578 384 C560 390 530 391 500 391 C450 391 405 388 401 378 Z', 'M401 378 C403 367 420 364 445 365 L500 371', 364, 391)
+    a.winglet('M455 368 C470 362 476 354 484 353 L498 352 C500 362 504 370 507 377 L470 378 Z').add('text').add('reg')
+    return a.done(body, fin, (50, 886, 268, 372), (740, 881, 276), (843, 133), (617, 316, 17), (822, 212, 17, .3))
+
+def skylane():
+    """Cessna 172, 182 and 206, from the maker's three-view drawing of the 182."""
+    a = Trace(101, 725, 20, 250)
+    body = 'M133 156 C150 148 175 140 198 137 L208 134 L255 104 L362 116 L420 133 L674 135 L672 152 Q668 157 655 159 L345 212 L230 213 C200 213 165 209 143 198 Q130 180 133 156 Z'
+    fin = 'M500 135 L500 133 C545 125 575 110 595 92 L664 25 Q668 21 676 21 L719 25 Q725 26 723 31 L674 138 L600 146 Z'
+    a.line('M313 208 L312 226', '#aab4bf', 7).line('M197 210 L189 232', '#aab4bf', 5)
+    a.add('fin').line('M692 24 L690 35 L678 36 L636 133', '#48000000').add('body')
+    a.glass('M208 137 L250 108 L257 118 L252 148 L240 150 L232 140 Z', 'M264 123 L318 123 Q322 123 322 127 L323 146 Q323 150 319 150 L260 152 Z', 'M329 127 L362 127 C374 129 383 135 387 143 L383 146 L336 150 Q330 150 329 146 Z', 'M369 119 L379 121 L414 132 L396 132 Z')
+    a.line('M262 122 L254 200 L322 200 L325 122 M372 155 Q372 151 376 151 L401 151 Q405 151 405 155 L405 188 Q405 192 401 192 L376 192 Q372 192 372 188 Z M200 138 L200 210 M146 153 L144 198', '#50384554', 1.1)
+    a.p('M134 160 L142 160 L142 172 L134 174 Z', '#27313c').p('M181 190 L195 190 L195 198 L183 198 Z', '#40303c4a')
+    a.add('text').add('reg').tailplane('M579 142 C600 135 640 134 675 137 L676 140 C640 146 600 148 579 142 Z', 134, 147)
+    a.g('M258 116 L269 116 L261 206 L249 206 Z', '#ffffff', '#a3aeba', 116, 206)
+    a.g('M254 104 C258 97 275 95 300 97 C325 99 345 105 366 114 L368 119 C340 117 320 112 300 109 C280 107 262 107 254 104 Z', '#ffffff', '#8d99a6', 96, 118).line('M254 104 C258 97 275 95 300 97 C325 99 345 105 366 114', '#ccffffff', 1.5)
+    a.circle(188, 245, 11, TIRE).circle(311, 233, 12, TIRE)
+    a.g('M161 240 C165 228 185 225 205 228 C215 231 222 236 222 239 C210 247 170 250 161 240 Z', '#ffffff', '#a3aeba', 226, 247).g('M277 222 C285 211 300 209 315 210 C335 211 352 216 357 221 C345 232 290 236 277 222 Z', '#ffffff', '#a3aeba', 209, 233)
+    a.prop(133, 168, 76, 11)
+    return a.done(body, fin, (133, 674, 104, 212), (560, 674, 135), (662, 21), (455, 166, 19))
+
+def baron():
+    """Baron and other piston twins, from the maker's three-view drawing. Wheels up."""
+    a = Trace(104, 828, 878, 1130)
+    body = 'M104 1055 C105 1047 110 1043 118 1040 C140 1030 165 1022 195 1016 L284 1007 L328 974 C345 970 370 970 392 972 C430 976 465 981 500 986 L675 1006 L787 1016 C782 1030 765 1038 740 1044 L470 1086 C420 1092 330 1096 250 1092 C190 1088 140 1078 115 1068 Q104 1062 104 1055 Z'
+    fin = 'M480 985 L510 983 L645 983 C662 982 675 975 685 965 L752 885 Q757 880 765 880 L820 878 Q828 878 827 884 L786 1022 L675 1012 Z'
+    a.add('fin').line('M764 880 L764 890 L776 891 L734 1010', '#48000000').add('body')
+    a.glass('M288 1006 L330 976 L340 976 L311 1002 Z', 'M314 1004 L346 980 L373 978 Q379 978 379 983 L379 1014 Q379 1019 374 1019 L336 1020 L330 1005 Z', 'M386 986 Q386 981 391 981 L426 984 Q431 985 431 990 L431 1014 Q431 1019 426 1019 L391 1019 Q386 1019 386 1014 Z', 'M441 993 Q441 987 447 988 L500 997 Q513 999 513 1004 L510 1011 Q507 1018 500 1018 L446 1018 Q441 1018 441 1013 Z')
+    a.line('M188 1019 L188 1089 M382 976 L382 1026 M436 980 L436 1080', '#50384554', 1.1).p('M118 1058 L142 1062 L141 1067 L122 1064 Z', '#60303c4a')
+    a.add('text').add('reg').tailplane('M666 1018 C690 1013 720 1013 740 1014 L786 1017 C750 1023 700 1023 666 1018 Z', 1013, 1023)
+    a.wing('M268 1074 C290 1070 300 1050 315 1036 C330 1029 350 1030 392 1031 L424 1060 L460 1086 C400 1091 320 1091 268 1074 Z', 'M300 1052 C305 1044 310 1040 315 1036 C330 1029 350 1030 392 1031', 1029, 1090)
+    n = 'M218 1029 L292 1027 C314 1032 314 1040 302 1053 L286 1071 L228 1070 Q213 1068 212 1060 L210 1036 Q211 1030 218 1029 Z'
+    a.add('eng', a.path(n), a.x(210), a.y(1027), a.x(312), a.y(1071), 1).line(n, '#50303c4a', 1.4).p('M212 1052 L222 1053 L224 1064 L214 1063 Z', '#27313c').p('M272 1064 L292 1067 L296 1061 L276 1058 Z', '#5c6570')
+    a.prop(210, 1047, 81, 13)
+    return a.done(body, fin, (104, 787, 971, 1094), (650, 786, 1008), (757, 879), (560, 1040, 22))
+
+# The 747's nose, from a side photo of NASA's N911NA; its wing, engines and tailplane from one of N747NA; the rest from a drawing of the Dreamlifter, which sets the scale.
+NOSE = 'M27 130 C27 126 29 124.5 34.7 121.7 L45.8 115.6 L58 109.6 L63 107 C67 104.5 72 102.2 80 100.8 {} C76 157 58 148.5 45.8 143.4 C40 141 35 137.8 32 135.5 Q27 132.5 27 130 Z'
+
+def jumbo_front(a, dash8=False):
+    """Cockpit windows and the line around the nose."""
+    return (a.glass('M62.2 108 L69.3 104.3 L70.6 104.1 L68.4 107.7 L62.8 108.4 Z', 'M69.4 107.6 L71.7 103.9 L73.9 103.7 L73.4 107.1 Z', 'M74.4 107 L74.8 103.6 L78.2 103.3 L78.4 106.6 Z')
+            .line('M34.5 121.8 C35.4 126 35.4 133 34.5 137.3', '#38384554', 1))
+
+def jumbo_wing(a, dash8=False, winglet=False):
+    """Seen from the side the engines hang in front of the wing, the outer one farther back and higher."""
+    e = 1.12 if dash8 else 1
+    a.tailplane('M462 126 C468 122 478 120 490 118.5 L552 107.5 L560 107 C561 108.5 558 110 553 112 L524 122.5 C510 126.5 490 129.5 474 129.5 Q463 129.5 462 126 Z', 106, 130)
+    a.p('M150 153.5 C160 147 178 143.5 200 143 L300 141 C318 142 334 147 344 152 C338 156 325 158.8 305 159 L190 159 C170 159 154 157.5 150 153.5 Z', '#16101820')
+    a.g('M174 147.5 C178 143.5 192 140.5 215 137 L296 127.5 L386 121 L392 121.5 L389 124 L345 131 C330 134 320 138 309 144.5 C300 148.5 280 150 262 150 L205 150.5 C190 150.5 176 150 174 147.5 Z', '#dfe5ea', '#76828f', 121, 151)
+    a.line('M174 147.5 C178 143.5 192 140.5 215 137 L296 127.5 L386 121', '#ccffffff', 1.8).line('M205 150 C250 149.5 285 148 305 143 L345 131', '#40303c4a', 1)
+    if winglet: a.winglet('M376 121.8 C383 121 387 116 392 107 L396 107 C394.5 114 392 120 389 124 Z')
+    for x, y, d in ((187, 154.5, 141.5), (251, 146.5, 134)):
+        f = '%.2f '.__mod__; X = lambda v: f(x + v * e); Y = lambda v: f(y + v * e)
+        a.p('M' + X(12) + Y(-8) + 'L' + X(30) + f(d - .5) + 'L' + X(62) + f(d + 2) + 'L' + X(54) + Y(-4) + 'Z', '#a9b4bf')
+        a.p('M' + X(50) + Y(-3.4) + 'L' + X(61) + Y(0) + 'L' + X(50) + Y(3.4) + 'Z', '#4a535e')
+        a.g('M' + X(22) + Y(-7.6) + 'L' + X(40) + Y(-6.4) + 'L' + X(53) + Y(-3.9) + 'L' + X(53) + Y(3.9) + 'L' + X(40) + Y(6.4) + 'L' + X(22) + Y(7.6) + 'Z', '#e3e7ea', '#69737e', y - 8 * e, y + 8 * e)
+        a.line('M' + X(41) + Y(-6) + 'L' + X(41) + Y(6), '#50303c4a', 1)
+        d = 'M' + X(0) + Y(-8.6) + 'C' + X(1.5) + Y(-10.4) + X(5) + Y(-10.9) + X(10) + Y(-10.8) + 'C' + X(19) + Y(-10.6) + X(26) + Y(-9.7) + X(31) + Y(-8.6) + 'L' + X(31) + Y(8.6) + 'C' + X(26) + Y(9.7) + X(19) + Y(10.4) + X(10) + Y(10.4) + 'C' + X(5) + Y(10.4) + X(1.5) + Y(10) + X(0) + Y(8.6) + 'C' + X(-1) + Y(4) + X(-1) + Y(-4) + X(0) + Y(-8.6) + 'Z'
+        a.add('eng', a.path(d), a.x(x), a.y(y - 10.8 * e), a.x(x + 31 * e), a.y(y + 10.4 * e), 1)
+        a.p('M' + X(0) + Y(-8.6) + 'C' + X(.8) + Y(-9.8) + X(2) + Y(-10.3) + X(3.4) + Y(-10.6) + 'C' + X(2.4) + Y(-4) + X(2.4) + Y(4) + X(3.4) + Y(10.2) + 'C' + X(2) + Y(10) + X(.8) + Y(9.6) + X(0) + Y(8.6) + 'C' + X(-1) + Y(4) + X(-1) + Y(-4) + X(0) + Y(-8.6) + 'Z', '#cfd7de')
+        a.line(d, '#38303c4a', 1).line('M' + X(17) + Y(-10.3) + 'L' + X(17) + Y(10), '#28303c4a', 1)
+    return a
+
+def dreamlifter():
+    """Boeing's 747 Large Cargo Freighter."""
+    a = Trace(27, 562, 26, 169)
+    body = NOSE.format('C90 100 98 101 104 101 C114 95 120 88 140 88 L362 88 C380 88 395 90 410 94 L470 107 C500 110 525 108 537 110 Q541 113 537 118 C530 124 500 132 470 139 L388 157 L126 157')
+    fin = 'M436 100 L450 101 L537 27 L557 26 L526 118 L456 114 Z'
+    a.add('fin').line('M543 42 L551 42 M541 42 L506 106', '#38000000').add('body')
+    a.line('M388 88.6 L388 156.4', '#50384554', 1.2).line('M104 101 C101 107 101 113 105 118', '#40384554', 1.2).line('M101 116 L110 116 L110 132 L101 132 Z', '#70384554', 1.1)
+    a.add('win', a.x(37), a.x(98), a.y(124), 4 * a.s, 1.7 * a.s, 2.7 * a.s)
+    jumbo_front(a).add('text').add('reg'); jumbo_wing(a)
+    o = a.done(body, fin, (27, 541, 88, 157), (450, 526, 103), (537, 27), (440, 124, 7)); o['t'] = [a.x(128), a.y(88), 69 * a.s, a.x(385)]
+    return o
+
+def jumbo(dash8=False, freighter=False):
+    """747-400 and 747-8. A freighter's upper deck is short."""
+    m, n = (30, 41) if dash8 else (0, 0)  # How much longer it is in front of the wing, and in all.
+    a = Trace(27, 562 + n, 24, 171)
+    def at(v): return v + (m if v > 170 else 0) + (n - m if v > 400 else 0)
+    a.x = lambda v, f=a.x: f(at(v))
+    h = 205 if dash8 else 214  # Where the long upper deck ends. The short one is on NASA's N911NA too, and slopes down so gently that it reaches past the wing's front.
+    hump = f'L144 100 C166 100.4 {169 if dash8 else 184} 108.4 {189 if dash8 else 217} 109' if freighter else f'L{h - 22} 100 C{h - 4} 100 {h + 8} 109 {h + 34} 109'
+    body = NOSE.format(f'C90 100 98 100 104 100 {hump} L430 109 L475 109.5 C505 110 525 109 537 111 Q541 114 537 119 C530 125 500 133 470 141 C440 150 415 157 392 157 L126 157')
+    fin = 'M432 109.5 C442 108 448 106 453 102 L538 29 L557 28 L526 119 L456 116 Z'
+    a.add('fin').line('M543 44 L551 44 M541 44 L506 108', '#38000000').add('body')
+    for x in (101, 158, 262, 336, 424):
+        if x == 101 or not freighter: a.line(f'M{x} 116.5 L{x + 7} 116.5 L{x + 7} 132 L{x} 132 Z', '#70384554', 1.1)
+    if freighter: a.line('M402 118 L426 118 L426 142 L402 142 Z', '#60384554', 1.2).line('M56 111 C60 121 60 140 55 147', '#50384554', 1.1).p('M88 104 L90 104 L90 107 L88 107 Z M96 104 L98 104 L98 107 L96 107 Z', '#263442')
+    else: a.add('win', a.x(88), a.x(h - 10), a.y(105.5), 3.6 * a.s, 1.7 * a.s, 2.6 * a.s)
+    a.add('win', a.x(37), a.x(436), a.y(124), 3.6 * a.s, 1.7 * a.s, 2.8 * a.s)
+    jumbo_front(a).add('text').add('reg'); jumbo_wing(a, dash8, not dash8)
+    o = a.done(body, fin, (27, 541, 100, 157), (450, 526, 109), (538, 28.5), (440, 124, 7)); o['r'] = [a.x(526), a.y(109), 48 * a.s]; o['t'] = [a.x(114), a.y(103.5 if freighter else 109), 48 * a.s, a.x(300)]
+    return o
+
+def bonanza():
+    """A36 Bonanza, from the maker's three-view drawing. Wheels up."""
+    a = Trace(145, 835, 1122, 1362)
+    body = 'M182 1258 C200 1253 240 1248 275 1243 L340 1206 C380 1202 420 1204 460 1208 L600 1220 L700 1229 L811 1242 C819 1248 817 1262 806 1270 L790 1274 L540 1318 C500 1326 460 1328 430 1329 L285 1330 C230 1328 200 1322 186 1304 Q180 1280 182 1258 Z'
+    fin = 'M592 1221 L690 1220 C706 1218 716 1210 724 1197 L764 1134 Q771 1123 782 1124 L826 1130 Q832 1131 831 1138 L812 1246 L690 1236 Z'
+    a.add('fin').line('M782 1133 L806 1135 L776 1238', '#48000000').add('body')
+    a.glass('M277 1243 L338 1209 L346 1209 L308 1247 Z', 'M316 1252 L319 1244 L348 1213 Q352 1210 358 1210 L388 1210 Q392 1210 392 1215 L392 1247 Q392 1252 387 1252 Z', 'M396 1216 Q396 1211 401 1211 L440 1215 Q445 1216 445 1221 L445 1247 Q445 1252 440 1252 L401 1252 Q396 1252 396 1247 Z',
+            'M458 1223 Q458 1218 463 1218 L490 1221 Q494 1222 494 1226 L494 1246 Q494 1251 489 1251 L463 1251 Q458 1251 458 1246 Z', 'M506 1230 Q506 1226 511 1227 L541 1230 Q545 1231 545 1235 L545 1246 Q545 1250 540 1250 L511 1250 Q506 1250 506 1246 Z')
+    a.line('M394 1208 L394 1300 L452 1302 L452 1212 M452 1252 L452 1302 L552 1303 L552 1224 M272 1244 L272 1276 L190 1276', '#50384554', 1.1).p('M201 1283 L235 1283 L235 1301 L201 1299 Z', '#40303c4a').p('M183 1262 L192 1264 L192 1276 L183 1278 Z', '#27313c')
+    a.add('text').add('reg').tailplane('M718 1246 C735 1240 770 1240 806 1242 L816 1245 L806 1248 C770 1251 735 1250 718 1246 Z', 1240, 1251)
+    a.wing('M303 1307 C318 1300 325 1288 335 1278 C345 1268 360 1265 375 1265 L425 1270 C450 1286 470 1302 492 1318 L460 1321 C400 1319 340 1313 303 1307 Z', 'M303 1307 C318 1300 325 1288 335 1278 C345 1268 360 1265 375 1265 L425 1270', 1264, 1322)
+    a.prop(181, 1271, 88, 15)
+    return a.done(body, fin, (182, 816, 1204, 1330), (690, 812, 1226), (768, 1123), (600, 1268, 22))
+
+PRIVATE = {
+ 'g280': g280,
+ 'glf': gulfstream,
+ 'global': global_,
+ 'cl60': lambda: jet(20.9, 2.7, nose=3.0, screen=(1.35, 2.5), door=(3.3, .95), windows=(5.2, 11.8, 6, .42, .5), engine_=(12.6, 4.1, 1.5, .72), fin=(15.6, 18.2, 2.9), tip=(17.2, 18.8), wing=(6.8, 5.4, 14.6), winglet=1.2, body_end=18.9, tailcone=5.6),
+ 'cl30': challenger,
+ 'citation': lambda: jet(19.3, 2.05, nose=2.9, screen=(1.35, 2.5), door=(3.1, .8), windows=(4.6, 10.4, 7, .4, .46), engine_=(11.9, 3.9, 1.2, .72), fin=(14.0, 16.6, 3.1), tip=(16.2, 17.7), wing=(7.0, 4.6, 13.2), winglet=1.0, body_end=17.2, tailcone=5.4, rise=.5),
+ 'latitude': latitude,
+ 'cj': lambda: jet(14.5, 1.65, nose=2.5, screen=(1.5, 2.5), door=(3.0, .62), windows=(4.2, 7.3, 5, .34, .36), engine_=(8.1, 2.5, .85, .8), fin=(10.0, 12.1, 2.5), tip=(11.8, 12.9), wing=(5.2, 3.0, 8.6), winglet=0, body_end=12.9, tailcone=4.4, rise=.42),
+ 'xls': lambda: jet(16.0, 1.85, nose=2.6, screen=(1.4, 2.5), door=(3.1, .68), windows=(4.5, 8.7, 6, .38, .42), engine_=(9.3, 3.2, 1.05, .74), fin=(11.6, 14.0, 2.7), tip=(13.0, 14.6), tail='low', wing=(5.8, 3.6, 10.2), winglet=0, body_end=14.8, tailcone=4.8, rise=.46),
+ 'phenom': lambda: jet(15.9, 1.85, nose=2.5, screen=(1.3, 2.4), door=(2.9, .72), windows=(4.3, 8.4, 6, .42, .46), engine_=(9.3, 3.0, 1.1, .74), fin=(11.4, 13.6, 2.6), tip=(13.2, 14.4), wing=(5.9, 3.6, 10.6), winglet=1.0, body_end=14.2, tailcone=4.6, rise=.46),
+ 'lear': lambda: jet(17.0, 1.7, nose=3.2, screen=(1.9, 3.0), door=(3.4, .66), windows=(4.8, 8.8, 6, .36, .38), engine_=(10.0, 3.2, 1.0, .82), fin=(12.6, 14.8, 2.4), tip=(14.2, 15.5), wing=(6.4, 3.6, 11.2), winglet=1.0, body_end=15.3, tailcone=5.0, droop=.3, rise=.42),
+ 'falcon': lambda: jet(20.2, 2.4, nose=3.0, screen=(1.45, 2.7), door=(3.4, .85), windows=(5.0, 11.4, 9, .38, .46), engine_=(12.6, 3.6, 1.2, .74), fin=(14.8, 17.6, 3.2), tip=(17.2, 18.8), tail='mid', wing=(7.0, 5.2, 14.6), winglet=1.1, body_end=18.4, tailcone=6.0),
+ 'falcon3': lambda: jet(23.4, 2.4, nose=3.0, screen=(1.45, 2.7), door=(3.4, .85), windows=(5.0, 14.0, 12, .38, .46), engine_=(14.9, 3.6, 1.2, .74), fin=(18.4, 21.2, 3.0), tip=(20.6, 22.2), tail='mid', third=True, wing=(8.4, 6.0, 17.2), winglet=1.2, body_end=21.4, tailcone=6.0),
+ 'c172': skylane, 'c206': skylane, 'taildragger': lambda: cessna(8.0, window=False, gear='tail'), 'caravan': caravan, 'cub': cub,
+ 'pa28': lowwing, 'bonanza': bonanza, 'vtail': lambda: lowwing(8.0, 'vtail'), 'mooney': lambda: lowwing(7.9, 'mooney'), 'cirrus': lambda: lowwing(7.92, 'cirrus'),
+ 'baron': baron, 'kingair': king, 'king350': lambda: king(74), 'king90': lambda: king(-30, True), 'pc12': pilatus, 'tbm': lambda: single_turbine(10.7, False),
+ 'r44': robinson, 'b407': bell, 'ec35': h135, 'twinheli': lambda: twin_helicopter(12.0, False),
+}
+
+# The jumbos' drawings are here because they share the Dreamlifter's. One with an f is the freighter.
+JUMBOS = {'b744': jumbo, 'b744f': lambda: jumbo(freighter=True), 'b748': lambda: jumbo(True), 'b748f': lambda: jumbo(True, True), 'dreamlifter': dreamlifter}

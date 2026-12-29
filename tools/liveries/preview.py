@@ -1,5 +1,5 @@
 """Draws shapes and liveries as SVG the way Livery.java does, for looking at them on a computer."""
-import subprocess, os, tempfile, html
+import subprocess, os, tempfile, html, math
 def color(c):
     if c.startswith('#') and len(c) == 9: return 'fill="#%s" fill-opacity="%.2f"' % (c[3:], int(c[1:3], 16) / 255)
     return 'fill="%s"' % c
@@ -19,7 +19,12 @@ def paint(ops, sh, defs):
         if fr == 'b': x, y, w, h = sh['b']; m = (w, 0, 0, h, x, y)
         elif fr == 'c': x, y, h = sh['c']; m = (h, 0, 0, h, x, y)
         elif fr == 'r': x, y, d = sh['r']; m = (d, 0, 0, d, x, y)
+        elif fr == 't': x, y, d = sh['t'][:3]; m = (d, 0, 0, d, x, y)
         else: a, b, c, d, e, f = sh['f']; m = (c - a, d - b, e - a, f - b, a, b)
+        if path[0] == '=':
+            size, tx, ty, bold, slant, turn = o[3:]; a, b, c, d, e, g = m
+            out += f'<g transform="matrix({a:.4f} {b:.4f} {c:.4f} {d:.4f} {e:.4f} {g:.4f}) translate({tx} {ty}) rotate({turn * 57.2958:.2f}) scale({size / 100}) skewX({-math.degrees(math.atan(slant)):.2f})"><text text-anchor="middle" font-family="Figtree" font-size="100" {color(col)} stroke="{col}" stroke-width="{bold * 100:.1f}">{html.escape(path[1:])}</text></g>'
+            continue
         t = 'transform="matrix(%s)"' % ' '.join('%.4f' % v for v in m)
         if '>' in col:
             c1, c2 = col.split('>'); uid[0] += 1; g = 'q%d' % uid[0]
@@ -34,7 +39,14 @@ def grad(defs, y0, y1, stops, x=False):
     ax = f'x1="0" y1="{y0}" x2="0" y2="{y1}"' if not x else f'x1="{y0}" y1="0" x2="{y1}" y2="0"'
     defs.append(f'<linearGradient id="{g}" {ax} gradientUnits="userSpaceOnUse">' + ''.join(f'<stop offset="{o}" stop-color="{c}" stop-opacity="{a}"/>' for o, c, a in stops) + '</linearGradient>'); return f'url(#{g})'
 ROUND = [(0, '#fff', .10), (.16, '#fff', .38), (.34, '#fff', 0), (.55, '#0a1626', .03), (1, '#0a1626', .48)]
-def svg(sh, L):
+def tail_number(sh, L, reg):
+    """Where the tail number goes, and how large: on the body or tail boom, an engine, or the fin."""
+    ink, at = L['reg'][:2]; x, y, size = sh['n']; lean = 0
+    if at == 'fin':
+        if 'nf' in sh: x, y, size, lean = sh['nf']
+        else: x, y, h = sh['c']; y += h * .12; size = h * .2
+    return x, y + size * .36, size, ink, lean
+def svg(sh, L, reg='N565AB'):
     defs, out = [], ''; uid[0] += 1; k = uid[0]
     for i in ('body', 'fin'): defs.append(f'<clipPath id="{i}{k}"><path d="{sh[i]}"/></clipPath>')
     t = L.get('text')
@@ -51,7 +63,9 @@ def svg(sh, L):
             out += f'<g clip-path="url(#e{q})"><path d="{p}" fill="{L.get("eng","#e9edf1")}"/><path d="{p}" fill="{grad(defs, y0, y1, [(0,"#fff",.12),(.22,"#fff",.42),(.5,"#fff",0),(1,"#050b14",.5)])}"/>'
             if len(s) < 7: out += f'<rect x="{x0}" y="{y0}" width="{wd*.085}" height="{y1-y0}" fill="#e3e8ee"/><rect x="{x0+wd*.78}" y="{y0}" width="{wd*.3}" height="{y1-y0}" fill="#5c6570"/>'
             out += '</g>'
-        elif w == 'wl': out += f'<path d="{s[1]}" {color(L.get("wl", "#d5dce4"))}/>'
+        elif w == 'wl':
+            out += f'<path d="{s[1]}" {color(L.get("wl", "#d5dce4"))}/>'
+            if L.get('tip'): uid[0] += 1; q = uid[0]; defs.append(f'<clipPath id="w{q}"><path d="{s[1]}"/></clipPath>'); out += f'<g clip-path="url(#w{q})">{paint(L["tip"], sh, defs)}</g>'
         elif w == 'p': out += f'<path d="{s[1]}" {color(s[2])}/>'
         elif w == 's': out += f'<path d="{s[1]}" fill="none" {color(s[2]).replace("fill","stroke")} stroke-width="{s[3]}"/>'
         elif w == 'g': out += f'<path d="{s[1]}" fill="{grad(defs, s[4], s[5], [(0,s[2],1),(1,s[3],1)])}"/>'
@@ -63,6 +77,10 @@ def svg(sh, L):
             while x < b:
                 if gap and gap[0] - st < x < gap[3] + st * .3: x += st; continue
                 out += f'<rect x="{x:.1f}" y="{y:.1f}" width="{ww:.1f}" height="{hh:.1f}" rx="{ww*.45:.1f}" {color(L.get("win", "#263442"))}/>'; x += st
+        elif w == 'reg' and L.get('reg'):
+            x, y, size, ink, lean = tail_number(sh, L, reg)
+            if len(L['reg']) > 2: out += f'<text transform="translate({x:.1f} {y:.1f}) skewX({-lean*57.3*.95:.1f})" text-anchor="middle" font-family="Figtree" font-size="{size:.1f}" fill="{L["reg"][2]}" stroke="{L["reg"][2]}" stroke-width="{size*.3:.2f}" stroke-linejoin="round" letter-spacing="{size*.05:.2f}">{reg}</text>'
+            out += f'<text transform="translate({x:.1f} {y:.1f}) skewX({-lean*57.3*.95:.1f})" text-anchor="middle" font-family="Figtree" font-size="{size:.1f}" fill="{ink}" stroke="{ink}" stroke-width="{size*.05:.2f}" letter-spacing="{size*.05:.2f}">{reg}</text>'
         elif w == 'text' and t:
             x, base, size, _ = lettering(sh, t); it = ' skewX(-14)' if t.get('i') else ''
             parts = ''.join(f'<tspan fill="{c}" stroke="{c}">{html.escape(q)}</tspan>' for q, c in (t['parts'] if 'parts' in t else [(t['s'], t['c'])]))

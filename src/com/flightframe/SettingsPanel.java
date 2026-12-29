@@ -54,6 +54,7 @@ final class SettingsPanel extends FrameLayout {
     private LinearLayout results;
     private int tab;
     private String removed;  // The tail just removed, while it can still be brought back.
+    private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
     private boolean glassReady;
@@ -191,8 +192,8 @@ final class SettingsPanel extends FrameLayout {
         } else {
             for (int i = 0; i < n; i += 2) {
                 LinearLayout line = new LinearLayout(activity);
-                line.addView(tail(prefs.tails.get(i)), cell(false));
-                line.addView(i + 1 < n ? tail(prefs.tails.get(i + 1)) : n < Prefs.MAX_TAILS ? add("+  Add a tail number", this::showTail) : new View(activity), cell(true));
+                line.addView(tail(i), cell(false));
+                line.addView(i + 1 < n ? tail(i + 1) : n < Prefs.MAX_TAILS ? add("+  Add a tail number", this::showTail) : new View(activity), cell(true));
                 page.addView(line, spaced(i == 0 ? 0 : 10));
             }
             if (n % 2 == 0 && n < Prefs.MAX_TAILS) {
@@ -205,13 +206,13 @@ final class SettingsPanel extends FrameLayout {
         if (removed != null) {
             final String tail = removed;
             undo(page, tail, () -> {
-                if (!prefs.watches(tail) && prefs.tails.size() < Prefs.MAX_TAILS) prefs.tails.add(tail);
+                if (!prefs.watches(tail) && prefs.tails.size() < Prefs.MAX_TAILS) prefs.tails.add(Math.min(removedAt, prefs.tails.size()), tail);
                 prefs.save();
                 host.tailsChanged();
             });
         }
         LinearLayout g = group(page);
-        toggle(g, "Follow automatically", "Move the map when a watched aircraft is flying", prefs.autoFollow, () -> prefs.autoFollow = !prefs.autoFollow);
+        toggle(g, "Follow automatically", n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, () -> prefs.autoFollow = !prefs.autoFollow);
         if (prefs.autoFollow) toggle(g, "Only near home", "Within " + prefs.distance(Tracker.NEAR_KM), prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
     }
 
@@ -276,16 +277,27 @@ final class SettingsPanel extends FrameLayout {
         return lp;
     }
 
-    private View tail(final String tail) {
-        return chip(tail, host.tailState(tail), () -> {
+    /** The list is in order of priority, so each one but the first can be moved up. */
+    private View tail(final int at) {
+        final String tail = prefs.tails.get(at);
+        boolean several = prefs.tails.size() > 1;
+        LinearLayout t = chip(several ? at + 1 + ".  " + tail : tail, host.tailState(tail), () -> {
             prefs.tails.remove(tail);
             prefs.save();
             removed = tail;
+            removedAt = at;
             host.tailsChanged();
         });
+        if (at > 0) t.addView(small("\u2191", "Move " + tail + " up", () -> {
+            java.util.Collections.swap(prefs.tails, at, at - 1);
+            prefs.save();
+            removed = null;
+            host.tailsChanged();
+        }), 1, new LinearLayout.LayoutParams(px(50), px(50)));
+        return t;
     }
 
-    private View chip(String name, String detail, final Runnable remove) {
+    private LinearLayout chip(String name, String detail, final Runnable remove) {
         LinearLayout t = new LinearLayout(activity);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(px(20), 0, px(8), 0);
@@ -298,13 +310,17 @@ final class SettingsPanel extends FrameLayout {
         d.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(d);
         t.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView x = label("\u2715", 18, SOFT, regular);
-        x.setGravity(Gravity.CENTER);
-        x.setContentDescription("Remove " + name);
-        x.setBackground(touchable(0, 0x4dffffff, 25));
-        x.setOnClickListener(v -> { remove.run(); showMain(); });
-        t.addView(x, new LinearLayout.LayoutParams(px(50), px(50)));
+        t.addView(small("\u2715", "Remove " + name, remove), new LinearLayout.LayoutParams(px(50), px(50)));
         return t;
+    }
+
+    private TextView small(String sign, String says, final Runnable action) {
+        TextView x = label(sign, 18, SOFT, regular);
+        x.setGravity(Gravity.CENTER);
+        x.setContentDescription(says);
+        x.setBackground(touchable(0, 0x4dffffff, 25));
+        x.setOnClickListener(v -> { action.run(); showMain(); });
+        return x;
     }
 
     private View add(String words, final Runnable action) {
@@ -327,6 +343,7 @@ final class SettingsPanel extends FrameLayout {
         step.addView(round("+", v -> zoomHome(0.5f, size)));
 
         toggle(g, "Night map", "City lights wherever the sun has set", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
+        toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
 
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);

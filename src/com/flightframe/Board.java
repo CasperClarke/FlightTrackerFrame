@@ -56,16 +56,19 @@ final class Board {
             }
             return listedFrom && km < 60 && high < 300 * km + 4000 && high > 60 * km && off > 100 ? LEFT : NONE;
         }
+        // Low enough to be on the way down here, and heading this way unless it is already circling around to land.
+        boolean down = climbFpm < -300 ? high < 260 * km + 6000 : high < 130 * km + 3000 && high < 14000;
+        // One listed both ways may just as well be leaving, so it has to be pointed here.
+        boolean coming = listedTo && down && off < (km < 45 && !listedFrom ? 180 : 60);
+        // Too far out to be landing. Which other field it may be coming down to makes no difference, and takes long to find out.
+        if (!coming && km > (liner ? Route.LINER_KM : Route.OTHER_KM) + 0.5) return NONE;
         if (climbFpm < -200) {
             if (listedTo && km < 5 && high < 1500) return LANDING;  // Over the runway, already past the middle of the field.
             Airport to = Float.isNaN(course) ? null : Route.landing(airports, lat, lon, altFt, course, liner, listedTo ? a : null);
             if (to != null) return to.code.equals(a.code) ? LANDING : NONE;
         }
         if (climbFpm > -300 && km < 10 && high < 2500) return NONE;  // Just lifting off looks the same.
-        // Low enough to be on the way down here, and heading this way unless it is already circling around to land.
-        boolean down = climbFpm < -300 ? high < 260 * km + 6000 : high < 130 * km + 3000 && high < 14000;
-        // One listed both ways may just as well be leaving, so it has to be pointed here.
-        return listedTo && down && off < (km < 45 && !listedFrom ? 180 : 60) ? COMING : NONE;
+        return coming ? COMING : NONE;
     }
 
     /** Takes in the newest reports. Returns the aircraft that just began landing or just left, once each. */

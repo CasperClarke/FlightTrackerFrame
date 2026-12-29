@@ -10,7 +10,7 @@ Each frame reads this file:
 https://github.com/CasperClarke/FlightTrackerFrame/releases/latest/download/manifest.json
 ```
 
-It always points at the newest published release. The manifest looks like this:
+It always points at the newest published release. Pre-releases don't count, which is why the paint in `liveries-v1` ([LIVERIES.md](LIVERIES.md)) is one: never mark that release as the latest. The manifest looks like this:
 
 ```json
 {

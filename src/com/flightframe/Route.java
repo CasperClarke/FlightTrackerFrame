@@ -9,23 +9,105 @@ import java.util.List;
  * The departure is where its path left the ground. No free source says where a flight is really going: tables that go
  * by flight number are wrong about a third of the time. So the table's destination is only used, and only as "likely",
  * when the table also has the real departure and the aircraft has kept to a sensible course. On 846 flights that was
- * right 97% of the time by the departure alone, and on 507 US ones 99% with the course as well.
+ * right 97% of the time by the departure alone, and on 507 US ones 99% with the course as well. Where the same number went
+ * in the last two days comes before the table, and is treated the same way.
  */
 final class Route {
+    static final double LINER_KM = 25, OTHER_KM = 8;  // How far from the field a landing is recognized.
     static final int LIKELY = 0, LANDING = 1, LANDED = 2;
     Airport from, to;
     double tookOff;  // Unix seconds.
     int kind;
     double gone;     // Share of the way flown, 0 to 1; only with both ends.
+    Airport missed;  // Where it was expected, when it is landing or has landed somewhere else.
+    Airport strayed; // Where its flight number usually goes, when it has left the way there.
+    double due;      // When it should land, in Unix seconds; 0 when that can't be told.
+    String delays = "";        // What holds up flights to where it is going.
 
     /** An airline style callsign, such as UAL123. Others may use any small field. */
-    static boolean airline(String callsign) { return callsign.matches("[A-Z]{3}[0-9][A-Z0-9]*"); }
+    static boolean airline(String callsign) {
+        // By hand: as a pattern this was a good part of the work for a watched airport.
+        int n = callsign.length();
+        if (n < 4) return false;
+        for (int i = 0; i < n; i++) {
+            char c = callsign.charAt(i);
+            if (!(i != 3 && c >= 'A' && c <= 'Z' || i > 2 && c >= '0' && c <= '9')) return false;
+        }
+        return true;
+    }
 
     /**
-     * path: the flight so far, newest last. table: airport codes the flight number calls at, or null.
-     * altFt, climbFpm, course: from the last report; NaN when unknown.
+     * path: the flight so far, newest last. history: where its number went lately, or null. table: airport codes the
+     * flight number calls at, or null. altFt, climbFpm, course, speedKt, lat, lon: from the last report; NaN when unknown.
      */
-    static Route work(List<Track.Fix> path, String callsign, String[] table, Airports airports, boolean ground,
+    static Route work(List<Track.Fix> path, String callsign, History history, String[] table, Airports airports, boolean ground,
+                      float altFt, float climbFpm, float course, float speedKt, double lat, double lon, double now) {
+        // Allegiant reuses its numbers so freely that its listings were wrong 3 times out of 5.
+        String[][] listing = table == null || callsign.startsWith("AAY") ? NONE : new String[][] {table}, flown = history == null ? NONE : history.ways;
+        Route r = work(path, callsign, flown, listing, airports, ground, altFt, climbFpm, course);
+        if (r.from == null && r.to == null && !ground && !r.passing(flown, airports, altFt, course, lat, lon)) r.passing(listing, airports, altFt, course, lat, lon);
+        if (r.from == null || r.to == null) return r;
+        if (r.kind != LANDED) {
+            double done = Geo.km(r.from.lat, r.from.lon, lat, lon), left = Geo.km(lat, lon, r.to.lat, r.to.lon);
+            r.gone = done + left < 1 ? 0 : done / (done + left);
+            r.due = r.landing(altFt, speedKt, left, now);
+        }
+        return r;
+    }
+
+    private static final String[][] NONE = {};
+
+    /**
+     * For one whose takeoff nobody heard. The listing then has to fit where it is now: close to the way from one airport to
+     * the next, and pointed along it.
+     */
+    private boolean passing(String[][] ways, Airports airports, float altFt, float course, double lat, double lon) {
+        if (Float.isNaN(altFt) || altFt < 10000 || Float.isNaN(course)) return false;
+        Airport a = null, b = null;
+        for (String[] w : ways) for (int i = 0; i + 1 < w.length; i++) {
+            Airport x = airports.find(w[i]), y = airports.find(w[i + 1]);
+            if (x == null || y == null) continue;
+            double way = apart(x, y), done = Geo.km(x.lat, x.lon, lat, lon), left = Geo.km(lat, lon, y.lat, y.lon);
+            double off = Math.abs((Geo.bearing(lat, lon, y.lat, y.lon) - course + 540) % 360 - 180);
+            if (left < 60 || done + left - way > Math.max(0.08 * way, 50) || off > 35) continue;
+            if (b != null) return false;  // Two answers are no answer.
+            a = x; b = y;
+        }
+        if (b == null) return false;
+        from = a; to = b;
+        kind = LIKELY;
+        return true;
+    }
+
+    // ------------------------------------------------------------ times
+
+    static final double APPROACH_MIN = 18, APPROACH_KM = 150;  // What lining up to land adds to the straight way, from this far out.
+
+    /**
+     * When it should be down, or 0. On 109 flights 20 to 117 minutes out this was 4 minutes off on average. Mixing in how
+     * long the flight took last time made it worse.
+     */
+    private double landing(float altFt, float speedKt, double leftKm, double now) {
+        // Still climbing: it will be going faster.
+        double kmh = speedKt * 1.852 < 700 && altFt < 25000 && leftKm > 400 && gone < 0.5 && speedKt > 250 ? 780 : speedKt * 1.852;
+        return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
+    }
+
+    interface Clock { String at(double unixSeconds); }
+
+    /** Something about the flight is out of the ordinary. */
+    boolean odd() { return missed != null || strayed != null; }
+
+    /** One line on how the flight is doing, or "". */
+    String note(Clock clock) {
+        if (missed != null) return "This flight usually goes to " + missed.shown();
+        if (strayed != null) return "Off the usual way to " + strayed.shown();
+        String when = due == 0 ? "" : "Expected " + clock.at(Math.round(due / 300) * 300);  // An estimate, and it shouldn't flicker.
+        return when + (when.isEmpty() || delays.isEmpty() ? "" : " \u00b7 ") + delays;
+    }
+
+    /** From its path, and where its number went lately or is listed to go. */
+    private static Route work(List<Track.Fix> path, String callsign, String[][] flown, String[][] listing, Airports airports, boolean ground,
                       float altFt, float climbFpm, float course) {
         Route r = new Route();
         int n = path.size(), start = -1;
@@ -47,21 +129,25 @@ final class Route {
         }
         r.tookOff = path.get(Math.min(n - 1, start + (first.alt == 0 ? 1 : 0))).t;
 
+
         final Track.Fix last = path.get(n - 1);
         final double nowLat = Geo.lat(last.y), nowLon = Geo.lon(last.x);
         if (ground) {
             r.to = onGround(airports, nowLat, nowLon);
             r.kind = LANDED;
             r.gone = 1;
+            Airport meant = listed(r.from, flown, listing, airports);
+            if (r.to != null && meant != null && apart(r.to, meant) > 40) r.missed = meant;
             return r;
         }
-        // Allegiant reuses its numbers so freely that its listings were wrong 3 times out of 5.
-        final Airport likely = likely(r.from, callsign.startsWith("AAY") ? null : table, airports, path, start);
+        final Airport listed = listed(r.from, flown, listing, airports);
+        final Airport likely = listed != null && keeps(r.from, listed, path, start) ? listed : null;
         if (climbFpm < -200 && !Float.isNaN(altFt) && !Float.isNaN(course) && last.t - r.tookOff > 480) {
             r.to = landing(airports, nowLat, nowLon, altFt, course, liner, likely);
             r.kind = LANDING;
         }
-        if (r.to == null) { r.to = likely; r.kind = LIKELY; }
+        if (r.to == null) { r.to = likely; r.kind = LIKELY; r.strayed = likely == null ? listed : null; }
+        else if (listed != null && apart(r.to, listed) > 40) r.missed = listed;
         if (r.from != null && r.to != null) {
             double done = Geo.km(r.from.lat, r.from.lon, nowLat, nowLon), left = Geo.km(nowLat, nowLon, r.to.lat, r.to.lon);
             r.gone = done + left < 1 ? 0 : done / (done + left);
@@ -89,7 +175,7 @@ final class Route {
     static Airport landing(Airports airports, final double lat, final double lon, final float altFt, final float course,
                                    final boolean liner, final Airport likely) {
         final double[] two = {Double.MAX_VALUE, Double.MAX_VALUE};
-        Airport a = airports.best(lat, lon, liner ? 25 : 8, !liner, (b, km) -> {
+        Airport a = airports.best(lat, lon, liner ? LINER_KM : OTHER_KM, !liner, (b, km) -> {
             double s = approach(b, km, lat, lon, altFt, course, liner, likely);
             if (s < two[0]) { two[1] = two[0]; two[0] = s; } else if (s < two[1]) two[1] = s;
             return s;
@@ -117,25 +203,36 @@ final class Route {
         return Math.abs(high - slope) / 172 + beside + size - (likely != null && likely.code.equals(a.code) ? 8 : 0);
     }
 
-    private static Airport likely(Airport from, String[] table, Airports airports, List<Track.Fix> path, int start) {
-        if (from == null || table == null) return null;
+    /** Where a flight from here goes, or null: where it went lately, else what the listing says. */
+    private static Airport listed(Airport from, String[][] flown, String[][] listing, Airports airports) {
+        Airport to = listed(from, flown, airports);
+        return to != null ? to : listed(from, listing, airports);
+    }
+
+    private static Airport listed(Airport from, String[][] ways, Airports airports) {
+        if (from == null) return null;
         Airport to = null;
-        for (int i = 0; i + 1 < table.length; i++) {
-            Airport a = airports.find(table[i]);
-            if (a == null || Geo.km(a.lat, a.lon, from.lat, from.lon) > 8) continue;
-            Airport b = airports.find(table[i + 1]);
+        for (String[] w : ways) for (int i = 0; i + 1 < w.length; i++) {
+            Airport a = airports.find(w[i]);
+            if (a == null || apart(a, from) > 8) continue;
+            Airport b = airports.find(w[i + 1]);
             if (b == null || (to != null && !to.code.equals(b.code))) return null;  // Two answers are no answer.
             to = b;
         }
-        if (to == null) return null;
-        // An aircraft going somewhere else sooner or later strays from the way there.
+        return to;
+    }
+
+    private static double apart(Airport a, Airport b) { return Geo.km(a.lat, a.lon, b.lat, b.lon); }
+
+    /** An aircraft going somewhere else sooner or later strays from the way there. */
+    private static boolean keeps(Airport from, Airport to, List<Track.Fix> path, int start) {
         double way = Geo.km(from.lat, from.lon, to.lat, to.lon), nearest = Double.MAX_VALUE;
         for (int i = start; i < path.size(); i++) {
             double lat = Geo.lat(path.get(i).y), lon = Geo.lon(path.get(i).x);
             double left = Geo.km(lat, lon, to.lat, to.lon);
             nearest = Math.min(nearest, left);
-            if (left > nearest + 90 || Geo.km(from.lat, from.lon, lat, lon) + left - way > Math.max(0.2 * way, 120)) return null;
+            if (left > nearest + 90 || Geo.km(from.lat, from.lon, lat, lon) + left - way > Math.max(0.2 * way, 120)) return false;
         }
-        return to;
+        return true;
     }
 }

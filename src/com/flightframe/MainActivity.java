@@ -17,12 +17,14 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private Prefs prefs;
     private Tracker tracker;
     private Tiles tiles;
+    private Weather weather;
     private World world;
     private MapView map;
     private FrameLayout root;
     private SettingsPanel panel;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable brightness = this::applyBrightness, chores = this::doChores;
+    private final Runnable brightness = this::applyBrightness, chores = this::doChores, leave = this::leaveSettings;
+    private static final long LEFT_OPEN_MS = 3 * 60000;
     private long touched = android.os.SystemClock.elapsedRealtime();
 
     /** Opens the map. As the home screen it has to be asked for as that, or Android starts a second one beside it. */
@@ -52,11 +54,13 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.airports(getAssets());
         world = new World(getAssets(), () -> { if (map != null) map.postInvalidate(); });
         tiles = new Tiles(this, () -> { if (map != null) map.postInvalidate(); });
+        weather = new Weather(() -> { if (map != null) map.postInvalidate(); });
         Shapes shapes = new Shapes(this);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
-        map = new MapView(this, prefs, tracker, tiles, world, shapes, this);
+        map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
         root.addView(map);
+        for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
         setContentView(root);
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
@@ -67,11 +71,24 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private void doChores() {
         Wireless.tick();
         Wifi.steady(this);
-        if (prefs.autoUpdate) Updates.tick(this, panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000);
+        boolean idle = panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000;
+        if (prefs.autoUpdate) Updates.tick(this, idle);
+        if (prefs.autoUpdate && tracker.livery != null) tracker.livery.tick(idle);
         handler.postDelayed(chores, 60000);
     }
 
-    @Override public void onUserInteraction() { touched = android.os.SystemClock.elapsedRealtime(); }
+    @Override public void onUserInteraction() {
+        touched = android.os.SystemClock.elapsedRealtime();
+        if (panel != null) awaitLeaving();
+    }
+
+    /** Settings left open would keep the map standing still, and updates waiting. */
+    private void awaitLeaving() { handler.removeCallbacks(leave); handler.postDelayed(leave, LEFT_OPEN_MS); }
+
+    private void leaveSettings() {
+        if (panel == null) return;
+        if (prefs.hasHome && !Updates.busy()) close(); else awaitLeaving();
+    }
 
     /** Lets install.ps1 set things up from a computer: --es home "41.97,-87.90,Chicago" --es watch "N14544,N123AB" --es airports "ORD,MDW". */
     private boolean applyExtras(Intent intent) {
@@ -117,6 +134,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         super.onStart();
         tracker.feed.setPaused(false);
         tiles.setPaused(false);
+        weather.setPaused(false);
         wayBack(false);
         brightness.run();
     }
@@ -124,15 +142,30 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override protected void onStop() {
         tracker.feed.setPaused(true);
         tiles.setPaused(true);
+        weather.setPaused(true);
         handler.removeCallbacks(brightness);
         wayBack(true);
         super.onStop();
     }
 
+    /** Giving some back in time keeps Android from closing the app. */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN || map == null) return;
+        boolean away = level >= TRIM_MEMORY_BACKGROUND;
+        Log.i("FlightFrame", "short of memory: " + level);
+        tiles.trim(away);
+        weather.trim(away);
+        map.trim();
+        if (away) world.trim();
+    }
+
     @Override protected void onDestroy() {
         handler.removeCallbacks(chores);
+        handler.removeCallbacks(leave);
         tracker.feed.close();
         tiles.close();
+        weather.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
         wayBack(false);
@@ -231,10 +264,12 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.addView(panel);
         map.onGlass(panel::glassChanged);
         applyBrightness();
+        awaitLeaving();
     }
     @Override public void close() {
         if (panel != null) root.removeView(panel);
         panel = null;
+        handler.removeCallbacks(leave);
         Updates.watch(null);
         map.onGlass(null);
         applyBrightness();

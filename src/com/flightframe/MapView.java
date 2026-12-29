@@ -42,6 +42,7 @@ final class MapView extends View {
     private final Prefs prefs;
     private final Tracker tracker;
     private final Tiles tiles;
+    private final Weather weather;
     private final World world;
     private final Shapes shapes;
     private final Actions actions;
@@ -64,7 +65,8 @@ final class MapView extends View {
      * so the map can redraw without laying out all their text again.
      */
     final android.view.View panels;
-    private long panelsAt;
+    final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
+    private long panelsAt, panelsFor;
     private float panelsZoom;
     private Runnable onGlass;        // Told when the glass has changed, while settings are open on top.
     private int tint = 0xffffffff;   // Highlights: the color of the aircraft on the card, as on the map; white without one.
@@ -110,15 +112,16 @@ final class MapView extends View {
     private final GestureDetector gestures;
     private final ScaleGestureDetector pinch;
 
-    MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, World world, Shapes shapes, Actions actions) {
+    MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, Weather weather, World world, Shapes shapes, Actions actions) {
         super(context);
-        this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.world = world; this.shapes = shapes; this.actions = actions;
+        this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.weather = weather; this.world = world; this.shapes = shapes; this.actions = actions;
         regular = Typeface.createFromAsset(context.getAssets(), "Figtree-Regular.ttf");
         medium = Typeface.createFromAsset(context.getAssets(), "Figtree-Medium.ttf");
         light = Typeface.createFromAsset(context.getAssets(), "Figtree-Light.ttf");
         text.setFontFeatureSettings("tnum");
         SvgPath.append(jet, "M11 0C11 .9 9.800 1.500 8.200 1.500L3.800 1.500L-.8 9L-2.800 9L-.5 1.500L-5.100 1.500L-6.800 3.700L-8.300 3.700L-7.400 0L-8.300 -3.700L-6.800 -3.700L-5.100 -1.500L-.5 -1.500L-2.800 -9L-.8 -9L3.800 -1.500L8.200 -1.500C9.800 -1.500 11 -.9 11 0Z");
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
+        rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
         panels.setLayerType(LAYER_TYPE_HARDWARE, null);  // Kept as a finished picture: glass is slow to draw.
         goHome(true);
@@ -327,7 +330,7 @@ final class MapView extends View {
     }
 
     /** Moves the view by itself. Returns true while something is moving fast enough to need every frame. */
-    private boolean drive(float dt, long now) {
+    private boolean drive(float dt, float gone, long now) {
         Plane f = tracker.followed;
         boolean fast = false;
         if (!fingers && moved && now - touchedAt > (f != null ? RESUME_AFTER_MS : HOME_AFTER_MS)
@@ -363,11 +366,13 @@ final class MapView extends View {
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
                 cx = tx; cy = ty; zoom = targetZoom - 1.5f;
             } else {
-                double k = 1 - Math.exp(-dt * 3.2);
+                double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
             }
             cx -= Math.floor(cx);
-            fast |= px > 1.5;
+            // Behind a moving aircraft it always trails a little: that is no reason to hurry.
+            Plane led = peek != null ? peek : visiting ? null : f;
+            fast |= px > 1.5 + (led == null ? 0 : Math.min(6, led.drift * scale() * (1000 / 3.2 + gone * 500)));
         }
         if (!prefs.hasHome && f == null && !moved && !fingers && !still) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
         float dz = targetZoom - zoom;
@@ -435,12 +440,12 @@ final class MapView extends View {
 
     @Override protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis(), real = SystemClock.elapsedRealtime();
-        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        float gone = Math.min(0.5f, (now - lastFrame) / 1000f), dt = Math.min(0.1f, gone);
         lastFrame = now;
         tracker.tick();
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
-        boolean fast = drive(dt, now) || fingers;
+        boolean fast = drive(dt, gone, now) || fingers;
         look(now);
         time.start(fast ? 7 : 25);
         zooming = Math.abs(zoom - lastZoom) > 0.012f;
@@ -459,6 +464,7 @@ final class MapView extends View {
         // A turn too small to see keeps Android from rounding each picture to whole pixels by itself.
         c.save();
         c.rotate(0.01f, w / 2, h / 2);
+        easing = false;
         fast |= drawMap(c, now);
         covered = new ArrayList<>(taken);
         taken.clear();
@@ -475,16 +481,59 @@ final class MapView extends View {
         final long at = now;
         boolean fresh = glass.refresh(w, h, cx, cy, zoom, still, small -> { drawMap(small, at); if (prefs.hasHome) drawTrack(small); });
         if (fresh && onGlass != null) onGlass.run();
-        boolean telling = messageTitle != null && now - messageAt < 9500;
-        if (fresh || tinting || now - panelsAt > (telling || zoom != panelsZoom ? 100 : 500)) panels.invalidate();
+        long leaving = messageAt + (messageImportant ? 9000 : 4000) - 400 - now;  // When the message starts to slide away.
+        if (messageTitle == null || leaving < -400) leaving = 60000;
+        long since = now - panelsAt;
+        if (fresh || tinting || since > 100 && zoom != panelsZoom || since > 5000 || since > 500 && panelsFor != showing(now, real)) panels.invalidate();
         c.restore();
 
         // Aircraft creep along between reports, so a slow redraw is smooth enough and keeps the frame cool.
-        if (fast || time.ranOut) postInvalidateOnAnimation(); else postInvalidateDelayed(still ? 4000 : 80);
+        // Only ever one redraw is waiting. Something loading causes one of its own, and each used to start another round beside the first.
+        removeCallbacks(redraw);
+        if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, still ? 4000 : Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest())));
+    }
+
+    private final Runnable redraw = this::invalidate;
+
+    /** Stands for all that the panels show, so that they are only laid out again when some of it is different. */
+    private long showing(long now, long real) {
+        Plane p = tracker.shown();
+        long k = System.currentTimeMillis() / 60000;
+        k = k * 31 + inView;
+        k = k * 31 + (tracker.feed.lastOk == 0 ? 0 : real - tracker.feed.lastOk > 45000 ? 1 : 2);
+        k = k * 31 + tracker.version;
+        k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > (messageImportant ? 9000 : 4000) - 400 ? 1 : 0));
+        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
+        k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0);
+        k = k * 31 + Math.round(centerLat() * 2);
+        k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode());
+        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + t.tail.hashCode();
+        for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
+        if (p == null) return k;
+        double km = Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon);
+        k = k * 31 + p.hex.hashCode() + p.fixAt;
+        k = k * 31 + p.callsign.hashCode() + p.type.hashCode() * 3 + p.desc.hashCode() * 5 + p.owner.hashCode() * 7 + p.reg.hashCode() * 11;
+        k = k * 31 + (p == tracker.followed ? 1 : 0) + Math.round(km < 17 ? km * 7 : km) * 2;
+        k = k * 31 + (tracker.airlines.containsKey(p.callsign) ? 1 : 0) + (prefs.watches(p.reg) ? 2 : 0);
+        k = k * 31 + System.identityHashCode(tracker.route(p));
+        return k * 31 + System.identityHashCode(tracker.path(p));
+    }
+
+    private boolean easing;   // A name is fading, or an aircraft turning.
+    private double quickest;  // Of the aircraft on the screen, in pixels a millisecond.
+
+    /**
+     * How long the map can stay as it is. Drawing it all again for a tenth of a pixel is most of what a resting frame
+     * did, so it waits until something has moved about a third of one.
+     */
+    private long rest() {
+        if (easing || !prefs.hasHome) return 80;
+        return (long) Math.max(80, Math.min(300, 0.35 / Math.max(1e-6, quickest)));
     }
 
     private void drawPanels(Canvas c) {
         panelsAt = SystemClock.uptimeMillis();
+        panelsFor = showing(panelsAt, SystemClock.elapsedRealtime());
         panelsZoom = zoom;
         c.save();
         c.scale(unit, unit);
@@ -503,6 +552,14 @@ final class MapView extends View {
     }
 
     int tint() { return tint; }
+
+    /** Android is short of memory: what isn't on the screen can be made again. */
+    void trim() {
+        words.trimToSize(1024);
+        shapes.trim();
+        if (round() == 0) stars = null;
+    }
+
     /**
      * While settings are open: r runs when the glass changes, and the map holds still as one finished picture. A weak
      * frame has no time to redraw it for every key typed.
@@ -544,6 +601,7 @@ final class MapView extends View {
         double radius = Math.hypot(w, h) / 2 * Geo.kmPerPx(lat, zoom) / 1.852 * 1.1;
         tracker.feed.look(lat, lon, radius);
         tracker.wideView = radius > 250;
+        tracker.view(round() > 0, cx, cy, w / 2 / scale(), h / 2 / scale());
         tracker.feed.wide(tracker.wideView, tracker.wideView ? circles(lat, lon) : Collections.<double[]>emptyList());
     }
 
@@ -591,7 +649,8 @@ final class MapView extends View {
     private float spacing() {
         if (zoom >= 7.6f) return 0;
         float full = 24 + 14 * Math.max(0, Math.min(1, (zoom - 3) / 2.5f));  // Tighter on the globe, where aircraft are drawn smaller.
-        return full * Math.min(1, (7.6f - zoom) / 0.8f);
+        float gap = full * Math.min(1, (7.6f - zoom) / 0.8f);
+        return gap < 5 ? 0 : gap;  // Next to nothing would take a grid of next to nothing sized squares: too many to hold.
     }
 
     /**
@@ -732,7 +791,7 @@ final class MapView extends View {
             c.drawColor(0xff0a1420);
             if (!covered()) world.draw(c, cx, cy, scale(), 0, 0, w, h, zoom < 6, zooming, sun);
             world.rest();
-            return drawTiles(c, now, 1);
+            return drawTiles(c, now, 1) | drawWeather(c, now, 1);
         }
         if (k > 0) drawSky(c, k); else c.drawColor(SPACE);
         world.draw(c, cx, cy, scale(), (float) radius(), k, w, h, true, zooming, sun);
@@ -740,10 +799,12 @@ final class MapView extends View {
             dayShown = true;
             nightShown = sun.on;
             tiles.want(Collections.<Long>emptyList());
+            weather.want(Collections.<Long>emptyList());
             drawAir(c, k);
             return false;
         }
-        return drawTiles(c, now, (zoom - FLAT_ZOOM) / (PHOTO_ZOOM - FLAT_ZOOM));
+        float strength = (zoom - FLAT_ZOOM) / (PHOTO_ZOOM - FLAT_ZOOM);
+        return drawTiles(c, now, strength) | drawWeather(c, now, strength);
     }
 
     /** Whether every photo in view is there and fully faded in, so nothing is needed underneath. */
@@ -755,8 +816,8 @@ final class MapView extends View {
             for (int x = (int) Math.floor(left * n); x <= (int) Math.floor((left + w / scale()) * n); x++) {
                 int wx = ((x % n) + n) % n;
                 sun.shade(n, wx, y, 1);
-                Tiles.Tile day = sun.least < 1 ? tiles.peek(z, wx, y, false) : null, night = sun.most > 0 ? tiles.peek(z, wx, y, true) : null;
-                if (sun.least < 1 && (day == null || now - day.shownAt < 300) || sun.most > 0 && (night == null || now - night.shownAt < 300)) return false;
+                Tiles.Tile t = sun.least < 1 && sun.most > 0 ? tiles.peek(Tiles.dusk(z, wx, y)) : tiles.peek(z, wx, y, sun.most > 0);
+                if (t == null || now - t.shownAt < 300) return false;
             }
         }
         return true;
@@ -820,6 +881,7 @@ final class MapView extends View {
                 if (show) nameSpots.add(r);
             }
             n.shown = x == GONE ? 0 : Math.max(0, Math.min(1, n.shown + (show ? 0.1f : -0.2f)));
+            easing |= n.shown > 0 && n.shown < 1;
             if (n.shown <= 0) continue;
             word(c, n.word, n.name, x, y + 5, 14, regular, 0xc8ffffff, 0.16f, n.shown, true);
         }
@@ -836,31 +898,30 @@ final class MapView extends View {
         int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
         List<long[]> want = new ArrayList<>();
         boolean fading = false, day = false, night = false;
+        int count = 0;
         double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
                 int wx = ((x % n) + n) % n;
                 rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
                 sun.shade(n, wx, y, 1);
-                boolean both = sun.least < 1 && sun.most > 0;
-                for (int side = 0; side < 2; side++) {  // By day, then at night on top, as dark as it is there.
-                    boolean dark = side == 1;
-                    if (dark ? sun.most == 0 : sun.least == 1) continue;
-                    if (dark) night = true; else day = true;
-                    Tiles.Tile t = tiles.peek(z, wx, y, dark);
-                    float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
-                    if (shown < 1) {
-                        if (strength >= 1 && !(both && dark)) drawStandIn(c, z, wx, y, dark);
-                        fading |= t != null;
-                    }
-                    if (t != null) {
-                        image.setAlpha((int) (shown * strength * 255));
-                        if (both && dark) drawDusk(c, t.bitmap, n, wx, y, shown * strength); else c.drawBitmap(t.bitmap, null, rect, image);
-                        image.setAlpha(255);
-                    }
-                    if (tiles.due(t)) want.add(new long[] {Tiles.key(z, wx, y, dark), (long) (Math.hypot(x - mx, y - my) * 1000)
-                            + (both && dark == (sun.least + sun.most < 1) ? 100000 : 0)});  // At dusk, first the one that shows more.
+                boolean both = sun.least < 1 && sun.most > 0, dark = sun.least + sun.most >= 1;  // At dusk, the one that shows more.
+                night |= sun.most > 0;
+                day |= sun.least < 1;
+                count++;
+                long key = both ? Tiles.dusk(z, wx, y) : Tiles.key(z, wx, y, dark);
+                Tiles.Tile t = tiles.peek(key);
+                float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
+                if (shown < 1) {
+                    if (strength >= 1) drawStandIn(c, z, wx, y, dark);
+                    fading |= t != null;
                 }
+                if (t != null) {
+                    image.setAlpha((int) (shown * strength * 255));
+                    c.drawBitmap(t.bitmap, null, rect, image);
+                    image.setAlpha(255);
+                }
+                if (both ? tiles.due(t, sun.shades) : tiles.due(t)) want.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000) + (tiles.due(t) ? 0 : 100000)});
             }
         }
         Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
@@ -871,29 +932,59 @@ final class MapView extends View {
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        tiles.shown(count);
         dayShown = day;
         nightShown = night;
         tiles.want(keys);
         return fading;
     }
 
-    private final float[] corners = new float[Sun.POINTS * 2];
+    private static final float WEATHER = 0.6f;  // How solid it is: the map stays readable underneath.
+    private final android.graphics.Rect piece = new android.graphics.Rect();
 
-    /** The night picture over the daytime one, coming in along the line between day and night. Fills rect. */
-    private void drawDusk(Canvas c, Bitmap night, int n, int x, int y, float shown) {
-        if (shown < 1) sun.shade(n, x, y, shown);
-        for (int j = 0, k = 0; j <= Sun.CELLS; j++) for (int i = 0; i <= Sun.CELLS; i++) {
-            corners[k++] = rect.left + rect.width() * i / Sun.CELLS;
-            corners[k++] = rect.top + rect.height() * j / Sun.CELLS;
+    /** Rain and snow over the photos, under names and aircraft. Not on the globe. */
+    private boolean drawWeather(Canvas c, long now, float strength) {
+        if (!prefs.weather || !prefs.hasHome) { weather.want(Collections.<Long>emptyList()); return false; }
+        int z = Math.max(Tiles.MIN_Z, Math.min(Weather.MAX_Z, Math.round(zoom))), n = 1 << z;
+        double size = scale() / n, left = cx * scale() - w / 2, top = cy * scale() - h / 2;
+        int x0 = (int) Math.floor(left / size), x1 = (int) Math.floor((left + w) / size);
+        int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
+        double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
+        List<long[]> want = new ArrayList<>();
+        boolean fading = false;
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int wx = ((x % n) + n) % n;
+                want.add(new long[] {Weather.key(z, wx, y), (long) (Math.hypot(x - mx, y - my) * 1000)});
+                // Edges exactly shared: where see-through pieces overlap, or leave a gap, there is a line.
+                rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left), (float) ((y + 1) * size - top));
+                Weather.Tile t = weather.peek(z, wx, y);
+                float shown = 1;
+                int up = 0;
+                while (t == null && up < 3 && z - up > Tiles.MIN_Z) { up++; t = weather.peek(z - up, wx >> up, y >> up); }  // Stretched, until the right one is ready.
+                if (t == null || t.bitmap == null) continue;
+                if (up == 0) shown = Math.min(1, (now - t.shownAt) / 300f);
+                fading |= shown < 1;
+                int part = t.bitmap.getWidth() >> up, ox = (wx & ((1 << up) - 1)) * part, oy = (y & ((1 << up) - 1)) * part;
+                piece.set(ox, oy, ox + part, oy + part);
+                image.setAlpha((int) (WEATHER * shown * strength * 255));
+                c.drawBitmap(t.bitmap, piece, rect, image);
+            }
         }
-        image.setAlpha(255);  // shades has it already.
-        c.drawBitmapMesh(night, Sun.CELLS, Sun.CELLS, corners, 0, sun.shades, 0, image);
+        image.setAlpha(255);
+        Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
+        List<Long> keys = new ArrayList<>();
+        for (long[] k : want) keys.add(k[0]);
+        weather.want(keys);
+        return fading;
     }
 
-    /** A piece of a wider tile, stretched, until the right one is ready. */
+    /** What there is of this place until the right picture is ready: as it was a little earlier or later in the day, or a piece of a wider one, stretched. */
     private void drawStandIn(Canvas c, int z, int x, int y, boolean dark) {
-        for (int up = 1; up <= 5 && z - up >= Tiles.MIN_Z; up++) {
+        for (int up = 0; up <= 5 && z - up >= Tiles.MIN_Z; up++) {
             Tiles.Tile t = tiles.peek(z - up, x >> up, y >> up, dark);
+            if (t == null) t = tiles.peek(Tiles.dusk(z - up, x >> up, y >> up));
+            if (t == null && up == 0) t = tiles.peek(z, x, y, !dark);
             if (t == null) continue;
             int part = Geo.TILE >> up, ox = (x & ((1 << up) - 1)) * part, oy = (y & ((1 << up) - 1)) * part;
             c.drawBitmap(t.bitmap, new android.graphics.Rect(ox, oy, ox + part, oy + part), rect, image);
@@ -918,6 +1009,7 @@ final class MapView extends View {
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
             Tiles.Tile t = tiles.peek(z, ((x % n) + n) % n, y, false);
             if (t == null) t = tiles.peek(z, ((x % n) + n) % n, y, true);  // The names are the same.
+            if (t == null) t = tiles.peek(Tiles.dusk(z, ((x % n) + n) % n, y));
             if (t != null) all.addAll(t.labels);
         }
         Collections.sort(all, (a, b) -> order(a) - order(b));
@@ -1041,6 +1133,7 @@ final class MapView extends View {
             boolean hidden = false;
             for (RectF t : covered) if (RectF.intersects(t, rect)) { hidden = true; break; }
             p.shown = Math.max(0, Math.min(1, p.shown + (hidden ? -0.2f : 0.1f)));
+            easing |= p.shown > 0 && p.shown < 1;
             if (p.shown <= 0) continue;
             word(c, p.word, p.name, x, y + p.size * 0.36f, p.size, p.face, p.color,
                     p.label.kind == Tiles.Label.COUNTRY || p.label.kind == Tiles.Label.STATE ? 0.18f : 0, p.shown, true);
@@ -1141,9 +1234,13 @@ final class MapView extends View {
     }
 
     private void drawTrack(Canvas c) {
-        Track t = tracker.track;
-        Plane p = tracker.followed != null ? tracker.followed : tracker.selected;
-        if (t == null || p == null || !t.hex.equals(p.hex) || t.line.size() < 2) return;
+        if (tracker.followed != null) drawTrack(c, tracker.followed);
+        if (tracker.selected != tracker.followed) drawTrack(c, tracker.selected);
+    }
+
+    private void drawTrack(Canvas c, Plane p) {
+        Track t = tracker.path(p);
+        if (t == null || t.line.size() < 2) return;
         int n = t.line.size();
         float[] at = new float[(n + 1) * 2];
         for (int i = 0; i < n; i++) { at[2 * i] = sx(t.line.get(i).x, t.line.get(i).y); at[2 * i + 1] = sy(t.line.get(i).x, t.line.get(i).y); }
@@ -1175,16 +1272,21 @@ final class MapView extends View {
     private void drawPlanes(Canvas c, long now, long real) {
         Plane special = tracker.shown();
         List<Plane> list = new ArrayList<>();
+        double drift = 0;
         for (Plane p : shown) {
             if (!put(p)) continue;
             float x = px, y = py;
             if (x < -60 || x > w + 60 || y < -60 || y > h + 60) continue;
             list.add(p);
+            drift = Math.max(drift, p.drift);
+            easing |= p.turning;
         }
+        quickest = drift * scale();
         // Low first, so high aircraft are drawn on top. Known altitude only; NaN sorts high.
         Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
         float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
         if (zoom > 5) for (Plane p : list) drawTrail(c, p, special);
+        int ringed = 0;
         for (Plane p : list) {
             put(p);
             float x = px, y = py;
@@ -1194,12 +1296,10 @@ final class MapView extends View {
             if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
             else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
             if (chosen) {
-                float pulse = (now % 2200) / 2200f;
+                if (!still) rings[ringed++].show(x, y, len, p == special ? tint : 0xffffffff);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.2f);
                 paint.setColor(p == special ? tint : 0xffffffff);
-                paint.setAlpha((int) (200 * (1 - pulse)));
-                c.drawCircle(x, y, len * (0.62f + 0.5f * pulse), paint);
                 paint.setAlpha(150);
                 c.drawCircle(x, y, len * 0.72f, paint);
             }
@@ -1215,12 +1315,14 @@ final class MapView extends View {
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
         }
+        while (ringed < rings.length) rings[ringed++].setVisibility(INVISIBLE);
         if (zoom < 5 || (zoom < 7.2f && list.size() > 40)) {  // Too crowded to name more than the chosen one.
             if (special != null && list.contains(special)) drawTag(c, special, true, airliner);
             return;
         }
         // The chosen aircraft gets its tag first, then the ones nearest the middle.
-        Collections.sort(list, (a, b) -> Double.compare(tagOrder(a, special), tagOrder(b, special)));
+        for (Plane p : list) p.order = tagOrder(p, special);
+        Collections.sort(list, (a, b) -> Double.compare(a.order, b.order));
         int tags = 0;
         for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
     }
@@ -1229,17 +1331,57 @@ final class MapView extends View {
         return p == special || p == tracker.followed ? -1 : Math.hypot(sx(p.mapX(), p.mapY()) - w / 2, sy(p.mapX(), p.mapY()) - h / 2);
     }
 
+    /** The ring that widens around a chosen aircraft. A small view of its own, so that the map needn't be redrawn for it. */
+    final class Ring extends View {
+        private static final int SIDE = 210;  // Room for the largest there is.
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Runnable again = this::invalidate;
+        private float len;
+        private int color;
+
+        Ring(Context context) {
+            super(context);
+            stroke.setStyle(Paint.Style.STROKE);
+            setVisibility(INVISIBLE);
+        }
+
+        /** In layout units, like the rest of the map. */
+        void show(float x, float y, float len, int color) {
+            setTranslationX((x - SIDE / 2f) * unit);
+            setTranslationY((y - SIDE / 2f) * unit);
+            if (len != this.len || color != this.color) { this.len = len; this.color = color; invalidate(); }
+            if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
+        }
+
+        @Override protected void onMeasure(int wide, int tall) {
+            // The map may not have been measured yet, so this goes by the space there is.
+            int side = (int) Math.ceil(SIDE * Math.min(MeasureSpec.getSize(wide), MeasureSpec.getSize(tall)) / 800f);
+            setMeasuredDimension(side, side);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float pulse = (SystemClock.uptimeMillis() % 2200) / 2200f;
+            c.scale(unit, unit);
+            stroke.setStrokeWidth(2.2f);
+            stroke.setColor(color);
+            stroke.setAlpha((int) (200 * (1 - pulse)));
+            c.drawCircle(SIDE / 2f, SIDE / 2f, len * (0.62f + 0.5f * pulse), stroke);
+            removeCallbacks(again);
+            postDelayed(again, 80);
+        }
+    }
+
     private final float[] trailAt = new float[34];
     private final int[] trailColors = new int[17];
 
     private void drawTrail(Canvas c, Plane p, Plane special) {
-        if (tracker.track != null && p.hex.equals(tracker.track.hex)) return;  // Its whole path is drawn already.
+        if (tracker.path(p) != null) return;  // Its whole path is drawn already.
         int color = (p.urgent() ? Plane.altitudeColor(p.altFt) : p.color()) & 0xffffff, n = 0;
         // Skip the newest report: the drawn position is still easing towards it.
         int steps = Math.min(p.trailCount - 1, zoom < 6 ? 5 : 16);
         for (int i = -1; i < steps; i++) {
             int k = p.trailCount - 2 - i;
-            double tx = i < 0 ? p.mapX() : Geo.x(p.trailLon[k]), ty = i < 0 ? p.mapY() : Geo.y(p.trailLat[k]);
+            double tx = i < 0 ? p.mapX() : p.trailX[k], ty = i < 0 ? p.mapY() : p.trailY[k];
             float x = sx(tx, ty), y = sy(tx, ty);
             if (x == GONE) break;
             trailAt[2 * n] = x; trailAt[2 * n + 1] = y;
@@ -1653,11 +1795,16 @@ final class MapView extends View {
     private Bitmap sideShown;
     private long sideAt;
 
+    private Route noted;  // Which one the note is for.
+    private String note = "";
+
     private void card(Canvas c, final Plane p, boolean draw) {
-        boolean chart = tracker.track != null && tracker.track.hex.equals(p.hex) && tracker.track.fixes.size() > 4;
+        final Track track = tracker.path(p);
+        boolean chart = track != null && track.fixes.size() > 4;
         Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0), left = 22, top = h - tall - 40;
+        if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> DateFormat.getTimeFormat(getContext()).format(new Date((long) (t * 1000)))); }
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         Bitmap side = tracker.livery.picture(p, Math.round((wide - 36) * unit));
         float shrink = side == null ? 0 : Math.min(1, (top - 186) / (side.getHeight() / unit)), more = shrink < 0.6f ? 0 : side.getHeight() / unit * shrink + 14;
@@ -1693,6 +1840,8 @@ final class MapView extends View {
         else if (!p.callsign.isEmpty() && !p.callsign.equals(title)) say(c, fit(p.callsign, 18, regular, left + wide - 60 - after), after, y + 52, 18, SOFT, regular);
         if (!following) cross(c, left + wide - 40, y + 40, () -> tracker.select(null));
         String kind = p.desc.isEmpty() ? p.type.isEmpty() ? "Aircraft type not known" : p.type : calm(p.desc);
+        String special = tracker.livery.special(p);
+        if (!special.isEmpty()) kind += " \u00b7 " + special;
         String airline = tracker.airlines.get(p.callsign);
         String who = airline != null ? airline : calm(p.owner);
         say(c, fit(kind, 16, medium, inner), x, y + 80, 16, TEXT, medium);
@@ -1708,15 +1857,19 @@ final class MapView extends View {
         if (!who.isEmpty()) say(c, fit(who, 15, regular, room), x, y + 102, 15, SOFT, regular);
 
         if (ways) { route(c, route, x, y + 122, inner); y += 92; }
+        if (!note.isEmpty()) {
+            say(c, fit(note, 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
+            y += 26;
+        }
         String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
                 p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {
-            long min = Math.max(0, (long) ((p.ground ? tracker.track.lastAirborne() : System.currentTimeMillis() / 1000.0) - tracker.track.start()) / 60);
-            names[3] = tracker.track.fromTakeoff() ? p.ground ? "Flew for" : "In the air" : "Seen for";
+            long min = Math.max(0, (long) ((p.ground ? track.lastAirborne() : System.currentTimeMillis() / 1000.0) - track.start()) / 60);
+            names[3] = track.fromTakeoff() ? p.ground ? "Flew for" : "In the air" : "Seen for";
             values[3] = min < 60 ? min + " min" : min / 60 + "h " + min % 60 + "m";
-            altitudeChart(c, x, y + 184, inner, 52);
+            altitudeChart(c, track.fixes, x, y + 184, inner, 52);
         }
         stats(c, names, values, x, y + 136, inner, chart ? 4 : 3);
 
@@ -1801,8 +1954,7 @@ final class MapView extends View {
         return out.toString();
     }
 
-    private void altitudeChart(Canvas c, float x, float y, float wide, float tall) {
-        List<Track.Fix> f = tracker.track.fixes;
+    private void altitudeChart(Canvas c, List<Track.Fix> f, float x, float y, float wide, float tall) {
         double t0 = f.get(0).t, span = Math.max(60, f.get(f.size() - 1).t - t0);
         float top = 5000;
         for (Track.Fix k : f) if (k.alt > top) top = k.alt;
@@ -1885,7 +2037,8 @@ final class MapView extends View {
         text.setTextAlign(Paint.Align.RIGHT);
         int z = Math.round(zoom);
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
-        String credit = "adsb.fi, adsb.lol" + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+        String radar = prefs.weather && round() == 0 ? weather.credit() : "";
+        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);
