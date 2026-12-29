@@ -188,7 +188,9 @@ don't talk to each other. Instead, each
 - asks about all watched tails in one request, and about a followed aircraft only when it isn't in the answer about the view;
 - asks again 1 to 4 seconds after adsb.fi refuses, at a random moment, and waits longer each time it refuses again;
 - asks less often while others are busy, down to every 28 seconds or so for the view, and returns to every 8 once it goes well;
-- goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or once a minute when it keeps refusing.
+- lets its questions take turns, the one furthest behind first, so that a refused one doesn't hold up the others;
+- goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or for a question that has gone without an
+  answer for 50 seconds (the view), 60 (a followed aircraft) or 100 (watched ones). Aircraft leave the map after 75, and a watched one counts as gone after 120.
 
 A frame takes adsb.fi 11 requests a minute with watched tails, so about five fit at full speed if it counts over a minute. It doesn't say how
 strictly it counts. More frames get slower news, and aircraft move along their course in between.
@@ -249,7 +251,7 @@ the listed destination for 191 of 197.
 |---|---|
 | `MapView.java` | camera, touch, and everything drawn on screen |
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
-| `Feed.java`, `Net.java`, `Batch.java` | requests for aircraft, sharing them with other frames in the house, and the switch to the backup source |
+| `Feed.java`, `Net.java`, `Batch.java`, `Question.java` | requests for aircraft, sharing them with other frames in the house, and the switch to the backup source |
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `FlightSearch.java`, `Trip.java` | looking up a flight or tail number, and a flight watched on one day |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |

@@ -175,7 +175,7 @@ final class Net {
         }
     }
 
-    private static long lolNext;
+    private static volatile long lolNext;
 
     /**
      * Turns at adsb.fi. It counts requests per internet connection, so all frames in a house share one allowance, and
@@ -214,21 +214,6 @@ final class Net {
     /** adsb.fi has just refused: nothing is asked until the next try. */
     static boolean waiting() { return TURNS.waiting(SystemClock.elapsedRealtime()); }
 
-    private static final int SPARE_AFTER = 3;
-    private static final long SPARE_MS = 60000;
-    private static final java.util.Map<String, Long> spared = new java.util.HashMap<>();  // When adsb.lol last stood in, by kind of question.
-
-    /** Whether adsb.lol should answer what adsb.fi refused. Its 500 a day are for the whole house too, so only now and then. */
-    private static boolean spare(String path) {
-        if (TURNS.refusals() < SPARE_AFTER) return false;
-        String kind = path.substring(0, path.indexOf('/'));
-        long now = SystemClock.elapsedRealtime();
-        Long last = spared.get(kind);
-        if (last != null && now - last < SPARE_MS) return false;
-        spared.put(kind, now);
-        return true;
-    }
-
     /** Positions are soon out of date: better the other service, or the next try, than a long wait. */
     private static String soon(String url) throws IOException { return new String(get(url, null, 5000, 6000), "UTF-8"); }
 
@@ -237,10 +222,9 @@ final class Net {
     /**
      * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". When adsb.fi refuses because other
      * frames, a Flight Dial or the Fireplace Pi in the same house have used up its limit, this throws, and waiting()
-     * says until when. adsb.lol answers in the same format. It stands in when adsb.fi fails, and once in a while when
-     * it keeps refusing. Only one thread asks. spare: whether the question is worth that.
+     * says until when. When adsb.fi doesn't work, adsb.lol stands in. Only one thread asks.
      */
-    static String aircraft(String path, boolean spare) throws IOException {
+    static String aircraft(String path) throws IOException {
         if (!FI.resting()) {
             FI.pass();
             try {
@@ -254,12 +238,18 @@ final class Net {
                 if (code == 404) throw e;
                 if (code == 429 || code == 403) {  // 403: shut out for a while, after too many.
                     TURNS.refused(SystemClock.elapsedRealtime(), ((HttpError) e).waitMs);
-                    if (!spare || !spare(path)) throw e;
-                } else FI.result(false);
+                    throw e;
+                }
+                FI.result(false);
                 android.util.Log.i("FlightFrame", "adsb.fi: " + e.getMessage() + ", using adsb.lol");
             }
         }
-        // adsb.lol allows 500 requests a day. Past the first couple of hundred, spread them out.
+        return backup(path);
+    }
+
+    /** The same from adsb.lol, which answers in the same format. Its 500 requests a day are for the whole house too. */
+    static String backup(String path) throws IOException {
+        // Past the first couple of hundred, spread them out.
         long now = SystemClock.elapsedRealtime();
         if (now < lolNext) throw new Saving();
         LOL.pass();
@@ -274,6 +264,12 @@ final class Net {
             if (lolLeft >= 0 && lolLeft < 300) lolNext = Math.max(lolNext, now + (lolLeft < 100 ? 90000 : 25000));
         }
     }
+
+    /** Whether adsb.lol may be asked just now. */
+    static boolean backupReady() { return SystemClock.elapsedRealtime() >= lolNext; }
+
+    /** adsb.fi doesn't work, and adsb.lol has had enough for the moment. */
+    static boolean stuck() { return FI.resting() && !backupReady(); }
 
     /** What adsb.lol keeps for searches, and for when adsb.fi refuses. */
     private static final int LOL_KEPT = 200;
@@ -319,6 +315,7 @@ final class Net {
                 return soon((first ? "https://opendata.adsb.fi/api/v2/" : "https://api.adsb.lol/v2/") + path);
             } catch (IOException e) {
                 android.util.Log.i("FlightFrame", "search: " + e.getMessage());
+                if (first && e instanceof HttpError && ((HttpError) e).code == 429) TURNS.slower();
                 if (attempt == 3) throw e;
             }
         }

@@ -30,6 +30,37 @@ public final class SharingChecks {
         return new long[] {least, most};
     }
 
+    /** The longest each of view, followed aircraft, tails and flights went without an answer, in seconds. One in so many requests is let through. */
+    private static long[] gaps(double let, long minutes, java.util.Random random) {
+        Net.Turns turns = new Net.Turns();
+        long[] every = {8000, 8000, 20000, 20000, 16000}, spareAfter = {50000, 60000, 100000, 100000, 0}, last = new long[5], gap = new long[5];
+        List<Question> all = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) all.add(new Question(every[i], spareAfter[i], 0));
+        for (long now = 0; now < minutes * 60000; now += 250) {
+            boolean spare = turns.waiting(now);
+            Question q = spare ? Question.spare(all, now) : Question.next(all, now);
+            if (q != null) {
+                if (spare) q.askedSpare(now, turns.apart(q.every)); else q.asked(now, turns.apart(q.every));
+                if (spare || random.nextDouble() < let) {
+                    q.answered(now);
+                    if (!spare) turns.answered();
+                    last[all.indexOf(q)] = now;
+                } else { turns.refused(now, 0); q.refused(); }
+                now += 1000;
+            }
+            for (int i = 0; i < 5; i++) gap[i] = Math.max(gap[i], (now - last[i]) / 1000);
+        }
+        return gap;
+    }
+
+    private static void turns(String what, double let) {
+        long[] g = gaps(let, 24 * 60, new java.util.Random(5));
+        is(what + ": the map keeps its aircraft", g[0] < 70, true);
+        is(what + ": the followed one is heard", g[1] < 80, true);
+        is(what + ": watched ones don't count as gone", g[2] < 118 && g[3] < 118, true);
+        if (let > 0) is(what + ": airports get their turn", g[4] < 1200, true);
+    }
+
     public static void main(String[] args) {
         List<Batch> all = Batch.of(Arrays.asList("c:AAL123 ENY123", "r:N123AB", "r:D-CRSM", "c:UAL5"));
         is("one request for flights, one for tails", all.size(), 2);
@@ -61,6 +92,12 @@ public final class SharingChecks {
         is("an answer ends the wait", t.waiting(1), false);
         for (int i = 0; i < 60; i++) t.answered();
         is("back to the usual pace", t.apart(8000) <= 8800, true);
+        turns("every request refused", 0);
+        turns("six in ten refused", 0.4);
+        turns("three in ten refused", 0.7);
+        turns("none refused", 1);
+        long[] calm = gaps(1, 60, new java.util.Random(5));
+        is("the usual pace", calm[0] <= 12 && calm[2] <= 26 && calm[4] <= 22, true);
         System.out.println(failed == 0 ? "All right." : failed + " wrong.");
         if (failed > 0) System.exit(1);
     }
