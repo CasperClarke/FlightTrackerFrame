@@ -27,6 +27,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery with an edge in the color of their altitude. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
   looks: **Paint**, without the edge, and **Classic**, one-color silhouettes by altitude.
+- **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
+  final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
+  and taxi lights, flashing as real ones do, and propellers and rotors turn while it runs. Zoomed in, the map shows the lights too.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
@@ -76,15 +79,16 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings and flight searches on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches and landing gear on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
 ```
 
 ## Install on a frame

@@ -3,7 +3,7 @@
 Usage: python tools/make_liveries.py [preview.png]      (needs Pillow and fonttools; the preview also needs Edge or Chrome)
 The drawings are in tools/liveries/shapes.py (airliners) and private.py, and the paint in airlines.py, houses.py (makers,
 fleets and single private aircraft), nasa.py (NASA's shapes and paint) and special.py (special liveries by tail number).
-The same aircraft from above are in above.py.
+The same aircraft from above are in above.py, and the side views' landing gear and lights in gear.py.
 """
 import datetime, json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, 'liveries'))
@@ -68,6 +68,8 @@ L += ['R %s %s' % (t, v if isinstance(v, str) else ' '.join(v)) for t, v in TAIL
 L += ['H %s %s' % m for m in MAKERS]
 shapes = {k: f() for k, f in [*SHAPES.items(), *PRIVATE.items(), *JUMBOS.items(), *nasa.SHAPES.items()]}
 for k, s in shapes.items(): L.append('S %s %s' % (k, clean({a: ([round(x, 1) for x in b] if isinstance(b, (list, tuple)) and a != 'steps' else [[round(x, 1) if isinstance(x, float) else x for x in t] for t in b] if a == 'steps' else b) for a, b in s.items()})))
+import gear
+for k, g in gear.lines(shapes, SHAPES): L.append('G %s %s' % (k, clean(g)))
 for k, v in A.items(): L.append('A %s %s' % (k, clean({a: b for a, b in v.items() if a not in ('also', 'name') and b is not None})))
 assert not {s for s in types if s not in shapes}, 'no such shape'
 assert not HOUSES - set(A), 'no such paint'

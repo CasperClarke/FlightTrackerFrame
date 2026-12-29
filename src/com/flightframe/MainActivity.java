@@ -62,6 +62,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.addView(map);
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
+        root.addView(map.lamps);
         setContentView(root);
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
         handler.postDelayed(chores, 60000);

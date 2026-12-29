@@ -20,6 +20,17 @@ The file also holds what the map shows: about 280 aircraft from above, by type c
 
 Versions 1.1.0 and older skip these lines and draw their own silhouettes. A file without them leaves the app's own shapes in use.
 
+## Landing gear, lights and propellers
+
+The side views also know their wheels, lights and propellers. `tools/liveries/gear.py` explains the lines, which start with `G`.
+
+- **A new paint scheme** needs nothing extra.
+- **A new shape** gets one line in `GEAR`: the aircraft's length, how far its belly is off the ground, and where the nose and main wheels stand, all in meters. If its wheels are part of the drawing, add its name to `FIXED` instead. `make_liveries.py` lists shapes that have neither. They still work, without wheels or lights.
+- **Lights place themselves:** wing tip, tail, red beacons, landing light and taxi light. Put one that lands wrong right in `LAMPS`. Shapes in `AIRBUS` and `LIGHT` flash their strobes twice in a row, the others once.
+- **Propellers and rotors** drawn with `prop()`, `blades()` and `tailrotor()` turn by themselves. Give the number of blades in `BLADES` when it isn't three.
+
+Whether the wheels are down and which lights are on is up to the app: `Stage.java`. Versions 1.3.0 and older skip these lines, so there the wheels stay up and propellers stand still. A file without them leaves the app's own in use.
+
 ## What a frame checks
 
 It takes a file only when all of this holds, and otherwise keeps the one it has:

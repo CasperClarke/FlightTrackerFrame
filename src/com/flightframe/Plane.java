@@ -44,6 +44,7 @@ final class Plane {
     }
     final Shapes.Look look = new Shapes.Look();
     final Tag tag = new Tag();
+    final Stage stage = new Stage();
 
     /** The two lines beside the aircraft, kept until something in them changes. */
     static final class Tag { final MapView.Word first = new MapView.Word(), second = new MapView.Word(); String top = "", under = ""; float alt, climb, wide = -1; boolean ground; }
