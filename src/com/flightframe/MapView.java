@@ -816,8 +816,8 @@ final class MapView extends View {
             for (int x = (int) Math.floor(left * n); x <= (int) Math.floor((left + w / scale()) * n); x++) {
                 int wx = ((x % n) + n) % n;
                 sun.shade(n, wx, y, 1);
-                Tiles.Tile day = sun.least < 1 ? tiles.peek(z, wx, y, false) : null, night = sun.most > 0 ? tiles.peek(z, wx, y, true) : null;
-                if (sun.least < 1 && (day == null || now - day.shownAt < 300) || sun.most > 0 && (night == null || now - night.shownAt < 300)) return false;
+                Tiles.Tile t = sun.least < 1 && sun.most > 0 ? tiles.peek(Tiles.dusk(z, wx, y)) : tiles.peek(z, wx, y, sun.most > 0);
+                if (t == null || now - t.shownAt < 300) return false;
             }
         }
         return true;
@@ -905,26 +905,23 @@ final class MapView extends View {
                 int wx = ((x % n) + n) % n;
                 rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
                 sun.shade(n, wx, y, 1);
-                boolean both = sun.least < 1 && sun.most > 0;
-                for (int side = 0; side < 2; side++) {  // By day, then at night on top, as dark as it is there.
-                    boolean dark = side == 1;
-                    if (dark ? sun.most == 0 : sun.least == 1) continue;
-                    if (dark) night = true; else day = true;
-                    count++;
-                    Tiles.Tile t = tiles.peek(z, wx, y, dark);
-                    float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
-                    if (shown < 1) {
-                        if (strength >= 1 && !(both && dark)) drawStandIn(c, z, wx, y, dark);
-                        fading |= t != null;
-                    }
-                    if (t != null) {
-                        image.setAlpha((int) (shown * strength * 255));
-                        if (both && dark) drawDusk(c, t.bitmap, n, wx, y, shown * strength); else c.drawBitmap(t.bitmap, null, rect, image);
-                        image.setAlpha(255);
-                    }
-                    if (tiles.due(t)) want.add(new long[] {Tiles.key(z, wx, y, dark), (long) (Math.hypot(x - mx, y - my) * 1000)
-                            + (both && dark == (sun.least + sun.most < 1) ? 100000 : 0)});  // At dusk, first the one that shows more.
+                boolean both = sun.least < 1 && sun.most > 0, dark = sun.least + sun.most >= 1;  // At dusk, the one that shows more.
+                night |= sun.most > 0;
+                day |= sun.least < 1;
+                count++;
+                long key = both ? Tiles.dusk(z, wx, y) : Tiles.key(z, wx, y, dark);
+                Tiles.Tile t = tiles.peek(key);
+                float shown = t == null ? 0 : Math.min(1, (now - t.shownAt) / 300f);
+                if (shown < 1) {
+                    if (strength >= 1) drawStandIn(c, z, wx, y, dark);
+                    fading |= t != null;
                 }
+                if (t != null) {
+                    image.setAlpha((int) (shown * strength * 255));
+                    c.drawBitmap(t.bitmap, null, rect, image);
+                    image.setAlpha(255);
+                }
+                if (both ? tiles.due(t, sun.shades) : tiles.due(t)) want.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000) + (tiles.due(t) ? 0 : 100000)});
             }
         }
         Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
@@ -982,23 +979,12 @@ final class MapView extends View {
         return fading;
     }
 
-    private final float[] corners = new float[Sun.POINTS * 2];
-
-    /** The night picture over the daytime one, coming in along the line between day and night. Fills rect. */
-    private void drawDusk(Canvas c, Bitmap night, int n, int x, int y, float shown) {
-        if (shown < 1) sun.shade(n, x, y, shown);
-        for (int j = 0, k = 0; j <= Sun.CELLS; j++) for (int i = 0; i <= Sun.CELLS; i++) {
-            corners[k++] = rect.left + rect.width() * i / Sun.CELLS;
-            corners[k++] = rect.top + rect.height() * j / Sun.CELLS;
-        }
-        image.setAlpha(255);  // shades has it already.
-        c.drawBitmapMesh(night, Sun.CELLS, Sun.CELLS, corners, 0, sun.shades, 0, image);
-    }
-
-    /** A piece of a wider tile, stretched, until the right one is ready. */
+    /** What there is of this place until the right picture is ready: as it was a little earlier or later in the day, or a piece of a wider one, stretched. */
     private void drawStandIn(Canvas c, int z, int x, int y, boolean dark) {
-        for (int up = 1; up <= 5 && z - up >= Tiles.MIN_Z; up++) {
+        for (int up = 0; up <= 5 && z - up >= Tiles.MIN_Z; up++) {
             Tiles.Tile t = tiles.peek(z - up, x >> up, y >> up, dark);
+            if (t == null) t = tiles.peek(Tiles.dusk(z - up, x >> up, y >> up));
+            if (t == null && up == 0) t = tiles.peek(z, x, y, !dark);
             if (t == null) continue;
             int part = Geo.TILE >> up, ox = (x & ((1 << up) - 1)) * part, oy = (y & ((1 << up) - 1)) * part;
             c.drawBitmap(t.bitmap, new android.graphics.Rect(ox, oy, ox + part, oy + part), rect, image);
@@ -1023,6 +1009,7 @@ final class MapView extends View {
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
             Tiles.Tile t = tiles.peek(z, ((x % n) + n) % n, y, false);
             if (t == null) t = tiles.peek(z, ((x % n) + n) % n, y, true);  // The names are the same.
+            if (t == null) t = tiles.peek(Tiles.dusk(z, ((x % n) + n) % n, y));
             if (t != null) all.addAll(t.labels);
         }
         Collections.sort(all, (a, b) -> order(a) - order(b));

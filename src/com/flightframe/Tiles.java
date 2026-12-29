@@ -64,6 +64,9 @@ final class Tiles {
         List<Label> labels = Collections.emptyList();
         long shownAt;  // When it first appeared, for the fade-in.
         boolean partial, unsaved;
+        boolean passing;  // Only read to be mixed: nothing else uses it.
+        int[] shades;  // At dusk: how much of the night is mixed in, as Sun.shades.
+        long mixedAt;
     }
 
     private final LruCache<Long, Tile> memory;
@@ -99,10 +102,22 @@ final class Tiles {
     /** Each place has a picture by day and one at night. */
     static long key(int z, int x, int y, boolean dark) { return (dark ? 1L << 50 : 0) | ((long) z << 40) | ((long) x << 20) | y; }
 
-    Tile peek(int z, int x, int y, boolean dark) { return memory.get(key(z, x, y, dark)); }
+    /** Where day meets night a place has a third picture, mixed from the two. So the graphics chip never needs both. */
+    static long dusk(int z, int x, int y) { return DUSK | key(z, x, y, false); }
+    private static final long DUSK = 1L << 51;
+
+    Tile peek(int z, int x, int y, boolean dark) { return peek(key(z, x, y, dark)); }
+    Tile peek(long key) { return memory.get(key); }
 
     /** Whether this one still has to be loaded, or loaded again. */
     boolean due(Tile t) { return t == null || t.partial; }
+
+    /** The same for one at dusk: also when the sun has moved on enough to see, about once a minute. */
+    boolean due(Tile t, int[] shades) {
+        if (due(t) || t.shades == null) return true;
+        for (int i = 0; i < shades.length; i++) if (Math.abs((shades[i] >>> 24) - (t.shades[i] >>> 24)) > 7) return true;
+        return false;
+    }
 
     /** The tiles the screen needs now, most important first. Replaces the last list. */
     void want(List<Long> keys) {
@@ -130,7 +145,8 @@ final class Tiles {
             }
             Tile tile = null;
             try {
-                tile = load((int) (key >> 40) & 0xff, (int) (key >> 20) & 0xfffff, (int) key & 0xfffff, key >> 50 != 0);
+                int z = (int) (key >> 40) & 0xff, x = (int) (key >> 20) & 0xfffff, y = (int) key & 0xfffff;
+                tile = (key & DUSK) != 0 ? mixed(z, x, y) : load(z, x, y, key >> 50 != 0);
             } catch (IOException | RuntimeException e) {
                 Log.w("FlightFrame", "tile " + (key >> 40 & 0xff) + ": " + e);
             } catch (OutOfMemoryError e) {
@@ -146,12 +162,10 @@ final class Tiles {
                 Tile old = memory.get(key);
                 tile.shownAt = old != null ? old.shownAt : SystemClock.uptimeMillis();
                 memory.put(key, tile);
-                version++;
+                if (old == null || old.partial) version++;  // The names stay the same as it gets darker.
                 changed.run();
                 if (tile.unsaved) {  // Shown first: saving takes a while.
-                    tile.unsaved = false;
-                    String name = name(key);
-                    toDisk(tile, new File(folder, name + ".jpg"), new File(folder, name + ".json"));
+                    save(tile, key);
                 }
             }
         }
@@ -190,12 +204,66 @@ final class Tiles {
             Long retry = retryAt.get(key);
             if (retry != null && retry > now) continue;
             Tile t = memory.get(key);
-            if (due(t)) return key;
+            if (due(t) || (key & DUSK) != 0 && now - t.mixedAt > 20000) return key;  // Until the next drawing, one just mixed again is still on the list.
         }
         return -1;
     }
 
     // ---------------------------------------------------------------- loading
+
+    /** The night over the day, as dark as it is at each point. Its two parts aren't kept in memory: mostly they are on disk. */
+    private Tile mixed(int z, int x, int y) throws IOException {
+        Tile day = part(z, x, y, false), night = part(z, x, y, true);
+        if (day == null && night == null) throw new IOException("no pictures for dusk");
+        Tile t = new Tile();
+        t.partial = day == null || night == null || day.partial || night.partial;
+        t.labels = day == null || day.partial && night != null ? night.labels : day.labels;
+        Sun sun = new Sun();
+        sun.set(System.currentTimeMillis());
+        sun.shade(1 << z, x, y, 1);
+        t.shades = sun.shades;
+        t.mixedAt = SystemClock.elapsedRealtime();
+        t.bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(t.bitmap);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap((day == null ? night : day).bitmap, 0, 0, p);
+        if (day != null && night != null && sun.most > 0) {
+            if (sun.least == 1) c.drawBitmap(night.bitmap, 0, 0, p);
+            else {
+                float[] corners = new float[Sun.POINTS * 2];
+                for (int j = 0, k = 0; j <= Sun.CELLS; j++) for (int i = 0; i <= Sun.CELLS; i++) {
+                    corners[k++] = SIZE * i / (float) Sun.CELLS;
+                    corners[k++] = SIZE * j / (float) Sun.CELLS;
+                }
+                c.drawBitmapMesh(night.bitmap, Sun.CELLS, Sun.CELLS, corners, 0, sun.shades, 0, p);
+            }
+        }
+        // Not left to Java's cleaning up, which doesn't see how large they are.
+        if (day != null && day.passing) day.bitmap.recycle();
+        if (night != null && night.passing) night.bitmap.recycle();
+        return t;
+    }
+
+    /** One half of a picture at dusk, or null when it can't be had now. */
+    private Tile part(int z, int x, int y, boolean dark) {
+        long key = key(z, x, y, dark);
+        Tile t = memory.get(key);
+        if (t != null && !t.partial) return t;
+        try {
+            t = load(z, x, y, dark);
+        } catch (IOException e) {
+            Log.w("FlightFrame", "tile " + z + ": " + e);
+            return null;
+        }
+        t.bitmap.setHasAlpha(true);
+        if (t.partial) memory.put(key, t);  // So that only its names are asked for again.
+        else {
+            memory.remove(key);
+            if (t.unsaved) save(t, key);
+            t.passing = true;
+        }
+        return t;
+    }
 
     private Tile load(int z, int x, int y, boolean dark) throws IOException {
         Tile have = memory.get(key(z, x, y, dark));
@@ -346,6 +414,12 @@ final class Tiles {
 
     private static String name(long key) { return (key >> 40 & 0xff) + "_" + (key >> 20 & 0xfffff) + "_" + (key & 0xfffff) + (key >> 50 != 0 ? "n" : ""); }
 
+    private void save(Tile t, long key) {
+        t.unsaved = false;
+        String name = name(key);
+        toDisk(t, new File(folder, name + ".jpg"), new File(folder, name + ".json"));
+    }
+
     private void toDisk(Tile t, File picture, File names) {
         try {
             JSONArray a = new JSONArray();
@@ -368,8 +442,11 @@ final class Tiles {
         for (File f : files) total += f.length();
         if (total < DISK_LIMIT) return;
         for (long key : memory.snapshot().keySet()) {  // The map around home may not have been read from here for months.
-            File names = new File(folder, name(key) + ".json");
-            if (names.exists()) used(names);
+            boolean dusk = (key & DUSK) != 0;
+            for (long k : dusk ? new long[] {key ^ DUSK, key ^ DUSK | 1L << 50} : new long[] {key}) {
+                File names = new File(folder, name(k) + ".json");
+                if (names.exists()) used(names);
+            }
         }
         final Map<File, Long> age = new HashMap<>();
         for (File f : files) {

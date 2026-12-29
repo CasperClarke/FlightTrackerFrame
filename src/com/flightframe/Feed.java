@@ -15,7 +15,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Asks for aircraft positions. One thread, one question at a time. Answers arrive on the main thread. */
+/** Asks for aircraft positions. One thread, one question at a time, and another for the circles of a wide view. Answers arrive on the main thread. */
 final class Feed {
     interface Listener {
         void onNearby(List<Plane> planes);
@@ -39,6 +39,7 @@ final class Feed {
     volatile String chosen = "";  // Addresses of the aircraft whose paths are of use.
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
     private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
+    private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     private List<double[]> stations = Collections.emptyList();  // Airports being watched: {lat, lon}.
     private int stationAt;
@@ -58,7 +59,7 @@ final class Feed {
     private List<double[]> circles = Collections.emptyList();
     private final java.util.Map<String, Long> askedAt = new java.util.HashMap<>();
     private long nextSweep, sweepRest, nextSky, skyRest;
-    private boolean world, skyBusy;
+    private boolean world, skyBusy, sweeping;
     volatile long skyAt = -1;
 
     Feed(Listener listener) {
@@ -154,6 +155,7 @@ final class Feed {
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
         extras.shutdownNow();
+        sweeps.shutdownNow();
         paths.shutdownNow();
         lists.shutdownNow();
         quick.shutdownNow();
@@ -187,8 +189,9 @@ final class Feed {
                             continue;
                         }
                     }
-                    if (!paused && now >= nextSweep && (circle = nextCircle(now)) != null) {
+                    if (!paused && !sweeping && now >= nextSweep && (circle = nextCircle(now)) != null) {
                         nextSweep = now + SWEEP_MS;
+                        sweeping = true;
                         if (askedAt.size() > 300) askedAt.clear();
                         askedAt.put(circle[0] + "," + circle[1], now);
                         break;
@@ -200,15 +203,8 @@ final class Feed {
                 qRadius = station != null ? Board.REACH_KM / 1.852 : radiusNm;
             }
             if (circle != null) {
-                try {
-                    final List<Plane> found = parse(Net.sweep(circle[0], circle[1]), keep, Keep.OLD);  // Not asked again for a while.
-                    sweepRest = 0;
-                    tell(() -> listener.onNearby(found));
-                } catch (IOException | JSONException | RuntimeException e) {
-                    sweepRest = Math.min(300000, Math.max(20000, sweepRest * 2));
-                    Log.i("FlightFrame", "sweep: " + e.getMessage() + ", waiting " + sweepRest / 1000 + " s");
-                    synchronized (lock) { nextSweep = SystemClock.elapsedRealtime() + sweepRest; askedAt.remove(circle[0] + "," + circle[1]); }
-                }
+                final double[] at = circle;
+                ask(sweeps, () -> sweep(at));
                 continue;
             }
             try {
@@ -233,6 +229,20 @@ final class Feed {
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w("FlightFrame", "feed: " + e);
             }
+        }
+    }
+
+    private void sweep(double[] at) {
+        try {
+            final List<Plane> found = parse(Net.sweep(at[0], at[1]), keep, Keep.OLD);  // Not asked again for a while.
+            sweepRest = 0;
+            tell(() -> listener.onNearby(found));
+        } catch (IOException | JSONException | RuntimeException e) {
+            sweepRest = Math.min(300000, Math.max(20000, sweepRest * 2));
+            Log.i("FlightFrame", "sweep: " + e.getMessage() + ", waiting " + sweepRest / 1000 + " s");
+            synchronized (lock) { nextSweep = SystemClock.elapsedRealtime() + sweepRest; askedAt.remove(at[0] + "," + at[1]); }
+        } finally {
+            synchronized (lock) { sweeping = false; }
         }
     }
 
