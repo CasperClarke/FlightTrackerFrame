@@ -1,6 +1,6 @@
 """Paint for private and corporate aircraft: the maker's own style when nothing better is known, the big fleets, and single
 aircraft copied from photos. Same frames as airlines.py; b also works on a fin, so a stripe can run from the body up it."""
-from airlines import W, f, fin, disc, all_, A, air
+from airlines import W, f, fin, disc, all_, circle, A, air
 
 def curve(pts):
     """A smooth line through the points, as Bezier pieces."""
@@ -56,13 +56,54 @@ house('AIRH', 'Airbus Helicopters', under('#23415f', (0, .74), (.3, .76), (.5, .
 
 # ---- fleets
 own('EJA', 'NetJets', ribbon(['#25272c', None, '#7c1f2c', None, '#25272c'], (-.02, .72, .08), (.12, .68, .09), (.3, .62, .1), (.6, .56, .11), (.76, .5, .16), (.9, .24, .32), (1.05, -.35, .6)), '#25272c', at='eng')
+def word(s, c, size, x, y, slant=.12, bold=.06, turn=0): return [['c', '=' + s, c, size, x, y, bold, slant, turn]]
+def rear(c, x=.62, lean=.2, low=None):
+    """Everything behind a slanting edge, down over the fin; low: how far forward it runs along the belly."""
+    return [['b', f('M', x + lean, '-3 C', x + lean * .7, .2, x + lean * .3, .7, low if low is not None else x - lean * .4, '1.3 L1.4 1.3 L1.4 -3 Z'), c]]
+_dk = '#23262b'
+own('LXJ', 'Flexjet', ribbon([_dk, '#b58a3c', None, '#8f1d2a'], (-.02, .7, .07), (.15, .7, .07), (.45, .66, .08), (.7, .54, .1), (.88, .3, .16), (1.05, -.1, .3)), W, at='eng', up=fin(_dk) + [['f', 'M-3 .06 L3 .06 L3 .1 L-3 .1 Z', '#b58a3c']], base='#f3f1ec', wl=_dk)
+A['LXJ'].update(eng=_dk)
+_ab, _ar = '#1c3f8f', '#c8202f'
+own('CXK', 'ATP', ribbon([_ab, None, _ar], (-.02, .66, .13), (.3, .7, .13), (.6, .62, .15), (.85, .42, .2), (1.05, .1, .3)), _ab, at='body', up=fin(_ab) + [['f', 'M-3 .02 L3 .02 L3 .09 L-3 .09 Z', _ar]] + word('ATP', W, .34, .0, .1))
+_ub = '#1467c8'
+own('WUP', 'Wheels Up', rear('#0f2f6b', .66, .24, .3) + rear(_ub, .72, .24, .4), '#0f2f6b', at='eng', up=fin(_ub) + word('UP', W, .42, .0, .12))
+_pn, _pb = '#132c5c', '#1f7fd0'
+own('CNS', 'PlaneSense', under(_pb, (-.02, .56), (.2, .66), (.5, .7), (.75, .56), (.9, .3), (1.05, -.1)) + under(W, (-.02, .66), (.2, .75), (.5, .78), (.75, .66), (.9, .42), (1.05, .06)) + under(_pn, (-.02, .69), (.2, .78), (.5, .81), (.75, .69), (.9, .46), (1.05, .1)),
+    _pn, at='body', up=[['c', 'M.02 -3 L3 -3 L3 3 L.02 3 Z', _pb], ['c', 'M.1 -3 L3 -3 L3 3 L.1 3 Z', _pn]])
+_ug = '#0b5a3c'
+own('NDU', 'University of North Dakota', under(_ug, (-.02, .72), (.3, .8), (.55, .78), (.8, .62), (1.05, .38)) + ribbon(['#d9802e'], (-.02, .66, .035), (.3, .74, .035), (.55, .72, .035), (.8, .56, .035), (1.05, .32, .035)), '#1a1d20', at='body', up=fin(_ug) + word('UND', W, .27, .02, .1, 0, .05, -1.1))
+_cn, _cr = '#1b2f66', '#c2202c'
+own('CAP', 'Civil Air Patrol', under(_cn, (-.02, .6), (.3, .66), (.6, .62), (.85, .44), (1.05, .2)) + ribbon([_cr], (-.02, .53, .06), (.3, .59, .06), (.6, .55, .06), (.85, .37, .06), (1.05, .13, .06)), _cn, at='body',
+    up=fin(_cr) + [['c', circle(.2, .02, .0), W], ['c', 'M.02 -.17 L.17 .09 L-.13 .09 Z', _cn], ['c', circle(.045, .02, .01), _cr]])
+_eb, _eg = '#1d4c9f', '#c9a13b'
+own('ERAU', 'Embry-Riddle', under(_eb, (-.02, .56), (.2, .74), (.45, .8), (.65, .68), (.82, .46), (1.05, .0)) + ribbon([_eg], (-.02, .5, .035), (.2, .68, .035), (.45, .74, .035), (.65, .62, .035), (.82, .4, .035), (1.05, -.06, .035)), _eb, at='body',
+    up=fin(_eb) + [['c', 'M-.24 .16 C-.1 .14 -.04 .02 .0 -.3 C.06 -.2 .1 -.16 .24 -.24 C.2 -.02 .12 .08 .02 .14 L.12 .2 L-.04 .22 Z', W]])
+_oc, _on = '#1f86d6', '#14316e'
+own('OXF', 'CAE', rear(_oc, .58, .2) + rear(_on, .74, .2), W, at='body', up=fin(_on) + word('CAE', W, .27, .02, .06), wl='#f7f9fb')
+A['OXF']['reg'][2] = _oc
+own('VJT', 'VistaJet', ribbon(['#c8202f'], (-.02, .62, .035), (.2, .6, .035), (.55, .56, .04), (.75, .46, .05), (.92, .18, .08), (1.05, -.1, .12)), '#3a4047', at='eng', base='#cfd3d7',
+    up=[['c', 'M-.26 .08 L.02 -.02 L.24 -.24 L.12 .02 L.2 .12 L.02 .08 Z', '#c8202f']], also='VJA')
+_vn, _vr = '#16244f', '#c4202e'
+own('EVAC', 'Air Evac Lifeteam', [['b', 'M-.2 -3 L1.3 -3 L1.3 2 L.72 2 C.6 .75 .4 .5 -.2 .46 Z', _vn], ['b', 'M-.2 .46 C.4 .5 .6 .75 .74 2 L.69 2 C.56 .9 .36 .64 -.2 .6 Z', W], ['b', 'M-.2 .6 C.36 .64 .56 .9 .69 2 L.6 2 C.5 1 .3 .8 -.2 .78 Z', _vr]]
+    + [['b', circle(.008, x, y), W] for x, y in ((.42, .1), (.46, .24), (.5, .12), (.54, .26), (.58, .14), (.62, .3), (.66, .2))], None, at='body', up=fin(_vn), base=W)
+_mn = '#1a3570'
+own('AMTH', 'Air Methods', rear('#c4202e', .42, .12) + rear(_mn, .435, .12) + [['b', 'M.505 .2 L.52 .2 L.52 .38 L.548 .3 L.555 .36 L.53 .45 L.555 .54 L.548 .6 L.52 .52 L.52 .7 L.505 .7 L.505 .52 L.477 .6 L.47 .54 L.495 .45 L.47 .36 L.477 .3 L.505 .38 Z', W]], None, at='body', up=fin(_mn))
+_fp = '#4d148c'
+own('FDXF', 'FedEx feeder', rear(_fp, .84, .1), None, at='body', up=fin(_fp) + [['c', '=Fed', W, .2, -.12, .12, .03, 0, 0], ['c', '=Ex', '#ff6200', .2, .12, .12, .03, 0, 0]])
+A['FDXF']['text'] = dict(s='FedEx', parts=[['Fed', _fp], ['Ex', '#ff6200']], size=.5, big=1, x=-.02)
+A['AMTH']['top'] = dict(hull=[W] * 5 + ['#c4202e'] + [_mn] * 6, fin=_mn)
+for _k in ('FDXF', 'EVAC', 'AMTH'): del A[_k]['reg']
 # Which paint for which type, when nothing better is known. The first that fits wins.
 MAKERS = [('GULF', 'GLF.|GA[4-8]C|G280|G150|GALX|ASTR|G159'), ('BOMB', 'CL30|CL35|CL60|GL[5-8]T|GLEX'), ('DASS', 'FA.*|F900|F2TH'), ('EMBR', 'E50P|E55P|E545|E550'), ('LEAR', 'LJ..'),
- ('CITA', 'C25.|C5[0-6].|C6[58].|C700|C750'), ('CUBY', 'J3|CUB'), ('PIPE', 'P.*'), ('CIRR', 'SR2.|S22T|SF50'), ('KING', 'BE20|BE30|B350|BE9.|BE10|B190'), ('BEEC', 'BE..|B36T|T34.'), ('MOON', 'M20.'), ('CESS', 'C[1-4]..|C72R|C82.|C77R|T206|T210'),
+ ('CITA', 'C25.|C5[0-6].|C6[58].|C700|C750'), ('CUBY', 'J3|CUB'), ('PIPE', 'P.*'), ('CIRR', 'SR2.|S22T|SF50'), ('KING', 'BE20|BE30|B350|BE9.|BE10|B190'), ('BEEC', 'BE..|B36T|T34.|BT36|T36T|B58T|HA4T|H25.'), ('MOON', 'M20.'), ('CESS', 'C[1-4]..|C72R|C82.|C77R|T206|T210'),
  ('PILA', 'PC..'), ('DAHE', 'TBM.|TOBA|TB20'), ('ROBI', 'R[24]4|R22|R66'), ('BELL', 'B0.*|B[24]..|B505'), ('AIRH', 'EC..|AS..|H1[3-6].|H125|H500')]
 MAKERS.insert(0, ('PILA', 'PC12|PC24'))
 # Callsigns and owners of the fleets above.
-FLEETS = {'EJA': 'EJA'}; FLEET_NAMES = {'netjets': 'EJA'}
+house('DIAM', 'Diamond', ribbon(['#1f4f8f', None, '#9aa6b2'], (-.02, .5, .1), (.3, .6, .14), (.6, .56, .18), (.85, .3, .3), (1.05, .0, .4)))
+MAKERS[:0] = [('DIAM', 'DA[0-9]+|DV20')]
+FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX')}
+FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
+               'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH'}
 # ---- single aircraft, from photos
 def on_g280(d):
     """A path in the photo's points (see private.level), in the body's frame."""
@@ -87,5 +128,17 @@ own('N565AB', 'N565AB', AB, '#1f6b3a', at='fin', base='#f8f6f1', wl='#dfe6ea',
 air('LCF', '', 'Dreamlifter', dict(s='DREAM  LIFTER', c='#2f4a7d', big=1, size=.3, x=.1, sp=.09), [['t', "M1.21 .2 C1.42 .27 1.45 .6 1.18 .72 C1.33 .58 1.35 .36 1.21 .2 Z", '#1c4fae']], fin('#1746a8>#0f3590'), '#1a4cb0', W)
 
 MAKERS[:0] = [('LCF', 'BLCF'), ('BELUG', 'A3ST'), ('BELXL', 'A337')]
+# FedEx's Caravans and SkyCouriers, flown for it by others: by registered owner, December 2026.
+FEEDERS = '''N408FE N700FX N701FX N702FX N703FX N705FX N707FX N708FX N709FX N710FX N711FX N712FX N713FX N714FX N715FX N716FX N717FX N718FX N719FX N720FX N721FX N722FX N723FX N724FX N725FX N726FX N727FX N728FX
+N729FX N730FX N731FX N734FX N738FX N740FX N741FX N743FX N744FX N745FX N746FX N747FE N747FX N748FE N748FX N749FE N749FX N750FX N751FE N751FX N752FE N752FX N753FX N754FX N755FX N756FX N757FX N758FX
+N759FX N760FX N761FE N761FX N762FE N762FX N763FE N763FX N764FE N764FX N765FE N765FX N766FX N767FE N767FX N768FE N768FX N769FX N770FE N770FX N771FE N771FX N772FE N772FX N773FE N773FX N774FE N774FX
+N775FE N775FX N776FX N778FE N778FX N779FE N779FX N780FE N780FX N781FE N781FX N782FE N782FX N783FE N783FX N784FE N784FX N785FE N785FX N786FE N786FX N787FE N787FX N788FE N789FE N790FE N792FE N794FE
+N795FE N797FE N798FE N804FE N820FE N828FE N831FE N841FE N843FE N844FE N845FE N846FE N847FE N848FE N849FE N850FE N851FE N853FE N856FE N857FE N858FE N859FE N861FE N862FE N863FE N864FE N865FE N866FE
+N867FE N869FE N870FE N871FE N872FE N873FE N874FE N875FE N876FE N877FE N878FE N879FE N880FE N881FE N882FE N883FE N884FE N885FE N886FE N887FE N888FE N889FE N890FE N891FE N892FE N894FE N895FE N896FE
+N897FE N899FE N900FE N902FE N903FE N904FE N905FE N906FE N907FE N908FE N909FE N910FE N911FE N912FE N914FE N916FE N918FE N919FE N920FE N921FE N922FE N923FE N925FE N926FE N927FE N928FE N929FE N930FE
+N931FE N933FE N934FE N935FE N936FE N937FE N939FE N940FE N943FE N946FE N947FE N950FE N952FE N953FE N954FE N955FE N956FE N957FE N958FE N959FE N960FE N961FE N962FE N963FE N964FE N965FE N966FE N967FE
+N968FE N969FE N970FE N971FE N972FE N973FE N975FE N976FE N977FE N979FE N980FE N980FX N983FE N984FE N985FE N985FX N986FE N986FX N987FE N987FX N988FX N989FE N989FX N990FE N990FX N991FE N991FX N992FE
+N992FX N993FE N993FX N994FE N994FX N995FE N996FE N997FE N998FE N999FE'''.split()
 TAILS = {'N565AB': 'N565AB', **{t: 'LCF' for t in ('N249BA', 'N718BA', 'N747BC', 'N780BA')},
+         **{t: 'FDXF' for t in FEEDERS},
          'N862GT': ('GTIKN', 'Kuehne+Nagel'), 'N864GT': 'GTIW', 'N865GT': 'GTIW'}  # Tail number to paint.

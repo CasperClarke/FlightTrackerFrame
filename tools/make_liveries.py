@@ -11,14 +11,16 @@ from shapes import SHAPES
 from private import PRIVATE, JUMBOS
 from airlines import A, OWN
 from houses import MAKERS, FLEETS, FLEET_NAMES, TAILS
-import nasa, special, frontier
+import nasa, special, frontier, regional
 A['NASHE']['top'] = {'hull': ['#f7f9fb']}  # The lines of NASA's 737 are only on its side.
 TAILS.update(nasa.TAILS); TAILS.update(special.TAILS)
 assets = os.path.join(here, '..', 'assets')
 tar = {t: v[0] for t, v in json.load(open(os.path.join(assets, 'aircraft.json'), encoding='utf-8'))['types'].items()}
 
 # The first rule that fits wins. A type that fits none gets no picture: better than the wrong aircraft.
-RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), ('guppy', 'SGUP'), ('wb57', 'WB57'), ('t34', 'T34[PT]'), ('b733', 'B73[345]'), ('b737', 'B73[1267]|B37M|E737'), ('b738', 'B738|P8'), ('b38m', 'B38M'), ('b739', 'B739'), ('b39m', 'B39M|B3XM'), ('a319', 'A31[89]|A19N'), ('a320', 'A320|A20N|C919'), ('a321', 'A321|A21N'), ('bcs', 'BCS[13]'),
+RULES = [('c150', 'C15[02]|C162'), ('seminole', 'PA44|BE76|DA42|DA62'), ('navajo', 'PA31|PAY[1-4]|C4[012][1-5]|C414|C425|C441|C340|C335|AEST|BE60|AC[69]0'), ('praetor', 'E545|E550'), ('hawker', 'H25.|HA4T'), ('vision', 'SF50'), ('diamond', 'DA40|DV20'), ('rv', 'RV.*'), ('h60', 'H60|S70'), ('twinheli', 'A139|A109|A169|A189|B429|S76|S92|B212|B412|UH1|EC55|AS65'),
+ ('c206', 'C82T|[PT]210'), ('taildragger', 'C19[05]'), ('caravan', 'K100'), ('bonanza', 'BT36|T36T'), ('baron', 'B58T|BE95|BE50|BE[678]0'), ('t34', 'TEX2|PC[79]'), ('tbm', 'PA46'),
+ ('otter', 'DHC6|D228|L410|SC7|AN28|Y12'), ('courier', 'C408'), ('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), ('guppy', 'SGUP'), ('wb57', 'WB57'), ('t34', 'T34[PT]'), ('b733', 'B73[345]'), ('b737', 'B73[1267]|B37M|E737'), ('b738', 'B738|P8'), ('b38m', 'B38M'), ('b739', 'B739'), ('b39m', 'B39M|B3XM'), ('a319', 'A31[89]|A19N'), ('a320', 'A320|A20N|C919'), ('a321', 'A321|A21N'), ('bcs', 'BCS[13]'),
  ('e75', 'E170|E75[SL]'), ('e190', 'E19[05]|E29[05]|E275|SU95'), ('b752', 'B75[23]|T204'), ('b763', 'B76[234]'), ('b772', 'B772|B77L'), ('b77w', 'B773|B77W|B77[89]'), ('b788', 'B788'), ('b789', 'B789|B78X'),
  ('a332', 'A33[028]|A310|A30[06B]'), ('a333', 'A33[39]'), ('a359', 'A359'), ('a35k', 'A35K'), ('a346', 'A34[2356]'), ('b707', 'B70[13]|K35[RET]|C135|R135|E3TF|E3CF|E6|DC8.?'), ('b748', 'B748'), ('dreamlifter', 'BLCF'), ('beluga', 'A3ST'), ('belugaxl', 'A337'), ('b744', 'B74[1234DRS]'), ('a388', 'A388'), ('md11', 'MD11|DC10'),
  ('crj2', 'CRJ[12]'), ('crj7', 'CRJ7'), ('crj9', 'CRJ[79X]'), ('e145', 'E135|E145|E45X|E35L'), ('md80', 'MD8[1-8]|MD90|DC9.?'), ('b712', 'B712|F100|F70'), ('atr', 'AT[47][2-6]|AT4[35]|F50'), ('dh8', 'DH8[A-D]'), ('saab', 'SF34|SB20|E120|JS[34][12]|SW4'),
@@ -31,7 +33,7 @@ RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), 
  ('r44', 'R22|R44|R66'), ('ec35', 'EC[23]0|EC[34]5|GAZL|H120|H130|H135|H145|G2CA'), ('b407', 'B06T?|B407|B427|B47.|B505|AS50|AS55|MD52|H500|H269|EN[24]8|EXEC'), ('fighter', 'F1[68]|F18[HS]|F22A?|F35|VF35|EUFI|RFAL|MIR2|SB39|TOR|HAWK|AJET'), ('c130', 'C130|C30J'), ('c17', 'C17|C141'), ('an124', 'A124|A225'), ('c5', 'C5M?'), ('il76', 'IL76|Y20'), ('a400', 'A400'), ('kc390', 'E390|C1|KC2'), ('p3', 'P3|L188')]
 HELI = {'helicopter', 'gazelle', 'dauphin', 's61', 'puma', 'blackhawk'}
 types = {}
-for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF', 'GA4C', 'A337'}):
+for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF', 'GA4C', 'A337', 'K100', 'T36T', 'H25B', 'S70'}):
     hit = next((s for s, r in RULES if re.fullmatch(r, t)), None) or ('twinheli' if tar.get(t) in HELI else None)
     if hit: types.setdefault(hit, []).append(t)
 
@@ -75,8 +77,9 @@ L += ['C SKW ? -', 'C RPA ? -']
 L += ['L ' + c for c in ('GTI', 'ATN', 'ABX', 'SCX', 'HAL', 'ASA')]
 for n, k in sorted(NAMES.items(), key=lambda x: -len(x[0])): L.append('N %s %s' % (k, n))
 L += ['M ' + m for m in MILITARY]
-L += ['P ' + ' '.join([*PRIVATE, *nasa.SHAPES, 'fighter']), 'F ' + ' '.join([*FLEETS, 'KAP', 'NASA'])]
+L += ['P ' + ' '.join([*PRIVATE, *nasa.SHAPES, 'fighter']), 'F ' + ' '.join([*FLEETS, 'VJA', 'KAP', 'NASA'])]
 L += ['R %s %s' % (t, v if isinstance(v, str) else ' '.join(v)) for t, v in TAILS.items()]
+L += ['R %s %s' % (t, k) for t, k in regional.TAILS.items() if t not in TAILS]
 L += ['H %s %s' % m for m in MAKERS]
 shapes = {k: f() for k, f in [*SHAPES.items(), *PRIVATE.items(), *JUMBOS.items(), *nasa.SHAPES.items()]}
 for k, s in shapes.items(): L.append('S %s %s' % (k, clean({a: ([round(x, 1) for x in b] if isinstance(b, (list, tuple)) and a != 'steps' else [[round(x, 1) if isinstance(x, float) else x for x in t] for t in b] if a == 'steps' else b) for a, b in s.items()})))

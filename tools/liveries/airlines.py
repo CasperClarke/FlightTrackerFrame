@@ -109,7 +109,7 @@ def _globe(sky, sea, land):
     ball = lambda k: "M" + g(330, 455 - k) + " Q" + g(500 + k, 470 - k) + " " + g(545 + k, 650) + " L" + g(560, 900) + " L" + g(-100, 900) + " L" + g(200, 560) + " Z"
     bars = ' '.join(bar(*v) for v in (((345, 505), (205, 620), (170, 790), 8, 34), ((362, 495), (262, 600), (252, 790), 8, 36), ((378, 488), (335, 600), (340, 790), 9, 36), ((392, 482), (400, 590), (420, 790), 9, 34), ((405, 476), (456, 570), (488, 790), 9, 30), ((418, 472), (500, 540), (528, 700), 8, 24)))
     return fin(sky) + [['f', ball(9), land], ['f', ball(0), sea], ['f', bars, land], ['f', ' '.join(cut(*v) for v in (((290, 560), (400, 590), (455, 480), 7), ((210, 665), (420, 690), (505, 545), 8), ((250, 790), (470, 760), (545, 640), 9))), sea], ['f', "M-9 -2 L-.02 -2 L-.02 .4 L-9 .4 Z", W]]
-air('UAL', 'UA', 'United', ('UNITED', '#0a33a8', dict(big=1, size=.5)), B(GREY, .8, .44) + [['b', "M.0 .72 C.05 .8 .1 .8 .2 .8 L.7 .8 L.7 .825 L.2 .825 C.1 .825 .05 .83 .0 .75 Z", '#5d6a7a']], _globe('#0b3fb0>#35b4ea', '#0a2f9a', '#7fd0f4'), '#0a33a8', '#0a33a8', 'GJS UCA ASH')
+air('UAL', 'UA', 'United', ('UNITED', '#0a33a8', dict(big=1, size=.5)), B(GREY, .8, .44) + [['b', "M.0 .72 C.05 .8 .1 .8 .2 .8 L.7 .8 L.7 .825 L.2 .825 C.1 .825 .05 .83 .0 .75 Z", '#5d6a7a']], _globe('#0b3fb0>#35b4ea', '#0a2f9a', '#7fd0f4'), '#0a33a8', '#0a33a8', 'GJS UCA ASH AWI')
 def _heart():
     """Southwest's tail, copied from a photo of N8642E: yellow, red, then blue again, with silver lines between."""
     k = lambda px, py: ('%.3f' % ((px - 1302) / 137), '%.3f' % ((py - 55) / 137))
