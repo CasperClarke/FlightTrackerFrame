@@ -13,7 +13,8 @@ final class Plane {
     long fixAt;  // elapsedRealtime of the position.
     float altFt = Float.NaN, speedKt = Float.NaN, trackDeg = Float.NaN, climbFpm = Float.NaN;
     boolean ground;
-    long reachMs;      // How long after its last report it gets to the field it is landing at; 0 when it isn't.
+    Airports.Airport field;  // Where it was about to touch down at its last report, or null.
+    long reachMs;      // How long after that report it gets there.
     long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
     static final long QUIET_MS = 45000;
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
@@ -94,15 +95,17 @@ final class Plane {
     private static float number(JSONObject o, String key) { return (float) o.optDouble(key, Double.NaN); }
 
     /** Takes in a newer report of the same aircraft. */
-    void update(Plane n) {
+    void update(Plane n) { update(n, SystemClock.elapsedRealtime()); }
+
+    void update(Plane n, long now) {
         // The services repeat the last report for a while, and its time comes out a little different each time.
         if (n != this && n.fixAt <= fixAt + (downAt > 0 && !n.ground ? 5000 : 0)) return;
-        long now = SystemClock.elapsedRealtime();
         if (n != this) {
             place(now);
             double wasLat = showLat, wasLon = showLon;
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
             reachMs = downAt = 0;
+            field = null;
             altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
@@ -144,19 +147,23 @@ final class Plane {
                 lon + nm * Math.sin(r) / 60 / Math.max(0.05, Math.cos(Math.toRadians(lat)))};
     }
 
-    /** It is coming down to this field, so many kilometers ahead. */
-    void approaching(double km) { reachMs = Math.max(1, (long) (km / (Math.max(60, Float.isNaN(speedKt) ? 0 : speedKt) * 1.852) * 3600000)); }
+    /** It is about to touch down here. */
+    void approaching(Airports.Airport a) {
+        double km = Geo.km(lat, lon, a.lat, a.lon);
+        field = a;
+        reachMs = Math.max(1, (long) (km / (Math.max(60, Float.isNaN(speedKt) ? 0 : speedKt) * 1.852) * 3600000));
+    }
 
     /** Whether it has been quiet for so long that it must be down. */
-    boolean due(long now) { return reachMs > 0 && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
+    boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
 
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
-    void touchDown(double fieldLat, double fieldLon, long now) {
+    void touchDown(long now) {
         place(now);
         downAt = fixAt + reachMs;
         ground = true;
         altFt = speedKt = climbFpm = 0;
-        lat = fieldLat; lon = fieldLon;
+        lat = field.lat; lon = field.lon;
         offLat = showLat - lat; offLon = showLon - lon;
         offAt = now;
         stage.touchDown();

@@ -50,9 +50,21 @@ final class Stage {
 
     private static int air(Plane p) { return p.altFt < 10000 ? LOW : HIGH; }
 
-    /** The airport it is nearest to, or null. */
-    static Airports.Airport field(final Plane p, Airports airports) {
-        return airports.best(p.lat, p.lon, 16, true, (b, km) -> p.altFt < b.elevation - 400 ? Double.NaN : km + (b.kind == 'L' ? 0 : b.kind == 'M' ? 4 : 7));
+    static final double SHORT_KM = 6, SHORT_FT = 1000;
+
+    /**
+     * The field it is about to touch down at, or null: only when it is low, close, coming down, pointed there, and no other field will do
+     * about as well. Should it go quiet now, that is where it landed. likely: where its flight goes, or null.
+     */
+    static Airports.Airport shortFinal(Plane p, Airports airports, Airports.Airport likely) {
+        if (p.ground || Float.isNaN(p.altFt) || Float.isNaN(p.trackDeg) || p.altFt > 16000) return null;
+        Airports.Airport a = Route.landing(airports, p.lat, p.lon, p.altFt, p.trackDeg, Route.airline(p.callsign), likely);
+        if (a == null) return null;
+        double high = p.altFt - a.elevation;
+        if (high > SHORT_FT || !(p.climbFpm < (high < 350 ? 300 : -200))) return null;  // Leveling off just above the runway.
+        double km = Geo.km(p.lat, p.lon, a.lat, a.lon);
+        // Over the runway the middle of the field may already lie beside it or behind.
+        return km < 1.5 || km <= SHORT_KM && Math.abs((Geo.bearing(p.lat, p.lon, a.lat, a.lon) - p.trackDeg + 540) % 360 - 180) < 40 ? a : null;
     }
 
     /** It has landed, though no report says so. */
@@ -61,7 +73,7 @@ final class Stage {
     private int flying(final Plane p, Airports airports) {
         if (!(p.altFt < 17000)) return HIGH;  // No airport is as high as that.
         // Of those close together the larger one is the more likely.
-        Airports.Airport a = field(p, airports);
+        Airports.Airport a = airports.best(p.lat, p.lon, 16, true, (b, km) -> p.altFt < b.elevation - 400 ? Double.NaN : km + (b.kind == 'L' ? 0 : b.kind == 'M' ? 4 : 7));
         if (a == null) return air(p);
         double km = Geo.km(p.lat, p.lon, a.lat, a.lon);
         float high = p.altFt - a.elevation, climb = Float.isNaN(p.climbFpm) ? 0 : p.climbFpm;

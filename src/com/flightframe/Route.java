@@ -94,6 +94,9 @@ final class Route {
         return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
     }
 
+    /** It went quiet just before it touched down here. at: when that must have been, in Unix seconds. */
+    void downAt(Airport field, double at) { to = field; kind = LANDED; gone = 1; due = 0; landed = at; strayed = null; }
+
     interface Clock { String at(double unixSeconds); }
 
     /** Something about the flight is out of the ordinary. */

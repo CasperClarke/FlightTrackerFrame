@@ -43,8 +43,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes, or its signal has been lost for 6. One that goes quiet low on final approach counts as
-  landed at that airport, unless it is heard in the air again: the signal is often lost just before the runway. The list in Settings is in order of
+  has been on the ground for 2 minutes, or its signal has been lost for 6. The signal is
+  often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
+  towards it, counts as landed there unless it is heard in the air again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
   next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home and leaves the
@@ -82,16 +83,17 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear and sharing requests on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard and sharing requests on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\SharingChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ShortFinalChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SharingChecks
 ```
 

@@ -425,13 +425,13 @@ final class Tracker implements Feed.Listener {
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
         boolean chosen = p == followed || p == selected;
         for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
-        if (chosen && p.reachMs == 0 && p.airborne() && !(p.climbFpm > 300) && airports != null && Stage.of(p, airports) == Stage.FINAL) {
-            Airports.Airport a = Stage.field(p, airports);
-            if (a != null) p.approaching(Geo.km(p.lat, p.lon, a.lat, a.lon));
+        if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
+            Airports.Airport a = Stage.shortFinal(p, airports, p == (selected != null ? selected : followed) && route != null && routeFor.startsWith(p.hex + p.callsign) ? route.to : null);
+            if (a != null) p.approaching(a);
         }
         if (p == followed) followReport(p);
         Track path = path(p);
-        if (path != null) {
+        if (path != null && p.downAt == 0) {  // That it is down is only worked out: a go-around must not begin at that field.
             long now = SystemClock.elapsedRealtime();
             path.append(p, (System.currentTimeMillis() - p.age(now)) / 1000.0);
         }
@@ -451,7 +451,7 @@ final class Tracker implements Feed.Listener {
         if (p.airborne()) w.upAt = p.fixAt;
         else if (p.ground && w.upAt >= 0) {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
-            if (p.fixAt - w.upAt < 10 * 60000 && airports != null) landings.landed(w.tail, airports.best(p.lat, p.lon, 5, true, (a, km) -> km), System.currentTimeMillis() - (p.downAt > 0 ? now - p.downAt : p.age(now)));
+            if (p.fixAt - w.upAt < 10 * 60000 && airports != null) landings.landed(w.tail, p.downAt > 0 ? p.field : airports.best(p.lat, p.lon, 5, true, (a, km) -> km), System.currentTimeMillis() - (p.downAt > 0 ? now - p.downAt : p.age(now)));
             if (w.trip != null) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
             w.upAt = -1;
         }
@@ -495,9 +495,7 @@ final class Tracker implements Feed.Listener {
 
     private void settle(Plane p, long now) {
         if (p == null || !p.airborne() || p.wide || !p.due(now)) return;
-        Airports.Airport a = Stage.field(p, airports);
-        if (a == null) return;
-        p.touchDown(a.lat, a.lon, now);
+        p.touchDown(now);
         routeFor = "";
         for (Watch w : watches) if (is(w, p)) report(w, p);
         if (p == followed) followReport(p);
@@ -557,8 +555,7 @@ final class Tracker implements Feed.Listener {
             route = Route.work(known == null ? java.util.Collections.<Track.Fix>emptyList() : known.fixes, p.callsign,
                     flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
             if (p.downAt > 0) {  // Its path ends short of the field.
-                Airports.Airport at = Stage.field(p, airports);
-                if (at != null) { route.to = at; route.kind = Route.LANDED; route.gone = 1; route.due = 0; route.landed = (System.currentTimeMillis() - now + p.downAt) / 1000.0; }
+                route.downAt(p.field, (System.currentTimeMillis() - now + p.downAt) / 1000.0);
             } else if (p.ground && known != null && route.tookOff > 0) route.landed = known.lastAirborne();
             route.delays = p.ground ? "" : flights.delay(route.to);
         }
