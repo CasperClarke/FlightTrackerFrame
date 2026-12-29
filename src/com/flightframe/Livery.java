@@ -17,6 +17,9 @@ import android.util.Log;
 import android.util.LruCache;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URLEncoder;
 import java.util.ArrayList;
@@ -39,16 +42,44 @@ import org.json.JSONObject;
 final class Livery {
     private static final String PLAIN = "PLAIN", GREY = "GREY", COAST_GUARD = "USCG";
 
-    /** What the file says. Ready once loaded is set. */
-    private final Map<String, String> types = new HashMap<>(), shapes = new HashMap<>(), paints = new HashMap<>(), flies = new HashMap<>(), codes = new HashMap<>();
-    private final Set<String> askFor = new HashSet<>();
-    private final Set<String> light = new HashSet<>(), fleets = new HashSet<>();  // Shapes of private aircraft, and the airlines that fly those.
-    private final Map<String, String[]> tails = new HashMap<>();  // Tail number to its paint and what that is called.
-    private final List<String[]> makers = new ArrayList<>();  // Types, and their maker's paint.
-    private final List<String[]> names = new ArrayList<>();
-    private final List<String> military = new ArrayList<>();
-    private volatile boolean loaded;
-    private boolean closed;
+    /** What a livery file says. */
+    static final class Book {
+        final Map<String, String> types = new HashMap<>(), shapes = new HashMap<>(), paints = new HashMap<>(), flies = new HashMap<>(), codes = new HashMap<>();
+        final Set<String> askFor = new HashSet<>();
+        final Set<String> light = new HashSet<>(), fleets = new HashSet<>();  // Shapes of private aircraft, and the airlines that fly those.
+        final Map<String, String[]> tails = new HashMap<>();  // Tail number to its paint and what that is called.
+        final List<String[]> makers = new ArrayList<>();  // Types, and their maker's paint.
+        final List<String[]> names = new ArrayList<>();
+        final List<String> military = new ArrayList<>();
+
+        Book(InputStream from) throws IOException {
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
+                for (String l; (l = in.readLine()) != null; ) if (l.length() > 2) line(l);
+            }
+        }
+
+        private void line(String l) {
+            String rest = l.substring(2);
+            int cut = rest.indexOf(' ');
+            String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);
+            switch (l.charAt(0)) {
+                case 'T': for (String t : then.split(" ")) types.put(t, first); break;
+                case 'C': { String[] v = then.split(" "); flies.put(first, v[0]); if (!v[1].equals("-")) codes.put(first, v[1]); break; }
+                case 'L': askFor.add(first); break;
+                case 'N': names.add(new String[] {then, first}); break;
+                case 'M': military.add(rest); break;
+                case 'P': java.util.Collections.addAll(light, rest.split(" ")); break;
+                case 'F': java.util.Collections.addAll(fleets, rest.split(" ")); break;
+                case 'R': { String[] v = then.split(" ", 2); tails.put(first, new String[] {v[0], v.length > 1 ? v[1] : ""}); break; }
+                case 'H': makers.add(new String[] {then, first}); break;
+                case 'S': shapes.put(first, then); break;
+                case 'A': paints.put(first, then); break;
+            }
+        }
+    }
+
+    private volatile boolean closed;
+    private volatile Book book;  // null until the file is read. Replaced on the main thread only.
 
     private final Context context;
     private final Typeface font;
@@ -70,32 +101,61 @@ final class Livery {
     void close() { closed = true; painter.shutdownNow(); registry.shutdownNow(); }
 
     private void load() {
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(context.getAssets().open("liveries.txt"), "UTF-8"), 65536)) {
-            for (String l; (l = in.readLine()) != null; ) {
-                if (l.length() < 3) continue;
-                String rest = l.substring(2);
-                int cut = rest.indexOf(' ');
-                String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);
-                switch (l.charAt(0)) {
-                    case 'T': for (String t : then.split(" ")) types.put(t, first); break;
-                    case 'C': { String[] v = then.split(" "); flies.put(first, v[0]); if (!v[1].equals("-")) codes.put(first, v[1]); break; }
-                    case 'L': askFor.add(first); break;
-                    case 'N': names.add(new String[] {then, first}); break;
-                    case 'M': military.add(rest); break;
-                    case 'P': java.util.Collections.addAll(light, rest.split(" ")); break;
-                    case 'F': java.util.Collections.addAll(fleets, rest.split(" ")); break;
-                    case 'R': { String[] v = then.split(" ", 2); tails.put(first, new String[] {v[0], v.length > 1 ? v[1] : ""}); break; }
-                    case 'H': makers.add(new String[] {then, first}); break;
-                    case 'S': shapes.put(first, then); break;
-                    case 'A': paints.put(first, then); break;
-                }
+        Book b = null;
+        File newer = LiveryFile.newer(context);
+        if (newer != null) {
+            try {
+                b = new Book(new FileInputStream(newer));
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w("FlightFrame", "downloaded liveries dropped", e);
+                LiveryFile.drop(context);
             }
-            loaded = true;
-            main.post(changed);
+        }
+        try {
+            if (b == null) b = new Book(context.getAssets().open("liveries.txt"));
         } catch (IOException | RuntimeException e) {
             Log.e("FlightFrame", "liveries", e);
+            return;
         }
+        use(b);
     }
+
+    private void use(final Book b) {
+        main.post(() -> { book = b; pictures.evictAll(); painting.clear(); changed.run(); });
+    }
+
+    /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
+    void tick(boolean idle) { if (book != null && idle) LiveryFile.tick(context, this); }
+
+    /**
+     * Tries out a downloaded file by drawing all of it, small, and uses it if that works. Throws when it doesn't.
+     * Runs on the thread of the download.
+     */
+    void adopt(File file, LiveryFile.Keep keep) throws IOException, JSONException {
+        final Book b = new Book(new FileInputStream(file)), old = book;
+        whole(b.shapes.size(), old.shapes.size(), "shapes");
+        whole(b.paints.size(), old.paints.size(), "paints");
+        whole(b.types.size(), old.types.size(), "types");
+        whole(b.tails.size(), old.tails.size(), "tails");
+        whole(b.flies.size(), old.flies.size(), "airlines");
+        whole(b.names.size(), old.names.size(), "names");
+        for (String s : b.types.values()) there(b.shapes, s);
+        for (String s : new String[] {PLAIN, GREY, COAST_GUARD}) there(b.paints, s);
+        for (String s : b.flies.values()) if (!s.equals("?")) there(b.paints, s);
+        for (String[] v : b.tails.values()) there(b.paints, v[0]);
+        for (String[] v : b.names) there(b.paints, v[1]);
+        for (String[] v : b.makers) { there(b.paints, v[1]); "".matches(v[0]); }
+        there(b.shapes, "a320");
+        JSONObject plain = new JSONObject(b.paints.get(PLAIN)), usual = new JSONObject(b.shapes.get("a320"));
+        for (String s : b.shapes.values()) draw(new JSONObject(s), plain, "", 40).recycle();
+        for (String s : b.paints.values()) draw(usual, new JSONObject(s), "N1", 40).recycle();
+        keep.run();
+        use(b);
+    }
+
+    /** A file that lost much of what the frame already has was cut short or built wrong. */
+    private static void whole(int now, int before, String what) throws IOException { if (now * 10L < before * 8L) throw new IOException("only " + now + " " + what); }
+    private static void there(Map<String, String> in, String name) throws IOException { if (!in.containsKey(name)) throw new IOException("no " + name); }
 
     // ------------------------------------------------------------ who it flies for
 
@@ -106,8 +166,8 @@ final class Livery {
         String o = owner.toLowerCase(Locale.US).trim();
         if (o.isEmpty()) return "";
         if (o.contains("coast guard")) return COAST_GUARD;
-        for (String m : military) if (o.contains(m)) return GREY;
-        for (String[] n : names) {
+        for (String m : book.military) if (o.contains(m)) return GREY;
+        for (String[] n : book.names) {
             if (n[0].startsWith("=") ? o.equals(n[0].substring(1)) : o.startsWith(n[0]) && (o.length() == n[0].length() || !Character.isLetter(o.charAt(n[0].length())) || n[0].endsWith(" air"))) return n[1];
         }
         return "";
@@ -141,39 +201,39 @@ final class Livery {
     /** The flight number on the ticket, such as DL557; "" for private flights and when it isn't certain. */
     String flight(Plane p) {
         String from = prefix(p);
-        if (!loaded || from.isEmpty()) return "";
-        String digits = p.callsign.substring(3), code = codes.get(from);
+        if (book == null || from.isEmpty()) return "";
+        String digits = p.callsign.substring(3), code = book.codes.get(from);
         if (!digits.matches("[0-9]{1,4}")) return "";  // Letters mean the callsign was made up to be easier to hear.
         digits = digits.replaceFirst("^0+(?=.)", "");
-        if ("?".equals(flies.get(from))) {  // Regional airlines sell their flights under the big airline's number.
+        if ("?".equals(book.flies.get(from))) {  // Regional airlines sell their flights under the big airline's number.
             String b = p.reg.isEmpty() ? "" : brand(p.reg);
             if (b == null) return "";
-            if (codes.containsKey(b)) code = codes.get(b);
+            if (book.codes.containsKey(b)) code = book.codes.get(b);
         }
         return code == null ? "" : code + digits;
     }
 
     /** What this aircraft's own paint is called, such as Retrojet; "" for ordinary paint. */
     String special(Plane p) {
-        String[] own = loaded ? tails.get(p.reg) : null;
+        String[] own = book != null ? book.tails.get(p.reg) : null;
         return own == null ? "" : own[1];
     }
 
     /** The maker's own colors, for when nothing better is known. */
     private String maker(Plane p) {
-        for (String[] m : makers) if (p.type.matches(m[0])) return m[1];
+        for (String[] m : book.makers) if (p.type.matches(m[0])) return m[1];
         return PLAIN;
     }
 
     /** Which paint; null while waiting for the registry. */
     private String paint(Plane p, String shape) {
-        String[] own = tails.get(p.reg);
+        String[] own = book.tails.get(p.reg);
         if (own != null) return own[0];
-        boolean small = light.contains(shape);
-        String from = prefix(p), airline = small && !fleets.contains(from) ? null : flies.get(from);
+        boolean small = book.light.contains(shape);
+        String from = prefix(p), airline = small && !book.fleets.contains(from) ? null : book.flies.get(from);
         if (airline != null) {
             boolean several = airline.equals("?");
-            if (!several && !askFor.contains(from)) return airline;
+            if (!several && !book.askFor.contains(from)) return airline;
             String b = p.reg.isEmpty() ? "" : brand(p.reg);
             if (b == null && SystemClock.elapsedRealtime() - askedAt.get(p.reg) < 9000) return null;
             if (b != null && !b.isEmpty()) return b;
@@ -184,29 +244,31 @@ final class Livery {
         if (owner.equals(GREY)) return GREY;
         boolean forces = shape.matches("c17|c130|fighter|f15|f18|t38|er2") || p.type.matches("K35.|[CR]135|E3[CT]F|E6|P8");
         if (forces && p.owner.isEmpty()) return GREY;
-        return owner.isEmpty() || small && !fleets.contains(owner) ? maker(p) : owner;
+        return owner.isEmpty() || small && !book.fleets.contains(owner) ? maker(p) : owner;
     }
 
     /** The side view, this many pixels wide. null when there is none, or not yet. */
     Bitmap picture(Plane p, final int wide) {
-        if (!loaded) return null;
-        final String kind = types.get(p.type), paint = kind == null ? null : paint(p, kind);
+        if (book == null) return null;
+        final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind);
         if (paint == null) return null;
-        final String look = paints.get(paint), shape = look.contains("\"cargo\":1") && shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
+        final String look = book.paints.get(paint), shape = look.contains("\"cargo\":1") && book.shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
         final String number = look.contains("\"reg\"") ? p.reg : "";
         final String key = shape + " " + paint + " " + wide + " " + number;
         Bitmap have = pictures.get(key);
         if (have != null || closed || !painting.add(key)) return have;
+        final String form = book.shapes.get(shape);
+        final Book from = book;
         painter.execute(() -> {
             Bitmap b = null;
             try {
-                b = draw(new JSONObject(shapes.get(shape)), new JSONObject(look), number, wide);
+                b = draw(new JSONObject(form), new JSONObject(look), number, wide);
             } catch (JSONException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "livery " + key, e);
             }
             final Bitmap done = b;
             main.post(() -> {
-                if (done == null) return;  // Stays marked, so it isn't tried over and over.
+                if (done == null || book != from) return;  // Stays marked, so it isn't tried over and over.
                 painting.remove(key);
                 pictures.put(key, done);
                 changed.run();

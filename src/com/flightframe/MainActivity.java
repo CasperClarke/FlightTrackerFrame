@@ -71,7 +71,9 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private void doChores() {
         Wireless.tick();
         Wifi.steady(this);
-        if (prefs.autoUpdate) Updates.tick(this, panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000);
+        boolean idle = panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000;
+        if (prefs.autoUpdate) Updates.tick(this, idle);
+        if (prefs.autoUpdate && tracker.livery != null) tracker.livery.tick(idle);
         handler.postDelayed(chores, 60000);
     }
 

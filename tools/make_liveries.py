@@ -4,7 +4,7 @@ Usage: python tools/make_liveries.py [preview.png]      (needs Pillow and fontto
 The drawings are in tools/liveries/shapes.py (airliners) and private.py, and the paint in airlines.py, houses.py (makers,
 fleets and single private aircraft), nasa.py (NASA's shapes and paint) and special.py (special liveries by tail number).
 """
-import json, os, re, sys
+import datetime, json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, 'liveries'))
 from shapes import SHAPES
 from private import PRIVATE, JUMBOS
@@ -73,7 +73,11 @@ assert not HOUSES - set(A), 'no such paint'
 seen = set()
 for l in L:
     if l[0] == 'C': c = l.split()[1]; assert c not in seen, 'twice: ' + c; seen.add(c)
-with open(os.path.join(assets, 'liveries.txt'), 'w', encoding='utf-8', newline='\n') as f: f.write('\n'.join(L) + '\n')
+# The first line numbers the file: today and a count, raised only when something changed. Frames take the higher number.
+out = os.path.join(assets, 'liveries.txt'); before = open(out, encoding='utf-8').read().split('\n', 1) if os.path.exists(out) else ['', '']
+had = int(before[0][4:]) if before[0].startswith('V 1 ') else 0
+number = had if before[1] == '\n'.join(L) + '\n' else max(had + 1, int(datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d')) * 100 + 1)
+with open(out, 'w', encoding='utf-8', newline='\n') as f: f.write('V 1 %d\n' % number + '\n'.join(L) + '\n')
 print('%d liveries, %d airline codes, %d shapes for %d types, %d KB' % (len(A) - 3, len(seen), len(shapes), sum(map(len, types.values())), os.path.getsize(os.path.join(assets, 'liveries.txt')) // 1024))
 if len(sys.argv) > 1:
     from preview import sheet
