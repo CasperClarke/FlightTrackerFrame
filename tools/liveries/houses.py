@@ -153,7 +153,20 @@ house('EXTR', 'Extra', under('#17356e', (-.02, .5), (.2, .56), (.5, .7), (.75, .
 _es = '#c4cbd2'
 house('ERCP', 'Ercoupe', ribbon(['#c4202e'], (-.02, .42, .06), (.4, .44, .08), (.8, .4, .08), (1.05, .36, .08)), up=fin(_es) + [['c', 'M.02 -3 L3 -3 L3 3 L.02 3 Z', '#c4202e']], base=_es)
 A['ERCP'].update(wl='#b3bbc4', top=dict(hull=[_es], fin='#c4202e', wing=_es))
-MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO'), ('PLAIN', 'P51')]
+house('DOUG', 'Douglas', [['b', 'M-.02 .4 L1.05 .4 L1.05 .52 L-.02 .52 Z', '#1f3f73'], ['b', 'M-.02 .55 L1.05 .55 L1.05 .58 L-.02 .58 Z', '#1f3f73']], up=fin('#c9d0d6') + [['f', 'M-3 .3 L3 .1 L3 .3 L-3 .5 Z', '#1f3f73']], base='#c9d0d6')
+_mg = '#c3cad0'
+house('MUST', 'Mustang', [['b', 'M-.1 -.2 L.1 -.2 L.1 1.3 L-.1 1.3 Z', '#c4202e'], ['b', 'M.1 -.2 L.39 -.2 L.39 .06 L.1 .24 Z', '#3b4338'], ['b', 'M.655 .1 L.735 .1 L.72 1.2 L.64 1.2 Z', '#f2b81f']], up=fin('#f2b81f'), base=_mg)
+house('TEXN', 'Texan', [['b', 'M.12 -.4 L.26 -.4 L.26 .0 L.12 .05 Z', '#2c3238'], ['b', 'M.68 -.3 L.74 -.3 L.74 1.2 L.68 1.2 Z', '#c4202e']], up=fin('#f2b81f'), base='#f2b81f')
+A['TEXN'].update(top=dict(hull=['#f2b81f'], fin='#f2b81f', wing='#f2b81f'))
+house('ALBA', 'Aero', under('#16233f', (-.02, .45), (.2, .62), (.5, .66), (.8, .5), (1.05, .2)) + ribbon(['#c4202e'], (-.02, .38, .06), (.2, .55, .07), (.5, .59, .07), (.8, .43, .07), (1.05, .13, .07)), up=fin('#16233f') + [['f', 'M-3 .7 L3 .7 L3 1.4 L-3 1.4 Z', '#c4202e']], base='#e9edf0')
+house('MITS', 'Mitsubishi', ribbon(['#1f3f73', None, '#c4202e'], (-.02, .56, .12), (.3, .6, .16), (.6, .6, .16), (.85, .44, .2), (1.05, .2, .3)))
+house('PIAG', 'Piaggio', ribbon(['#c4202e', '#2a63b8'], (-.02, .52, .12), (.25, .58, .14), (.55, .6, .16), (.75, .52, .2), (.9, .3, .24), (1.05, .0, .3)))
+house('RUTN', 'Rutan', [['b', 'M-.2 -.2 L.12 -.2 C.3 .4 .6 .55 1.05 .5 L1.05 .62 C.6 .7 .26 .6 -.2 .72 Z', '#26236e'], ['b', 'M-.2 .72 C.26 .6 .6 .7 1.05 .62 L1.05 .68 C.6 .76 .26 .67 -.2 .79 Z', '#d1303a']], up=fin('#26236e'))
+A['RUTN']['top'] = dict(hull=[W], fin='#26236e')
+_bz = lambda y, c: ['b', 'M-.02 %.3f ' % y + ' '.join('L%.3f %.3f' % ((i + .5) / 8, y + (.1 if i % 2 == 0 else 0)) for i in range(8)) + ' L1.02 %.3f L1.02 2 L-.02 2 Z' % y, c]
+house('BALN', 'Balloon', [_bz(.14, '#e8622a'), _bz(.28, '#f3b321'), _bz(.42, '#2f9a5a'), _bz(.56, '#2a63b8'), _bz(.7, '#5b3a96')], up=[], base='#c4202e')
+MAKERS[:0] = [('DOUG', 'DC3[ST]?|C47|LI2'), ('MUST', 'P51'), ('TEXN', 'T6|HARV|BT7|BT13'), ('ALBA', 'L39|L159|L59|L29'), ('MITS', 'MU2'), ('PIAG', 'P180'), ('RUTN', 'LGEZ|VEZE|COZY|VELO'), ('BALN', 'BALL'), ('PLAIN', 'P40|P47|P68.?')]
+MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO')]
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
 FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL')}
 FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
