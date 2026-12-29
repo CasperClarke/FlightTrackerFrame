@@ -39,6 +39,8 @@ final class SettingsPanel extends FrameLayout {
         String clockTime(double unixSeconds);
         /** Adds a flight. p: its aircraft when it is in the air, or null. */
         void watch(Trip t, Plane p);
+        /** Moves the map to this aircraft if it is in the air. p: what the search found, or null. */
+        void goTo(String tail, Plane p);
         void unwatch(Trip t);
         void close();
     }
@@ -658,13 +660,18 @@ final class SettingsPanel extends FrameLayout {
         row(g, up ? "In the air now" : f.plane != null ? "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
 
         if (!flight) {
-            if (prefs.watches(a.tail)) { say(page, a.tail + " is already on your list."); return; }
-            if (prefs.tails.size() >= Prefs.MAX_TAILS) { say(page, "The list is full. Remove a tail number in Settings first."); return; }
-            say(page, "The map will follow this aircraft every time it flies, until you remove it.");
+            boolean have = prefs.watches(a.tail);
+            if (have || prefs.tails.size() >= Prefs.MAX_TAILS) {
+                say(page, have ? a.tail + " is already on your list." : "The list is full. Remove a tail number in Settings first.");
+                if (up) page.addView(button("Go to it now", true, v -> { host.goTo(a.tail, f.plane); host.close(); }), spaced(18));
+                return;
+            }
+            say(page, up ? "The map goes to it now, and follows it every time it flies, until you remove it." : "The map will follow this aircraft every time it flies, until you remove it.");
             page.addView(button("Watch this tail", true, v -> {
                 if (!prefs.watches(a.tail)) prefs.tails.add(a.tail);
                 prefs.save();
                 host.tailsChanged();
+                host.goTo(a.tail, f.plane);
                 host.close();
             }), spaced(18));
             return;

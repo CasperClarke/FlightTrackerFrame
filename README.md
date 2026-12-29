@@ -52,7 +52,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each shows where it landed and leaves the
-  list the day after. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
+  list the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
+  with **Follow automatically** off or beyond **Only near home**. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
   time; and many flights within Europe use another number on the radio, so only their tail number works.
 - **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
   them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days

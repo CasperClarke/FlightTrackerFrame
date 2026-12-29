@@ -17,6 +17,7 @@ final class Tracker implements Feed.Listener {
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
         long upAt = -1;        // elapsedRealtime of the last report in the air.
         boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
+        boolean go;            // Just chosen from the search, and not known yet whether it is up: go to it if so.
         final Trip trip;       // For a flight that was looked up; tail is then its number.
         Watch(String tail) { this(tail, null); }
         Watch(String tail, Trip trip) { this.tail = tail; this.trip = trip; }
@@ -123,7 +124,29 @@ final class Tracker implements Feed.Listener {
         prefs.trips.add(0, t);
         prefs.save();
         tailsChanged();
-        if (p != null) take(p);
+        goTo(t.number, p);
+    }
+
+    /**
+     * Somebody chose this one from the search: if it is in the air the map goes there, whatever is followed now and
+     * whatever the settings say about following by itself. name: the tail or flight number. p: what the search found, or null.
+     */
+    void goTo(String name, Plane p) {
+        Watch w = null;
+        for (Watch o : watches) if (o.trip == null ? Prefs.sameTail(o.tail, name) : o.tail.equals(name)) { w = o; break; }
+        if (p == null) {  // The next answer about it tells.
+            if (w != null) w.go = w.trip == null || w.trip.open(System.currentTimeMillis());
+            return;
+        }
+        Plane known = take(p);
+        if (!known.airborne() || known == followed) return;
+        follow(known);
+        inTheAir(name, known);
+    }
+
+    private void inTheAir(String name, Plane p) {
+        String flight = livery == null ? "" : livery.flight(p);
+        host.onMessage(name + " is in the air", flight.isEmpty() ? "Now following" : "Now following flight " + flight, true);
     }
 
     void remove(Trip t) {
@@ -340,7 +363,7 @@ final class Tracker implements Feed.Listener {
 
     /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
-        for (Watch w : watches) w.passed = w.flying() && w.plane != p;
+        for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
         start(p);
     }
 
@@ -367,7 +390,7 @@ final class Tracker implements Feed.Listener {
         if (w != null && byHand) w.skip = true;
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
-        for (Watch other : watches) other.passed = false;
+        for (Watch other : watches) { other.passed = false; if (byHand) other.go = false; }
         followed = null;
         followId = null;
         sortPaths();
@@ -427,11 +450,13 @@ final class Tracker implements Feed.Listener {
             if (w.trip != null) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
             w.upAt = -1;
         }
+        boolean go = w.go;
+        w.go = false;
         if (!p.airborne()) { w.skip = w.passed = false; return; }
+        if (go && p != followed) { follow(p); inTheAir(w.tail, p); return; }
         if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
-        String flight = livery == null ? "" : livery.flight(p);
-        host.onMessage(w.tail + " is in the air", flight.isEmpty() ? "Now following" : "Now following flight " + flight, true);
+        inTheAir(w.tail, p);
     }
 
     /** Kept over a restart, but not written for every report. */
@@ -470,6 +495,7 @@ final class Tracker implements Feed.Listener {
         for (Watch w : watches) {
             if (w.trip == null ? !id.equals("r:" + w.tail) : !id.startsWith("c:") || java.util.Collections.disjoint(w.trip.asks(), java.util.Arrays.asList(id.substring(2).split(" ")))) continue;
             w.checkedAt = now;
+            if (plane == null) w.go = false;
             if (now - w.seenAt > 10 * 60000) w.skip = w.passed = false;
         }
         prune();
