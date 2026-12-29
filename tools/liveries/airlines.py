@@ -107,7 +107,20 @@ def _heart():
     return o, fin('#304cb2') + [b('#d3d9e3', (-.24, -.1), (-.2, .3), (-.3, 2)), b('#ffb81c', (-.18, -.1), (-.14, .3), (-.24, 2)), b('#d3d9e3', (.2, -.1), (.25, .3), (.05, 1.1)), b('#d5152e', (.26, -.1), (.31, .3), (.1, 1.1)), b('#d3d9e3', (.72, -.1), (.82, .1), (.92, .4)), b('#304cb2', (.78, -.1), (.88, .1), (.98, .4))]
 air('SWA', 'WN', 'Southwest', ('Southwest', '#ffffff', dict(big=1, size=.55)), *_heart(), '#304cb2', '#d5152e', base='#304cb2', win='#10193a')
 air('JBU', 'B6', 'JetBlue', ('jetBlue', '#ffffff', BIG), [], fin('#0a2f8f') + sum([disc('#4f9be8', .035, x * .13 - .3, y * .13 - .36) for x in range(6) for y in range(6) if (x + y) % 2 == 0], []), '#0a2f8f', '#4f9be8', base='#0b3aa5', win='#071a4a')
-air('ASA', 'AS', 'Alaska', ('Alaska', '#01426a', dict(big=1, i=1)), swoop('#00a7c7', -4.4) + swoop('#8bd12b', -4.0) + swoop('#01426a', -3.7), fin('#01426a') + flick('#00a7c7', .05, .1, 1.1) + flick('#8bd12b', .2, .2, .8), '#01426a', '#01426a', 'QXE')
+def face(c='#f7f9fb', x=.0, y=-.08, k=1.0):
+    """The man on Alaska's tail, with his fur hood, in as few strokes as still read as him."""
+    q = lambda c, d, *w: ['c', ' '.join(_at(d, x, y, k)), c, *w]
+    return [q(c, "M -.12 -.2 C -.04 -.27 .1 -.26 .16 -.17 C .21 -.09 .2 .06 .15 .16 C .12 .22 .06 .27 .01 .27 C -.06 .27 -.1 .2 -.12 .13 C -.17 .1 -.18 .0 -.17 -.07 C -.17 -.13 -.15 -.17 -.12 -.2 Z"),
+            q(NAVY_ASA, "M -.1 -.14 C -.03 -.19 .07 -.19 .12 -.12 L .13 -.03 C .1 -.07 .06 -.08 .03 -.06 L -.03 -.06 C -.06 -.08 -.09 -.07 -.12 -.04 Z"), q(NAVY_ASA, "M -.1 -.01 L -.03 -.015 L -.05 .015 Z M .03 -.015 L .1 -.01 L .06 .015 Z"),
+            q(NAVY_ASA, "M -.02 .0 L -.035 .07 L .03 .07 L .01 .06 L -.01 .055 Z"), q(NAVY_ASA, "M -.07 .1 C -.03 .085 .03 .085 .08 .1 C .04 .14 -.03 .14 -.07 .1 Z"), q(NAVY_ASA, "M -.06 .17 C -.02 .2 .04 .2 .08 .17 L .05 .23 L -.02 .23 Z"), q(NAVY_ASA, "M .13 .0 C .12 .08 .1 .13 .08 .17 L .12 .14 C .15 .1 .16 .04 .15 -.02 Z")]
+NAVY_ASA = '#01426a'
+def _at(d, x, y, k):
+    o = []; n = 0
+    for t in d.split():
+        if t.isalpha(): o.append(t)
+        else: o.append('%.3f' % (float(t) * k + (y if n % 2 else x))); n += 1
+    return o
+air('ASA', 'AS', 'Alaska', ('Alaska', '#01426a', dict(big=1, i=1)), swoop('#00a7c7', -4.4) + swoop('#8bd12b', -4.0) + swoop('#01426a', -3.7), fin('#01426a') + flick('#00a7c7', .05, .1, 1.1) + flick('#8bd12b', .2, .2, .8) + face(), '#01426a', '#01426a', 'QXE')
 air('HAL', 'HA', 'Hawaiian', ('HAWAIIAN', '#413691', dict(big=1, size=.36)), swoop('#c9cfe0', -5) , fin('#413691') + disc('#b9287f', .26, .06, -.02) + disc('#f3c9a5', .15, .02, 0) + petals('#e8408c', 5, .1, .16, -.1), '#413691', '#b9287f')
 air('NKS', 'NK', 'Spirit', ('spirit', '#111111', BIG), [], fin('#ffec00'), '#ffec00', '#111111', base='#ffec00')
 air('FFT', 'F9', 'Frontier', ('FRONTIER', '#00623b', dict(big=1, size=.42)), tail('#8cc63f', '#00623b'), fin('#00623b') + flick('#8cc63f', -.02, .02, 1.2) + disc('#f7f9fb', .05, .12, -.2), W, '#00623b')

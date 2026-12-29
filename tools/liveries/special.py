@@ -1,9 +1,9 @@
 """Special liveries, by tail number, each drawn from photos of the aircraft. Frames as in airlines.py; r counts in body heights from the back of the fin's foot."""
-import os, json, re
+import os, json, math, re
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
-from airlines import air, fin, disc, circle, star, A, W, B, f, BIG
+from airlines import air, face, fin, disc, circle, star, A, W, B, f, BIG
 HERE = os.path.dirname(os.path.abspath(__file__))
 _font = TTFont(os.path.join(HERE, '..', '..', 'assets', 'Figtree-Medium.ttf')); _glyphs, _cmap = _font.getGlyphSet(), _font.getBestCmap()
 def letters(s, c, size, x, y, frame='c', slant=0.0, bold=.05, turn=0):
@@ -151,8 +151,10 @@ paint('JBNY', 'I Love New York', 'N586JB', 'JBU', **{**OLD, 'body': letters('NY'
 
 # ---- Southwest's states: white, blue or painted over with the flag, and the fin in the airline's colors with its name.
 SW, SWR, SWY = '#2a45a8', '#d5152e', '#f9b21b'
-_up = lambda a, m, n, b, c: ['f', f("M-3", a - .1, "L0", a, "C.4", m, ".8", n, "1", b, "L1.4", b + .3, "L1.4 3 L-3 3 Z"), c]
-SWFIN = fin(SW) + [_up(.17, .23, .37, .54, '#e6eaef'), _up(.2, .26, .4, .575, SWR), _up(.29, .38, .6, .88, '#e6eaef'), _up(.32, .41, .63, .92, SWY)] + letters('Southwest', '#ffffff', .128, -.25, .4)
+_tp = pin(((732, 1610), (889, 1610), (905, 1412)))  # From a photo of N8620H.
+_up = lambda c, a, m, b: _tp(c, "M 735 %d L 765 %d Q 850 %d 940 %d L 1100 %d L 1100 1300 L 700 1300 L 700 1500 Z" % (a + 20, a, m, b, b - 60))
+_tops = lambda front, middle, line: [_up(line, 1590, 1566, 1494), _up(middle, 1583, 1557, 1484), _up(line, 1579, 1546, 1424), _up(front, 1573, 1538, 1414)]
+SWFIN = fin(SW) + _tops(SWY, SWR, '#e6eaef') + letters('Southwest', '#ffffff', .12, -.215, .405)
 def state(code, name, tail, **k): paint(code, name, tail, 'SWA', **{**dict(base='#f7f9fb', text=None, eng=W, wl='#cfd6dd', win='#263442', fin=SWFIN), **k})
 def soft(points, x=0, y=0, k=1.0, ky=None):
     """A rounded outline through these points."""
@@ -224,3 +226,53 @@ paint('AAONE', 'oneworld', 'N791AN N796AN N837NN N838NN', 'AAL', text=dict(s='on
 paint('AAEGL', 'Classic American Eagle', 'N760MQ', 'AAL', base='#f4f6f7', eng='#d3d8dc', wl='#eceff2', win='#0f1d45', text=dict(s='American Eagle', c='#1f3f94', size=.23, x=.3),
       body=[_b('#b3bac0', "M-.02 .62 L.1 .66 L.88 .66 C.94 .7 .95 .9 .95 1.2 L-.02 1.2 Z"), _b('#1f3f94', "M.07 .28 L1 .28 L1 .44 L.07 .44 Z"), _b('#cf2430', "M.02 .42 C.05 .52 .08 .55 .12 .55 L.86 .55 C.9 .56 .93 .6 .96 .7 L.93 .95 C.9 .72 .88 .67 .84 .67 L.12 .67 C.07 .66 .04 .6 .015 .5 Z")],
       fin=fin('#f4f6f7') + [['c', "M-.1 -.12 L-.02 -.18 L-.02 .12 L-.13 .22 L-.13 .02 Z", '#cf2430'], ['c', "M-.1 .24 L.02 .13 L.12 .04 L.12 .1 L.08 .1 L.08 .15 L.06 .15 L.06 .2 L.03 .2 L.03 .24 Z", '#1f3f94']])
+
+# ---- More of Southwest's states and American's older airlines.
+def stars(c, spots, r, tall=9.6): return [['b', ' '.join(_bs(c, x, y, r, tall)[1] for x, y in spots), c]]
+state('SWCO', 'Colorado One', 'N8690A', eng=SW, body=[_b(SW, "M.075 -.1 L1.1 -.1 L1.1 1.2 L.1 1.2 L.02 .78 L.3 .83 C.5 .86 .66 .8 .78 .55 C.84 .4 .86 .32 .88 .3 L.075 .3 Z"), _b(_wh, "M.0 .3 L.88 .3 C.85 .42 .8 .7 .62 .8 C.5 .86 .3 .84 .02 .78 Z"),
+      _b('#d5152e', "M.235 -.1 L.36 -.1 C.35 .1 .37 .25 .375 .32 L.34 .5 L.375 .68 C.37 .8 .36 1 .365 1.2 L.235 1.2 C.225 .8 .225 .3 .235 -.1 Z"), _b(SWY, soft([.262, .52, .27, .3, .3, .2, .33, .3, .34, .5, .33, .74, .3, .84, .27, .74]))])
+state('SWTX', 'Lone Star One', 'N8660A', eng=SW, body=[_b(SW, "M-.1 -.1 L.37 -.1 C.39 .3 .37 .7 .4 1.2 L-.1 1.2 Z"), _b('#d5152e', "M.37 -.1 L.52 -.1 C.62 .15 .66 .5 .84 .72 L.95 .8 L.9 1.2 L.4 1.2 C.37 .7 .39 .3 .37 -.1 Z"), _bs(_wh, .275, .52, .56)])
+state('SWNM', 'New Mexico One', 'N8655D', base='#fdb913', eng='#fdb913', body=[_b('#d5152e', ' '.join(["M%.3f %.2f L%.3f %.2f L%.3f %.2f L%.3f %.2f Z" % v for x0, x1, ys in ((.13, .37, (.36, .5)), (.15, .35, (.25, .61))) for y in ys for v in [(x0, y, x1, y, x1, y + .07, x0, y + .07)]] +
+      ["M%.3f %.2f L%.3f %.2f L%.3f %.2f L%.3f %.2f Z" % (x, a, x + .008, a, x + .008, b, x, b) for x, a, b in ((.227, .1, .85), (.241, -.05, 1.0), (.255, -.05, 1.0), (.269, .1, .85))])), _b('#d5152e', soft([.21, .46, .222, .24, .252, .14, .282, .24, .294, .46, .282, .7, .252, .8, .222, .7])), _b('#fdb913', soft([.224, .46, .232, .32, .252, .25, .272, .32, .28, .46, .272, .61, .252, .68, .232, .61]))])
+state('SWTN', 'Tennessee One', 'N8620H', base='#d5152e', eng='#d5152e', body=[_b(_wh, soft([.225, .5, .24, .12, .3, -.04, .37, .12, .385, .5, .37, .9, .3, 1.06, .24, .9])), _b(SW, soft([.232, .5, .247, .16, .3, .02, .363, .16, .378, .5, .363, .86, .3, 1.0, .247, .86]))] + stars(_wh, ((.272, .34), (.335, .36), (.302, .74)), .25))
+_flag = lambda: [_b('#1c2f6e', "M-.1 -.1 L.34 -.1 C.36 .3 .4 .7 .43 1.2 L-.1 1.2 Z")] + stars(_wh, [(.11 + .043 * i + (.02 if j % 2 else 0), .14 + .2 * j) for j in range(5) for i in range(5 + (j > 1) + (j > 3))], .1)
+_stripe = lambda y, h: "M.34 %.2f C.5 %.2f .6 %.2f .75 %.2f C.85 %.2f .9 %.2f 1.05 %.2f L1.05 %.2f C.9 %.2f .85 %.2f .75 %.2f C.6 %.2f .5 %.2f .34 %.2f Z" % (y, y - .06, y + .1, y, y - .06, y - .06, y - .1, y - .1 + h, y - .06 + h, y - .06 + h, y + h, y + .1 + h, y - .06 + h, y + h)
+for _c, _n, _t in (('SWFR', 'Freedom One', 'N500WR'), ('SWLI', 'Liberty One', 'N8719Q')): state(_c, _n, _t, eng='#1c2f6e', body=[_b('#c8202c', ' '.join(_stripe(v, .12) for v in (-.02, .22, .46, .7, .94)))] + _flag())
+state('SWIN', 'Independence One', 'N1776R', base='#1c2f6e', eng='#1c2f6e', win='#0c1636', body=[_b('#d5152e', "M.02 .66 C.2 .6 .4 .72 .6 .78 C.75 .82 .9 .74 1.05 .5 L1.05 1.2 L.02 1.2 Z"), _b(_wh, "M.12 .9 C.3 .78 .45 .95 .62 .98 C.78 1 .9 .9 1.05 .72 L1.05 1.3 L.12 1.3 Z")] + stars(_wh, ((.36, .1), (.42, .24), (.45, .06), (.5, .2), (.55, .08), (.39, .5), (.47, .56), (.57, .6), (.6, .14), (.85, .2)), .07) + [['r', '=1776', '#ffffff', .8, -6.2, .72, .0, .3, 0]],
+      fin=fin('#1c2f6e') + _tops('#d5152e', '#f4f6f8', '#f4f6f8') + letters('Southwest', '#ffffff', .12, -.215, .405))
+retro('AAPSA', 'PSA', 'N582UW', [_b('#f28c1e', "M-.02 .52 C.03 .38 .06 .37 .1 .37 L.88 .37 C.95 .37 1 .34 1.05 .3 L1.05 .5 L.1 .52 Z"), _b('#e2521d', "M-.02 .56 C.03 .47 .06 .46 .1 .46 L.88 .46 L1.05 .42 L1.05 .56 L.1 .58 Z"), _b('#b3202e', "M-.02 .64 C.03 .56 .06 .55 .1 .55 L.88 .55 L1.05 .5 L1.05 .64 L.1 .66 Z")],
+      fin=fin('#f4f6f7') + [['f', "M.0 .0 L.0 .94 L2 .94 L2 .76 L.62 .76 L.14 .0 Z", '#f28c1e'], ['f', "M.14 .0 L.62 .76 L2 .76 L2 .58 L.72 .58 L.28 .0 Z", '#b3202e']] + letters('PSA', '#23262c', .16, .04, .36, slant=.3, bold=.08))
+retro('AAAWA', 'America West', 'N580UW', [_b('#0f6f6c', "M-.02 .64 L.1 .7 L.85 .7 C.92 .66 .96 .58 1 .5 L1.1 1.2 L-.02 1.2 Z"), _b('#c8303a', "M.0 .64 L.1 .67 L.86 .67 L.85 .71 L.1 .71 Z")],
+      eng='#0f6f6c', wl='#0f6f6c', fin=fin('#0f6f6c') + [['c', circle(.2, .03, -.1), '#d8404a'], ['c', "M-.2 -.0 L-.08 .28 L.0 .1 L.08 .28 L.2 -.06 L.14 -.08 L.08 .1 L.02 -.04 L-.03 -.04 L-.08 .1 L-.14 -.04 Z", '#d8404a'], ['c', "M-.1 -.06 L.02 -.24 L.14 -.06 L.09 -.06 L.02 -.15 L-.05 -.06 Z", '#0f6f6c']])
+retro('AAPIE', 'Piedmont', 'N581UW', [_b('#2f8fd6', "M-.02 .56 C.03 .4 .05 .3 .1 .28 L.88 .28 C.93 .3 .96 .36 1.05 .4 L1.05 .62 L.88 .48 L.1 .48 Z"), _b('#c3cad1', "M-.02 .8 L1.05 .8 L1.05 1.2 L-.02 1.2 Z")], fin=fin('#f4f6f7') + [['c', "M-.1 .06 C-.04 .02 -.02 -.1 -.06 -.24 C.02 -.16 .06 -.04 .08 .02 L.16 .0 C.12 .08 .02 .1 -.1 .06 Z", '#1f86c8'], ['c', "M-.16 .14 L.14 .14 L.14 .165 L-.16 .165 Z", '#c8303a'], ['c', "M-.2 .24 L.14 .24 L.14 .27 L-.2 .27 Z M-.22 .31 L.13 .31 L.13 .34 L-.22 .34 Z", '#1f86c8']])
+retro('AAALL', 'Allegheny', 'N579UW', [_b('#1d3a66', "M.045 .28 L.9 .28 L.9 .52 L.05 .52 C.045 .44 .045 .36 .045 .28 Z"), _b('#c3cad1', "M-.02 .82 L1.05 .82 L1.05 1.2 L-.02 1.2 Z")], fin=fin('#f4f6f7') + [['c', "M-.14 -.02 L.14 .1 L.05 .1 L.08 .16 L-.04 .08 L-.1 .08 Z M-.1 -.12 L.12 .06 L.02 .02 Z", '#c8202c']] + letters('ALLEGHENY', '#1d3a66', .06, -.04, .27, bold=.03))
+
+# ---- United and Alaska.
+paint('UACOA', 'Coastliner', 'N74751 N74753 N74754 N74755 N74756 N94750', 'UAL', body=[o for o in A['UAL']['body'] if o[2] != '#0a33a8'] + [_b('#14285f', "M.615 -.1 L.645 -.1 L.64 1.2 L.61 1.2 Z"), _b('#6cc5ee', "M.645 -.1 L.7 -.1 L.695 1.2 L.64 1.2 Z"), _b('#0a33a8', "M.7 -.1 L.775 -.1 L.77 1.2 L.695 1.2 Z")])
+paint('UAUSA', 'Stars and Stripes', 'N78285 N91007', 'UAL', base='#1440b4', win='#0a1c4c', text=dict(s='UNITED', c='#ffffff', big=1, size=.5),
+      body=[_b('#ffffff', "M.52 -.1 L.68 -.1 L.6 1.2 L.44 1.2 Z")] + [_b('#c8202c', "M%.3f -.1 L%.3f -.1 L%.3f 1.2 L%.3f 1.2 Z" % (x, x + .024, x - .056, x - .08)) for x in (.535, .582, .629)] + [_b('#1440b4', "M.42 .68 L.7 .68 L.7 1.2 L.42 1.2 Z")] + stars('#dfe8f7', [(.69 + .045 * i + (.02 if j % 2 else 0), .16 + .2 * j) for j in range(4) for i in range(5)], .07, 11.5))
+paint('ASKRA', 'Seattle Kraken', 'N933AK', 'ASA',
+      body=[_b('#a9dcf0', "M.45 1.2 C.48 .7 .5 .3 .56 -.1 L.7 -.1 L.66 1.2 Z"), _b('#5bb8dc', "M.5 1.2 C.52 .7 .55 .3 .6 -.1 L.75 -.1 L.7 1.2 Z"), _b('#d8262f', "M.6 -.1 L.68 -.1 L.66 .55 L.57 .3 Z"), _b('#0a2747', "M.7 -.1 L1.1 -.1 L1.1 1.2 L.6 1.2 C.63 .8 .64 .3 .7 -.1 Z"), _b('#99d52a', "M.62 1.2 C.74 1.0 .8 .6 .85 -.1 L.868 -.1 C.83 .7 .76 1.05 .66 1.2 Z"),
+            ['r', f("M-2.60 .04 C-3.00 -.02 -3.40 .1 -3.40 .4 C-3.40 .7 -2.97 .72 -3.00 .98 C-3.20 .84 -3.45 .86 -3.57 1.04 C-4 1.2 -2.65 1.2 -2.55 .82 C-2.49 .5 -2.95 .42 -2.87 .2 C-2.80 .12 -2.70 .14 -2.45 .22 Z"), '#0b0d12'], ['r', f("M-2.70 .09 C-3.00 .05 -3.30 .16 -3.30 .38 C-3.28 .64 -2.85 .68 -2.87 1.0 C-2.70 .98 -2.65 .8 -2.70 .68 C-2.77 .5 -3.10 .46 -3.03 .24 C-2.97 .12 -2.85 .12 -2.70 .09 Z"), '#6cc5e8'], ['r', f("M-2.87 .13 L-2.77 .2 L-2.85 .22 Z"), '#d8262f']])
+paint('ASSTW', 'Star Wars', 'N538AS', 'ASA', base='#0c0f14', eng='#0c0f14', wl='#0c0f14', win='#3a424d', text=dict(s='Alaska', c='#e9edf2', big=1, i=1),
+      body=[['r', f("M-3.6 1.3 L-3.2 .72 L-2.7 .6 L-2.3 .3 L-1.8 .42 L-1.2 .1 L.6 .1 L.6 1.3 Z"), '#7f8b88'], ['r', f("M-3.3 1.3 L-2.8 .8 L-2.4 .86 L-2.1 .52 L-1.6 .66 L-1.2 .4 L-.6 .5 L.4 .3 L.4 1.3 Z"), '#4b5653'], ['r', f("M-2.5 .5 L-.5 .74 L-.5 .8 L-2.5 .56 Z"), '#7be04a']],
+      fin=fin('#0c0f14') + [['c', ' '.join(circle(.007, x, y) for x, y in ((-.1, .1), (.05, -.2), (.1, .05), (0, -.05), (.12, -.3), (-.05, .25), (.08, .2))), '#dfe5ea']])
+
+# ---- Delta, Star Alliance, and Alaska's tribute to the armed forces.
+paint('DLUSA', 'Team USA', 'N531DN', 'DAL', body=[_b('#a01c34', "M-.05 .82 C.2 .86 .3 .7 .36 .3 L.38 -.1 L.6 -.1 L.5 1.2 L-.05 1.2 Z"), _b('#7a1f4c', "M.52 -.1 L.62 -.1 L.57 1.2 L.46 1.2 Z"), _b('#2a8fcb', "M.6 -.1 L.76 -.1 L.68 1.2 L.54 1.2 Z"), _b('#14306e', "M.72 -.1 L1.1 -.1 L1.1 1.2 L.6 1.2 Z")] +
+      [_b('#c9d6ea', f("M.74", y, "C.8", y - .1, ".86", y + .06, "1.02", y - .1, "L1.02", y - .075, "C.86", y + .085, ".8", y - .075, ".74", y + .025, "Z")) for y in (.18, .32, .46, .6, .74, .88)] + [['r', '=TEAM USA', '#f7f9fb', .52, -5.1, .43, .06, 0, 0]])
+paint('DLLA', 'LA28', 'N522DZ', 'DAL', body=[_b('#f28c1e', "M-.05 .8 C.2 .84 .32 .8 .38 .55 L.5 -.1 L.6 -.1 L.5 1.2 L-.05 1.2 Z"), _b('#d8263c', "M.05 .92 C.28 .94 .36 .8 .42 .5 L.52 -.1 L.66 -.1 L.55 1.2 L.05 1.2 Z"), _b('#9a1f5e', "M.57 -.1 L.72 -.1 L.62 1.2 L.48 1.2 Z"), _b('#1b2a6b', "M.67 -.1 L1.1 -.1 L1.1 1.2 L.3 1.2 C.5 1.0 .6 .7 .67 -.1 Z")] +
+      [_b('#1d3f94', "M%.3f .5 L%.3f .5 L%.3f .12 L%.3f .12 Z" % (x, x + .003, x + .004, x + .001) + ' ' + soft([x - .014, .16, x, .02, x + .018, .16, x + .002, .13])) for x in (.4, .43, .46)] + [['r', '=LA28', '#ffffff', .6, -2.9, .62, .09, 0, 0]])
+paint('DLPNK', 'Breast Cancer Research Foundation', 'N845MH', 'DAL', body=A['DAL']['body'] + [_b('#e5267e', "M.17 .82 L.215 .82 L.33 .02 L.29 -.02 Z M.27 .06 C.32 -.06 .38 .02 .385 .4 C.385 .7 .37 .85 .35 .85 L.27 .3 L.3 .22 L.345 .58 C.355 .4 .35 .2 .325 .14 L.29 .22 Z"), _b('#f0569b', "M.62 .42 L.7 .1 L.9 -.1 L.96 -.1 L.8 .32 Z")])
+def star_alliance(tails, like, name):
+    """The same on every member: a black fin, the star made of five, and the airline's own name small."""
+    spikes = []
+    for i in range(5):
+        a = math.radians(72 * i); u, v = math.sin(a), -math.cos(a); q = lambda r, w: (.02 + u * r - v * w, .06 + v * r + u * w)
+        spikes += [['c', f("M", *q(.2, 0), "L", *q(.075, .068), "L", *q(.075, -.068), "Z"), '#dfe4e9'], ['c', f("M", *q(.2, 0), "L", *q(.075, -.068), "L", *q(.1, 0), "Z"), '#a9b2bb']]
+    o = A[like]; ink = o['text']['c'] if o['text']['c'] != '#ffffff' else '#1d2536'
+    paint('STAR' + like, 'Star Alliance', tails, like, base='#f4f6f8', body=[['t', '=' + name, ink, .19, .62, .86, .02, 0, 0]], fin=fin('#15181d') + spikes, text=dict(s='STAR ALLIANCE', c='#5a636c', big=1, size=.44, i=1, x=.4))
+star_alliance('N26210 N76516', 'UAL', 'UNITED')
+paint('ASMIL', 'Honoring Those Who Serve', 'N570AS N651QX N806AK', 'ASA', eng='#1446b8', wl='#1446b8', text=dict(s='Alaska', c='#b9c3cd', big=1, i=1),
+      body=[_b('#d5152e', "M.3 1.2 C.42 .8 .5 .5 .58 -.1 L1.1 -.1 L1.1 1.2 Z"), _b(_wh, "M.32 1.2 C.44 .8 .52 .5 .6 -.1 L1.1 -.1 L1.1 1.2 Z"), _b('#1446b8', "M.335 1.2 C.455 .8 .535 .5 .615 -.1 L1.1 -.1 L1.1 1.2 Z"), _b('#1446b8', soft([.075, .42, .087, .3, .099, .42, .087, .54])), ['t', '=HONORING THOSE WHO SERVE', '#1446b8', .15, 1.75, .17, .02, 0, 0]],
+      fin=fin('#1446b8') + [[o[0], o[1], '#1446b8' if o[2] == '#01426a' else o[2]] for o in face()])
