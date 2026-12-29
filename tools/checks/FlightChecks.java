@@ -40,11 +40,8 @@ public final class FlightChecks {
 
     private static String went(String from, String to) { return "{\"departure\":\"" + from + "\",\"destination\":\"" + to + "\",\"flights\":1}"; }
 
-    /** An answer from FreeFlightMap. usual: from went. */
-    private static History history(String from, String to, String left, String landed, int late, String... usual) throws Exception {
-        return History.read("{\"current\":null,\"latest\":{\"departure\":\"" + from + "\",\"destination\":\"" + to + "\",\"arrival\":\"observed\",\"diverted\":false,\"returnedToOrigin\":false,"
-                + "\"started\":\"" + left + "\",\"ended\":\"" + landed + "\",\"delayMinutes\":" + late + "},\"usual\":[" + String.join(",", usual) + "]}");
-    }
+    /** An answer from FreeFlightMap. */
+    private static History history(String... usual) throws Exception { return History.read("{\"current\":null,\"usual\":[" + String.join(",", usual) + "]}"); }
 
     public static void main(String[] args) throws Exception {
         airports = new Airports(new FileInputStream("assets/airports.txt"));
@@ -59,35 +56,23 @@ public final class FlightChecks {
         is("listed far from here", to(fly(none, null, new String[] {"KATL", "KMIA"}, "KORD", "KDEN", .5)), "-");
         is("left from elsewhere than listed", to(fly(path("KORD", "KDEN", .5), null, new String[] {"KATL", "KDEN"}, "KORD", "KDEN", .5)), "-");
 
-        String left = "2026-12-28T12:00:00.000Z", landed = "2026-12-28T14:20:00.000Z";
-        History h = history("KORD", "KDEN", left, landed, 0, went("KORD", "KDEN"));
+        History h = history(went("KORD", "KDEN"));
         is("yesterday's way is better than the listing", to(fly(path("KORD", "KDEN", .5), h, new String[] {"KORD", "KATL"}, "KORD", "KDEN", .5)), "KDEN 0");
-        is("two ways yesterday: the listing decides", to(fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", left, landed, 0, went("KORD", "KDEN"), went("KORD", "KSFO")), list, "KORD", "KDEN", .5)), "KDEN 0");
+        is("two ways yesterday: the listing decides", to(fly(path("KORD", "KDEN", .5), history(went("KORD", "KDEN"), went("KORD", "KSFO")), list, "KORD", "KDEN", .5)), "KDEN 0");
         is("yesterday's way, takeoff not seen", to(fly(none, h, null, "KORD", "KDEN", .5)), "KDEN 0");
         is("nothing known", to(fly(path("KORD", "KDEN", .5), History.read("{\"latest\":null,\"usual\":[]}"), null, "KORD", "KDEN", .5)), "-");
 
         // It is halfway at 14:10. About 51 minutes of flying and 18 of lining up are left.
-        landed = "2026-12-28T14:50:00.000Z";
-        Route r = fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", left, landed, 0, went("KORD", "KDEN")), list, "KORD", "KDEN", .5);
-        is("behind yesterday's plan", r.odd() + " " + r.note(clock).replaceAll("[0-9]", "#"), "true About ## min late, expected ##:##");
-        double late = r.late;
-        r = fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", left, landed, 20, went("KORD", "KDEN")), list, "KORD", "KDEN", .5);
-        is("yesterday's own delay is taken off", Math.round(r.late - late), 20);
-        r = fly(path("KORD", "KDEN", .5), null, list, "KORD", "KDEN", .5);
-        is("no plan to compare with", r.late + " " + r.note(clock).replaceAll("[0-9]", "#"), "NaN Expected ##:##");
-        r = fly(path("KORD", "KDEN", .5), history("KORD", "KDEN", "2026-12-28T20:00:00.000Z", "2026-12-28T22:20:00.000Z", 0, went("KORD", "KDEN")), list, "KORD", "KDEN", .5);
-        is("flown at another time of day: not called early", String.valueOf(r.late), "NaN");
-        System.out.println("      due " + clock.at(r.due));
+        Route r = fly(path("KORD", "KDEN", .5), h, list, "KORD", "KDEN", .5);
+        is("expected landing", r.odd() + " " + r.note(clock), "false Expected 15:20");
+        r.delays = "DEN: ground delay";
+        is("with a held up airport", r.note(clock), "Expected 15:20 \u00b7 DEN: ground delay");
 
         Airports.Airport oma = airports.find("KOMA");
         List<Track.Fix> down = path("KORD", "KOMA", 1);
         down.add(new Track.Fix(NOW + 60, oma.lat, oma.lon, 0));
         r = Route.work(down, "UAL123", h, list, airports, true, 0, 0, 0, 0, oma.lat, oma.lon, NOW + 90);
         is("landed elsewhere", to(r) + " " + missed(r) + " " + r.note(clock), "KOMA 2 KDEN This flight usually goes to DEN");
-        down = path("KORD", "KDEN", 1);
-        down.add(new Track.Fix(NOW + 1800, airports.find("KDEN").lat, airports.find("KDEN").lon, 0));
-        r = Route.work(down, "UAL123", h, list, airports, true, 0, 0, 0, 0, airports.find("KDEN").lat, airports.find("KDEN").lon, NOW + 1900);
-        is("landed late", r.note(clock), "Landed about 20 min late");
         r = fly(path("KORD", "KATL", .9), null, list, "KORD", "KATL", .9);
         is("strayed", to(r) + " " + r.note(clock), "- Off the usual way to DEN");
 

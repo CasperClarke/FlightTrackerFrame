@@ -22,7 +22,6 @@ final class Route {
     Airport missed;  // Where it was expected, when it is landing or has landed somewhere else.
     Airport strayed; // Where its flight number usually goes, when it has left the way there.
     double due;      // When it should land, in Unix seconds; 0 when that can't be told.
-    double late = Double.NaN;  // Minutes behind the usual time of this flight number.
     String delays = "";        // What holds up flights to where it is going.
 
     /** An airline style callsign, such as UAL123. Others may use any small field. */
@@ -52,8 +51,7 @@ final class Route {
             double done = Geo.km(r.from.lat, r.from.lon, lat, lon), left = Geo.km(lat, lon, r.to.lat, r.to.lon);
             r.gone = done + left < 1 ? 0 : done / (done + left);
             r.due = r.landing(altFt, speedKt, left, now);
-        } else for (int i = path.size() - 1; i > 0 && path.get(i).alt == 0; i--) if (path.get(i - 1).alt > 0) r.due = path.get(i).t;
-        if (r.due > 0) r.late = r.behind(history, airports);
+        }
         return r;
     }
 
@@ -85,13 +83,6 @@ final class Route {
 
     static final double APPROACH_MIN = 18, APPROACH_KM = 150;  // What lining up to land adds to the straight way, from this far out.
 
-    /** Its last landed flight between the same two airports. */
-    private boolean same(History h, Airports airports) {
-        if (h == null || h.landed == 0) return false;
-        Airport a = airports.find(h.from), b = airports.find(h.to);
-        return a != null && b != null && apart(a, from) < 8 && apart(b, to) < 8;
-    }
-
     /**
      * When it should be down, or 0. On 109 flights 20 to 117 minutes out this was 4 minutes off on average. Mixing in how
      * long the flight took last time made it worse.
@@ -102,37 +93,18 @@ final class Route {
         return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
     }
 
-    /**
-     * Minutes behind the time it was planned to land. No free source gives today's timetable, so that is when this flight
-     * number landed last time, less how late it was then, moved on by whole days. NaN without one.
-     */
-    private double behind(History h, Airports airports) {
-        if (!same(h, airports)) return Double.NaN;
-        double plan = h.landed - h.late * 60, days = Math.round((due - plan) / 86400);
-        double min = (due - plan - days * 86400) / 60;
-        // Hours early means the timetable changed. So does very late, more likely than not.
-        return days < 1 || min < -60 || min > 480 ? Double.NaN : min;
-    }
-
     interface Clock { String at(double unixSeconds); }
 
     /** Something about the flight is out of the ordinary. */
-    boolean odd() { return missed != null || strayed != null || late >= 15; }
+    boolean odd() { return missed != null || strayed != null; }
 
     /** One line on how the flight is doing, or "". */
     String note(Clock clock) {
         if (missed != null) return "This flight usually goes to " + missed.shown();
         if (strayed != null) return "Off the usual way to " + strayed.shown();
-        long about = Double.isNaN(late) ? 0 : Math.round(late / 5) * 5;  // An estimate, and it shouldn't flicker.
-        if (kind == LANDED) return about >= 15 ? "Landed about " + span(about) + " late" : "";
-        String when = due == 0 ? "" : clock.at(Math.round(due / 300) * 300);
-        if (about >= 15 && !when.isEmpty()) return "About " + span(about) + " late, expected " + when;
-        if (!delays.isEmpty()) return delays;
-        if (when.isEmpty()) return "";
-        return about <= -15 ? "About " + span(-about) + " early, expected " + when : (Double.isNaN(late) ? "Expected " : "On time, expected ") + when;
+        String when = due == 0 ? "" : "Expected " + clock.at(Math.round(due / 300) * 300);  // An estimate, and it shouldn't flicker.
+        return when + (when.isEmpty() || delays.isEmpty() ? "" : " \u00b7 ") + delays;
     }
-
-    private static String span(long min) { return min < 60 ? min + " min" : min / 60 + " h" + (min % 60 == 0 ? "" : " " + min % 60 + " min"); }
 
     /** From its path, and where its number went lately or is listed to go. */
     private static Route work(List<Track.Fix> path, String callsign, String[][] flown, String[][] listing, Airports airports, boolean ground,
