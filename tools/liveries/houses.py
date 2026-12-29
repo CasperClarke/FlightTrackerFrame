@@ -103,6 +103,10 @@ house('DIAM', 'Diamond', ribbon(['#1f4f8f', None, '#9aa6b2'], (-.02, .5, .1), (.
 _hb = '#1f4fa8'
 house('HOND', 'HondaJet', [['b', 'M-.2 -3 L.62 -3 C.55 .1 .4 .3 .26 .42 C.14 .52 .04 .6 -.2 .76 Z', _hb], ['b', 'M-.2 .76 C.04 .6 .14 .52 .26 .42 C.4 .3 .55 .1 .62 -3 L.66 -3 C.6 .14 .44 .36 .28 .48 C.15 .58 .04 .66 -.2 .82 Z', '#aeb7c1']],
       [['f', 'M-3 .62 L3 .4 L3 3 L-3 3 Z', _hb], ['f', 'M-3 .56 L3 .34 L3 .4 L-3 .62 Z', '#aeb7c1']])
+_tn = 'C.3 .52 .5 .62 .7 .56 C.85 .48 .95 .34 1.05 .14 L1.05'
+house('TECN', 'Tecnam', [['b', 'M-.05 .92 ' + _tn + ' 1.3 L-.05 1.3 Z', '#b3a27a'], ['b', 'M.02 .84 ' + _tn + ' .3 C.95 .5 .85 .6 .7 .66 C.5 .7 .3 .6 .02 .84 Z', '#1c1e22'], ['b', 'M.3 .6 C.5 .6 .6 .58 .7 .52 C.85 .43 .95 .28 1.05 .06 L1.05 .14 C.95 .34 .85 .48 .7 .56 C.5 .63 .4 .6 .3 .6 Z', '#e87a1e']],
+      [['f', 'M-3 .94 L3 .5 L3 .64 L-3 1.04 Z', '#e87a1e'], ['f', 'M-3 .98 L3 .62 L3 3 L-3 3 Z', '#b3a27a']])
+MAKERS.insert(0, ('TECN', 'P06T'))
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
 FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX')}
 FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',

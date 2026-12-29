@@ -64,10 +64,11 @@ GEAR = {
  # Propeller aircraft whose wheels go up
  'kingair': (13.35, 1.05, (1.75, .56), [(6.3, .6, 1, 0)], ''), 'king350': (14.23, 1.05, (1.95, .56), [(6.9, .6, 1, 0)], ''), 'king90': (10.82, .95, (1.55, .46), [(5.3, .6, 1, 0)], ''),
  'pc12': (14.4, .95, (1.55, .45), [(5.05, .62, 1, 0)], ''), 'tbm': (10.7, .85, (1.4, .4), [(4.3, .5, 1, 0)], ''), 'baron': (9.1, .62, (1.1, .38), [(3.55, .46, 1, 0)], ''), 'seminole': (8.4, .6, (1.05, .36), [(3.6, .42, 1, 0)], ''),
+ 'tecnam': (8.7, .48, (.83, .33), [(3.78, .42, 1, 0)], ''), 'aw139': (15.4, .45, (2.1, .42), [(7.1, .6, 1, 0)], ''),
  'navajo': (9.94, .75, (1.1, .42), [(3.8, .55, 1, 0)], ''), 'bonanza': (8.4, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'vtail': (8.0, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'mooney': (7.9, .55, (.95, .36), [(2.95, .4, 1, 0)], ''),
 }
 # Wheels, floats or skids are in the drawing already.
-FIXED = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60'.split()
+FIXED = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
 
 # Lights that would land in the wrong place by themselves. See place().
 LAMPS = {
@@ -79,12 +80,12 @@ LAMPS = {
 # Airbus strobes flash twice in a row, Boeing's once.
 ONE, TWO = [1100, 0], [1150, 0, 170]
 AIRBUS = 'a319 a320 a321 bcs a332 a333 a359 a35k a346 a388 a400 beluga belugaxl atr'.split()
-LIGHT = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
+LIGHT = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
 RED = [1250, 550]
 
 # Blades of a propeller or main rotor, where there aren't three. A tail rotor's are counted off the drawing.
 BLADES = dict(c150=2, c172=2, cub=2, pa28=2, rv=2, taildragger=2, vtail=2, seminole=2, kingair=4, king350=4, king90=4, pc12=5, tbm=5, atr=6, dh8=6, saab=4, c130=4, a400=8, p3=4, guppy=4, g1=4,
-              r44=2, b407=4, twinheli=4, ec35=4, h60=4)
+              r44=2, b407=4, twinheli=4, ec35=4, h60=4, aw139=5, tecnam=2)
 
 METAL, SHINE, BRACE, PLATE, SEAM = '#b4bec8', '#f2f5f8', '#87929e', '#dbe1e7', '#66303c4a'
 
