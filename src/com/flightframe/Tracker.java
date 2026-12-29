@@ -245,6 +245,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
+        if (santa) return false;  // He comes before all others.
         if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
         return prefs.autoFollow && !w.skip && w.flying()
                 && !(prefs.nearOnly && prefs.hasHome && Geo.km(prefs.homeLat, prefs.homeLon, w.plane.lat, w.plane.lon) > NEAR_KM);
@@ -396,11 +397,14 @@ final class Tracker implements Feed.Listener {
     /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
         for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
+        santa = false;
         start(p);
+        byHand = true;
     }
 
     private void start(Plane p) {
         keep(p);
+        byHand = false;
         followed = p;
         selected = null;
         sortPaths();
@@ -420,6 +424,8 @@ final class Tracker implements Feed.Listener {
     void stopFollowing(boolean byHand) {
         Watch w = watchFor(followed);
         if (w != null && byHand) w.skip = true;
+        santa = false;
+        if (byHand && santaEve != 0) { prefs.santaOff = santaEve; prefs.save(); }
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
         for (Watch other : watches) { other.passed = false; if (byHand) other.go = false; }
@@ -427,6 +433,29 @@ final class Tracker implements Feed.Listener {
         followId = null;
         sortPaths();
         feed.follow(null);
+        host.onFollowChanged();
+    }
+
+    // Santa stands at the top of the list while he is on his way, though he is no aircraft and takes nobody's place.
+    boolean santa;            // The map is following him.
+    private long santaEve;    // Of his flight now, or 0.
+    private boolean byHand;   // The followed aircraft was picked by somebody.
+
+    /** Called often. eve: the Christmas Eve he is flying on now, or 0. True when the map has just begun to follow him. */
+    boolean santa(long eve) {
+        if (eve != santaEve) {
+            santaEve = eve;
+            if (eve == 0 && santa) { santa = false; host.onFollowChanged(); }
+        }
+        if (eve == 0 || santa || !prefs.autoFollow || prefs.santaOff == eve || followed != null && byHand) return false;
+        followSanta();
+        return true;
+    }
+
+    void followSanta() {
+        if (followed != null) stopFollowing(false);
+        if (prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
+        santa = true;
         host.onFollowChanged();
     }
 

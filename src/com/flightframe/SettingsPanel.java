@@ -45,6 +45,8 @@ final class SettingsPanel extends FrameLayout {
         void zoneChanged();
         /** Forgets all settings and shows the welcome again. */
         void startOver(boolean wifiToo);
+        /** Shows Santa on his way: the real one on Christmas Eve, else a practice flight. */
+        void santa();
         void close();
     }
 
@@ -942,6 +944,7 @@ final class SettingsPanel extends FrameLayout {
     private void find(String s) {
         final Livery livery = host.livery();
         if (livery == null || livery.book() == null) { warn("Still starting up. Try again in a moment."); return; }
+        if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
         final int mine = ++search;

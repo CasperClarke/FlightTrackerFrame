@@ -15,6 +15,7 @@ final class Prefs {
     static final int MAX_TAILS = 8, MAX_AIRPORTS = 4, MAX_TRIPS = 4;
     final SharedPreferences store;
     private boolean gone;
+    long santaOff;               // The Christmas Eve on which nobody wants to follow Santa any more.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
     String zone;                 // The time zone picked, or "" for the one of the location.
@@ -61,6 +62,7 @@ final class Prefs {
         }
         landings = store.getString("landings", "");
         blink = store.getBoolean("blink", true);
+        santaOff = store.getLong("santaOff", 0);
         wholeDay = store.getBoolean("wholeDay", false);
         zone = store.getString("zone", "");
         zoneFor = store.getString("zoneFor", "");
@@ -127,7 +129,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 
