@@ -23,8 +23,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
-- **Aircraft.** 88 silhouettes matched to 2,661 aircraft types, sized by real wingspan and colored by altitude. They
-  move smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red.
+- **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
+  the colors of their livery with an edge in the color of their altitude. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
+  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
+  looks: **Paint**, without the edge, and **Classic**, one-color silhouettes by altitude.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
@@ -43,6 +45,15 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stands until one higher up takes off. **Stop following** goes home and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
+- **Finding a flight.** The magnifying glass beside the settings button looks up a flight number, typed as AA123 or Delta 456,
+  or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
+  follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
+  can wait at the top of the list, ahead of the watched tails and however far from home. Each shows where it landed and leaves the
+  list the day after. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
+  time; and many flights within Europe use another number on the radio, so only their tail number works.
+- **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
+  them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
+  and misses some: then it says when the aircraft was last heard. What is known is kept until the next flight.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -65,13 +76,15 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays and the age of weather on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings and flight searches on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
 ```
 
 ## Install on a frame
@@ -139,9 +152,9 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft worldwide, for wide views | [OpenSky Network](https://opensky-network.org) | research and non-commercial; 400 credits a day without an account, 4 per request. Asked every 2 to 15 minutes, only while a wide view is open; aircraft are moved along their course in between |
 | Aircraft, when adsb.fi refuses or takes more than a few seconds | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
-| Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
+| Airline names, whose paint a regional jet wears, flight and tail numbers that are looked up | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
-| Where flight numbers went in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, and about delays every 10 minutes at most |
+| Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
@@ -156,7 +169,8 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, flight and tail numbers
+you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
 ## From and to
@@ -214,6 +228,7 @@ the listed destination for 191 of 197.
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
 | `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
+| `FlightSearch.java`, `Trip.java` | looking up a flight or tail number, and a flight watched on one day |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
 | `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |
@@ -223,7 +238,7 @@ the listed destination for 191 of 197.
 | `Sky.java` | the worldwide aircraft picture |
 | `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
-| `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
+| `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
 | `LiveryFile.java`, `tools/publish_liveries.py` | newer liveries without a new version of the app; see [LIVERIES.md](LIVERIES.md) |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |

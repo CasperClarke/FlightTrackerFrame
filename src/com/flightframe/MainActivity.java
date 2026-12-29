@@ -52,10 +52,10 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker = new Tracker(prefs, this);
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
-        world = new World(getAssets(), () -> { if (map != null) map.postInvalidate(); });
-        tiles = new Tiles(this, () -> { if (map != null) map.postInvalidate(); });
-        weather = new Weather(() -> { if (map != null) map.postInvalidate(); });
-        Shapes shapes = new Shapes(this);
+        world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
+        tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
+        weather = new Weather(() -> { if (map != null) map.refresh(); });
+        Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
@@ -79,7 +79,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override public void onUserInteraction() {
         touched = android.os.SystemClock.elapsedRealtime();
-        if (panel != null) awaitLeaving();
+        if (panel != null) { awaitLeaving(); map.busy(); }
     }
 
     /** Settings left open would keep the map standing still, and updates waiting. */
@@ -258,6 +258,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void openSettings() { open(SettingsPanel.WATCHING); }
     @Override public void openWatching() { open(SettingsPanel.WATCHING); }
 
+    @Override public void openSearch() { open(SettingsPanel.FIND); }
+
     private void open(int tab) {
         if (panel != null) return;
         panel = new SettingsPanel(this, prefs, tab, map.glass, map.tint(), this);
@@ -280,10 +282,14 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void airportsChanged() { tracker.airportsChanged(); }
     @Override public boolean airportsReady() { return tracker.airports != null; }
     @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
-    @Override public void settingsChanged() { map.postInvalidate(); }
+    @Override public void settingsChanged() { map.refresh(); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
-        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.state(tracker.followed);
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.live() ? w.state(tracker.followed) : tracker.parked(w, false, map::clockTime);
         return "";
     }
+    @Override public Livery livery() { return tracker.livery; }
+    @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
+    @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
+    @Override public void unwatch(Trip t) { tracker.remove(t); }
 }

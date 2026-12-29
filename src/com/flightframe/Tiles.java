@@ -81,6 +81,15 @@ final class Tiles {
     private String source;
     private long sourceAt;
     private boolean paused, closed;
+    private volatile long holdUntil;
+
+    /** Not fetched now: the map is rushing past, has moved on, or the service has had enough. */
+    private static final class Later extends IOException { Later(String why) { super(why); } }
+
+    /** Fetches nothing new for so long. What is on disk still comes. */
+    void hold(long ms) { holdUntil = Math.max(holdUntil, SystemClock.elapsedRealtime() + ms); }
+
+    private boolean gone(long key) { synchronized (lock) { return !wanted.contains(key); } }
     volatile int version;
 
     Tiles(Context context, Runnable changed) {
@@ -144,9 +153,12 @@ final class Tiles {
                 busy.add(key);
             }
             Tile tile = null;
+            int wait = 8000;
             try {
                 int z = (int) (key >> 40) & 0xff, x = (int) (key >> 20) & 0xfffff, y = (int) key & 0xfffff;
-                tile = (key & DUSK) != 0 ? mixed(z, x, y) : load(z, x, y, key >> 50 != 0);
+                tile = (key & DUSK) != 0 ? mixed(z, x, y, key) : load(z, x, y, key >> 50 != 0, key);
+            } catch (Later e) {
+                wait = 250;
             } catch (IOException | RuntimeException e) {
                 Log.w("FlightFrame", "tile " + (key >> 40 & 0xff) + ": " + e);
             } catch (OutOfMemoryError e) {
@@ -154,7 +166,8 @@ final class Tiles {
             }
             synchronized (lock) {
                 busy.remove(key);
-                if (tile == null || tile.partial) retryAt.put(key, SystemClock.elapsedRealtime() + (tile == null ? 8000 : 60000));
+                if (retryAt.size() > 500) retryAt.clear();
+                if (tile == null || tile.partial) retryAt.put(key, SystemClock.elapsedRealtime() + (tile == null ? wait : 60000));
                 else retryAt.remove(key);
             }
             if (tile != null && tile != memory.get(key)) {
@@ -212,8 +225,8 @@ final class Tiles {
     // ---------------------------------------------------------------- loading
 
     /** The night over the day, as dark as it is at each point. Its two parts aren't kept in memory: mostly they are on disk. */
-    private Tile mixed(int z, int x, int y) throws IOException {
-        Tile day = part(z, x, y, false), night = part(z, x, y, true);
+    private Tile mixed(int z, int x, int y, long wantedAs) throws IOException {
+        Tile day = part(z, x, y, false, wantedAs), night = part(z, x, y, true, wantedAs);
         if (day == null && night == null) throw new IOException("no pictures for dusk");
         Tile t = new Tile();
         t.partial = day == null || night == null || day.partial || night.partial;
@@ -245,12 +258,14 @@ final class Tiles {
     }
 
     /** One half of a picture at dusk, or null when it can't be had now. */
-    private Tile part(int z, int x, int y, boolean dark) {
+    private Tile part(int z, int x, int y, boolean dark, long wantedAs) throws Later {
         long key = key(z, x, y, dark);
         Tile t = memory.get(key);
         if (t != null && !t.partial) return t;
         try {
-            t = load(z, x, y, dark);
+            t = load(z, x, y, dark, wantedAs);
+        } catch (Later e) {
+            throw e;
         } catch (IOException e) {
             Log.w("FlightFrame", "tile " + z + ": " + e);
             return null;
@@ -265,13 +280,18 @@ final class Tiles {
         return t;
     }
 
-    private Tile load(int z, int x, int y, boolean dark) throws IOException {
+    /** wantedAs: what it has to stay on the list as, to be worth finishing. */
+    private Tile load(int z, int x, int y, boolean dark, long wantedAs) throws IOException {
         Tile have = memory.get(key(z, x, y, dark));
         if (have != null && have.partial) return named(have, z, x, y);
         String name = z + "_" + x + "_" + y, kind = dark ? "n" : "";
         File picture = new File(folder, name + kind + ".jpg"), names = new File(folder, name + kind + ".json");
         Tile saved = fromDisk(picture, names);
         if (saved != null && System.currentTimeMillis() - picture.lastModified() < DISK_FRESH_MS) return saved;
+        if (SystemClock.elapsedRealtime() < holdUntil) {
+            if (saved != null) return saved;
+            throw new Later("on hold");
+        }
         java.util.concurrent.Future<byte[]> map = FETCH.submit(() -> Net.get(source().replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y)));
         try {
             Bitmap photo = !dark ? photo(z, x, y, z <= 4 ? BLUE_MARBLE : SENTINEL) : z <= LIGHTS_Z ? photo(z, x, y, BLACK_MARBLE) : lit(z, x, y);
@@ -281,10 +301,15 @@ final class Tiles {
             } catch (IOException e) {
                 Log.w("FlightFrame", "names: " + e);
             }
+            if (gone(wantedAs)) throw new Later("passed by");  // Drawing the names is most of the work.
             Tile t = draw(photo, vector, z, x, y);
             t.unsaved = !t.partial;
             return t;
         } catch (IOException e) {
+            if (e instanceof Net.HttpError && ((Net.HttpError) e).code == 429) {
+                Log.w("FlightFrame", "the photo service has had enough requests");
+                hold(10000);
+            }
             if (saved != null) return saved;  // Old is better than nothing while offline.
             throw e;
         }

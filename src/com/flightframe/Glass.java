@@ -37,9 +37,9 @@ final class Glass {
         // By less than one of its own pixels, nobody can tell.
         double scale = Geo.TILE * Math.pow(2, zoom);
         boolean moved = Math.hypot(cx - lastX, cy - lastY) * scale > 4 || Math.abs(zoom - lastZoom) > 0.005f;
-        if (!fresh && still && !moved) return false;
+        if (!fresh && still && !moved) return false;  // Settings are open, where the map moves only when asked to, and then in one go.
         // A slow processor redoes it less often: a tenth of its time at most, and far less once each go would show as a hitch.
-        if (!fresh && now - drawnAt < Math.max(moved ? 150 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
+        if (!fresh && !still && now - drawnAt < Math.max(moved ? 150 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
         if (fresh) {
             picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
             into = new Canvas(picture);

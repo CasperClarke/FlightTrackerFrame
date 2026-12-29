@@ -18,7 +18,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Aircraft silhouettes from adsb.fi's map (tar1090): 88 shapes for 2,661 aircraft types. */
+/**
+ * Aircraft as the map shows them: from above in their own paint (see Above), or as silhouettes in one color. The silhouettes
+ * are from adsb.fi's map (tar1090), 88 shapes for 2,661 aircraft types, and also stand in for types Above doesn't know.
+ */
 final class Shapes {
     static final class Shape {
         final Path path = new Path();  // Centered on 0,0; longest side is 1; nose up.
@@ -41,7 +44,11 @@ final class Shapes {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount() / 1024 + 1; }
     };
 
-    Shapes(Context context) {
+    private final Prefs prefs;
+    Livery livery;  // Where the paint comes from.
+
+    Shapes(Context context, Prefs prefs) {
+        this.prefs = prefs;
         String[] s = SPANS.split(" ");
         for (int i = 0; i + 1 < s.length; i += 2) spans.put(s[i], Float.valueOf(s[i + 1]));
         try (InputStream in = context.getAssets().open("aircraft.json")) {
@@ -109,17 +116,30 @@ final class Shapes {
         private float airliner = -1, length;
         private int size, color;
         private Bitmap picture;
+        // What it wears, and what that was worked out from.
+        private Above.Form form;
+        private String paint, callsign, reg, owner;
+        private boolean unsure;
+        private int era, style = -1;  // era: the livery file it was all looked up in.
+        private Above.Coat coat;
+        Bitmap rim;  // To be drawn under the picture, in the color of the altitude. null when there is none.
+        Bitmap blades;  // Of a helicopter's rotor, to be drawn over the picture. null when there is none.
+        private boolean rimmed;
     }
 
     private String name(Plane p) {
         Look l = p.look;
-        if (l.name == null || !p.type.equals(l.type) || !p.category.equals(l.category)) {
+        if (l.name == null || !p.type.equals(l.type) || !p.category.equals(l.category) || livery != null && l.era != livery.era) {
+            if (livery != null) l.era = livery.era;
             l.type = p.type;
             l.category = p.category;
             l.name = find(p);
+            l.form = form(p);
             l.airliner = -1;
-            l.picture = null;
+            l.picture = l.blades = null;
+            l.paint = null;
         }
+        if (l.style != prefs.look) { l.style = prefs.look; l.airliner = -1; l.picture = null; l.rim = l.blades = null; }
         return l.name;
     }
 
@@ -130,7 +150,17 @@ final class Shapes {
         return shapes.containsKey(n) ? n : "airliner";
     }
 
-    boolean rotates(Plane p) { Shape s = shapes.get(name(p)); return s == null || s.rotates; }
+    private static final String[] USUAL = {"A1", "C172", "A2", "C25A", "A3", "A320", "A4", "B752", "A5", "A333", "A7", "AS50"};
+
+    private Above.Form form(Plane p) {
+        if (livery == null) return null;
+        Above.Form f = livery.form(p.type);
+        if (f != null || types.has(p.type)) return f;
+        for (int i = 0; i < USUAL.length; i += 2) if (USUAL[i].equals(p.category)) return livery.form(USUAL[i + 1]);
+        return categories.has(p.category) ? null : livery.form("A320");
+    }
+
+    boolean rotates(Plane p) { Shape s = shapes.get(name(p)); return s == null || s.rotates || p.look.form != null && prefs.look != Prefs.CLASSIC; }
 
     /** On-screen length for a 36 m airliner of the given length: grows gently with real size. */
     float length(Plane p, float airliner) {
@@ -140,19 +170,28 @@ final class Shapes {
     }
 
     private float measure(Plane p, float airliner) {
-        JSONArray a = types.optJSONArray(p.type);
-        Float span = spans.get(name(p));
-        float real = (span == null ? 12f : span) * (a == null ? 1f : (float) a.optDouble(1, 1));
-        return Math.max(airliner * 0.62f, Math.min(airliner * 1.45f, airliner * (float) Math.pow(real / 36f, 0.42)));
+        if (prefs.look != Prefs.CLASSIC) {
+            float real = p.look.form != null ? p.look.form.longest() : span(p);
+            return Math.max(Math.min(18, airliner * 0.62f), Math.min(airliner * 1.65f, airliner * (float) Math.pow(real / 38f, 0.6)));
+        }
+        return Math.max(airliner * 0.62f, Math.min(airliner * 1.45f, airliner * (float) Math.pow(span(p) / 36f, 0.42)));
     }
 
-    private static final int[] SIZES = {14, 20, 28, 39, 55, 80};
+    private float span(Plane p) {
+        JSONArray a = types.optJSONArray(p.type);
+        Float span = spans.get(name(p));
+        return (span == null ? 12f : span) * (a == null ? 1f : (float) a.optDouble(1, 1));
+    }
+
+    private static final int[] SIZES = {14, 20, 28, 39, 55, 80, 110};
 
     /** Pictures are made in a few sizes and shrunk to fit, or zooming would redraw every aircraft on every frame. */
     static int size(float length) {
         for (int s : SIZES) if (s >= length) return s;
         return SIZES[SIZES.length - 1];
     }
+
+    static Above.Form formOf(Plane p) { return p.look.form; }
 
     /** How large the picture that sprite() gave for it was made. */
     static int madeFor(Plane p) { return p.look.size; }
@@ -162,6 +201,8 @@ final class Shapes {
         int px = size(length);
         String n = name(p);
         Look l = p.look;
+        if (prefs.look != Prefs.CLASSIC) return painted(p, px, time);
+        px = Math.min(px, 80);
         if (l.picture == null || l.size != px || l.color != color) {
             Bitmap b = make(n, px, color, time);
             if (b == null) return l.picture;
@@ -179,6 +220,57 @@ final class Shapes {
         void start(int ms) { left = ms * 1000000L; ranOut = false; }
         boolean begin() { if (left <= 0) { ranOut = true; return false; } began = System.nanoTime(); return true; }
         void end() { left -= System.nanoTime() - began; }
+    }
+
+    /** What the aircraft wears. The livery only has to be found again when something it depends on has changed. */
+    private Above.Coat coat(Plane p, Budget time) {
+        Look l = p.look;
+        if (livery == null) return Above.PLAIN;
+        boolean same = l.paint != null && p.callsign.equals(l.callsign) && p.reg.equals(l.reg) && p.owner.equals(l.owner);
+        if (!same || l.unsure && livery.known(p.reg)) {
+            if (!time.begin()) return l.coat != null ? l.coat : Above.PLAIN;
+            l.paint = livery.paintAbove(p);
+            l.callsign = p.callsign; l.reg = p.reg; l.owner = p.owner;
+            l.unsure = livery.unsure(p);
+            time.end();
+        }
+        Above.Coat c = l.paint == null ? null : livery.coat(l.paint);
+        return c != null ? c : l.coat != null ? l.coat : Above.PLAIN;
+    }
+
+    private Bitmap painted(Plane p, int px, Budget time) {
+        Look l = p.look;
+        boolean rimmed = prefs.look == Prefs.RIMMED || p.urgent();
+        Above.Coat coat = coat(p, time);
+        if (l.picture != null && l.size == px && l.coat == coat && l.rimmed == rimmed) return l.picture;
+        String what = (l.form != null ? "=" + l.form.id : l.name) + " " + px;
+        String key = what + (rimmed ? " r " : " ") + coat.id;
+        Bitmap b = sprites.get(key), rim = rimmed ? sprites.get(what) : null;
+        if (b == null || rimmed && rim == null) {
+            if (!time.begin()) return l.picture;
+            Path outline = l.form != null ? null : scaled(shapes.get(l.name), px);
+            if (rimmed && rim == null) sprites.put(what, rim = l.form != null ? Above.rim(l.form, px) : Above.rim(outline, px));
+            if (b == null) sprites.put(key, b = l.form != null ? Above.body(l.form, px, coat, rimmed) : Above.body(outline, px, coat, rimmed));
+            time.end();
+        }
+        if (l.form != null && l.form.blades > 0) {
+            l.blades = sprites.get("blades " + what);
+            if (l.blades == null) sprites.put("blades " + what, l.blades = Above.blades(l.form, px));
+        }
+        l.picture = b;
+        l.rim = rim;
+        l.size = px;
+        l.coat = coat;
+        l.rimmed = rimmed;
+        return b;
+    }
+
+    private static Path scaled(Shape s, int px) {
+        Path out = new Path();
+        Matrix m = new Matrix();
+        m.setScale(px, px);
+        if (s != null) s.path.transform(m, out);
+        return out;
     }
 
     private Bitmap make(String n, int px, int color, Budget time) {

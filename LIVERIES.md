@@ -8,7 +8,17 @@ https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1
 
 That is one release of this repository. It keeps the tag `liveries-v1`, and its files are replaced with every update. **It has to stay marked as a pre-release:** GitHub never makes a pre-release the latest one, and the latest release is where frames look for new versions of the app.
 
-It looks between 2 and 5 AM once nobody has touched it for 10 minutes, or after three days if it is always off at that hour. **Update by itself** under **Settings > Frame** turns this off too. Nothing shows on the screen, and the app does not restart.
+It looks between 2 and 5 AM, each frame at its own random time, once nobody has touched it for 10 minutes, or after three days if it is always off at that hour. **Update by itself** under **Settings > Frame** turns this off too. Nothing shows on the screen, and the app does not restart.
+
+## The same aircraft from above
+
+The file also holds what the map shows: about 280 aircraft from above, by type code, worked out from their real length, wingspan and engines. So a new side view, a new scheme and the view from above all arrive together. The lines are explained at the top of `tools/liveries/above.py`.
+
+- **A new paint scheme** needs nothing extra. The app reads its colors from above off its side view: body from nose to tail, fin, engines and winglets.
+- **Where that comes out wrong,** such as a stripe that is only on the side, give the paint a `top` with the right colors. The Piper Cub in `houses.py` is an example.
+- **A new aircraft type** gets one line in `above.py`: its length, wingspan, hull width, wing, tail and engines, or `like()` for a longer or shorter sister. `make_liveries.py` lists the types that have a name or side view but nothing from above. They keep their plain silhouette, in their paint.
+
+Versions 1.1.0 and older skip these lines and draw their own silhouettes. A file without them leaves the app's own shapes in use.
 
 ## What a frame checks
 
@@ -17,7 +27,7 @@ It takes a file only when all of this holds, and otherwise keeps the one it has:
 - Its number is higher than that of the app's own file and of the last download.
 - The download matches the checksum in `latest.json`, and the file carries the same number.
 - It has at least 80% as many shapes, paints, tail numbers and names as the frame has now, and everything it refers to is there.
-- The frame can draw every shape and every paint in it. This happens in the background, at a small size.
+- The frame can draw every shape, from the side and from above, and every paint in it. This happens in the background, at a small size.
 
 A file that fails three times is left alone. An app release with a higher number replaces the download.
 
