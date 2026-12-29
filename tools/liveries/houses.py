@@ -86,6 +86,6 @@ own('N565AB', 'N565AB', AB, '#1f6b3a', at='fin', base='#f8f6f1', wl='#dfe6ea',
 # The Dreamlifter, from a photo of N718BA.
 air('LCF', '', 'Dreamlifter', dict(s='DREAM  LIFTER', c='#2f4a7d', big=1, size=.3, x=.1, sp=.09), [['t', "M1.21 .2 C1.42 .27 1.45 .6 1.18 .72 C1.33 .58 1.35 .36 1.21 .2 Z", '#1c4fae']], fin('#1746a8>#0f3590'), '#1a4cb0', W)
 
-MAKERS.insert(0, ('LCF', 'BLCF'))
+MAKERS[:0] = [('LCF', 'BLCF'), ('BELUG', 'A3ST'), ('BELXL', 'A337')]
 TAILS = {'N565AB': 'N565AB', **{t: 'LCF' for t in ('N249BA', 'N718BA', 'N747BC', 'N780BA')},
          'N862GT': ('GTIKN', 'Kuehne+Nagel'), 'N864GT': 'GTIW', 'N865GT': 'GTIW'}  # Tail number to paint.

@@ -3,6 +3,7 @@
 Everything here is in meters: x back from the nose, y up from the ground (or from the belly, when the wheels are up).
 See shapes.py for the steps the drawings are made of.
 """
+import re
 from shapes import P, moved, prop, engine, GLASS, LIGHT, MID, DARK
 TIRE, HUB, STRUT, EDGE = '#1b232c', '#c3ccd5', '#9aa5b1', '#663a4757'
 
@@ -700,6 +701,48 @@ def bonanza():
     a.prop(181, 1271, 88, 15)
     return a.done(body, fin, (182, 816, 1204, 1330), (690, 812, 1226), (768, 1123), (600, 1268, 22))
 
+def untilt(d, k):
+    """Turns a path that was copied from a picture of a climbing plane level. k: how much lower the tail is, per step to the right."""
+    v = re.findall(r'[A-Za-z]|-?[\d.]+', d); out, x = [], None
+    for t in v:
+        if t.isalpha(): out.append(t); x = None
+        elif x is None: x = float(t); out.append(t)
+        else: out.append('%.1f' % (float(t) - k * x)); x = None
+    return ' '.join(out)
+
+def beluga(xl=False):
+    """Airbus' Beluga ST, from a photo of number 1, and BelugaXL, from one of number 6 landing."""
+    k = .076 if xl else .034; T = lambda d: untilt(d, k)
+    a = Trace(20, 1695, -77, 345) if xl else Trace(20, 1545, -25, 352)
+    if xl:
+        body = 'M25 285 C32 270 50 262 78 248 C95 225 130 180 160 145 C190 105 235 62 320 58 C400 60 480 72 560 80 L900 118 L1050 140 C1120 155 1180 178 1250 183 L1330 200 L1500 262 L1590 300 L1590 345 L1430 356 C1400 375 1300 400 1230 408 L1145 412 L900 398 L700 372 L525 350 L400 336 L100 329 C60 325 25 305 25 285 Z'
+        fin_ = 'M1250 183 L1310 178 L1450 155 L1582 47 L1648 54 L1580 205 L1500 262 L1470 285 L1340 240 Z'
+        far, plane_ = 'M1210 397 L1385 384 L1390 390 L1230 409 Z', 'M1420 345 C1440 318 1470 314 1495 324 L1592 308 L1590 320 L1500 345 L1430 362 Z'
+        end = 'M1612 212 L1683 205 L1690 318 L1590 332 L1600 285 Z'
+    else:
+        body = 'M28 312 C34 300 50 290 72 276 L88 262 L103 250 C112 222 135 190 160 160 C190 125 230 85 280 72 C310 66 350 70 400 75 L700 92 L870 108 C950 118 1010 140 1080 165 C1130 185 1180 205 1240 228 L1400 272 C1432 280 1436 290 1425 297 L1230 345 C1180 360 1120 372 1040 379 L900 380 L700 368 L400 343 L150 352 C90 350 50 340 35 322 Z'
+        fin_ = 'M1095 170 L1258 150 L1395 26 L1458 30 L1388 195 L1330 245 L1318 262 L1200 218 Z'
+        far, plane_ = 'M1375 190 L1386 200 L1388 245 L1340 250 L1335 240 Z', 'M1275 292 C1280 280 1300 272 1345 282 L1446 252 L1450 264 L1360 290 L1300 302 Z'
+        end = 'M1470 158 L1527 153 L1536 258 Q1536 266 1526 266 L1450 266 L1444 254 Z'
+    a.g(T(far), '#c9d1d9', '#aab4be', 200, 400).add('fin').line(T('M1604 52 L1530 215' if xl else 'M1428 28 L1345 215'), '#38000000').add('body')
+    a.line(T('M345 236 C400 248 470 262 560 270 M300 60 C340 140 350 220 325 240' if xl else 'M103 252 C150 268 210 268 245 256 L330 245 C345 190 345 120 335 71'), '#38384554', 1.3)
+    if xl:
+        a.p(T('M76 250 L104 251 L108 258 C180 266 250 258 330 232 L340 242 C270 272 190 283 107 271 L82 264 Z'), '#1d2733').line(T('M88 251 L90 266 M106 252 L108 270'), '#aab4be', 1.2)
+        a.line(T('M326 230 L334 228 L342 243'), '#1d2733', 3).line(T('M372 230 C390 210 410 210 445 236 L456 242 M400 210 L418 207'), '#1d2733', 3.4)
+    else: a.glass(T('M70 281 L84 270 L94 270 L92 284 Z'), T('M97 270 L120 270 L126 285 L96 284 Z')).line(T('M88 299 L123 299'), '#1d2733', 2)
+    a.line(T('M1190 330 L1230 332' if xl else 'M415 274 L425 274 M441 275 L453 275'), '#60303c4a', 4).add('text').add('reg')
+    a.g(T(plane_), '#f4f6f8', '#87929e', 200, 300).g(T(end), '#ffffff', '#c4ccd4', 80, 290).line(T(end), '#60303c4a', 1.2)
+    if xl:
+        a.wing(T('M590 298 C680 300 730 292 780 280 L1000 245 L1095 222 L1172 200 L1165 222 L1000 262 L930 322 L800 345 L720 330 L660 306 Z'), T('M590 298 C680 300 730 292 780 280 L1000 245 L1095 222 L1172 200'), 130, 290)
+        a.winglet(T('M1095 223 C1120 215 1135 200 1150 186 L1178 186 L1166 222 Z'))
+        a.jet_engine(T('M530 312 C560 302 640 302 690 312 L714 330 L706 380 C650 394 580 394 534 388 Q522 350 530 312 Z'), 527, 268, 714, 344, 14, (600,))
+    else:
+        a.wing(T('M600 280 C690 280 730 272 780 258 L1000 205 L1085 192 L1096 205 L960 255 L860 300 L820 325 L740 318 L690 298 Z'), T('M600 280 C690 280 730 272 780 258 L1000 205 L1085 192'), 160, 300)
+        a.jet_engine(T('M536 286 C570 278 630 280 655 288 L662 350 C620 358 570 358 540 354 Q528 320 536 286 Z'), 534, 262, 662, 336, 12, (585,))
+        a.p(T('M660 296 L720 316 L722 334 L664 346 Z'), '#4c5661').winglet(T('M1068 190 L1098 188 L1098 208 L1086 204 Z'))
+    if xl: return a.done(T(body), T(fin_), (25, 1590, 40, 322), (1330, 1530, 110), (1582, -73), (1060, 240, 14))
+    return a.done(T(body), T(fin_), (28, 1430, 62, 340), (1215, 1360, 182), (1395, -21), (1010, 282, 12))
+
 PRIVATE = {
  'g1': g1,
  'g280': g280,
@@ -723,4 +766,4 @@ PRIVATE = {
 }
 
 # The jumbos' drawings are here because they share the Dreamlifter's. One with an f is the freighter.
-JUMBOS = {'b744': jumbo, 'b744f': lambda: jumbo(freighter=True), 'b748': lambda: jumbo(True), 'b748f': lambda: jumbo(True, True), 'dreamlifter': dreamlifter}
+JUMBOS = {'b744': jumbo, 'b744f': lambda: jumbo(freighter=True), 'b748': lambda: jumbo(True), 'b748f': lambda: jumbo(True, True), 'dreamlifter': dreamlifter, 'beluga': beluga, 'belugaxl': lambda: beluga(True)}

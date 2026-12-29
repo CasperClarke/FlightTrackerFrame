@@ -272,5 +272,11 @@ SHAPES = {
  'fighter': lambda: small('fighter'),
  'p3': lambda: orion(),
  'c130': lambda: jet(29.8, 4.2, 7.0, 6.0, 2.6, nose='round', cockpit=.8, dorsal=1.2, wing=(.34, .13), high=True, winglet='none', props=[(.27, .0, 4.4, 1.0, 2.05), (.30, .06, 4.4, 1.0, 2.05)], windows=(0, 0, 0), cone=2.9),
+ # Outsize and military transports. Measurements are the published ones.
+ 'an124': lambda: jet(69, 7.8, 11.2, 10.4, 5.2, nose='round', cockpit=.55, wing=(.27, .32), high=True, winglet='none', engines=[(.265, .2, 6.6, 3.0), (.37, .16, 6.6, 3.0)], windows=(0, 0, 0), dorsal=1.2, cone=3.2),
+ 'c5': lambda: jet(75, 8.4, 9.6, 10.0, 7.6, nose='round', cockpit=.5, tee=True, wing=(.28, .29), high=True, winglet='none', engines=[(.285, .2, 7.0, 3.0), (.385, .16, 7.0, 3.0)], windows=(0, 0, 0), dorsal=.8, cone=3.3),
+ 'il76': lambda: jet(46.6, 5.6, 8.4, 7.4, 5.4, nose='round', cockpit=.65, tee=True, wing=(.29, .27), high=True, winglet='none', engines=[(.27, .2, 5.6, 2.0), (.36, .16, 5.6, 2.0)], windows=(0, 0, 0), dorsal=1.0, cone=3.2),
+ 'a400': lambda: jet(45.1, 5.8, 8.4, 7.4, 5.2, nose='round', cockpit=.6, tee=True, wing=(.33, .18), high=True, winglet='none', props=[(.265, .04, 5.6, 1.5, 2.65), (.305, .1, 5.6, 1.5, 2.65)], windows=(0, 0, 0), dorsal=1.0, cone=3.1),
+ 'kc390': lambda: jet(35.2, 4.6, 7.2, 6.6, 4.8, nose='round', cockpit=.7, tee=True, wing=(.33, .25), high=True, winglet='none', engines=[(.31, .2, 5.2, 2.4)], windows=(0, 0, 0), dorsal=.9, cone=3.0),
  'c17': lambda: jet(53, 6.8, 7.2, 7.6, 5.6, nose='round', cockpit=.55, tee=True, wing=(.33, .30), high=True, winglet='none', engines=[(.32, .16, 5.8, 2.6), (.43, .14, 5.8, 2.6)], windows=(0, 0, 0), dorsal=.6, cone=2.9),
 }
