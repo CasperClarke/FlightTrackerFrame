@@ -274,10 +274,10 @@ air('TAP', 'TP', 'TAP Air Portugal', ('TAP', '#e4002b', dict(big=1, i=1)), [], f
 air('ITY', 'AZ', 'ITA Airways', ('ITA AIRWAYS', '#ffffff', dict(big=1, size=.42)), [], fin('#0a5fb4') + bands('#009246', W, '#ce2b37', a=.05, b=.3, slope=.06), '#0a5fb4', '#ffffff', base='#0a63bd', win='#052c55')
 air('NOS', 'NO', 'Neos', ('neos', '#0b3a75', BIG), [], fin('#0b3a75') + ring('#f7941d', .16, .05), W); air('DLA', 'EN', 'Air Dolomiti', ('Air Dolomiti', '#0b2a5b', dict(size=.3)), [], fin('#0b2a5b') + ring(W, .18, .02) + crane(W, .9), W)
 air('SAS', 'SK', 'SAS', ('SAS', '#0b1a8c', BIG), swoop('#0b1a8c', -5.2, 1.1), fin('#0b1a8c') + diag('#1c2fb0', x=.2), '#0b1a8c', '#0b1a8c', 'SZS CNO', base='#eef1f4')
-air('NOZ', 'DY', 'Norwegian', ('norwegian', '#0b2343', BIG), nose('#d81939', .115), fin(W) + bands('#d81939', W, '#0b2343', a=.05, b=.42) + disc('#0b2343', .13, .06, -.2), W, '#d81939', 'NAX NSZ IBK NRS')
+air('NOZ', 'DY', 'Norwegian', ('norwegian.com', '#ffffff', dict(big=1, size=.2, x=-.78, y=.12)), nose('#d81939', .235), fin(W) + bands('#d81939', W, '#0b2343', a=.05, b=.42) + disc('#0b2343', .13, .06, -.2), W, '#d81939', 'NAX NSZ IBK NRS')
 air('NBT', 'N0', 'Norse', ('norse', '#0b2a4a', BIG), [], fin('#0b2a4a') + flick('#d7a35a', 0, 0, 1.1), W, '', 'UBT'); A['NBT']['wl'] = '#0b2a4a'
 air('FIN', 'AY', 'Finnair', ('FINNAIR', '#0b1560', dict(big=1, size=.46)), [], fin(W) + poly([(-.3, .3), (.02, -.28), (.2, -.28), (.1, -.1), (.02, -.1), (-.04, .02), (.1, .02), (.04, .14), (-.1, .14), (-.18, .3)], '#0b1560'), W, '#0b1560')
-air('ICE', 'FI', 'Icelandair', ('ICELANDAIR', '#0a1b5e', dict(big=1, size=.38)), tail('#ffd500', '#0a1b5e', w=.25), fin('#0a1b5e') + [['c', "M-.2 .16 C-.05 .16 .08 .04 .1 -.2 M-.06 .22 C.08 .2 .18 .08 .2 -.12", '#ffd500', .05]], '#0a1b5e', '#ffd500')
+air('ICE', 'FI', 'Icelandair', ('ICELANDAIR', '#1d2a8c', dict(big=1, size=.62)), tail('#5cc4ee', '#1d2380', at=-1.75, w=.42), fin('#1d2380') + [['f', "M-3 -1 L.2 -1 L.2 2 L-3 2 Z", '#5cc4ee'], ['c', "M-.07 -.14 C.04 -.22 .12 -.1 .26 -.17 L.23 -.05 C.1 .0 .03 -.11 -.09 -.03 Z M-.1 .03 C.0 -.05 .07 .05 .17 .0 L.14 .11 C.05 .15 .0 .05 -.11 .15 Z", W]], '#1d2380', '#1d2380')
 air('WZZ', 'W6', 'Wizz Air', ('WIZZ', '#ffffff', dict(big=1, sp=.05)), all_('#c6007e') + [['b', "M-1 -1 L.36 -1 C.44 .3 .5 .7 .58 2 L-1 2 Z", W]] + [['b', "M.36 -1 C.44 .3 .5 .7 .58 2 L.62 2 C.54 .7 .48 .3 .4 -1 Z", '#1c1c7a']], fin('#c6007e') + diag('#1c1c7a', x=.2), '#c6007e', '#1c1c7a', 'WMT WAZ')
 A['WZZ']['text']['c'] = '#c6007e'
 A['WUK'] = dict(A['WZZ'], iata='W9', name='Wizz Air UK', also=[])
