@@ -108,7 +108,7 @@ def _globe(sky, sea, land):
     def cut(a, b, d, w): return "M" + g(*a) + " Q" + g(*b) + " " + g(*d) + " L" + g(d[0], d[1] + w) + " Q" + g(b[0], b[1] + w) + " " + g(a[0], a[1] + w) + " Z"
     ball = lambda k: "M" + g(330, 455 - k) + " Q" + g(500 + k, 470 - k) + " " + g(545 + k, 650) + " L" + g(560, 900) + " L" + g(-100, 900) + " L" + g(200, 560) + " Z"
     bars = ' '.join(bar(*v) for v in (((345, 505), (205, 620), (170, 790), 8, 34), ((362, 495), (262, 600), (252, 790), 8, 36), ((378, 488), (335, 600), (340, 790), 9, 36), ((392, 482), (400, 590), (420, 790), 9, 34), ((405, 476), (456, 570), (488, 790), 9, 30), ((418, 472), (500, 540), (528, 700), 8, 24)))
-    return fin(sky) + [['f', ball(9), land], ['f', ball(0), sea], ['f', bars, land], ['f', ' '.join(cut(*v) for v in (((290, 560), (400, 590), (455, 480), 7), ((210, 665), (420, 690), (505, 545), 8), ((250, 790), (470, 760), (545, 640), 9))), sea]]
+    return fin(sky) + [['f', ball(9), land], ['f', ball(0), sea], ['f', bars, land], ['f', ' '.join(cut(*v) for v in (((290, 560), (400, 590), (455, 480), 7), ((210, 665), (420, 690), (505, 545), 8), ((250, 790), (470, 760), (545, 640), 9))), sea], ['f', "M-9 -2 L-.02 -2 L-.02 .4 L-9 .4 Z", W]]
 air('UAL', 'UA', 'United', ('UNITED', '#0a33a8', dict(big=1, size=.5)), B(GREY, .8, .44) + [['b', "M.0 .72 C.05 .8 .1 .8 .2 .8 L.7 .8 L.7 .825 L.2 .825 C.1 .825 .05 .83 .0 .75 Z", '#5d6a7a']], _globe('#0b3fb0>#35b4ea', '#0a2f9a', '#7fd0f4'), '#0a33a8', '#0a33a8', 'GJS UCA ASH')
 def _heart():
     """Southwest's tail, copied from a photo of N8642E: yellow, red, then blue again, with silver lines between."""
@@ -151,7 +151,7 @@ air('HAL', 'HA', 'Hawaiian', ('HAWAIIAN', '#40208a', dict(big=1, size=.36)),
      _petal('#b02a90', -.95, .62, -1.62, .02, .3), _petal('#b02a90', -.9, .6, -.72, -.02, .3), _petal('#d81b60', -1.1, .7, -1.95, .28, .28), _petal('#c4246f', -1.1, .74, -2.1, .72, .2), _petal('#e0245e', -1.0, .62, -1.12, .1, .24), _petal('#d81b60', -.95, .66, -.62, .2, .3)], _pualani(), W, W)
 air('NKS', 'NK', 'Spirit', ('spirit', '#111111', BIG), [], fin('#ffec00'), '#ffec00', '#111111', base='#ffec00')
 # Frontier: every tail carries another animal, so the regular paint shows the sky and the pale foreground they all share.
-air('FFT', 'F9', 'Frontier', ('FRONTIER', '#00623b', dict(big=1, size=.46, i=1)),
+air('FFT', 'F9', 'Frontier', ('FRONTIER', '#00623b', dict(big=1, size=.56, i=1)),
     [['b', "M.86 1.2 L1.02 -.2 L1.2 -.2 L1.2 1.2 Z", '#c3d5e6'], ['b', "M.9 1.2 L1.06 -.2 L1.2 -.2 L1.2 1.2 Z", '#dfe8f0'], ['b', "M.12 .6 L.155 .6 L.15 .635 L.78 .635 L.775 .69 L.72 .69 L.715 .66 L.13 .66 Z", '#1b7fb5']],
     fin('#dfe8f0>#0a6fc2') + [['f', "M-1 -.3 L-1 .3 C.1 .34 .25 .24 .5 .26 C.7 .28 .8 .2 1.2 .22 L1.2 -.3 Z", '#dfe8f0']], '#00623b', '#1b7fb5')
 def _sun():
@@ -175,7 +175,7 @@ def _tick(frame, x0, y0, k):
 air('MXY', 'MX', 'Breeze', ('Breeze', '#0a1f9a', dict(big=1, size=.42)),
     [['b', "M.6 -.2 L.75 1.2 L1.2 1.2 L1.2 -.2 Z", '#0c22ac'], _tick('r', 1310, 375, 195)], fin('#0c22ac') + [_tick('c', 1275, 226, 308)], '#0a1a80', '#0a1a80', base='#1c79e6', win='#dfe9f5')
 air('VXP', 'XP', 'Avelo', ('avelo', '#4b2e83', BIG), tail('#f9c22e', '#00a5a8', '#4b2e83', w=.28), fin('#4b2e83') + diag('#00a5a8', '#f9c22e', x=.05, w=.2), '#4b2e83', '#4b2e83')
-air('FDX', 'FX', 'FedEx', two(('Fed', '#4d148c'), ('Ex', '#ff6200'), big=1, size=.66), tail('#4d148c', at=-2.6), fin('#4d148c') + [['c', '=Fed', '#ffffff', .165, -.1, .15, .03, 0, 0], ['c', '=Ex', '#ff6200', .165, .1, .15, .03, 0, 0]], W, W, cargo=1)
+air('FDX', 'FX', 'FedEx', two(('Fed', '#4d148c'), ('Ex', '#ff6200'), big=1, size=.66), tail('#4d148c', at=-2.6), fin('#4d148c') + [['c', '=Fed', '#ffffff', .165, -.15, .15, .03, 0, 0], ['c', '=Ex', '#ff6200', .165, .05, .15, .03, 0, 0]], W, W, cargo=1)
 def _shield(r, y=.14, x=-.02):
     g = lambda *a: ' '.join('%.3f' % ((x if i % 2 == 0 else y) + v * r) for i, v in enumerate(a))
     return "M" + g(-1, -.85) + " C" + g(-.5, -1.12, .5, -1.12, 1, -.85) + " L" + g(1, .2) + " C" + g(1, .75, .45, .85, 0, 1.12) + " C" + g(-.45, .85, -1, .75, -1, .2) + " Z"

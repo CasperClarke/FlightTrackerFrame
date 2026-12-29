@@ -10,16 +10,16 @@ from shapes import SHAPES
 from private import PRIVATE, JUMBOS
 from airlines import A, OWN
 from houses import MAKERS, FLEETS, FLEET_NAMES, TAILS
-import nasa, special
+import nasa, special, frontier
 TAILS.update(nasa.TAILS); TAILS.update(special.TAILS)
 assets = os.path.join(here, '..', 'assets')
 tar = {t: v[0] for t, v in json.load(open(os.path.join(assets, 'aircraft.json'), encoding='utf-8'))['types'].items()}
 
 # The first rule that fits wins. A type that fits none gets no picture: better than the wrong aircraft.
-RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), ('guppy', 'SGUP'), ('wb57', 'WB57'), ('t34', 'T34[PT]'), ('b733', 'B73[345]'), ('b737', 'B73[1267]|B37M|E737'), ('b738', 'B738|B38M|P8'), ('b739', 'B739|B39M|B3XM'), ('a319', 'A31[89]|A19N'), ('a320', 'A320|A20N|C919'), ('a321', 'A321|A21N'), ('bcs', 'BCS[13]'),
+RULES = [('t38', 'T38|F5'), ('f15', 'F15'), ('f18', 'F18[HS]?'), ('er2', 'U2'), ('guppy', 'SGUP'), ('wb57', 'WB57'), ('t34', 'T34[PT]'), ('b733', 'B73[345]'), ('b737', 'B73[1267]|B37M|E737'), ('b738', 'B738|P8'), ('b38m', 'B38M'), ('b739', 'B739'), ('b39m', 'B39M|B3XM'), ('a319', 'A31[89]|A19N'), ('a320', 'A320|A20N|C919'), ('a321', 'A321|A21N'), ('bcs', 'BCS[13]'),
  ('e75', 'E170|E75[SL]'), ('e190', 'E19[05]|E29[05]|E275|SU95'), ('b752', 'B75[23]|T204'), ('b763', 'B76[234]'), ('b772', 'B772|B77L'), ('b77w', 'B773|B77W|B77[89]'), ('b788', 'B788'), ('b789', 'B789|B78X'),
  ('a332', 'A33[028]|A310|A30[06B]|A3ST'), ('a333', 'A33[39]'), ('a359', 'A359'), ('a35k', 'A35K'), ('a346', 'A34[2356]'), ('b707', 'B70[13]|K35[RET]|C135|R135|E3TF|E3CF|E6|DC8.?'), ('b748', 'B748'), ('dreamlifter', 'BLCF'), ('b744', 'B74[1234DRS]'), ('a388', 'A388'), ('md11', 'MD11|DC10'),
- ('crj2', 'CRJ[12]'), ('crj9', 'CRJ[79X]'), ('e145', 'E135|E145|E45X|E35L'), ('md80', 'MD8[1-8]|MD90|DC9.?'), ('b712', 'B712|F100|F70'), ('atr', 'AT[47][2-6]|AT4[35]|F50'), ('dh8', 'DH8[A-D]'), ('saab', 'SF34|SB20|E120|JS[34][12]|SW4'),
+ ('crj2', 'CRJ[12]'), ('crj7', 'CRJ7'), ('crj9', 'CRJ[79X]'), ('e145', 'E135|E145|E45X|E35L'), ('md80', 'MD8[1-8]|MD90|DC9.?'), ('b712', 'B712|F100|F70'), ('atr', 'AT[47][2-6]|AT4[35]|F50'), ('dh8', 'DH8[A-D]'), ('saab', 'SF34|SB20|E120|JS[34][12]|SW4'),
  ('g280', 'G280|GALX|G150|ASTR'), ('glf', 'GLF[2-6]|GA[4-8]C'), ('global', 'GL[5-8]T|GLEX'), ('cl60', 'CL60'), ('cl30', 'CL30|CL35|E545|E550|H25.|HA4T'), ('latitude', 'C68A|C680'), ('citation', 'C700|C750|C650'), ('xls', 'C56X|C560|C55B'),
  ('phenom', 'E50P|E55P|PC24|HDJT'), ('cj', 'C25.|C5[0-2].|C55.|EA50|PRM1|MU30|BE40|SBR.'), ('lear', 'LJ..'), ('falcon', 'F2TH|FA[12]0|FA6X'), ('falcon3', 'F900|FA50|FA[578]X'),
  ('kingair', 'BE20'), ('king90', 'BE9[LT]|BE10|C90'), ('king350', 'B350|BE30|B190'), ('pc12', 'PC12'), ('tbm', 'TBM[789]|P46T|M[56]00|M700|EPIC'), ('caravan', 'C208|KODI|DHC2'),
@@ -50,7 +50,18 @@ for k, v in A.items():
     else: NAMES.setdefault(n + ' air', k); NAMES.setdefault('=' + n, k)  # "American Leasing" isn't American Airlines.
 MILITARY = ['air force', 'navy', 'marine corps', 'army', 'national guard', 'luftwaffe', 'nato']
 
-clean = lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False)
+def short(o):
+    """Paths written as briefly as possible: M0.370 0.620 becomes M.37 .62."""
+    if isinstance(o, dict): return {k: short(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [short(v) for v in o]
+    if not isinstance(o, str) or not re.match(r'M ?-?[\d.]', o): return o
+    def number(m):
+        v = m[0]
+        if '.' in v: v = v.rstrip('0').rstrip('.')
+        v = re.sub(r'^(-?)0+(?=[.\d])', r'\1', v)
+        return '0' if v in ('', '-', '-0') else v
+    return re.sub(r' *([A-Z]) *', r' \1', re.sub(r'-?(?:\d+\.?\d*|\.\d+)', number, o)).strip()
+clean = lambda o: json.dumps(short(o), separators=(',', ':'), ensure_ascii=False)
 L = []
 for s, ts in types.items(): L.append('T %s %s' % (s, ' '.join(ts)))
 for k, v in A.items():
