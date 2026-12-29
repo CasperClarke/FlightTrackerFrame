@@ -24,8 +24,11 @@ import org.json.JSONObject;
  * drawings and names only, never code. The higher number wins: the app's own file, or the downloaded one.
  */
 final class LiveryFile {
-    /** What this app can read is in the folder's name. A later app that needs something new looks in v2, and v1 stays for this one. */
-    static final String FROM = "https://raw.githubusercontent.com/Zachery124/flight-frame-liveries/main/v1/";
+    /**
+     * One release that keeps its tag while its files are replaced. It is marked as a pre-release, so GitHub never calls it the latest
+     * one, which is where Updates looks. What this app can read is in the tag: a later app that needs something new looks in liveries-v2.
+     */
+    static final String FROM = "https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/";
     private static final String TAG = "FlightFrame";
     private static final long HOUR = 3600000L, DAY = 24 * HOUR;
     private static final int MAX_BYTES = 6 * 1024 * 1024, TRIES = 3;
