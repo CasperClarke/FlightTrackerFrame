@@ -115,17 +115,32 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Sha
 
 5. Restart the frame to check that the map opens by itself.
 
+It installs the newest [published version](https://github.com/CasperClarke/FlightTrackerFrame/releases), after checking that it is signed with the right key; `-Local` installs the one
+`build.ps1` made instead. `adb` is found in the Android SDK, in `C:\adb` or on the path.
+
 `-Watch`, `-Airports` and `-HomePlace` fill in the settings from the computer. If the frame's own app comes back on top after a
-restart, use `-MakeHome`. `-Undo` removes everything. The installer never changes or removes Frameo.
+restart, use `-MakeHome`. `-Undo` removes the app and switches Frameo back on. Apart from that the installer never changes Frameo.
 
 ### A whole new frame (DPF102, Android 6.0.1)
 
 `setup.ps1` does everything in one go: the app, Frameo and the maker's test programs off, Flight Frame as the home app, the
-startup pictures, a restart, and a check of each step. Join Wi-Fi and turn on ADB access first, as above.
+startup pictures, a restart, and a check of each step. It needs nothing built, only this folder, `adb` and the internet.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File setup.ps1
-```
+1. On the frame, join Wi-Fi. Then **Settings > About > Beta Program**, and turn on **ADB access**.
+2. Connect it with a **USB-A to USB-C data cable**, and accept the message on its screen, if there is one.
+3. Run this. It asks once before it changes anything, and takes about 4 minutes:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File setup.ps1
+   ```
+
+4. It worked when the last lines say **Done** in green and the frame shows the map. A step that failed says **FAILED** in red; it is safe to run it again.
+5. For the next frame, unplug this one and start again at 1.
+
+`-Check` only looks at the frame. Newer liveries arrive within about half an hour, and new versions overnight.
+
+It keeps a list of the frames it has set up in `boot/saved/frames.csv`, and says so when a new one has the serial number or Wi-Fi address of an earlier one.
+Frames that share a serial number can only be connected one at a time. Two that share a Wi-Fi address can't both stay on the same Wi-Fi.
 
 It also lets the app install its own updates (as Android's "device owner"), and removes a computer the maker left with debugging access to the frame.
 
@@ -273,4 +288,5 @@ the listed destination for 191 of 197.
 | `BootReceiver.java` | opens the map at startup |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
+| `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |
 | `tools/make_release.py` | builds a release, see [RELEASING.md](RELEASING.md) |

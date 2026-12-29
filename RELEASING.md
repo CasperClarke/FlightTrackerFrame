@@ -35,7 +35,7 @@ Installing takes about 10 seconds, and the map comes back by itself. A frame onl
 1. **Try it on one frame first**, over USB or Wi-Fi:
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1
-   powershell -ExecutionPolicy Bypass -File install.ps1
+   powershell -ExecutionPolicy Bypass -File install.ps1 -Local
    ```
 
 2. **Raise `versionName`** in `AndroidManifest.xml`. Versions are `MAJOR.MINOR.PATCH` and must go up. Leave `versionCode` at 1: Android refuses to go back to a lower one, which would break going back from a bad version.

@@ -1,5 +1,6 @@
 build/
 release/
+downloads/
 *.apk
 __pycache__/
 # The signing key. Whoever has it can put an app on every frame. Keep a backup somewhere safe.

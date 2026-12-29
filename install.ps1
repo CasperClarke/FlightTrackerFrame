@@ -8,22 +8,19 @@ Installs Flight Frame on a photo frame connected by USB (or already connected wi
   .\install.ps1 -HomePlace "41.97,-87.90,Chicago"
   .\install.ps1 -MakeHome                 Also makes it the frame's home app. Only if opening at startup isn't enough.
   .\install.ps1 -Undo                     Removes the app. The photo frame is as it was.
+  -Local                                  Installs build\flight-frame.apk, made by build.ps1, instead of the newest published version.
   -Device <serial>                        Needed when more than one device is connected. See "adb devices".
 #>
-param([switch]$Check, [switch]$MakeHome, [switch]$Undo, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$Device)
-$ErrorActionPreference = 'Stop'
-$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
-$adb = "$sdk\platform-tools\adb.exe"
-$app = 'com.flightframe'
+param([switch]$Check, [switch]$MakeHome, [switch]$Undo, [switch]$Local, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$Device)
+. (Join-Path (Join-Path $PSScriptRoot 'setup') 'common.ps1')
+$adb = Find-Adb
 
-$found = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\S' })
-if ($found -match 'unauthorized') {
-    Write-Host 'The frame has not allowed this computer yet. Accept the message on its screen. If there is none, turn ADB access off and on in Frameo with the cable plugged in.'
-}
-$ready = @($found | Where-Object { $_ -match '\tdevice' } | ForEach-Object { ($_ -split '\t')[0] })
+$found = @(Get-Devices)
+Assert-Ready $found $Device
 if (-not $Device) {
-    if ($ready.Count -eq 0) { Write-Host 'No frame found. Use a USB-A to USB-C data cable, and turn on Frameo Settings > About > Beta Program > ADB access.'; exit 1 }
-    if ($ready.Count -gt 1) { Write-Host "More than one device is connected: $($ready -join ', '). Choose the frame with -Device."; exit 1 }
+    $ready = @($found | Where-Object { $_.State -eq 'device' } | ForEach-Object { $_.Serial })
+    if (@($ready | Select-Object -Unique).Count -lt $ready.Count) { Stop-Setup 'Two connected devices have the same serial number, so they cannot be told apart. Connect one at a time.' }
+    if ($ready.Count -gt 1) { Stop-Setup "More than one device is connected: $($ready -join ', '). Choose the frame with -Device." }
     $Device = $ready[0]
 }
 function Prop($name) { (& $adb -s $Device shell getprop $name | Out-String).Trim() }
@@ -43,12 +40,13 @@ if ($Undo) {
     & $adb -s $Device shell am start -n "$app/.MainActivity" --ez release true | Out-Null
     Start-Sleep 5
     & $adb -s $Device uninstall $app
-    exit $LASTEXITCODE
+    $gone = $LASTEXITCODE
+    # setup.ps1 switched Frameo off. Without it there would be nothing left to show.
+    $on = & $adb -s $Device shell "su 0 pm enable net.frameo.frame || pm enable net.frameo.frame" | Out-String
+    if ($on -match 'new state: (enabled|default)') { Write-Host 'Frameo is switched on. Restart the frame.' }
+    exit $gone
 }
-$apk = Join-Path $PSScriptRoot 'build\flight-frame.apk'
-if (-not (Test-Path $apk)) { & (Join-Path $PSScriptRoot 'build.ps1') }
-& $adb -s $Device install -r $apk
-if ($LASTEXITCODE -ne 0) { exit 1 }
+Install-App $Device (Get-App -Local:$Local)
 & $adb -s $Device shell appops set $app SYSTEM_ALERT_WINDOW allow  # The way back to the map from other apps; from Android 10, also opening at startup.
 if ($MakeHome) {
     & $adb -s $Device shell pm enable "$app/.HomeAlias"
