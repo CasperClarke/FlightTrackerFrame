@@ -8,10 +8,10 @@ Installs Flight Frame on a photo frame connected by USB (or already connected wi
   .\install.ps1 -HomePlace "41.97,-87.90,Chicago"
   .\install.ps1 -MakeHome                 Also makes it the frame's home app. Only if opening at startup isn't enough.
   .\install.ps1 -Undo                     Removes the app. The photo frame is as it was.
-  -Local                                  Installs build\flight-frame.apk, made by build.ps1, instead of the newest published version.
+  -LocalApp                               Installs build\flight-frame.apk, made by build.ps1, instead of the newest published version.
   -Device <serial>                        Needed when more than one device is connected. See "adb devices".
 #>
-param([switch]$Check, [switch]$MakeHome, [switch]$Undo, [switch]$Local, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$Device)
+param([switch]$Check, [switch]$MakeHome, [switch]$Undo, [switch]$LocalApp, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$Device)
 . (Join-Path (Join-Path $PSScriptRoot 'setup') 'common.ps1')
 $adb = Find-Adb
 
@@ -46,7 +46,7 @@ if ($Undo) {
     if ($on -match 'new state: (enabled|default)') { Write-Host 'Frameo is switched on. Restart the frame.' }
     exit $gone
 }
-Install-App $Device (Get-App -Local:$Local)
+Install-App $Device (Get-App -LocalApp:$LocalApp)
 & $adb -s $Device shell appops set $app SYSTEM_ALERT_WINDOW allow  # The way back to the map from other apps; from Android 10, also opening at startup.
 if ($MakeHome) {
     & $adb -s $Device shell pm enable "$app/.HomeAlias"

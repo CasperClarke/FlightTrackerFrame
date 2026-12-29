@@ -115,7 +115,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Sha
 
 5. Restart the frame to check that the map opens by itself.
 
-It installs the newest [published version](https://github.com/CasperClarke/FlightTrackerFrame/releases), after checking that it is signed with the right key; `-Local` installs the one
+It installs the newest [published version](https://github.com/CasperClarke/FlightTrackerFrame/releases), after checking that it is signed with the right key; `-LocalApp` installs the one
 `build.ps1` made instead. `adb` is found in the Android SDK, in `C:\adb` or on the path.
 
 `-Watch`, `-Airports` and `-HomePlace` fill in the settings from the computer. If the frame's own app comes back on top after a
@@ -124,7 +124,8 @@ restart, use `-MakeHome`. `-Undo` removes the app and switches Frameo back on. A
 ### A whole new frame (DPF102, Android 6.0.1)
 
 `setup.ps1` does everything in one go: the app, Frameo and the maker's test programs off, Flight Frame as the home app, the
-startup pictures, a restart, and a check of each step. It needs nothing built, only this folder, `adb` and the internet.
+startup pictures, a restart, and a check of each step. It needs this folder, the internet, and `adb` from the Android
+SDK: `platform-tools\adb.exe` in `%LOCALAPPDATA%\Android\Sdk` or in the folder `ANDROID_HOME` names.
 
 1. On the frame, join Wi-Fi. Then **Settings > About > Beta Program**, and turn on **ADB access**.
 2. Connect it with a **USB-A to USB-C data cable**, and accept the message on its screen, if there is one.
@@ -134,18 +135,18 @@ startup pictures, a restart, and a check of each step. It needs nothing built, o
    powershell -ExecutionPolicy Bypass -File setup.ps1
    ```
 
-4. It worked when the last lines say **Done** in green and the frame shows the map. A step that failed says **FAILED** in red; it is safe to run it again.
+4. It worked when the last lines say **Done.** in green and the frame shows the map. A step that failed says **FAILED** in red; it is safe to run it again.
 5. For the next frame, unplug this one and start again at 1.
 
-`-Check` only looks at the frame. Newer liveries arrive within about half an hour, and new versions overnight.
+`-Check` only looks at the frame. Newer liveries arrive within about half an hour, and new versions overnight. Frames of this model can all have the same
+serial number, so connect one at a time.
 
-It keeps a list of the frames it has set up in `boot/saved/frames.csv`, and says so when a new one has the serial number or Wi-Fi address of an earlier one.
-Frames that share a serial number can only be connected one at a time. Two that share a Wi-Fi address can't both stay on the same Wi-Fi.
+It installs the latest release from GitHub, so nothing has to be built first. `-LocalApp` installs `build/flight-frame.apk` instead.
 
 It also lets the app install its own updates (as Android's "device owner"), and removes a computer the maker left with debugging access to the frame.
 
 It stops without changing anything on another model or a frame without root. `-HomePlace`, `-Watch` and `-Airports` work here too.
-`-KeepFirstLogo` leaves the still logo from before Android starts. The maker's pictures are kept in `boot/saved/<serial>`. `python tools/make_boot.py` draws the new ones.
+`-KeepFirstLogo` leaves the still logo from before Android starts. The maker's pictures are kept in `boot/saved/<serial>-<Wi-Fi address>`. `python tools/make_boot.py` draws the new ones.
 
 To get Frameo back: `adb shell su 0 pm enable net.frameo.frame`. Whenever Frameo runs, it switches off SystemUI, and Android's own
 brightness slider crashes without that; `adb shell su 0 pm enable com.android.systemui` repairs it once Frameo is off.

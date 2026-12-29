@@ -7,22 +7,24 @@ First, on the frame: join Wi-Fi, then Settings > About > Beta Program > ADB acce
   .\setup.ps1 -HomePlace "41.97,-87.90,Chicago"      Also sets the home location, so nothing has to be typed on the frame.
   .\setup.ps1 -Watch N14544,N123AB -Airports ORD,PWK Also sets the tail numbers and airports to watch.
   .\setup.ps1 -Check                                 Only looks at the frame. Changes nothing.
+  -LocalApp                  Installs build\flight-frame.apk from this computer instead of the latest release on GitHub.
   -KeepFirstLogo             Leaves the still logo that shows before Android starts.
   -TimeZone America/Chicago  When it isn't this computer's.
-  -Local                     Installs build\flight-frame.apk, made by build.ps1, instead of the newest published version.
   -Device <serial>           Needed when more than one device is connected. See "adb devices".
 
-The app is the newest published one, downloaded from GitHub. Nothing has to be built.
-Several frames: one after the other, each with its own run.
-It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>.
+It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>-<Wi-Fi address>.
 #>
-param([switch]$Check, [switch]$KeepFirstLogo, [switch]$Yes, [switch]$Local, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$TimeZone, [string]$Device)
-. (Join-Path (Join-Path $PSScriptRoot 'setup') 'common.ps1')
-$adb = Find-Adb
+param([switch]$Check, [switch]$LocalApp, [switch]$KeepFirstLogo, [switch]$Yes, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$TimeZone, [string]$Device)
+$ErrorActionPreference = 'Stop'
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$adb = "$sdk\platform-tools\adb.exe"
+$app = 'com.flightframe'
 $there = '/data/local/tmp/ff'
+$releases = 'https://github.com/CasperClarke/FlightTrackerFrame/releases/latest/download'
 $script:failed = 0
 $script:damaged = $false
 
+function Stop-Setup($why) { Write-Host $why -ForegroundColor Red; exit 1 }
 function Ask-Frame([string]$command) { (& $adb -s $Device shell $command | Out-String).Trim() }
 function Send-File($from, $name) {
     & $adb -s $Device push -q $from "$there/$name" | Out-Null
@@ -36,48 +38,46 @@ function Run-Step([string]$step) {
     }
     if ($step -ne 'save' -and $step -ne 'clean' -and $lines.Count -eq 0) { $script:failed++; Write-Host "  FAILED  no answer from the frame" -ForegroundColor Red }
 }
+# The newest published version, the same one the frames update themselves to.
+function Get-LatestApp {
+    $to = Join-Path $PSScriptRoot 'build\latest'
+    New-Item -ItemType Directory -Force $to | Out-Null
+    $why = 'Nothing was changed. Check the internet connection and run this again, or use -LocalApp to install build\flight-frame.apk.'
+    & curl.exe -fsSL --retry 2 --connect-timeout 15 -o "$to\manifest.json" "$releases/manifest.json"
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not find the latest version on GitHub. $why" }
+    $latest = Get-Content "$to\manifest.json" -Raw | ConvertFrom-Json
+    if ($latest.version -notmatch '^\d+\.\d+\.\d+$' -or $latest.url -notlike 'https://*') { Stop-Setup "The latest version on GitHub has a manifest that makes no sense. $why" }
+    & curl.exe -fsSL --retry 2 --connect-timeout 15 -o "$to\flight-frame.apk" $latest.url
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not download version $($latest.version). $why" }
+    Write-Host "  OK      downloaded version $($latest.version)"
+    "$to\flight-frame.apk"
+}
 function Get-Sum($path) { (Get-FileHash $path -Algorithm MD5).Hash.ToLower() }
 
 # Which frame
-$found = @(Get-Devices)
-Assert-Ready $found $Device
+$found = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\S' })
+$ready = @($found | Where-Object { $_ -match '\tdevice' } | ForEach-Object { ($_ -split '\t')[0] })
 if (-not $Device) {
     # Phones on the network can be listed too. Only frames of this model count.
-    $ready = @($found | Where-Object { $_.State -eq 'device' } | ForEach-Object { $_.Serial })
-    if (@($ready | Select-Object -Unique).Count -lt $ready.Count) { Stop-Setup 'Two connected devices have the same serial number, so they cannot be told apart. Connect one at a time.' }
     $frames = @($ready | Where-Object { (& $adb -s $_ shell getprop ro.product.model | Out-String).Trim() -eq 'DPF102' })
-    if ($frames.Count -gt 1) { Stop-Setup "More than one frame is connected: $($frames -join ', '). Connect one at a time, or choose one with -Device." }
-    # Another model goes on to the check below, which says what it is.
-    if ($frames.Count -eq 0 -and $ready.Count -gt 1) { Stop-Setup "None of the connected devices is a DPF102: $($ready -join ', '). Look at one with -Check -Device." }
-    $Device = if ($frames.Count) { $frames[0] } else { $ready[0] }
+    if ($frames.Count -eq 0) {
+        if ($found -match 'unauthorized') { Stop-Setup 'The frame has not allowed this computer yet. Accept the message on its screen, then run this again.' }
+        if ($found -match 'offline') { Stop-Setup 'The frame is connected but not answering. Unplug it, restart it, plug it in, then run this again.' }
+        Stop-Setup 'No frame found. Turn on ADB access (Frameo Settings > About > Beta Program) and use a USB-A to USB-C data cable.'
+    }
+    if ($frames.Count -gt 1) { Stop-Setup "More than one frame is connected: $($frames -join ', '). Choose one with -Device." }
+    $Device = $frames[0]
 }
 $model = Ask-Frame 'getprop ro.product.model'
 $api = Ask-Frame 'getprop ro.build.version.sdk'
 $firmware = Ask-Frame 'getprop ro.build.fingerprint'
 Write-Host "Frame $Device`: $model, Android $(Ask-Frame 'getprop ro.build.version.release')"
 Write-Host "Firmware: $firmware"
-if ($model -ne 'DPF102' -or $api -ne '23') { Stop-Setup "This was made for a DPF102 with Android 6.0.1 (API 23). This one is a $(Ask-Frame 'getprop ro.product.manufacturer') $model with Android $(Ask-Frame 'getprop ro.build.version.release') (API $api). Nothing was changed. Send these lines to whoever looks after the app." }
+if ($model -ne 'DPF102' -or $api -ne '23') { Stop-Setup 'This is not the model this was made for. Nothing was changed. install.ps1 puts just the app on other frames.' }
 if ((Ask-Frame 'su 0 id') -notmatch 'uid=0') { Stop-Setup 'This frame does not allow root over USB. Nothing was changed. install.ps1 puts just the app on it.' }
 if ($firmware -notmatch 'MXC89K/user\.thzy\.20250825') { Write-Host 'Its firmware is a different version from the frame this was tested on. The checks below will show whether each step worked.' -ForegroundColor Yellow }
-$id = Ask-Frame 'settings get secure android_id'
-$wifi = Ask-Frame 'cat /sys/class/net/wlan0/address'
-if ($wifi -notmatch '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' -or $wifi -eq '00:00:00:00:00:00') { $wifi = '' }
-$online = (Ask-Frame 'ping -c 1 -W 5 1.1.1.1 >/dev/null 2>&1 && echo yes') -eq 'yes' -or (Ask-Frame 'ip addr show wlan0') -match '\binet \d'
-if ($Check) {
-    $have = Get-Installed $Device
-    Write-Host "Wi-Fi address: $wifi"
-    Write-Host "Flight Frame: $(if ($have) { "version $have" } else { 'not installed' })"
-    Write-Host "On Wi-Fi: $(if ($online) { 'yes' } else { 'no. Join Wi-Fi on the frame before setting it up' })"
-    Compare-Frame $Device $id $wifi | Out-Null
-    Write-Host 'It is the right model, with root. Nothing was changed.'
-    exit 0
-}
-if (-not $online) { Stop-Setup 'The frame is not on Wi-Fi. Join it on the frame first, then run this again. Nothing was changed.' }
+if ($Check) { Write-Host 'It is the right model, with root. Nothing was changed.'; exit 0 }
 if (-not $Yes -and (Read-Host 'Set up this frame? Frameo will be switched off, and its startup pictures replaced. (y/n)') -ne 'y') { exit 0 }
-
-$new = Get-App -Local:$Local  # Before anything changes on the frame.
-$shared = Compare-Frame $Device $id $wifi -Keep
-$had = Get-Installed $Device
 
 if (-not $TimeZone) {
     $TimeZone = @{ 'Eastern Standard Time' = 'America/New_York'; 'US Eastern Standard Time' = 'America/Indiana/Indianapolis'; 'Central Standard Time' = 'America/Chicago'
@@ -87,7 +87,13 @@ if (-not $TimeZone) {
 if ($TimeZone -notmatch '^[A-Za-z_]+(/[A-Za-z_]+)+$') { $TimeZone = '-' }
 
 Write-Host '1. The app'
-Install-App $Device $new
+if ($LocalApp) {
+    $apk = Join-Path $PSScriptRoot 'build\flight-frame.apk'
+    if (-not (Test-Path $apk)) { & (Join-Path $PSScriptRoot 'build.ps1') }
+} else { $apk = Get-LatestApp }
+$said = & $adb -s $Device install -r $apk | Out-String
+if ($said -notmatch 'Success') { Stop-Setup "The app would not install: $said" }
+Write-Host "  OK      installed $(Ask-Frame "dumpsys package $app | grep versionName")"
 
 Write-Host '2. Settings, and the other apps off'
 Ask-Frame "mkdir -p $there" | Out-Null
@@ -96,9 +102,10 @@ Run-Step "apps $TimeZone"
 Run-Step 'access'
 
 Write-Host '3. Startup pictures'
-# By serial number alone, as older copies are, unless another frame has the same one. Never saved again once replaced.
-$saved = Join-Path $PSScriptRoot "boot\saved\$($Device -replace '[^\w.-]', '_')"
-if ($shared -and $wifi -and -not ($had -and (Test-Path "$saved\resource.img") -and -not (Test-Path "$saved-$($wifi -replace ':')"))) { $saved += "-$($wifi -replace ':')" }
+# Frames of this model can all have the same serial number, so the Wi-Fi address tells them apart.
+$wifi = (Ask-Frame 'cat /sys/class/net/wlan0/address') -replace '[^0-9a-f]', ''
+if ($wifi.Length -ne 12) { Stop-Setup 'Could not read the Wi-Fi address. Turn on Wi-Fi on the frame, then run this again.' }
+$saved = Join-Path $PSScriptRoot "boot\saved\$($Device -replace '[^\w.-]', '_')-$wifi"
 if (-not (Test-Path "$saved\resource.img")) {
     New-Item -ItemType Directory -Force $saved | Out-Null
     Run-Step 'save'
@@ -150,6 +157,5 @@ Start-Sleep 25  # The map, Wi-Fi and the clock.
 Run-Step "check $sum"
 Run-Step 'clean'
 if ($script:failed) { Write-Host "$($script:failed) step(s) failed, see above. It is safe to run this again." -ForegroundColor Red; exit 1 }
-Write-Host "Done. Version $(Get-Installed $Device) is on it. For another frame, unplug this one, plug that one in and run this again." -ForegroundColor Green
-Write-Host 'Newer versions and liveries arrive by themselves.'
+Write-Host 'Done.' -ForegroundColor Green
 if (-not $HomePlace) { Write-Host 'If the frame asks for a location, type it on its screen: a ZIP code or a town and state.' }
