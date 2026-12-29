@@ -15,16 +15,13 @@ First, on the frame: join Wi-Fi, then Settings > About > Beta Program > ADB acce
 It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>-<Wi-Fi address>.
 #>
 param([switch]$Check, [switch]$LocalApp, [switch]$KeepFirstLogo, [switch]$Yes, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$TimeZone, [string]$Device)
-$ErrorActionPreference = 'Stop'
-$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
-$adb = "$sdk\platform-tools\adb.exe"
-$app = 'com.flightframe'
+. (Join-Path (Join-Path $PSScriptRoot 'setup') 'common.ps1')
+$adb = Find-Adb
 $there = '/data/local/tmp/ff'
 $releases = 'https://github.com/CasperClarke/FlightTrackerFrame/releases/latest/download'
 $script:failed = 0
 $script:damaged = $false
 
-function Stop-Setup($why) { Write-Host $why -ForegroundColor Red; exit 1 }
 function Ask-Frame([string]$command) { (& $adb -s $Device shell $command | Out-String).Trim() }
 function Send-File($from, $name) {
     & $adb -s $Device push -q $from "$there/$name" | Out-Null
@@ -57,12 +54,14 @@ function Get-Sum($path) { (Get-FileHash $path -Algorithm MD5).Hash.ToLower() }
 # Which frame
 $found = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '\S' })
 $ready = @($found | Where-Object { $_ -match '\tdevice' } | ForEach-Object { ($_ -split '\t')[0] })
+if (@($ready | Select-Object -Unique).Count -lt $ready.Count) { Stop-Setup 'Two connected devices have the same serial number, so they cannot be told apart. Connect one at a time.' }
 if (-not $Device) {
     # Phones on the network can be listed too. Only frames of this model count.
     $frames = @($ready | Where-Object { (& $adb -s $_ shell getprop ro.product.model | Out-String).Trim() -eq 'DPF102' })
     if ($frames.Count -eq 0) {
         if ($found -match 'unauthorized') { Stop-Setup 'The frame has not allowed this computer yet. Accept the message on its screen, then run this again.' }
         if ($found -match 'offline') { Stop-Setup 'The frame is connected but not answering. Unplug it, restart it, plug it in, then run this again.' }
+        if ($ready.Count) { Stop-Setup "The connected device is not a DPF102: $(($ready | ForEach-Object { "$_ is a $(& $adb -s $_ shell getprop ro.product.model)".Trim() }) -join ', '). Nothing was changed." }
         Stop-Setup 'No frame found. Turn on ADB access (Frameo Settings > About > Beta Program) and use a USB-A to USB-C data cable.'
     }
     if ($frames.Count -gt 1) { Stop-Setup "More than one frame is connected: $($frames -join ', '). Choose one with -Device." }
@@ -73,9 +72,11 @@ $api = Ask-Frame 'getprop ro.build.version.sdk'
 $firmware = Ask-Frame 'getprop ro.build.fingerprint'
 Write-Host "Frame $Device`: $model, Android $(Ask-Frame 'getprop ro.build.version.release')"
 Write-Host "Firmware: $firmware"
-if ($model -ne 'DPF102' -or $api -ne '23') { Stop-Setup 'This is not the model this was made for. Nothing was changed. install.ps1 puts just the app on other frames.' }
+if ($model -ne 'DPF102' -or $api -ne '23') { Stop-Setup 'This is not the model and Android version this was made for (DPF102, Android 6.0.1). Nothing was changed. install.ps1 puts just the app on other frames.' }
 if ((Ask-Frame 'su 0 id') -notmatch 'uid=0') { Stop-Setup 'This frame does not allow root over USB. Nothing was changed. install.ps1 puts just the app on it.' }
 if ($firmware -notmatch 'MXC89K/user\.thzy\.20250825') { Write-Host 'Its firmware is a different version from the frame this was tested on. The checks below will show whether each step worked.' -ForegroundColor Yellow }
+$online = (Ask-Frame 'ping -c 1 -W 5 1.1.1.1 >/dev/null 2>&1 && echo yes') -eq 'yes' -or (Ask-Frame 'ip addr show wlan0') -match '\binet \d'
+if (-not $online) { Stop-Setup 'The frame is not on Wi-Fi. Join it on the frame first, then run this again. Nothing was changed.' }
 if ($Check) { Write-Host 'It is the right model, with root. Nothing was changed.'; exit 0 }
 if (-not $Yes -and (Read-Host 'Set up this frame? Frameo will be switched off, and its startup pictures replaced. (y/n)') -ne 'y') { exit 0 }
 
@@ -91,9 +92,11 @@ if ($LocalApp) {
     $apk = Join-Path $PSScriptRoot 'build\flight-frame.apk'
     if (-not (Test-Path $apk)) { & (Join-Path $PSScriptRoot 'build.ps1') }
 } else { $apk = Get-LatestApp }
-$said = & $adb -s $Device install -r $apk | Out-String
-if ($said -notmatch 'Success') { Stop-Setup "The app would not install: $said" }
-Write-Host "  OK      installed $(Ask-Frame "dumpsys package $app | grep versionName")"
+if (-not (Test-Signed $apk)) { Stop-Setup "$apk is not signed with the key the published versions have, so the frame would never take an update. It was not installed." }
+$had = Get-Installed $Device
+# Android itself would put an older version over a newer one, because the version code never changes.
+$version = if (-not $LocalApp) { (Get-Content (Join-Path $PSScriptRoot 'build\latest\manifest.json') -Raw | ConvertFrom-Json).version }
+Install-App $Device ([pscustomobject]@{ Path = $apk; Version = $version })
 
 Write-Host '2. Settings, and the other apps off'
 Ask-Frame "mkdir -p $there" | Out-Null
@@ -106,6 +109,19 @@ Write-Host '3. Startup pictures'
 $wifi = (Ask-Frame 'cat /sys/class/net/wlan0/address') -replace '[^0-9a-f]', ''
 if ($wifi.Length -ne 12) { Stop-Setup 'Could not read the Wi-Fi address. Turn on Wi-Fi on the frame, then run this again.' }
 $saved = Join-Path $PSScriptRoot "boot\saved\$($Device -replace '[^\w.-]', '_')-$wifi"
+$animation = Join-Path $PSScriptRoot 'boot\bootanimation.zip'
+$sum = Get-Sum $animation
+$id = Ask-Frame 'settings get secure android_id'  # Android draws it itself, again after a factory reset.
+if ($id -notmatch '^[0-9a-f]{8,16}$') { $id = '' }
+if (Test-Path "$saved\resource.img") {
+    # A frame with this address was set up before. It is this one if the id is the same or our pictures are on it. Older copies have no id.
+    $same = if (Test-Path "$saved\id.txt") { $id -and (Get-Content "$saved\id.txt" -Raw).Trim() -eq $id } else { [bool]$had }
+    if (-not $same) { $same = (Ask-Frame 'md5sum /system/media/bootanimation.zip') -match "^$sum" }
+    if (-not $same -and $id) {
+        Write-Host '  NOTE    Another frame with this Wi-Fi address was set up before. The two will push each other off the same Wi-Fi.' -ForegroundColor Yellow
+        $saved += "-$id"
+    }
+}
 if (-not (Test-Path "$saved\resource.img")) {
     New-Item -ItemType Directory -Force $saved | Out-Null
     Run-Step 'save'
@@ -117,8 +133,7 @@ if (-not (Test-Path "$saved\resource.img")) {
     Move-Item "$saved\resource.part" "$saved\resource.img"
     Write-Host "  OK      old ones saved in $saved"
 }
-$animation = Join-Path $PSScriptRoot 'boot\bootanimation.zip'
-$sum = Get-Sum $animation
+if ($id -and -not (Test-Path "$saved\id.txt")) { Set-Content "$saved\id.txt" $id }
 Send-File $animation 'bootanimation.zip'
 Run-Step "animation $sum"
 if (-not $KeepFirstLogo) {

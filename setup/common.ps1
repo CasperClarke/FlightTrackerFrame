@@ -1,4 +1,4 @@
-# For install.ps1: finding adb and the frame, and the app to install.
+# What setup.ps1 and install.ps1 share: finding adb, checking who signed the app and installing it. The rest is for install.ps1.
 $ErrorActionPreference = 'Stop'
 $app = 'com.flightframe'
 $repo = 'https://github.com/CasperClarke/FlightTrackerFrame'
@@ -43,7 +43,7 @@ function Test-Signed($apk) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = $null
     try {
-        $zip = [IO.Compression.ZipFile]::OpenRead($apk)
+        $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $apk).ProviderPath)
         $entry = @($zip.Entries | Where-Object { $_.FullName -match '^META-INF/[^/]+\.RSA$' })
         if ($entry.Count -ne 1) { return $false }
         $in = $entry[0].Open(); $bytes = New-Object IO.MemoryStream
