@@ -45,5 +45,24 @@ final class Geo {
         return n[(int) Math.round(((deg % 360) + 360) % 360 / 45.0) % 8];
     }
 
+    // Around the lower 48 states: {lon, lat}, along the borders and some way out to sea.
+    private static final double[][] LOWER_48 = {{-123.1, 49}, {-95.2, 49}, {-94.6, 48.7}, {-89.5, 48}, {-84.8, 46.6}, {-82.5, 45.3},
+            {-82.4, 43}, {-83.1, 42.2}, {-82.7, 41.7}, {-78.9, 42.8}, {-79.1, 43.4}, {-76.5, 44.1}, {-74.8, 45}, {-71.5, 45}, {-70.3, 46},
+            {-69.2, 47.4}, {-67.8, 47.1}, {-67.8, 45.7}, {-66.8, 44.8}, {-66, 43}, {-69, 40}, {-74, 37}, {-75, 34}, {-79, 31}, {-79.5, 25},
+            {-81, 24.2}, {-83.5, 24.5}, {-84, 28}, {-90, 28}, {-96.5, 25.9}, {-97.4, 25.85}, {-99.1, 26.4}, {-99.5, 27.5}, {-101.4, 29.7},
+            {-103.1, 28.9}, {-104.5, 29.6}, {-106.5, 31.75}, {-108.2, 31.75}, {-108.2, 31.3}, {-111, 31.3}, {-114.8, 32.5}, {-117.1, 32.5},
+            {-121, 33}, {-125.5, 40}, {-125.5, 48.4}, {-123.2, 48.3}};
+
+    /** Whether a place is outside the lower 48 states. Roughly: near the border either answer will do. */
+    static boolean abroad(double lat, double lon) {
+        boolean in = false;
+        double[] a = LOWER_48[LOWER_48.length - 1];
+        for (double[] b : LOWER_48) {
+            if (a[1] > lat != b[1] > lat && lon < a[0] + (b[0] - a[0]) * (lat - a[1]) / (b[1] - a[1])) in = !in;
+            a = b;
+        }
+        return !in;
+    }
+
     private Geo() {}
 }

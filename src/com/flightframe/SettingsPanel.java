@@ -39,14 +39,19 @@ final class SettingsPanel extends FrameLayout {
         String clockTime(double unixSeconds);
         /** Adds a flight. p: its aircraft when it is in the air, or null. */
         void watch(Trip t, Plane p);
+        /** Moves the map to this aircraft if it is in the air. p: what the search found, or null. */
+        void goTo(String tail, Plane p);
         void unwatch(Trip t);
+        void zoneChanged();
+        /** Forgets all settings and shows the welcome again. */
+        void startOver(boolean wifiToo);
         void close();
     }
 
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, MAP = 2, FRAME = 3, FIND = 4;
+    static final int WATCHING = 0, AIRPORTS = 1, MAP = 2, FRAME = 3, FIND = 4, WIFI = 5;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -60,12 +65,19 @@ final class SettingsPanel extends FrameLayout {
     private TextView field, note;
     private LinearLayout results;
     private int tab;
+    private int shownTab = -1;
     private String removed;  // The tail just removed, while it can still be brought back.
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
     private int search;  // Goes up with each search, so late answers to old ones are ignored.
     private boolean typing, finding;  // finding: the search for a flight, which was opened from the map and goes back there.
+    private int at;  // Which of these is on the screen.
+    private static final int TABS = 0, NETWORKS = 1, NETWORK = 2, ZONES = 3, RESET = 4, OTHER = 5;
+    private Networks networks;  // While the Wi-Fi pages are open.
+    private List<Networks.Spot> spots = new ArrayList<>();
+    private boolean listed = true, direct;  // direct: Wi-Fi was opened from the welcome and goes back there.
+    private android.widget.ScrollView scroll;  // The newest one.
 
     SettingsPanel(Activity activity, Prefs prefs, int tab, final Glass glass, int accent, Host host) {
         super(activity);
@@ -104,7 +116,8 @@ final class SettingsPanel extends FrameLayout {
         LayoutParams place = new LayoutParams(px(740), LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         place.topMargin = px(m.heightPixels > m.widthPixels ? 170 : 28);
         addView(box, place);
-        if (!prefs.hasHome) showHome(); else if (tab == FIND) showFind(""); else showMain();
+        place.bottomMargin = px(28);  // A page with no room for all of it scrolls.
+        if (tab == WIFI) { direct = true; this.tab = FRAME; showWifi(); } else if (!prefs.hasHome) showHome(); else if (tab == FIND) showFind(""); else showMain();
     }
 
     /** The map behind has changed. */
@@ -156,6 +169,9 @@ final class SettingsPanel extends FrameLayout {
 
     /** Back: from the keyboard to the settings list, and from the list to the map. */
     boolean back() {
+        if (at == NETWORK) { showWifi(); return true; }
+        if (at == NETWORKS && direct) return false;
+        if (at == NETWORKS || at == ZONES || at == RESET) { showMain(); return true; }
         if (finding) {
             if (typing) return false;
             showFind(typed);
@@ -175,15 +191,41 @@ final class SettingsPanel extends FrameLayout {
 
     // ------------------------------------------------------------ the three pages
 
+    /** Called when the panel goes away. */
+    void closed() { at = OTHER; wifiOff(); }
+
+    private void wifiOff() {
+        if (networks != null) networks.close();
+        networks = null;
+    }
+
+    void zoneChanged() { if (at == TABS && tab == FRAME) showMain(); }
+
+    /** Room for more than fits. to: how far down it starts. */
+    private LinearLayout scroller(float top, final int to) {
+        final android.widget.ScrollView s = new android.widget.ScrollView(activity);
+        s.setScrollbarFadingEnabled(false);  // Shows that there is more.
+        s.setOverScrollMode(OVER_SCROLL_NEVER);
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        s.addView(page);
+        box.addView(s, spaced(top));
+        scroll = s;
+        if (to > 0) s.post(() -> s.scrollTo(0, to));
+        return page;
+    }
+
     private void showMain() {
+        wifiOff();
         typing = false;
         search++;
+        int from = at == TABS && scroll != null && tab == shownTab ? scroll.getScrollY() : 0;  // Stays where it was after a change.
+        shownTab = tab;
+        at = TABS;
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
         segments(box, new String[] {"Aircraft", "Airports", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
-        LinearLayout page = new LinearLayout(activity);
-        page.setOrientation(LinearLayout.VERTICAL);
-        box.addView(page);
+        LinearLayout page = scroller(0, from);
         if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
@@ -370,6 +412,8 @@ final class SettingsPanel extends FrameLayout {
         segments(looks, new String[] {"Edge", "Paint", "Classic"}, prefs.look, 0, i -> { prefs.look = i; changed(); });
         look.addView(looks, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        toggle(g, "Blinking lights", "On the airplane you follow or tapped. All others stay lit", prefs.blink, () -> prefs.blink = !prefs.blink);
+
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);
         segments(pick, new String[] {"Miles", "Kilometers"}, prefs.miles ? 0 : 1, 0, i -> { prefs.miles = i == 0; changed(); });
@@ -402,24 +446,256 @@ final class SettingsPanel extends FrameLayout {
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
         row(g, "Brightness", null).addView(new Slider(), new LinearLayout.LayoutParams(px(330), px(60)));
-        toggle(g, "Dim at night", "Lower brightness from 10 PM to 7 AM", prefs.nightDim, () -> prefs.nightDim = !prefs.nightDim);
-        row(g, "Wi-Fi and system", "The frame's own settings").addView(button("Open", false, v -> {
-            try {
-                activity.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
-            } catch (RuntimeException e) {
-                android.widget.Toast.makeText(activity, "This frame has no settings app", android.widget.Toast.LENGTH_LONG).show();
-            }
-        }));
+        toggle(g, "Dim at night", prefs.wholeDay ? "Lower brightness from 22:00 to 7:00" : "Lower brightness from 10 PM to 7 AM", prefs.nightDim, () -> prefs.nightDim = !prefs.nightDim);
+        row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
+
+        LinearLayout t = group(page);
+        LinearLayout hours = row(t, "Clock", null), pick = new LinearLayout(activity);
+        segments(pick, new String[] {"12-hour", "24-hour"}, prefs.wholeDay ? 1 : 0, 0, i -> { prefs.wholeDay = i == 1; changed(); });
+        hours.addView(pick, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
+        row(t, "Time zone", prefs.zone.isEmpty() ? "Automatic" + (prefs.zoneFor.isEmpty() ? "" : ": " + Zones.name(prefs.zoneName)) : Zones.name(prefs.zone)).addView(button("Change", false, v -> showZones()));
 
         LinearLayout u = group(page);
         LinearLayout version = row(u, "Version " + Updates.version(activity), Updates.detail(activity));
         if (!Updates.busy()) version.addView(button(Updates.ready() != null ? "Install" : "Check", Updates.ready() != null, v -> Updates.press(activity)));
-        Updates.watch(() -> { if (tab == FRAME && !typing) showMain(); });
+        Updates.watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
         if (Admin.owner(activity)) toggle(u, "Update by itself", "Overnight, while nobody is using it", prefs.autoUpdate, () -> prefs.autoUpdate = !prefs.autoUpdate);
         final boolean on = Wireless.on();
         toggle(u, "Wireless debugging", Wireless.detail(), on, true, () -> {
             if (!Wireless.set(!on)) android.widget.Toast.makeText(activity, "This frame doesn't allow it", android.widget.Toast.LENGTH_LONG).show();
         });
+
+        LinearLayout r = group(page);
+        row(r, "Android's settings", "The frame's own").addView(button("Open", false, v -> android()));
+        row(r, "Start over", "Clears all settings, to set the frame up again").addView(button("Reset", false, v -> showReset()));
+    }
+
+    private void android() {
+        try {
+            activity.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+        } catch (RuntimeException e) {
+            android.widget.Toast.makeText(activity, "This frame has no settings app", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void page(int which, String title, String action, OnClickListener onAction) {
+        at = which;
+        typing = false;
+        search++;
+        box.removeAllViews();
+        header(title, action, onAction);
+    }
+
+    private void showReset() {
+        page(RESET, "Start over?", "Cancel", v -> showMain());
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        box.addView(body);
+        say(body, "This clears the location, the aircraft, flights and airports you watch, and all settings, and shows the first screen again. It can't be undone.");
+        say(body, "The app's version and the liveries stay.");
+        final boolean[] wifi = {false};
+        if (Admin.owner(activity)) toggle(group(body), "Forget Wi-Fi too", "And the saved map pictures, for giving the frame away", false, () -> wifi[0] = !wifi[0]);
+        body.addView(button("Reset this frame", true, v -> host.startOver(wifi[0])), spaced(20));
+    }
+
+    private void showZones() {
+        page(ZONES, "Time zone", "Back", v -> showMain());
+        LinearLayout list = scroller(18, 0);
+        LinearLayout g = group(list);
+        zone(g, "", "Automatic", prefs.hasHome ? "From the location, " + prefs.homeName : "From the location");
+        g = group(list);
+        for (int i = 0; i < Zones.ALL.length; i++) {
+            if (i == 8) g = group(list);  // Below those of the US.
+            java.util.TimeZone z = java.util.TimeZone.getTimeZone(Zones.ALL[i][0]);
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(prefs.wholeDay ? "EEE HH:mm" : "EEE h:mm a", java.util.Locale.getDefault());
+            f.setTimeZone(z);
+            zone(g, Zones.ALL[i][0], Zones.ALL[i][1], f.format(new java.util.Date()));
+        }
+    }
+
+    private void zone(LinearLayout g, final String id, String name, String detail) {
+        LinearLayout r = row(g, name, detail);
+        if (prefs.zone.equals(id)) r.addView(tick());
+        r.setOnClickListener(v -> {
+            prefs.zone = id;
+            prefs.zoneFor = "";
+            prefs.save();
+            if (!id.isEmpty()) Zones.use(activity, id);
+            host.zoneChanged();
+            host.settingsChanged();
+            showMain();
+        });
+    }
+
+    private TextView tick() {
+        TextView t = label("\u2713", 24, accent, medium);
+        t.setPadding(px(10), 0, px(14), 0);
+        return t;
+    }
+
+    // ------------------------------------------------------------ Wi-Fi
+
+    private TextView status;
+    private LinearLayout around;
+    private String listShown;
+
+    private void showWifi() {
+        page(NETWORKS, "Wi-Fi", direct ? "Close" : "Back", v -> { if (direct) host.close(); else showMain(); });
+        LinearLayout buttons = new LinearLayout(activity);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), other = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        other.leftMargin = px(10);
+        buttons.addView(button("Another network", false, v -> showName()), half);
+        buttons.addView(button("Android's settings", false, v -> android()), other);
+        box.addView(buttons, spaced(18));
+        status = label("Looking for networks\u2026", 17, SOFT, regular);
+        status.setPadding(px(4), 0, px(4), 0);
+        box.addView(status, spaced(14));
+        around = scroller(12, 0);
+        listShown = null;
+        if (networks == null) {
+            spots = new ArrayList<>();
+            networks = new Networks(activity, new Networks.Listener() {
+                @Override public void onNetworks(List<Networks.Spot> all, boolean can) { spots = all; listed = can; if (at == NETWORKS) showSpots(); }
+                @Override public void onJoined(Networks.Spot s, int how) { if (at == NETWORK && s == joining) showJoined(s, how); }
+            });
+        } else if (!spots.isEmpty()) showSpots();
+    }
+
+    /** Only when something is different: a list that is made again under a finger loses the tap. */
+    private void showSpots() {
+        String now = spots + " " + listed;
+        if (now.equals(listShown)) return;
+        listShown = now;
+        boolean heard = false;
+        for (Networks.Spot s : spots) heard |= s.bars >= 0;
+        status.setText(!listed ? "Android doesn't show this app the networks around. Type the name under Another network, or use Android's settings."
+                : heard ? "Choose your network" : "Looking for networks\u2026");
+        around.removeAllViews();
+        if (spots.isEmpty()) return;
+        LinearLayout g = group(around);
+        for (final Networks.Spot s : spots) {
+            LinearLayout r = row(g, s.name, about(s));
+            if (s.connected) r.addView(tick());
+            if (s.bars >= 0) r.addView(new Bars(s.bars), new LinearLayout.LayoutParams(px(44), px(34)));
+            r.setOnClickListener(v -> pick(s));
+        }
+    }
+
+    private static String about(Networks.Spot s) {
+        return s.connected ? s.online ? "Connected" : "Connected, no internet" : s.saved ? s.bars < 0 ? "Saved, not heard now" : "Saved"
+                : s.lock == Networks.OPEN ? "No password" : s.lock == Networks.COMPANY ? "Needs a user name" : s.lock == Networks.TOO_NEW ? "Too new for this frame (WPA3)" : "Needs a password";
+    }
+
+    private void pick(final Networks.Spot s) {
+        if (s.saved) { showSpot(s); return; }
+        if (s.lock == Networks.OPEN) { join(s, null); return; }
+        if (s.lock == Networks.WPA || s.lock == Networks.WEP) { showPassword(s, "", null); return; }
+        page(NETWORK, s.name, "Back", v -> showWifi());
+        LinearLayout body = body();
+        say(body, s.lock == Networks.COMPANY ? "This network asks for a user name as well as a password, as in offices and schools. That can only be set up in Android's settings."
+                : "This network only takes devices with WPA3, which this frame doesn't have. If it is yours, switch the router to \"WPA2 and WPA3\", or use its guest network.");
+        if (s.lock == Networks.COMPANY) body.addView(button("Android's settings", true, v -> android()), spaced(18));
+    }
+
+    private LinearLayout body() {
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        box.addView(body);
+        return body;
+    }
+
+    private void showSpot(final Networks.Spot s) {
+        page(NETWORK, s.name, "Back", v -> showWifi());
+        LinearLayout body = body();
+        say(body, about(s) + ".");
+        final TextView said = (TextView) body.getChildAt(0);
+        if (!s.connected) body.addView(button("Connect", true, v -> join(s, null)), spaced(18));
+        final boolean[] sure = {false};
+        body.addView(button("Forget this network", false, v -> {
+            if (!sure[0]) {
+                sure[0] = true;
+                ((TextView) v).setText("Tap again to forget it");
+                if (s.connected) said.setText("The frame is using this network now. Without it, it goes offline until you join one again.");
+                return;
+            }
+            networks.forget(s, gone -> {
+                if (at != NETWORK || !body.isAttachedToWindow()) return;
+                if (gone) showWifi(); else { said.setTextColor(WARN); said.setText("Android doesn't let this app forget it. Use Android's settings."); }
+            });
+        }), spaced(s.connected ? 18 : 10));
+    }
+
+    private void showName() {
+        at = NETWORK;
+        keyboard("Another network", "The network's name, exactly as it is written", true, "Next", s -> {
+            if (s.isEmpty()) { warn("Type the name first."); return; }
+            if (s.length() > 32) { warn("Names have 32 characters at most."); return; }
+            Networks.Spot typed = new Networks.Spot(s, Networks.WPA);
+            for (Networks.Spot k : spots) if (k.saved && k.lock == Networks.WPA && k.name.equals(s)) typed = k;  // Its password would be replaced.
+            showPassword(typed, "", null);
+        });
+    }
+
+    /** problem: what was wrong with this one, or null. */
+    private void showPassword(final Networks.Spot s, String text, String problem) {
+        at = NETWORK;
+        final boolean hidden = s.bars < 0 && !s.saved;
+        keyboard(s.name, hidden ? "The password. Leave it empty if there is none" : s.saved ? "The new password. It replaces the saved one" : "The password", true, "Join", p -> {
+            if (hidden && p.isEmpty()) { join(new Networks.Spot(s.name, Networks.OPEN), null); return; }
+            String wrong = Networks.problem(s.lock, p);
+            if (wrong != null) { warn(wrong); return; }
+            join(s, p);
+        });
+        typed = text;
+        caret = text.length();
+        showTyped();
+        if (problem != null) warn(problem);
+    }
+
+    private Networks.Spot joining;
+    private String tried;
+
+    private void join(Networks.Spot s, String password) {
+        joining = s;
+        tried = password;
+        page(NETWORK, s.name, "Back", v -> showWifi());
+        say(body(), "Connecting\u2026 This can take half a minute.");
+        networks.join(s, password);
+    }
+
+    private void showJoined(final Networks.Spot s, int how) {
+        if (how == Networks.WRONG && tried != null) { showPassword(s, tried, "Wrong password. Capitals count too."); return; }
+        page(NETWORK, s.name, "Back", v -> showWifi());
+        LinearLayout body = body();
+        if (how == Networks.WRONG) {  // Android 6 keeps one password for a network, so the saved one is only given up when asked.
+            say(body, "The saved password didn't work. A weak signal can cause that too, so try once more before you type a new one.");
+            body.addView(button("Try again", true, v -> join(s, null)), spaced(18));
+            body.addView(button("Type a new password", false, v -> showPassword(s, "", null)), spaced(10));
+            return;
+        }
+        boolean on = how == Networks.ONLINE || how == Networks.NO_INTERNET;
+        say(body, how == Networks.ONLINE ? "Connected." : how == Networks.NO_INTERNET ? "Connected, but there is no internet. If this network has a page to sign in on, open Android's settings. Otherwise check the router."
+                : how == Networks.REFUSED ? "This network was saved outside this app, and Android doesn't let the app change its password. Use Android's settings."
+                : "Couldn't connect. Check the " + (s.bars < 0 ? "name, the password" : "password") + " and that the router isn't too far away.");
+        if (on && !prefs.hasHome) body.addView(button("Set your location", true, v -> showHome()), spaced(18));
+        else if (on) body.addView(button("Done", true, v -> { if (direct) host.close(); else showMain(); }), spaced(18));
+        else if (how == Networks.FAILED) body.addView(button("Try again", true, v -> { if (tried == null) join(s, null); else showPassword(s, tried, null); }), spaced(18));
+        if (how != Networks.ONLINE) body.addView(button("Android's settings", false, v -> android()), spaced(10));
+    }
+
+    /** How strong a network is. */
+    private final class Bars extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int bars;
+        Bars(int bars) { super(activity); this.bars = bars; }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float wide = px(5), gap = px(4), low = getHeight() - px(6);
+            for (int i = 0; i < 4; i++) {
+                paint.setColor(i < bars ? TEXT : 0x40ffffff);
+                float x = i * (wide + gap), tall = px(7 + 5 * i);
+                c.drawRoundRect(x, low - tall, x + wide, low, wide / 2, wide / 2, paint);
+            }
+        }
     }
 
     private void changed() { prefs.save(); host.settingsChanged(); showMain(); }
@@ -574,6 +850,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ typing
 
     private void showTail() {
+        at = OTHER;
         keyboard("Add a tail number", "The registration painted on the aircraft, like N14544", false, "Add", s -> {
             String tail = Prefs.cleanTail(s);
             if (tail == null) { warn("That doesn't look like a tail number."); return; }
@@ -658,13 +935,18 @@ final class SettingsPanel extends FrameLayout {
         row(g, up ? "In the air now" : f.plane != null ? "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
 
         if (!flight) {
-            if (prefs.watches(a.tail)) { say(page, a.tail + " is already on your list."); return; }
-            if (prefs.tails.size() >= Prefs.MAX_TAILS) { say(page, "The list is full. Remove a tail number in Settings first."); return; }
-            say(page, "The map will follow this aircraft every time it flies, until you remove it.");
+            boolean have = prefs.watches(a.tail);
+            if (have || prefs.tails.size() >= Prefs.MAX_TAILS) {
+                say(page, have ? a.tail + " is already on your list." : "The list is full. Remove a tail number in Settings first.");
+                if (up) page.addView(button("Go to it now", true, v -> { host.goTo(a.tail, f.plane); host.close(); }), spaced(18));
+                return;
+            }
+            say(page, up ? "The map goes to it now, and follows it every time it flies, until you remove it." : "The map will follow this aircraft every time it flies, until you remove it.");
             page.addView(button("Watch this tail", true, v -> {
                 if (!prefs.watches(a.tail)) prefs.tails.add(a.tail);
                 prefs.save();
                 host.tailsChanged();
+                host.goTo(a.tail, f.plane);
                 host.close();
             }), spaced(18));
             return;
@@ -711,6 +993,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showAirport() {
+        at = OTHER;
         keyboard("Add an airport", "The airport's code, like ORD or KFCI", false, "Add", s -> {
             if (!host.airportsReady()) { warn("Still reading the airport list. Try again in a moment."); return; }
             Airports.Airport a = host.airport(s);
@@ -725,6 +1008,8 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showHome() {
+        wifiOff();
+        at = OTHER;
         keyboard("Your location", "Town and state, ZIP code, airport code, or coordinates", true, "Search", this::findPlace);
     }
 
@@ -770,7 +1055,7 @@ final class SettingsPanel extends FrameLayout {
         caret = 0;
         search++;
         box.removeAllViews();
-        header(title, "Cancel", v -> { if (prefs.hasHome && !finding) showMain(); else host.close(); });
+        header(title, "Cancel", v -> { if (at == NETWORK) showWifi(); else if (prefs.hasHome && !finding) showMain(); else host.close(); });
         this.hint = hint;
         note = label(hint, 16, SOFT, regular);
         field = label("|", 30, Color.WHITE, medium);
@@ -791,23 +1076,69 @@ final class SettingsPanel extends FrameLayout {
         results = new LinearLayout(activity);
         results.setOrientation(LinearLayout.VERTICAL);
         box.addView(results);
+        final LinearLayout keys = new LinearLayout(activity);
+        keys.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        kp.topMargin = px(12);
+        box.addView(keys, kp);
+        if (at == NETWORK) { layer = SMALL; exactKeys(keys, go, submit); } else keys(keys, words, go, submit);
+        type("");
+    }
+
+    private void keys(LinearLayout keys, boolean words, String go, final Submit submit) {
         String[] rows = {"1234567890", "QWERTYUIOP", "ASDFGHJKL-", words && !finding ? "ZXCVBNM,." : "ZXCVBNM"};
         for (int i = 0; i < rows.length; i++) {
-            LinearLayout line = new LinearLayout(activity);
-            for (char k : rows[i].toCharArray()) {
-                final String s = String.valueOf(k);
-                key(line, s, 1, false, v -> type(s));
-            }
-            if (i == 3) key(line, "\u232b", words && !finding ? 1 : 3, false, v -> { if (caret > 0) { typed = typed.substring(0, caret - 1) + typed.substring(caret); caret--; type(""); } });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60));
-            lp.topMargin = i == 0 ? px(12) : 0;
-            box.addView(line, lp);
+            LinearLayout line = line(keys, rows[i], 60);
+            if (i == 3) key(line, "\u232b", words && !finding ? 1 : 3, false, v -> erase());
         }
-        LinearLayout last = new LinearLayout(activity);
+        LinearLayout last = line(keys, "", 64);
         if (words) key(last, "space", 6, false, v -> type(" "));
         key(last, go, words ? 4 : 1, true, v -> submit.run(typed));
-        box.addView(last, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(64)));
-        type("");
+    }
+
+    private LinearLayout line(LinearLayout keys, String letters, int tall) {
+        LinearLayout line = new LinearLayout(activity);
+        for (char k : letters.toCharArray()) {
+            final String s = String.valueOf(k);
+            key(line, s, 1, false, v -> type(s));
+        }
+        keys.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(tall)));
+        return line;
+    }
+
+    private void erase() { if (caret > 0) { typed = typed.substring(0, caret - 1) + typed.substring(caret); caret--; type(""); } }
+
+    private static final int SMALL = 0, CAPITAL = 1, CAPITALS = 2, SIGNS = 3;  // CAPITAL: for one letter.
+    private int layer;
+
+    /** For Wi-Fi names and passwords: every character on an American keyboard. */
+    private void exactKeys(final LinearLayout keys, final String go, final Submit submit) {
+        keys.removeAllViews();
+        final boolean signs = layer == SIGNS;
+        String[] rows = signs ? new String[] {"1234567890", "!@#$%^&*()", "-_=+[]{}\\|", ";:'\",.?/"} : new String[] {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+        for (int i = 0; i < rows.length; i++) {
+            LinearLayout line = new LinearLayout(activity);
+            if (i == 3 && !signs) key(line, layer == SMALL ? "shift" : layer == CAPITAL ? "Shift" : "CAPS", 1.5f, layer != SMALL, v -> { layer = layer == SMALL ? CAPITAL : layer == CAPITAL ? CAPITALS : SMALL; exactKeys(keys, go, submit); });
+            exact(line, layer == CAPITAL || layer == CAPITALS ? rows[i].toUpperCase(java.util.Locale.US) : rows[i], keys, go, submit);
+            if (i == 3) key(line, "\u232b", signs ? 2 : 1.5f, false, v -> erase());
+            keys.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(60)));
+        }
+        LinearLayout last = new LinearLayout(activity);
+        key(last, signs ? "abc" : "!#$", 1.5f, false, v -> { layer = signs ? SMALL : SIGNS; exactKeys(keys, go, submit); });
+        if (signs) exact(last, "`~<>", keys, go, submit);
+        key(last, "space", signs ? 2 : 5, false, v -> type(" "));
+        key(last, go, signs ? 2.5f : 3.5f, true, v -> submit.run(typed));
+        keys.addView(last, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(64)));
+    }
+
+    private void exact(LinearLayout line, String letters, final LinearLayout keys, final String go, final Submit submit) {
+        for (char k : letters.toCharArray()) {
+            final String s = String.valueOf(k);
+            key(line, s, 1, false, v -> {
+                type(s);
+                if (layer == CAPITAL && Character.isLetter(s.charAt(0))) { layer = SMALL; exactKeys(keys, go, submit); }
+            });
+        }
     }
 
     private void warn(String s) { note.setTextColor(WARN); note.setText(s); }
@@ -825,7 +1156,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void type(String s) {
-        if (typed.length() < 60) { typed = typed.substring(0, caret) + s + typed.substring(caret); caret += s.length(); }
+        if (typed.length() < 64) { typed = typed.substring(0, caret) + s + typed.substring(caret); caret += s.length(); }
         showTyped();
         note.setTextColor(SOFT);
         if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.

@@ -1,6 +1,7 @@
 package com.flightframe;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.util.Log;
@@ -20,6 +21,19 @@ final class Wifi {
         } catch (ReflectiveOperationException | RuntimeException e) {
             Log.i("FlightFrame", "wifi scans stay on: " + e);
         }
+    }
+
+    /** Whether it is on a network at all, with or without internet. */
+    @SuppressWarnings("deprecation") static boolean connected(Context c) {
+        android.net.NetworkInfo i = ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).getActiveNetworkInfo();
+        return i != null && i.isConnected();
+    }
+
+    /** Whether Android has reached the internet over it. Hotel networks with a page to sign in on don't count. */
+    static boolean online(Context c) {
+        ConnectivityManager m = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        android.net.NetworkCapabilities can = m.getActiveNetwork() == null ? null : m.getNetworkCapabilities(m.getActiveNetwork());
+        return can != null && can.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
     private Wifi() {}
