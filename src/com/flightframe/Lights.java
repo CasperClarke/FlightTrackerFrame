@@ -15,9 +15,12 @@ import android.graphics.Shader;
 final class Lights {
     private static final int RED = 0, GREEN = 1, WHITE = 2, WARM = 3, FLASH = 4;
     private static final int[] COLORS = {0xffff3b30, 0xff30e060, 0xffffffff, 0xfffff0c8, 0xffa9ccff};
+    private static final float CALM = 0.55f;
     private static final int STROBE_MS = 80, BEACON_MS = 160;  // How long a flash is to be seen.
     // For the map, where each flash is one drawing long at most: how long a round takes, and when in it each flash starts.
     private static final int[] BEACON = {1250, 550}, STROBE = {1100, 0};
+
+    boolean steady;  // Seen from above, nothing flashes: beacons and strobes stay on, dimmer and smaller than a flash.
 
     private final Bitmap[] glows = new Bitmap[COLORS.length];
     private final Paint image = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -179,11 +182,12 @@ final class Lights {
         } else {
             float tip = (float) (f.wing + f.hull * 0.2f + Math.tan(Math.toRadians(f.sweep)) * (f.span / 2 - f.hull * 0.4f) + f.tip * 0.35f - middle) * k;
             if (Stage.landing(stage)) for (int s = -1; s <= 1; s += 2) glow(c, s * f.hull * 0.75f * k, (f.wing + f.hull * 0.3f - middle) * k, r * 1.35f, WARM, alpha);
-            if (Stage.strobes(stage) && lit(STROBE, time, Math.max(since, STROBE_MS))) { glow(c, -half, tip, r * 2.6f, FLASH, alpha); glow(c, half, tip, r * 2.6f, FLASH, alpha); }
+            if (steady && Stage.strobes(stage)) { glow(c, -half, tip, r * 1.5f, FLASH, alpha * CALM); glow(c, half, tip, r * 1.5f, FLASH, alpha * CALM); }
+            else if (Stage.strobes(stage) && lit(STROBE, time, Math.max(since, STROBE_MS))) { glow(c, -half, tip, r * 2.6f, FLASH, alpha); glow(c, half, tip, r * 2.6f, FLASH, alpha); }
             glow(c, -half, tip, r, RED, alpha); glow(c, half, tip, r, GREEN, alpha);
         }
         if (Stage.taxi(stage)) glow(c, 0, (f.length * 0.03f - middle) * k, r * 1.2f, WARM, alpha);
         glow(c, 0, middle * k * 0.97f, r * 0.8f, WHITE, alpha);
-        if (Stage.beacon(stage) && lit(BEACON, time, Math.max(since, BEACON_MS))) glow(c, 0, (f.length * 0.45f - middle) * k, r * 1.6f, RED, alpha);
+        if (Stage.beacon(stage) && (steady || lit(BEACON, time, Math.max(since, BEACON_MS)))) glow(c, 0, (f.length * 0.45f - middle) * k, r * (steady ? 1.1f : 1.6f), RED, steady ? alpha * 0.8f : alpha);
     }
 }
