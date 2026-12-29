@@ -23,8 +23,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
-- **Aircraft.** 88 silhouettes matched to 2,661 aircraft types, sized by real wingspan and colored by altitude. They
-  move smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red.
+- **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
+  the colors of their livery with an edge in the color of their altitude. Rarer types are one of 88 silhouettes. They move
+  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
+  looks: **Paint**, without the edge, and **Classic**, one-color silhouettes by altitude.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
@@ -227,7 +229,7 @@ the listed destination for 191 of 197.
 | `Sky.java` | the worldwide aircraft picture |
 | `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
-| `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
+| `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
 | `LiveryFile.java`, `tools/publish_liveries.py` | newer liveries without a new version of the app; see [LIVERIES.md](LIVERIES.md) |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |

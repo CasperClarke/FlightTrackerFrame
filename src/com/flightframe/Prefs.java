@@ -14,6 +14,8 @@ final class Prefs {
     double homeLat, homeLon;
     float homeZoom, brightness;  // Brightness from 0 to 1 as the eye sees it, or -1 to leave it to the system.
     String homeName;
+    int look;                    // How aircraft are drawn on the map.
+    static final int RIMMED = 0, PAINTED = 1, CLASSIC = 2;
     String landings;             // Where watched tails last landed, as Landings packs it.
     final List<String> tails = new ArrayList<>(), airports = new ArrayList<>();
 
@@ -34,6 +36,7 @@ final class Prefs {
         airportAlerts = store.getBoolean("airportAlerts", true);
         autoUpdate = store.getBoolean("autoUpdate", true);
         landings = store.getString("landings", "");
+        look = store.getInt("look", RIMMED);
         for (String a : store.getString("airports", "").split(",")) if (!a.isEmpty()) airports.add(a);
         for (String t : store.getString("tails", "").split(",")) if (!t.isEmpty()) tails.add(t);
     }
@@ -42,7 +45,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putBoolean("nightDim", nightDim).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate)
+                .putBoolean("nearOnly", nearOnly).putBoolean("nightDim", nightDim).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).apply();
     }
 

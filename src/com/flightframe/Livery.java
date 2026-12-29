@@ -52,6 +52,18 @@ final class Livery {
         final List<String[]> names = new ArrayList<>();
         final List<String> military = new ArrayList<>();
 
+        Map<String, Above.Form> above = new HashMap<>();  // Types as they look from above.
+
+        /** The aircraft from above in the app's own file, for one that has none. */
+        static Map<String, Above.Form> ownAbove(Context c) throws IOException {
+            Map<String, Above.Form> out = new HashMap<>();
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open("liveries.txt"), "UTF-8"))) {
+                in.readLine();
+                for (String l; (l = in.readLine()) != null && l.startsWith("O "); ) Above.read(l.substring(2), out);
+            }
+            return out;
+        }
+
         Book(InputStream from) throws IOException {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
                 for (String l; (l = in.readLine()) != null; ) if (l.length() > 2) line(l);
@@ -63,6 +75,7 @@ final class Livery {
             int cut = rest.indexOf(' ');
             String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);
             switch (l.charAt(0)) {
+                case 'O': Above.read(rest, above); break;
                 case 'T': for (String t : then.split(" ")) types.put(t, first); break;
                 case 'C': { String[] v = then.split(" "); flies.put(first, v[0]); if (!v[1].equals("-")) codes.put(first, v[1]); break; }
                 case 'L': askFor.add(first); break;
@@ -90,6 +103,11 @@ final class Livery {
     private final Set<String> painting = new HashSet<>();
     private final Map<String, String> brands = new HashMap<>();  // Tail number to the airline it is painted for; "" when not listed.
     private final Map<String, Long> askedAt = new HashMap<>();
+    private final Map<String, String> houses = new HashMap<>();  // Type to its maker's paint.
+    private final Map<String, Above.Coat> coats = new HashMap<>();
+    Runnable colored = () -> { };  // Called when aircraft on the map may look different.
+    int era;  // Goes up when another livery file comes into use.
+    private long lookedUp;
 
     Livery(Context context, Typeface font, Runnable changed) {
         this.context = context;
@@ -113,6 +131,7 @@ final class Livery {
         }
         try {
             if (b == null) b = new Book(context.getAssets().open("liveries.txt"));
+            if (b.above.isEmpty()) b.above = Book.ownAbove(context);  // Published before there were any.
         } catch (IOException | RuntimeException e) {
             Log.e("FlightFrame", "liveries", e);
             return;
@@ -121,7 +140,7 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; brands.clear(); askedAt.clear(); pictures.evictAll(); painting.clear(); changed.run(); });
+        main.post(() -> { book = b; brands.clear(); askedAt.clear(); pictures.evictAll(); painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -146,9 +165,12 @@ final class Livery {
         for (String[] v : b.names) there(b.paints, v[1]);
         for (String[] v : b.makers) { there(b.paints, v[1]); "".matches(v[0]); }
         there(b.shapes, "a320");
+        if (b.above.isEmpty()) b.above = Book.ownAbove(context); else whole(b.above.size(), old.above.size(), "types from above");
         JSONObject plain = new JSONObject(b.paints.get(PLAIN)), usual = new JSONObject(b.shapes.get("a320"));
         for (String s : b.shapes.values()) draw(new JSONObject(s), plain, "", 40).recycle();
         for (String s : b.paints.values()) draw(usual, new JSONObject(s), "N1", 40).recycle();
+        for (Above.Form f : new HashSet<>(b.above.values())) Above.body(f, 28, Above.PLAIN, true).recycle();
+        for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
         keep.run();
         use(b);
     }
@@ -174,9 +196,9 @@ final class Livery {
     }
 
     /** The airline this tail is painted for, from the registry. null while that isn't known yet. */
-    private String brand(final String reg) {
+    private String brand(final String reg, boolean ask) {
         String have = brands.get(reg);
-        if (have != null) return have;
+        if (have != null || !ask) return have;
         Long asked = askedAt.get(reg);
         long now = SystemClock.elapsedRealtime();
         if (asked != null && now - asked < 60000) return null;
@@ -194,7 +216,7 @@ final class Livery {
                 Log.i("FlightFrame", "registry " + reg + ": " + e);
             }
             final String done = found;
-            main.post(() -> { if (done != null && book == then) { brands.put(reg, done); changed.run(); } });  // Newer liveries may not have that airline.
+            main.post(() -> { if (done != null && book == then) { brands.put(reg, done); changed.run(); colored.run(); } });  // Newer liveries may not have that airline.
         });
         return null;
     }
@@ -207,7 +229,7 @@ final class Livery {
         if (!digits.matches("[0-9]{1,4}")) return "";  // Letters mean the callsign was made up to be easier to hear.
         digits = digits.replaceFirst("^0+(?=.)", "");
         if ("?".equals(book.flies.get(from))) {  // Regional airlines sell their flights under the big airline's number.
-            String b = p.reg.isEmpty() ? "" : brand(p.reg);
+            String b = p.reg.isEmpty() ? "" : brand(p.reg, true);
             if (b == null) return "";
             if (book.codes.containsKey(b)) code = book.codes.get(b);
         }
@@ -222,12 +244,16 @@ final class Livery {
 
     /** The maker's own colors, for when nothing better is known. */
     private String maker(Plane p) {
-        for (String[] m : book.makers) if (p.type.matches(m[0])) return m[1];
-        return PLAIN;
+        String known = houses.get(p.type);
+        if (known != null) return known;
+        known = PLAIN;
+        for (String[] m : book.makers) if (p.type.matches(m[0])) { known = m[1]; break; }
+        houses.put(p.type, known);
+        return known;
     }
 
-    /** Which paint; null while waiting for the registry. */
-    private String paint(Plane p, String shape) {
+    /** Which paint; null while waiting for the registry. Without asking it there, the best that is known now. */
+    private String paint(Plane p, String shape, boolean ask) {
         String[] own = book.tails.get(p.reg);
         if (own != null) return own[0];
         boolean small = book.light.contains(shape);
@@ -235,8 +261,8 @@ final class Livery {
         if (airline != null) {
             boolean several = airline.equals("?");
             if (!several && !book.askFor.contains(from)) return airline;
-            String b = p.reg.isEmpty() ? "" : brand(p.reg);
-            if (b == null && SystemClock.elapsedRealtime() - askedAt.get(p.reg) < 9000) return null;
+            String b = p.reg.isEmpty() ? "" : brand(p.reg, ask);
+            if (ask && b == null && SystemClock.elapsedRealtime() - askedAt.get(p.reg) < 9000) return null;
             if (b != null && !b.isEmpty()) return b;
             if (!several) return airline;
         }
@@ -251,7 +277,7 @@ final class Livery {
     /** The side view, this many pixels wide. null when there is none, or not yet. */
     Bitmap picture(Plane p, final int wide) {
         if (book == null) return null;
-        final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind);
+        final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind, true);
         if (paint == null) return null;
         final String look = book.paints.get(paint);
         if (look == null) return null;
@@ -279,6 +305,112 @@ final class Livery {
         });
         return null;
     }
+
+    // ------------------------------------------------------------ from above
+
+    /** What a type looks like from above, or null. */
+    Above.Form form(String type) { return book == null ? null : book.above.get(type); }
+
+    /** The name of the paint an aircraft on the map wears, as far as that is known without asking the registry. */
+    String paintAbove(Plane p) {
+        if (book == null) return null;
+        String kind = book.types.get(p.type);
+        String found = paint(p, kind == null ? "" : kind, false);
+        return kind == null && found.equals(houses.get(p.type)) ? PLAIN : found;  // Makers go by types that have a side view.
+    }
+
+    /** Whether only the registry knows which airline this one is painted for. */
+    boolean unsure(Plane p) {
+        if (book == null || p.reg.isEmpty() || p.wide || book.tails.containsKey(p.reg) || brands.containsKey(p.reg)) return false;
+        String from = prefix(p);
+        return "?".equals(book.flies.get(from)) || book.askFor.contains(from);
+    }
+
+    boolean known(String reg) { return brands.containsKey(reg); }
+
+    /** Asks the registry about one aircraft on the map, once every few seconds at most: it is free, and shared with others. */
+    void lookUp(Plane p) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lookedUp < 5000 || askedAt.containsKey(p.reg)) return;
+        lookedUp = now;
+        brand(p.reg, true);
+    }
+
+    /** A paint's colors as they show from above; null until they are worked out. */
+    Above.Coat coat(final String paint) {
+        Above.Coat have = coats.get(paint);
+        final Book from = book;
+        if (have != null || closed || from == null || !painting.add("above " + paint)) return have;
+        painter.execute(() -> {
+            Above.Coat c = Above.PLAIN;
+            try {
+                c = seen(new JSONObject(from.shapes.get("a320")), new JSONObject(from.paints.get(paint)), paint);
+            } catch (JSONException | RuntimeException | OutOfMemoryError e) {
+                Log.w("FlightFrame", "from above " + paint, e);
+            }
+            final Above.Coat done = c;
+            main.post(() -> { if (book == from) { coats.put(paint, done); painting.remove("above " + paint); colored.run(); } });
+        });
+        return null;
+    }
+
+    /** Paints a small side view and reads the colors off it: along the upper part of the body, and the fin's main one. */
+    private Above.Coat seen(JSONObject shape, JSONObject paint, String called) throws JSONException {
+        shape.put("steps", new JSONArray("[[\"fin\"],[\"body\"]]"));
+        paint.remove("text");
+        JSONArray at = shape.getJSONArray("b");
+        float x = (float) at.getDouble(0), y = (float) at.getDouble(1), wide = (float) at.getDouble(2), tall = (float) at.getDouble(3), k = 0.1f;
+        Bitmap b = draw(shape, paint, "", 100);
+        int[] hull = new int[10];
+        for (int i = 0; i < hull.length; i++) {
+            hull[i] = unlit(b.getPixel((int) ((x + wide * (i + 0.5f) / hull.length) * k), (int) ((y + tall * 0.2f) * k)));
+            if (i > 0 && apart(hull[i], hull[i - 1]) < 40) hull[i] = hull[i - 1];
+        }
+        int[] many = new int[512], sum = new int[512 * 3];
+        for (int v = 1; v < (y - 6) * k; v++) for (int u = (int) (wide * 0.75f * k); u < 100; u++) {
+            int c = b.getPixel(u, v);
+            if (c >>> 24 < 250) continue;
+            int bin = (c >> 21 & 7) << 6 | (c >> 13 & 7) << 3 | c >> 5 & 7;
+            many[bin]++;
+            sum[bin * 3] += c >> 16 & 255; sum[bin * 3 + 1] += c >> 8 & 255; sum[bin * 3 + 2] += c & 255;
+        }
+        b.recycle();
+        int fin = hull[hull.length - 1];
+        float best = 0;
+        for (int i = 0; i < 512; i++) {
+            if (many[i] == 0) continue;
+            int c = 0xff000000 | sum[i * 3] / many[i] << 16 | sum[i * 3 + 1] / many[i] << 8 | sum[i * 3 + 2] / many[i];
+            float score = many[i] * (pale(c) ? 0.2f : 1 + vivid(c) / 128f);  // A white fin is known by what is on it.
+            if (score > best) { best = score; fin = c; }
+        }
+        int engine = color(paint.optString("eng", "#f7f9fb")), tip = color(paint.optString("wl", "#f7f9fb")), wing = called.equals(GREY) ? Above.mix(hull[0], 0xff000000, 0.06f) : Above.Coat.METAL;
+        if (pale(tip)) tip = 0;
+        JSONObject own = paint.optJSONObject("top");  // Where the side view doesn't tell the whole story.
+        if (own != null) {
+            JSONArray h = own.optJSONArray("hull");
+            if (h != null && h.length() > 0) { hull = new int[h.length()]; for (int i = 0; i < hull.length; i++) hull[i] = color(h.getString(i)); }
+            if (own.has("fin")) fin = color(own.getString("fin"));
+            if (own.has("eng")) engine = color(own.getString("eng"));
+            if (own.has("wing")) wing = color(own.getString("wing"));
+            if (own.has("tip")) tip = color(own.getString("tip"));
+        }
+        return new Above.Coat(hull, fin, engine, wing, tip);
+    }
+
+    private static int color(String s) { return (int) Long.parseLong(s.substring(1), 16) | (s.length() == 7 ? 0xff000000 : 0); }
+
+    private static int apart(int a, int b) { return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a & 255) - (b & 255)); }
+
+    /** Takes off the light that painting puts on the upper part of the body. */
+    private static int unlit(int c) {
+        int out = 0xff000000;
+        for (int s = 0; s < 24; s += 8) out |= Math.max(0, Math.min(255, Math.round(((c >> s & 255) - 255 * 0.3f) / 0.7f))) << s;
+        return out;
+    }
+
+    private static int vivid(int c) { int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255; return Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)); }
+
+    private static boolean pale(int c) { return Math.min(c >> 16 & 255, Math.min(c >> 8 & 255, c & 255)) > 165; }
 
     // ------------------------------------------------------------ painting
 
@@ -337,7 +469,6 @@ final class Livery {
         private Path path(String d) { Path q = new Path(); SvgPath.append(q, d); return q; }
 
         /** #rrggbb, or #aarrggbb. */
-        private int color(String s) { return (int) Long.parseLong(s.substring(1), 16) | (s.length() == 7 ? 0xff000000 : 0); }
 
         private void fill(Path q, int color) { p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(color); c.drawPath(q, p); }
 

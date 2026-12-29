@@ -344,6 +344,11 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Night map", "City lights wherever the sun has set", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
         toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
 
+        LinearLayout look = row(g, "Aircraft", new String[] {"In their paint, with altitude around the edge", "In their paint only", "One color each, by altitude"}[prefs.look]);
+        LinearLayout looks = new LinearLayout(activity);
+        segments(looks, new String[] {"Edge", "Paint", "Classic"}, prefs.look, 0, i -> { prefs.look = i; changed(); });
+        look.addView(looks, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
+
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);
         segments(pick, new String[] {"Miles", "Kilometers"}, prefs.miles ? 0 : 1, 0, i -> { prefs.miles = i == 0; changed(); });

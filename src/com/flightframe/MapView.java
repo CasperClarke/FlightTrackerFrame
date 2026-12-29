@@ -124,6 +124,8 @@ final class MapView extends View {
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
+        tracker.livery.colored = this::refresh;
+        shapes.livery = tracker.livery;
         panels.setLayerType(LAYER_TYPE_HARDWARE, null);  // Kept as a finished picture: glass is slow to draw.
         goHome(true);
         pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -1313,6 +1315,7 @@ final class MapView extends View {
     }
 
     private final android.graphics.Matrix turn = new android.graphics.Matrix();
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     private void drawPlanes(Canvas c, long now, long real) {
         Plane special = tracker.shown();
@@ -1350,12 +1353,17 @@ final class MapView extends View {
             }
             Bitmap b = shapes.sprite(p, len, p.color(), time);
             if (b == null) continue;
-            image.setAlpha((int) (alpha * 255));
             float size = len / Shapes.madeFor(p), half = b.getWidth() / 2f;
             turn.setTranslate(-half, -half);
             turn.postScale(size, size);
             if (shapes.rotates(p)) turn.postRotate(p.showTrack);
             turn.postTranslate(x, y);
+            if (p.look.rim != null) {
+                rim.setColor(p.color());
+                rim.setAlpha((int) (alpha * 255));
+                c.drawBitmap(p.look.rim, turn, rim);
+            }
+            image.setAlpha((int) (alpha * 255));
             c.drawBitmap(b, turn, image);
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));

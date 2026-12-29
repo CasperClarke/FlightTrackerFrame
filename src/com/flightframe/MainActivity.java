@@ -55,7 +55,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(() -> { if (map != null) map.refresh(); });
-        Shapes shapes = new Shapes(this);
+        Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
