@@ -56,7 +56,7 @@ house('AIRH', 'Airbus Helicopters', under('#23415f', (0, .74), (.3, .76), (.5, .
 # ---- fleets
 own('EJA', 'NetJets', ribbon(['#25272c', None, '#7c1f2c', None, '#25272c'], (-.02, .72, .08), (.12, .68, .09), (.3, .62, .1), (.6, .56, .11), (.76, .5, .16), (.9, .24, .32), (1.05, -.35, .6)), '#25272c', at='eng')
 # Which paint for which type, when nothing better is known. The first that fits wins.
-MAKERS = [('GULF', 'GLF.|GA[4-8]C|G280|G150|GALX|ASTR'), ('BOMB', 'CL30|CL35|CL60|GL[5-8]T|GLEX'), ('DASS', 'FA.*|F900|F2TH'), ('EMBR', 'E50P|E55P|E545|E550'), ('LEAR', 'LJ..'),
+MAKERS = [('GULF', 'GLF.|GA[4-8]C|G280|G150|GALX|ASTR|G159'), ('BOMB', 'CL30|CL35|CL60|GL[5-8]T|GLEX'), ('DASS', 'FA.*|F900|F2TH'), ('EMBR', 'E50P|E55P|E545|E550'), ('LEAR', 'LJ..'),
  ('CITA', 'C25.|C5[0-6].|C6[58].|C700|C750'), ('CUBY', 'J3|CUB'), ('PIPE', 'P.*'), ('CIRR', 'SR2.|S22T|SF50'), ('KING', 'BE20|BE30|B350|BE9.|BE10|B190'), ('BEEC', 'BE..|B36T|T34.'), ('MOON', 'M20.'), ('CESS', 'C[1-4]..|C72R|C82.|C77R|T206|T210'),
  ('PILA', 'PC..'), ('DAHE', 'TBM.|TOBA|TB20'), ('ROBI', 'R[24]4|R22|R66'), ('BELL', 'B0.*|B[24]..|B505'), ('AIRH', 'EC..|AS..|H1[3-6].|H125|H500')]
 MAKERS.insert(0, ('PILA', 'PC12|PC24'))
