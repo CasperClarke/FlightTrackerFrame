@@ -80,16 +80,17 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches and landing gear on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear and sharing requests on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\SharingChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SharingChecks
 ```
 
 ## Install on a frame
@@ -153,7 +154,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 
 | What | Source | Terms |
 |---|---|---|
-| Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared with any Flight Dial or the Fireplace Pi |
+| Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared by all frames in the house, any Flight Dial and the Fireplace Pi. See [Several frames in one house](#several-frames-in-one-house) |
 | Aircraft worldwide, for wide views | [OpenSky Network](https://opensky-network.org) | research and non-commercial; 400 credits a day without an account, 4 per request. Asked every 2 to 15 minutes, only while a wide view is open; aircraft are moved along their course in between |
 | Aircraft, when adsb.fi refuses or takes more than a few seconds, and outside the lower 48 states as well as adsb.fi | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day. As well as adsb.fi: once a minute, after 10 minutes where it had nothing to add, and not once 200 requests are left |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
@@ -177,6 +178,19 @@ Imagery is saved on the frame (up to 400 MB), so places seen before load without
 sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
+
+### Several frames in one house
+
+The services count requests per internet connection, so all frames in a house share one allowance, and none can see the others. They
+don't talk to each other. Instead, each
+
+- asks about all watched tails in one request, and about a followed aircraft only when it isn't in the answer about the view;
+- asks again 1 to 4 seconds after adsb.fi refuses, at a random moment, and waits longer each time it refuses again;
+- asks less often while others are busy, down to every 28 seconds or so for the view, and returns to every 8 once it goes well;
+- goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or once a minute when it keeps refusing.
+
+A frame takes adsb.fi 11 requests a minute with watched tails, so about five fit at full speed if it counts over a minute. It doesn't say how
+strictly it counts. More frames get slower news, and aircraft move along their course in between.
 
 ## From and to
 
@@ -234,7 +248,7 @@ the listed destination for 191 of 197.
 |---|---|
 | `MapView.java` | camera, touch, and everything drawn on screen |
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
-| `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
+| `Feed.java`, `Net.java`, `Batch.java` | requests for aircraft, sharing them with other frames in the house, and the switch to the backup source |
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `FlightSearch.java`, `Trip.java` | looking up a flight or tail number, and a flight watched on one day |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |

@@ -26,7 +26,13 @@ import javax.net.ssl.X509TrustManager;
 final class Net {
     static final class HttpError extends IOException {
         final int code;
-        HttpError(int code) { super("HTTP " + code); this.code = code; }
+        final long waitMs;  // How long the service says to stay away, or 0.
+        HttpError(int code) { this(code, null); }
+        HttpError(int code, String after) {
+            super("HTTP " + code);
+            this.code = code;
+            waitMs = after != null && after.trim().matches("[0-9]{1,6}") ? Long.parseLong(after.trim()) * 1000 : 0;
+        }
     }
 
     /** Not asked at all: the services have had enough requests for now. */
@@ -133,7 +139,7 @@ final class Net {
         try {
             int code = c.getResponseCode();
             note(url, c);
-            if (code != 200) throw new HttpError(code);
+            if (code != 200) throw new HttpError(code, c.getHeaderField("Retry-After"));
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream(65536);
                 byte[] buffer = new byte[16384];
@@ -171,26 +177,85 @@ final class Net {
 
     private static long lolNext;
 
+    /**
+     * Turns at adsb.fi. It counts requests per internet connection, so all frames in a house share one allowance, and
+     * none can see the others. A refusal is the only sign of them. After one, a frame asks again soon, at a random
+     * moment so that two frames don't keep meeting, and asks less often from then on until it goes well again.
+     */
+    static final class Turns {
+        private static final double MOST = 3.5;  // With 8 seconds between questions that makes 28: aircraft go away after 75.
+        private static final java.util.Random random = new java.util.Random();
+        private int refusals;
+        private long until;
+        private double stretch = 1;
+
+        synchronized void refused(long now, long waitMs) {
+            refusals++;
+            slower();
+            double first = 1200 * (1 << Math.min(4, refusals - 1));  // 1 to 4 seconds, then twice that, up to 20 to 40.
+            until = now + Math.max(Math.min(60000, waitMs), Math.min(20000, (long) first)) + random.nextInt((int) Math.min(20000, 2 * first));
+        }
+
+        synchronized void slower() { stretch = Math.min(MOST, stretch * 1.25); }
+        synchronized void answered() { refusals = 0; until = 0; stretch = Math.max(1, stretch * 0.97); }
+        synchronized int refusals() { return refusals; }
+        synchronized boolean busy() { return stretch > 1.5; }
+        synchronized boolean waiting(long now) { return now < until; }
+
+        /** How long to leave between questions that are asked every so often. Never quite the same, or frames could stay in step. */
+        synchronized long apart(long ms) { return (long) (ms * stretch * (0.9 + 0.2 * random.nextDouble())); }
+    }
+
+    static final Turns TURNS = new Turns();
+
+    /** Others in the house are using adsb.fi a lot, so what adsb.lol has left will be needed. */
+    static boolean busy() { return TURNS.busy(); }
+
+    /** adsb.fi has just refused: nothing is asked until the next try. */
+    static boolean waiting() { return TURNS.waiting(SystemClock.elapsedRealtime()); }
+
+    private static final int SPARE_AFTER = 3;
+    private static final long SPARE_MS = 60000;
+    private static final java.util.Map<String, Long> spared = new java.util.HashMap<>();  // When adsb.lol last stood in, by kind of question.
+
+    /** Whether adsb.lol should answer what adsb.fi refused. Its 500 a day are for the whole house too, so only now and then. */
+    private static boolean spare(String path) {
+        if (TURNS.refusals() < SPARE_AFTER) return false;
+        String kind = path.substring(0, path.indexOf('/'));
+        long now = SystemClock.elapsedRealtime();
+        Long last = spared.get(kind);
+        if (last != null && now - last < SPARE_MS) return false;
+        spared.put(kind, now);
+        return true;
+    }
+
     /** Positions are soon out of date: better the other service, or the next try, than a long wait. */
     private static String soon(String url) throws IOException { return new String(get(url, null, 5000, 6000), "UTF-8"); }
 
     private static final Gate FI = new Gate(), LOL = new Gate(), GLOBE = new Gate();
 
     /**
-     * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". adsb.fi counts requests per internet
-     * connection, so a Flight Dial or the Fireplace Pi in the same house can use up its limit; adsb.lol, which
-     * answers in the same format, then fills in.
+     * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". When adsb.fi refuses because other
+     * frames, a Flight Dial or the Fireplace Pi in the same house have used up its limit, this throws, and waiting()
+     * says until when. adsb.lol answers in the same format. It stands in when adsb.fi fails, and once in a while when
+     * it keeps refusing. Only one thread asks. spare: whether the question is worth that.
      */
-    static String aircraft(String path) throws IOException {
+    static String aircraft(String path, boolean spare) throws IOException {
         if (!FI.resting()) {
             FI.pass();
             try {
                 String s = soon("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
                 FI.result(true);
+                TURNS.answered();
+                backup = false;
                 return s;
             } catch (IOException e) {
-                if (e instanceof HttpError && ((HttpError) e).code == 404) throw e;
-                FI.result(false);
+                int code = e instanceof HttpError ? ((HttpError) e).code : 0;
+                if (code == 404) throw e;
+                if (code == 429 || code == 403) {  // 403: shut out for a while, after too many.
+                    TURNS.refused(SystemClock.elapsedRealtime(), ((HttpError) e).waitMs);
+                    if (!spare || !spare(path)) throw e;
+                } else FI.result(false);
                 android.util.Log.i("FlightFrame", "adsb.fi: " + e.getMessage() + ", using adsb.lol");
             }
         }
@@ -199,7 +264,9 @@ final class Net {
         if (now < lolNext) throw new Saving();
         LOL.pass();
         try {
-            return soon("https://api.adsb.lol/v2/" + path);
+            String s = soon("https://api.adsb.lol/v2/" + path);
+            backup = true;
+            return s;
         } catch (HttpError e) {
             if (e.code == 429) lolNext = now + 15 * 60000;
             throw e;
@@ -212,8 +279,10 @@ final class Net {
     private static final int LOL_KEPT = 200;
     private static long moreAfter, moreRest;
 
-    /** Whether adsb.lol is answering the main requests now, because adsb.fi refused or failed. */
-    static boolean onBackup() { return FI.resting(); }
+    private static volatile boolean backup;
+
+    /** Whether adsb.lol gave the last answer to a main request, because adsb.fi refused or failed. */
+    static boolean onBackup() { return backup || FI.resting(); }
 
     /**
      * What adsb.lol sees around a place, to add to what adsb.fi sees. Never at the cost of the main requests: it throws
@@ -260,9 +329,14 @@ final class Net {
      * just throws, and the caller waits.
      */
     static String sweep(double lat, double lon) throws IOException {
-        if (FI.resting()) throw new IOException("adsb.fi is resting");
+        if (FI.resting() || waiting()) throw new IOException("adsb.fi is resting");
         FI.pass();
-        return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
+        try {
+            return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
+        } catch (HttpError e) {
+            if (e.code == 429) TURNS.slower();
+            throw e;
+        }
     }
 
     interface Wanted { boolean still(); }
