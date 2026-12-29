@@ -903,6 +903,69 @@ _mg, _mw = '#2c3b2b', '#f4f6f7'
 paint('USMC1', 'Marine One', [str(n) for r in ((159350, 159361), (163259, 163268), (169177, 169200)) for n in range(*r)], 'GREY', base=_mg, eng=_mw, wl=_mg, win='#131a16', text=None,
       body=[_b(_mw, 'M.13 -3 L.72 -3 L.7 .18 L.6 .24 L.16 .24 L.13 .2 Z')] + letters('UNITED STATES OF AMERICA', '#f4f6f7', .13, -3.3, .68, 'r', bold=.03), fin=fin(_mg))
 
+# ---- United's mountains, JSX, Korean Air's day one and others, from photos of December 2026.
+_poly = lambda c, *v: _b(c, 'M' + ' L'.join('%.3f %.3f' % q for q in zip(v[::2], v[1::2])) + ' Z')
+def _hills(c, y0, *v): return _b(c, f('M', v[0], y0, 'L') + ' L'.join('%.3f %.3f' % q for q in zip(v[::2], v[1::2])) + f(' L', v[-2], y0, 'Z'))
+def _firs(c, *v): return ['b', ' '.join(f('M', x, y, 'L', x + .007 * k, y + .26 * k, 'L', x - .007 * k, y + .26 * k, 'Z') for x, y, k in zip(v[::3], v[1::3], v[2::3])), c]
+paint('UAMTN', 'Mountain Ascent', 'N645SY', 'UAL', body=A['UAL']['body'] + [_b('#8fd6ea', 'M.475 .62 C.56 .5 .62 .34 .7 .16 C.74 .06 .78 -.02 .84 -.2 L1.05 -.2 L1.05 1.3 L.6 1.3 C.55 1.06 .52 .8 .475 .62 Z'),
+      _hills('#3d86ad', 1.2, .52, .74, .56, .5, .585, .6, .62, .36, .65, .56, .69, .34, .72, .5, .76, .24, .8, .44, .85, .2, .9, .4, 1.0, .3),
+      _poly('#f4f9fc', .56, .5, .57, .545, .562, .6, .553, .57, .547, .58), _poly('#f4f9fc', .62, .36, .632, .43, .624, .5, .614, .45, .606, .48), _poly('#f4f9fc', .69, .34, .702, .4, .694, .47, .684, .42, .677, .44), _poly('#f4f9fc', .76, .24, .775, .33, .764, .41, .753, .35, .743, .39), _poly('#f4f9fc', .85, .2, .867, .28, .855, .37, .842, .31, .833, .33),
+      _b('#2aa58a', 'M.55 1.0 C.62 .72 .7 .78 .76 .66 C.82 .56 .9 .58 1.05 .4 L1.05 1.3 L.6 1.3 Z'), _firs('#175a5a', .585, .7, 1, .6, .66, 1.2, .617, .72, 1, .66, .6, 1.3, .675, .64, 1, .73, .54, 1.3, .745, .6, 1, .8, .46, 1.3, .817, .5, 1.1, .87, .4, 1.2)])
+_jx = '#c8202c'
+paint('JSJON', 'Jonas Brothers', 'N956JX', 'JSX', base='#f4f6f8', eng='#eef1f4', wl=_jx, win='#30353c', text=None,
+      body=[_b(_jx, 'M-.05 .7 C.08 .86 .3 .9 .6 .88 C.76 .88 .9 .7 1.05 .4 L1.05 1.3 L-.05 1.3 Z'), _b('#15171c', 'M.13 -.2 L1.05 -.2 L1.05 .42 C.92 .64 .8 .8 .62 .82 L.2 .8 C.16 .6 .14 .3 .13 -.2 Z')]
+      + [q for x in (.185, .235, .285) for q in (_ov('#8f1822', x, .5, .02, .4), _ov('#e6b597', x, .38, .009, .13), _b('#2a1c16', soft([x - .01, .34, x, .2, x + .01, .34, x, .29])), _b('#23262d', soft([x - .018, .8, x - .014, .56, x, .5, x + .014, .56, x + .018, .8])))] + letters('JONAS BROTHERS', '#f4f6f8', .34, -5.95, .56, 'r', bold=.03),
+      fin=fin('#15171c') + [['c', _heart(.02, .02, .13), '#f4f6f8'], ['c', _heart(.02, .02, .09), '#15171c']] + [['c', 'M.0 -.1 L.02 -.22 M-.03 -.08 L-.08 -.2 M.05 -.1 L.11 -.19 M-.04 .04 L.05 .0 L.0 .1', '#f4f6f8', .025]])
+paint('JSRET', '1950s colors', 'N960JX', 'JSX', base='#f4f6f8', eng='#f4f6f8', wl='#f4f6f8', win='#30353c', text=dict(s='FLY JSX AIR', c='#20242b', size=.2, sp=.12, x=1.2, y=.12),
+      body=[_b(_jx, 'M.0 .5 C.05 .36 .12 .26 .2 .26 L.8 .26 C.9 .26 .96 .26 1.05 .26 L1.05 .36 C.95 .42 .88 .48 .8 .48 L.2 .48 C.1 .48 .05 .5 .0 .5 Z'), _b('#8f979f', 'M.02 .56 L.8 .53 C.88 .52 .95 .44 1.05 .4 L1.05 .43 C.95 .48 .88 .56 .8 .58 L.02 .6 Z'), _b('#c9d0d6', 'M.0 .8 L.75 .8 C.86 .8 .95 .6 1.05 .45 L1.05 1.3 L.0 1.3 Z')],
+      fin=fin(_jx) + letters('X', '#f4f6f8', .5, .05, .2, bold=.0))
+paint('JS250', 'Freedom 250', 'N940JX', 'JSX', base='#1c2f86', eng='#1c2f86', wl=_jx, win='#0e1846', text=None,
+      body=[_b(c, f('M', .34, a + .32, 'C', .45, a + .1, .6, a - .02, .78, a - .1, 'L 1.05', a - .42, 'L 1.05', a - .3, 'L .8', a + .04, 'C', .64, a + .1, .48, a + .2, .4, a + .42, 'Z')) for a, c in ((.62, '#f4f6f8'), (.73, _jx), (.84, '#f4f6f8'), (.95, _jx), (1.06, '#f4f6f8'), (1.17, _jx))] + letters('Freedom', '#f4f6f8', .26, -9.35, .54, 'r', bold=.02) + letters('250', '#d9b15a', .3, -8.5, .54, 'r', bold=.02),
+      fin=fin('#1c2f86') + [['f', f('M-2', a, 'L3', a - .1, 'L3', a, 'L-2', a + .1, 'Z'), c] for a, c in ((.0, _jx), (.1, '#f4f6f8'), (.2, _jx))] + [q for i in range(11) for q in star('#f4f6f8', .035, .04 + .17 * math.sin(i * .5712), .1 - .17 * math.cos(i * .5712))] + star('#f4f6f8', .08, .04, .1))
+paint('JSPET', 'Where the pets go', 'N955JX', 'JSX', base='#1d4a8f', eng='#eef1f4', wl='#eef1f4', win='#0f2c58', text=None,
+      body=[_b('#eef1f4', 'M-.05 -.2 L.09 -.2 C.1 .3 .12 .7 .16 1.3 L-.05 1.3 Z'), _b('#35b04a', 'M.09 -.2 L.24 -.2 C.2 .3 .23 .7 .28 1.3 L.16 1.3 C.12 .7 .1 .3 .09 -.2 Z'), _b('#5cc6e2', 'M.24 -.2 L.275 -.2 C.235 .3 .265 .7 .315 1.3 L.28 1.3 C.23 .7 .2 .3 .24 -.2 Z'), _poly('#f6c528', .135, .16, .168, .5, .135, .84, .102, .5), _ov('#17181c', .135, .56, .009, .08), _ov('#17181c', .126, .42, .0035, .045, .1325, .37, .0035, .045, .139, .37, .0035, .045, .145, .42, .0035, .045)]
+      + letters('where the pets', '#f4f6f8', .3, -6.85, .6, 'r', bold=.03) + letters('GO', '#7ddb4f', .34, -5.22, .58, 'r', bold=.03),
+      fin=fin('#1d4a8f') + [['c', soft([-.16, .34, -.1, .02, -.12, -.18, .02, -.3, .16, -.2, .16, .0, .22, .34]), '#c98f56'], ['c', soft([-.12, -.2, -.2, -.02, -.12, .1, -.06, -.1]), '#7a4a26'], ['c', soft([.14, -.22, .24, -.04, .17, .08, .1, -.1]), '#7a4a26'], ['c', soft([-.06, -.02, .02, -.1, .1, -.02, .02, .1]), '#f3e2c8'], ['c', circle(.03, .02, -.05) + ' ' + circle(.022, -.04, -.15) + ' ' + circle(.022, .08, -.15), '#17181c']])
+A['VLG'].update(eng='#ffcc00', fin=fin('#eef0f2') + [['c', ' '.join(circle(.012 + .013 * (j / 9), -1.0 + i * .13 + (j % 2) * .065, -.42 + j * .115) for j in range(10) for i in range(12)), '#a9b0b6'], ['c', circle(.028, .02, -.2), '#ffcc00']],
+      body=[['r', ' '.join(circle(.018 + .012 * (2 + x), x, y) for x, y in ((-1.6, .5), (-1.4, .36), (-1.4, .64), (-1.2, .22), (-1.2, .5), (-1.0, .08), (-1.0, .36), (-.8, .22), (-.6, .1), (-.6, .36), (-.4, .22))), '#a9b0b6']])
+_eb = lambda x, y, hair, coat: [_ov(hair, x, y - .02, .0165, .17), _ov('#eab899', x, y, .011, .125), *_face(x, y - .02, .55), _b(coat, soft([x - .03, .86, x - .022, y + .2, x, y + .13, x + .022, y + .2, x + .03, .86, x, .9]))]
+paint('VYEIP', 'Emily in Paris', 'EC-KDG', 'VLG', body=[_b('#d9737a', 'M.18 -.2 L.8 -.2 L.8 1.3 L.18 1.3 Z'), _b('#8f3f63', 'M.18 -.2 L.26 -.2 C.24 .2 .26 .6 .3 1.3 L.18 1.3 Z'), _b('#e8a07a', 'M.45 -.2 L.7 -.2 L.72 .4 C.6 .5 .5 .4 .4 .5 Z'), _b('#2e2458', 'M.18 .82 C.35 .74 .5 .84 .62 .7 C.7 .6 .76 .5 .83 .3 L.83 1.3 L.18 1.3 Z'),
+      _b('#4d2f5e', 'M.735 -.2 L.745 -.2 C.747 .2 .757 .5 .775 .8 L.758 .8 C.75 .66 .73 .66 .722 .8 L.705 .8 C.723 .5 .733 .2 .735 -.2 Z')] + _eb(.415, .4, '#3a2119', '#c8283a') + _eb(.46, .36, '#6a3d22', '#f2c5cf') + _eb(.505, .34, '#1f1a1c', '#3a5fa8') + _eb(.55, .32, '#c98f45', '#2b2b33') + _eb(.595, .34, '#3a2a20', '#d9b08a')
+      + letters('EMILY', '#ffffff', .24, -5.85, .32, 'r', bold=.03) + letters('IN PARIS', '#ffffff', .24, -5.85, .68, 'r', bold=.03), text=None)
+# Asiana became part of Korean Air on 17 December 2026: its aircraft fly as Korean Air, most of them still in their old paint. By registered owner.
+paint('KEOZ', 'Asiana', '''HL7578 HL7579 HL7625 HL7626 HL7634 HL7635 HL7640 HL7641 HL7700 HL7732 HL7739 HL7740 HL7741 HL7746 HL7747 HL7754 HL7755 HL7756 HL7771 HL7775 HL7791 HL7792 HL7793 HL7794 HL7795 HL8004 HL8018 HL8038 HL8039 HL8059 HL8060 HL8071 HL8074 HL8078 HL8079 HL8254 HL8256 HL8257 HL8258 HL8259 HL8265 HL8277 HL8278 HL8279 HL8282 HL8284 HL8286 HL8293 HL8308 HL8356 HL8359 HL8360 HL8361 HL8362 HL8364 HL8371 HL8381 HL8382 HL8383 HL8398 HL8399 HL8510 HL8511 HL8521 HL8522 HL8533 HL8534''', 'AAR')
+_mid, _sil = '#111b46', '#dfe4ea'
+paint('KEBFM', 'Bound for More', 'HL8041', 'KAL', base=_mid, eng=_mid, wl=_mid, win='#070c22', text=dict(s='KOREAN', c=_sil, big=1, size=.5, x=1.1),
+      body=[_b('#1f3f9f', 'M.25 1.3 C.4 .7 .52 .9 .62 .62 C.72 .36 .82 .3 1.05 -.1 L1.05 .4 C.88 .7 .76 .72 .66 .94 L.6 1.3 Z'), _b('#2f7fe0', 'M.36 1.3 C.46 .92 .56 .98 .65 .74 C.75 .5 .85 .46 1.05 .12 L1.05 .22 C.87 .56 .77 .6 .67 .84 L.56 1.3 Z')]
+      + [['b', ' '.join(circle_b(.3 + (i * .0713) % .68, .06 + (i * .377) % .84, .0014 + .0008 * (i % 3), 11.9) for i in range(48)), '#cfe2ff']],
+      fin=fin(_mid) + [['f', 'M-3 .9 C-.4 .7 .2 .4 .6 -.1 L.9 -.1 C.5 .6 .1 1.0 -3 1.3 Z', '#1f3f9f'], ['c', circle(.2, .04, .0), _sil, .035], ['c', 'M.04 -.2 C-.1 -.18 -.1 .0 .04 .0 C.18 .0 .18 .18 .04 .2', _sil, .04]])
+_cp, _cr = '#1b458f', '#c4122e'
+paint('XQCPL', 'Crystal Palace', 'TC-SMF', 'SXS', base='#f7f9fb', eng=_cp, wl=_cp, text=dict(s='SunExpress', c='#0b2f73', size=.26, x=1.3, y=.4),
+      body=[_b(_cp, 'M-.02 .84 L.8 .86 C.9 .8 .95 .7 1.05 .6 L1.05 1.3 L-.02 1.3 Z'), _b(_cp, soft([.77, .2, .8, .06, .86, .0, .95, .06, 1.02, .3, .9, .74, .81, .8, .84, .55])), _b('#f7f9fb', soft([.775, .3, .8, .14, .84, .16, .85, .34, .825, .46, .8, .44])), _b('#f2b632', 'M.8 .24 C.782 .28 .774 .38 .779 .52 C.785 .44 .794 .42 .812 .42 Z'), _ov('#17181c', .82, .25, .0035, .04), _b(_cr, soft([.8, .84, .83, .66, .88, .6, .97, .5, .92, .74, .85, .94]))]
+      + letters('SOUTH LONDON & PROUD', _cr, .17, -3.8, .27, 'r', bold=.02),
+      fin=fin(_cp) + [['f', f('M', a, 1.15, 'C', a + .1, .7, a + .3, .3, a + .62, -.1, 'C', a + .4, .4, a + .28, .8, a + .16, 1.15, 'Z'), c] for a, c in ((-.5, '#f7f9fb'), (-.1, '#f7f9fb'), (.28, _cr), (.62, '#f7f9fb'))])
+_ck = lambda x, y, c='#fbfaf7', ears=0, k=1.0: ([_ov(q, x + d * k, y - .3 * k, r * k, .17 * k) for d in (-.008, .008) for q, r in (('#6b5a50', .0055), (c, .0035))] if ears else [_ov('#6b5a50', x - .014 * k, y - .17 * k, .007 * k, .07 * k, x + .014 * k, y - .17 * k, .007 * k, .07 * k)]) + [_ov('#6b5a50', x, y, .0245 * k, .235 * k), _ov(c, x, y, .022 * k, .212 * k), *_face(x, y, .75 * k)]
+_fw = lambda x, y, c: [_ov(c, *[v for q in _bloom5(x, y, .006) for v in q]), _ov('#f7d25a', x, y, .003, .03)]
+paint('NHCHI', 'Chiikawa Jet', 'JA609A', 'ANA', base='#f7f9fb', body=_ck(.17, .62) + _ck(.23, .6, '#cfe3f5') + _ck(.29, .62, '#efd3a0', 1) + _ck(.64, .58, '#efd3a0', 1) + _ck(.71, .56, '#cfe3f5') + _ck(.8, .5, '#c99a63')
+      + [q for x, y, c in ((.13, .7, '#3f7fd0'), (.2, .9, '#7db4e6'), (.335, .55, '#3f7fd0'), (.37, .78, '#7db4e6'), (.47, .74, '#e58a3a'), (.57, .38, '#d9502f'), (.59, .76, '#f0b03a'), (.68, .8, '#d9502f'), (.755, .74, '#e58a3a'), (.85, .6, '#f0b03a')) for q in _fw(x, y, c)],
+      text=dict(s='ANA', c='#13448f', size=.24, i=1, x=1.5, y=.02))
+_mq = '#6d1238'
+paint('QRAER', 'Aerospace Delivered', 'A7-BTL', 'QTR', base=_mq, eng=_mq, wl=_mq, cargo=1, win='#3d0820', text=dict(s='QATAR CARGO', c='#f4f1ee', big=1, size=.4, x=1.4),
+      body=[_b('#c6ccd2', 'M.655 .3 L.675 .2 L.74 .18 L.78 .3 L.82 .34 L.84 .5 L.8 .62 L.74 .74 L.675 .72 L.655 .6 Z'), _b('#8d959d', 'M.655 .3 L.675 .2 L.675 .72 L.655 .6 Z M.7 .2 L.708 .2 L.708 .73 L.7 .73 Z M.742 .2 L.75 .22 L.75 .72 L.742 .73 Z'), _b('#5d666f', 'M.78 .34 L.82 .37 L.82 .55 L.78 .6 Z M.68 .56 L.74 .56 L.74 .66 L.68 .66 Z'), _b('#eef1f4', 'M.68 .26 L.736 .25 L.736 .32 L.68 .33 Z')]
+      + letters('AEROSPACE', '#f4f1ee', .12, -3.75, .13, 'r', bold=.01) + letters('DELIVERED', '#f4f1ee', .12, -3.75, .25, 'r', bold=.01), fin=fin(_mq) + _oryx('#f4f1ee', _mq))
+_tq = '#1f9a94'
+def _doodle(i, x, y):
+    """What children draw, as thin lines: a person, a house, a star, a cloud."""
+    d = (circle(.05, x, y - .12) + ' ' + f('M', x, y - .07, 'L', x, y + .06, 'L', x - .05, y + .15, 'M', x, y + .06, 'L', x + .05, y + .15, 'M', x - .07, y - .01, 'L', x + .07, y - .01), f('M', x - .1, y + .13, 'L', x - .1, y - .03, 'L', x, y - .15, 'L', x + .1, y - .03, 'L', x + .1, y + .13, 'Z M', x - .02, y + .13, 'L', x - .02, y + .03, 'L', x + .04, y + .03, 'L', x + .04, y + .13),
+         star('', .13, x, y)[0][1], f('M', x - .14, y + .07, 'C', x - .2, y - .06, x - .06, y - .12, x - .03, y - .04, 'C', x, y - .14, x + .16, y - .1, x + .13, y + .07, 'Z'))[i % 4]
+    return ['r', d, _tq, .022]
+paint('WSMAW', 'Make-A-Wish', 'C-GWJN', 'WJA', text=None, body=A['WJA']['body'] + letters('WESTJET', '#16264f', .42, -6.65, .36, 'r', bold=.03)
+      + [_b('#2747a0', 'M.118 .62 L.158 .58 L.158 .76 L.118 .78 Z'), _b('#ffffff', 'M.124 .66 L.152 .64 L.152 .69 L.124 .71 Z')] + [_doodle(i, -6.65 + i * .32, .7 + .05 * (i % 2)) for i in range(5)] + [_doodle(i, -4.75 + i * .36, .18 + .03 * (i % 2)) for i in range(9)] + [_doodle(i + 2, -4.1 + i * .37, .68 + .04 * (i % 2)) for i in range(7)])
+paint('ZTSAN', "Santa's Lapland", 'G-POWU', 'PLAIN', base='#f7f9fb', eng='#f7f9fb', wl='#f7f9fb', text=dict(s="SANTA'S LAPLAND", c='#d2203c', size=.34, sp=.03, x=1.6, y=.18), body=letters('A CHRISTMAS', '#d2203c', .13, -2.9, .17, 'r', bold=.03) + letters('LIKE NO OTHER', '#d2203c', .13, -2.9, .32, 'r', bold=.03),
+      fin=fin('#4a3f8f>#d2203c') + [['c', circle(.17, .06, .08), '#e0263c'], ['c', circle(.17, .06, .08), '#f7d9dc', .014]] + letters('S', '#ffffff', .24, .06, .16, bold=.03) + [['c', 'M.05 -.09 L.05 -.16 M.02 -.16 L.08 -.16', '#f7d9dc', .02]])
+paint('EKRUG', 'Rugby World Cup 2027', 'A6-EVH', 'UAE', body=A['UAE']['body'] + [_b('#e2452f', 'M.485 .0 L.735 .04 C.72 .3 .73 .5 .75 .66 L.7 .72 C.62 .7 .55 .7 .5 .62 C.48 .4 .48 .2 .485 .0 Z'), _ov('#f7f3ea', .705, .26, .026, .25), _ov('#1c9a9f', .694, .18, .008, .12, .717, .36, .008, .12), _ov('#e2452f', .705, .26, .008, .08)]
+      + letters('RUGBY', '#f7f3ea', .11, -3.6, .15, 'r', bold=.01) + letters('WORLD CUP', '#f7f3ea', .11, -3.6, .27, 'r', bold=.01) + letters('AUSTRALIA 2027', '#f7f3ea', .08, -3.6, .35, 'r', bold=.0))
+
 # ---- Outsize freighters
 def _beluga(code, name, band, words, top):
     air(code, '', name, None, [['r', band, '#0b3a94'], *words], fin('#0b3a94') + [
@@ -933,6 +996,7 @@ for _c, _h in dict(
         CFSGE=[_k9, _w] * 5, EWBVB=[_k9], AFJON=[_w], ITOLY=['#0a63bd'], GIPIK=[_w], GIPKM=[_w],
         JBMAR=[_mb], JBISL=['#1d3fc4'] * 5 + ['#e2402c', '#f7cf2e', '#1fa5b8', '#f59a23', '#1fa5b8'], MUTOY=['#a9dff2'],
         USAF1=[_sb] * 3 + ['#f4f7f9'] * 7, USAFN=['#f7f9fb'], USAF2=['#f7f9fb'], USVIP=['#f7f9fb'], USVIG=['#f7f9fb'], USE4B=['#f4f6f8'], USMC1=[_mw],
+        UAMTN=[_w] * 6 + ['#8fd6ea'] * 4, JSJON=[_w] + ['#15171c'] * 9, JSRET=[_w], JS250=['#1c2f86'], JSPET=[_w, '#35b04a'] + ['#1d4a8f'] * 8, VYEIP=[_w, _w] + ['#d9737a'] * 6 + [_w, _w], KEBFM=[_mid], XQCPL=[_w] * 8 + [_cp] * 2, NHCHI=[_w], QRAER=[_mq], WSMAW=[_w] * 9 + ['#0b2f52'], ZTSAN=[_w], EKRUG=[_w] * 5 + ['#e2452f'] * 2 + [_w] * 3,
         QRUCL=[_ub] * 5 + [_ubd] * 3 + [_um] * 2, NHEEV=[_w]).items():
     A[_c]['top'] = {**A[_c].get('top', {}), 'hull': _h}
 for _c in ('AZMIC', 'AZMIN', 'AZDON', 'AZDAI', 'AZGOO', 'NOZ', 'DYFRE'): A[_c]['top'] = {**A[_c].get('top', {}), 'fin': _w}
