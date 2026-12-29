@@ -17,6 +17,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private Prefs prefs;
     private Tracker tracker;
     private Tiles tiles;
+    private Weather weather;
     private World world;
     private MapView map;
     private FrameLayout root;
@@ -52,9 +53,10 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.airports(getAssets());
         world = new World(getAssets(), () -> { if (map != null) map.postInvalidate(); });
         tiles = new Tiles(this, () -> { if (map != null) map.postInvalidate(); });
+        weather = new Weather(() -> { if (map != null) map.postInvalidate(); });
         Shapes shapes = new Shapes(this);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
-        map = new MapView(this, prefs, tracker, tiles, world, shapes, this);
+        map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
         root.addView(map);
         root.addView(map.panels);
@@ -117,6 +119,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         super.onStart();
         tracker.feed.setPaused(false);
         tiles.setPaused(false);
+        weather.setPaused(false);
         wayBack(false);
         brightness.run();
     }
@@ -124,6 +127,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override protected void onStop() {
         tracker.feed.setPaused(true);
         tiles.setPaused(true);
+        weather.setPaused(true);
         handler.removeCallbacks(brightness);
         wayBack(true);
         super.onStop();
@@ -133,6 +137,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         handler.removeCallbacks(chores);
         tracker.feed.close();
         tiles.close();
+        weather.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
         wayBack(false);

@@ -16,6 +16,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
   The lights are from 2016, not live. It can be turned off in Settings.
+- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Blue is rain, up to yellow
+  and red where it is heaviest; pale blue is snow. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
+  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. It can be turned off in Settings.
 - **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
@@ -43,7 +46,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, units) and *Frame*
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, units) and *Frame*
   (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard.
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
@@ -59,7 +62,7 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations and delays on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays and the age of weather on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
@@ -136,6 +139,8 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
 | Where flight numbers went in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, and about delays every 10 minutes at most |
+| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
+| Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
@@ -148,7 +153,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft and map services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
 ## From and to
@@ -213,6 +218,7 @@ the listed destination for 191 of 197.
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
+| `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, airline paint, flight numbers; after a change run `python tools/make_liveries.py` |

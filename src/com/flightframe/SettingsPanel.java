@@ -343,6 +343,7 @@ final class SettingsPanel extends FrameLayout {
         step.addView(round("+", v -> zoomHome(0.5f, size)));
 
         toggle(g, "Night map", "City lights wherever the sun has set", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
+        toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
 
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);
