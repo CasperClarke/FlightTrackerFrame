@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executor;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -21,7 +21,7 @@ final class Flights {
     private static final String BASE = "https://api.freeflightmap.com/v1/";
     private static final long LINGER_MS = 1000, AGAIN_MS = 60000, OLD_MS = 6 * 3600000, DELAYS_MS = 10 * 60000;
 
-    private final ExecutorService worker;
+    private final Executor worker;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, History> known = new HashMap<>();  // By callsign.
@@ -30,7 +30,7 @@ final class Flights {
     private long delaysAsked, delaysAt, restUntil, openSince;
     private String open = "";
 
-    Flights(ExecutorService worker, Runnable changed) { this.worker = worker; this.changed = changed; }
+    Flights(Executor worker, Runnable changed) { this.worker = worker; this.changed = changed; }
 
     /** null until it is known. */
     History history(String callsign) { return known.get(callsign); }

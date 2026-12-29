@@ -65,7 +65,8 @@ final class MapView extends View {
      * so the map can redraw without laying out all their text again.
      */
     final android.view.View panels;
-    private long panelsAt;
+    final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
+    private long panelsAt, panelsFor;
     private float panelsZoom;
     private Runnable onGlass;        // Told when the glass has changed, while settings are open on top.
     private int tint = 0xffffffff;   // Highlights: the color of the aircraft on the card, as on the map; white without one.
@@ -120,6 +121,7 @@ final class MapView extends View {
         text.setFontFeatureSettings("tnum");
         SvgPath.append(jet, "M11 0C11 .9 9.800 1.500 8.200 1.500L3.800 1.500L-.8 9L-2.800 9L-.5 1.500L-5.100 1.500L-6.800 3.700L-8.300 3.700L-7.400 0L-8.300 -3.700L-6.800 -3.700L-5.100 -1.500L-.5 -1.500L-2.800 -9L-.8 -9L3.800 -1.500L8.200 -1.500C9.800 -1.500 11 -.9 11 0Z");
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
+        rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
         panels.setLayerType(LAYER_TYPE_HARDWARE, null);  // Kept as a finished picture: glass is slow to draw.
         goHome(true);
@@ -328,7 +330,7 @@ final class MapView extends View {
     }
 
     /** Moves the view by itself. Returns true while something is moving fast enough to need every frame. */
-    private boolean drive(float dt, long now) {
+    private boolean drive(float dt, float gone, long now) {
         Plane f = tracker.followed;
         boolean fast = false;
         if (!fingers && moved && now - touchedAt > (f != null ? RESUME_AFTER_MS : HOME_AFTER_MS)
@@ -364,11 +366,13 @@ final class MapView extends View {
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
                 cx = tx; cy = ty; zoom = targetZoom - 1.5f;
             } else {
-                double k = 1 - Math.exp(-dt * 3.2);
+                double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
             }
             cx -= Math.floor(cx);
-            fast |= px > 1.5;
+            // Behind a moving aircraft it always trails a little: that is no reason to hurry.
+            Plane led = peek != null ? peek : visiting ? null : f;
+            fast |= px > 1.5 + (led == null ? 0 : Math.min(6, led.drift * scale() * (1000 / 3.2 + gone * 500)));
         }
         if (!prefs.hasHome && f == null && !moved && !fingers && !still) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
         float dz = targetZoom - zoom;
@@ -436,12 +440,12 @@ final class MapView extends View {
 
     @Override protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis(), real = SystemClock.elapsedRealtime();
-        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        float gone = Math.min(0.5f, (now - lastFrame) / 1000f), dt = Math.min(0.1f, gone);
         lastFrame = now;
         tracker.tick();
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
-        boolean fast = drive(dt, now) || fingers;
+        boolean fast = drive(dt, gone, now) || fingers;
         look(now);
         time.start(fast ? 7 : 25);
         zooming = Math.abs(zoom - lastZoom) > 0.012f;
@@ -477,12 +481,42 @@ final class MapView extends View {
         final long at = now;
         boolean fresh = glass.refresh(w, h, cx, cy, zoom, still, small -> { drawMap(small, at); if (prefs.hasHome) drawTrack(small); });
         if (fresh && onGlass != null) onGlass.run();
-        boolean telling = messageTitle != null && now - messageAt < 9500;
-        if (fresh || tinting || now - panelsAt > (telling || zoom != panelsZoom ? 100 : 500)) panels.invalidate();
+        long leaving = messageAt + (messageImportant ? 9000 : 4000) - 400 - now;  // When the message starts to slide away.
+        if (messageTitle == null || leaving < -400) leaving = 60000;
+        long since = now - panelsAt;
+        if (fresh || tinting || since > 100 && zoom != panelsZoom || since > 5000 || since > 500 && panelsFor != showing(now, real)) panels.invalidate();
         c.restore();
 
         // Aircraft creep along between reports, so a slow redraw is smooth enough and keeps the frame cool.
-        if (fast || time.ranOut) postInvalidateOnAnimation(); else postInvalidateDelayed(still ? 4000 : telling ? 80 : rest());
+        // Only ever one redraw is waiting. Something loading causes one of its own, and each used to start another round beside the first.
+        removeCallbacks(redraw);
+        if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, still ? 4000 : Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest())));
+    }
+
+    private final Runnable redraw = this::invalidate;
+
+    /** Stands for all that the panels show, so that they are only laid out again when some of it is different. */
+    private long showing(long now, long real) {
+        Plane p = tracker.shown();
+        long k = System.currentTimeMillis() / 60000;
+        k = k * 31 + inView;
+        k = k * 31 + (tracker.feed.lastOk == 0 ? 0 : real - tracker.feed.lastOk > 45000 ? 1 : 2);
+        k = k * 31 + tracker.version;
+        k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > (messageImportant ? 9000 : 4000) - 400 ? 1 : 0));
+        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
+        k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0);
+        k = k * 31 + Math.round(centerLat() * 2);
+        k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode());
+        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + t.tail.hashCode();
+        for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
+        if (p == null) return k;
+        double km = Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon);
+        k = k * 31 + p.hex.hashCode() + p.fixAt;
+        k = k * 31 + p.callsign.hashCode() + p.type.hashCode() * 3 + p.desc.hashCode() * 5 + p.owner.hashCode() * 7 + p.reg.hashCode() * 11;
+        k = k * 31 + (p == tracker.followed ? 1 : 0) + Math.round(km < 17 ? km * 7 : km) * 2;
+        k = k * 31 + (tracker.airlines.containsKey(p.callsign) ? 1 : 0) + (prefs.watches(p.reg) ? 2 : 0);
+        k = k * 31 + System.identityHashCode(tracker.route(p));
+        return k * 31 + System.identityHashCode(tracker.path(p));
     }
 
     private boolean easing;   // A name is fading, or an aircraft turning.
@@ -493,12 +527,13 @@ final class MapView extends View {
      * did, so it waits until something has moved about a third of one.
      */
     private long rest() {
-        if (easing || !prefs.hasHome || tracker.followed != null || tracker.shown() != null) return 80;
+        if (easing || !prefs.hasHome) return 80;
         return (long) Math.max(80, Math.min(300, 0.35 / Math.max(1e-6, quickest)));
     }
 
     private void drawPanels(Canvas c) {
         panelsAt = SystemClock.uptimeMillis();
+        panelsFor = showing(panelsAt, SystemClock.elapsedRealtime());
         panelsZoom = zoom;
         c.save();
         c.scale(unit, unit);
@@ -1200,9 +1235,13 @@ final class MapView extends View {
     }
 
     private void drawTrack(Canvas c) {
-        Track t = tracker.track;
-        Plane p = tracker.followed != null ? tracker.followed : tracker.selected;
-        if (t == null || p == null || !t.hex.equals(p.hex) || t.line.size() < 2) return;
+        if (tracker.followed != null) drawTrack(c, tracker.followed);
+        if (tracker.selected != tracker.followed) drawTrack(c, tracker.selected);
+    }
+
+    private void drawTrack(Canvas c, Plane p) {
+        Track t = tracker.path(p);
+        if (t == null || t.line.size() < 2) return;
         int n = t.line.size();
         float[] at = new float[(n + 1) * 2];
         for (int i = 0; i < n; i++) { at[2 * i] = sx(t.line.get(i).x, t.line.get(i).y); at[2 * i + 1] = sy(t.line.get(i).x, t.line.get(i).y); }
@@ -1248,6 +1287,7 @@ final class MapView extends View {
         Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
         float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
         if (zoom > 5) for (Plane p : list) drawTrail(c, p, special);
+        int ringed = 0;
         for (Plane p : list) {
             put(p);
             float x = px, y = py;
@@ -1257,12 +1297,10 @@ final class MapView extends View {
             if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
             else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
             if (chosen) {
-                float pulse = (now % 2200) / 2200f;
+                if (!still) rings[ringed++].show(x, y, len, p == special ? tint : 0xffffffff);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.2f);
                 paint.setColor(p == special ? tint : 0xffffffff);
-                paint.setAlpha((int) (200 * (1 - pulse)));
-                c.drawCircle(x, y, len * (0.62f + 0.5f * pulse), paint);
                 paint.setAlpha(150);
                 c.drawCircle(x, y, len * 0.72f, paint);
             }
@@ -1278,6 +1316,7 @@ final class MapView extends View {
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
         }
+        while (ringed < rings.length) rings[ringed++].setVisibility(INVISIBLE);
         if (zoom < 5 || (zoom < 7.2f && list.size() > 40)) {  // Too crowded to name more than the chosen one.
             if (special != null && list.contains(special)) drawTag(c, special, true, airliner);
             return;
@@ -1293,11 +1332,51 @@ final class MapView extends View {
         return p == special || p == tracker.followed ? -1 : Math.hypot(sx(p.mapX(), p.mapY()) - w / 2, sy(p.mapX(), p.mapY()) - h / 2);
     }
 
+    /** The ring that widens around a chosen aircraft. A small view of its own, so that the map needn't be redrawn for it. */
+    final class Ring extends View {
+        private static final int SIDE = 210;  // Room for the largest there is.
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Runnable again = this::invalidate;
+        private float len;
+        private int color;
+
+        Ring(Context context) {
+            super(context);
+            stroke.setStyle(Paint.Style.STROKE);
+            setVisibility(INVISIBLE);
+        }
+
+        /** In layout units, like the rest of the map. */
+        void show(float x, float y, float len, int color) {
+            setTranslationX((x - SIDE / 2f) * unit);
+            setTranslationY((y - SIDE / 2f) * unit);
+            if (len != this.len || color != this.color) { this.len = len; this.color = color; invalidate(); }
+            if (getVisibility() != VISIBLE) setVisibility(VISIBLE);
+        }
+
+        @Override protected void onMeasure(int wide, int tall) {
+            // The map may not have been measured yet, so this goes by the space there is.
+            int side = (int) Math.ceil(SIDE * Math.min(MeasureSpec.getSize(wide), MeasureSpec.getSize(tall)) / 800f);
+            setMeasuredDimension(side, side);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float pulse = (SystemClock.uptimeMillis() % 2200) / 2200f;
+            c.scale(unit, unit);
+            stroke.setStrokeWidth(2.2f);
+            stroke.setColor(color);
+            stroke.setAlpha((int) (200 * (1 - pulse)));
+            c.drawCircle(SIDE / 2f, SIDE / 2f, len * (0.62f + 0.5f * pulse), stroke);
+            removeCallbacks(again);
+            postDelayed(again, 80);
+        }
+    }
+
     private final float[] trailAt = new float[34];
     private final int[] trailColors = new int[17];
 
     private void drawTrail(Canvas c, Plane p, Plane special) {
-        if (tracker.track != null && p.hex.equals(tracker.track.hex)) return;  // Its whole path is drawn already.
+        if (tracker.path(p) != null) return;  // Its whole path is drawn already.
         int color = (p.urgent() ? Plane.altitudeColor(p.altFt) : p.color()) & 0xffffff, n = 0;
         // Skip the newest report: the drawn position is still easing towards it.
         int steps = Math.min(p.trailCount - 1, zoom < 6 ? 5 : 16);
@@ -1721,7 +1800,8 @@ final class MapView extends View {
     private String note = "";
 
     private void card(Canvas c, final Plane p, boolean draw) {
-        boolean chart = tracker.track != null && tracker.track.hex.equals(p.hex) && tracker.track.fixes.size() > 4;
+        final Track track = tracker.path(p);
+        boolean chart = track != null && track.fixes.size() > 4;
         Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
         if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> DateFormat.getTimeFormat(getContext()).format(new Date((long) (t * 1000)))); }
@@ -1787,10 +1867,10 @@ final class MapView extends View {
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {
-            long min = Math.max(0, (long) ((p.ground ? tracker.track.lastAirborne() : System.currentTimeMillis() / 1000.0) - tracker.track.start()) / 60);
-            names[3] = tracker.track.fromTakeoff() ? p.ground ? "Flew for" : "In the air" : "Seen for";
+            long min = Math.max(0, (long) ((p.ground ? track.lastAirborne() : System.currentTimeMillis() / 1000.0) - track.start()) / 60);
+            names[3] = track.fromTakeoff() ? p.ground ? "Flew for" : "In the air" : "Seen for";
             values[3] = min < 60 ? min + " min" : min / 60 + "h " + min % 60 + "m";
-            altitudeChart(c, x, y + 184, inner, 52);
+            altitudeChart(c, track.fixes, x, y + 184, inner, 52);
         }
         stats(c, names, values, x, y + 136, inner, chart ? 4 : 3);
 
@@ -1875,8 +1955,7 @@ final class MapView extends View {
         return out.toString();
     }
 
-    private void altitudeChart(Canvas c, float x, float y, float wide, float tall) {
-        List<Track.Fix> f = tracker.track.fixes;
+    private void altitudeChart(Canvas c, List<Track.Fix> f, float x, float y, float wide, float tall) {
         double t0 = f.get(0).t, span = Math.max(60, f.get(f.size() - 1).t - t0);
         float top = 5000;
         for (Track.Fix k : f) if (k.alt > top) top = k.alt;

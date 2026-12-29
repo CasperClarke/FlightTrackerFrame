@@ -49,7 +49,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, units) and *Frame*
-  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard.
+  (brightness, night dimming, Wi-Fi and the frame's own settings, updates, wireless debugging; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
 ## Build

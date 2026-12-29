@@ -48,6 +48,7 @@ final class Livery {
     private final List<String[]> names = new ArrayList<>();
     private final List<String> military = new ArrayList<>();
     private volatile boolean loaded;
+    private boolean closed;
 
     private final Context context;
     private final Typeface font;
@@ -66,7 +67,7 @@ final class Livery {
         painter.execute(this::load);
     }
 
-    void close() { painter.shutdownNow(); registry.shutdownNow(); }
+    void close() { closed = true; painter.shutdownNow(); registry.shutdownNow(); }
 
     private void load() {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(context.getAssets().open("liveries.txt"), "UTF-8"), 65536)) {
@@ -120,6 +121,7 @@ final class Livery {
         long now = SystemClock.elapsedRealtime();
         if (asked != null && now - asked < 60000) return null;
         askedAt.put(reg, now);
+        if (closed) return null;
         registry.execute(() -> {
             String found = null;
             try {
@@ -194,7 +196,7 @@ final class Livery {
         final String number = look.contains("\"reg\"") ? p.reg : "";
         final String key = shape + " " + paint + " " + wide + " " + number;
         Bitmap have = pictures.get(key);
-        if (have != null || !painting.add(key)) return have;
+        if (have != null || closed || !painting.add(key)) return have;
         painter.execute(() -> {
             Bitmap b = null;
             try {

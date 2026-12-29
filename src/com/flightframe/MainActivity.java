@@ -23,7 +23,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private FrameLayout root;
     private SettingsPanel panel;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable brightness = this::applyBrightness, chores = this::doChores;
+    private final Runnable brightness = this::applyBrightness, chores = this::doChores, leave = this::leaveSettings;
+    private static final long LEFT_OPEN_MS = 3 * 60000;
     private long touched = android.os.SystemClock.elapsedRealtime();
 
     /** Opens the map. As the home screen it has to be asked for as that, or Android starts a second one beside it. */
@@ -59,6 +60,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
         root.addView(map);
+        for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
         setContentView(root);
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
@@ -73,7 +75,18 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         handler.postDelayed(chores, 60000);
     }
 
-    @Override public void onUserInteraction() { touched = android.os.SystemClock.elapsedRealtime(); }
+    @Override public void onUserInteraction() {
+        touched = android.os.SystemClock.elapsedRealtime();
+        if (panel != null) awaitLeaving();
+    }
+
+    /** Settings left open would keep the map standing still, and updates waiting. */
+    private void awaitLeaving() { handler.removeCallbacks(leave); handler.postDelayed(leave, LEFT_OPEN_MS); }
+
+    private void leaveSettings() {
+        if (panel == null) return;
+        if (prefs.hasHome && !Updates.busy()) close(); else awaitLeaving();
+    }
 
     /** Lets install.ps1 set things up from a computer: --es home "41.97,-87.90,Chicago" --es watch "N14544,N123AB" --es airports "ORD,MDW". */
     private boolean applyExtras(Intent intent) {
@@ -135,6 +148,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override protected void onDestroy() {
         handler.removeCallbacks(chores);
+        handler.removeCallbacks(leave);
         tracker.feed.close();
         tiles.close();
         weather.close();
@@ -236,10 +250,12 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.addView(panel);
         map.onGlass(panel::glassChanged);
         applyBrightness();
+        awaitLeaving();
     }
     @Override public void close() {
         if (panel != null) root.removeView(panel);
         panel = null;
+        handler.removeCallbacks(leave);
         Updates.watch(null);
         map.onGlass(null);
         applyBrightness();

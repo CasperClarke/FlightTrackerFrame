@@ -139,7 +139,7 @@ final class Tiles {
                 if (tile == null || tile.partial) retryAt.put(key, SystemClock.elapsedRealtime() + (tile == null ? 8000 : 60000));
                 else retryAt.remove(key);
             }
-            if (tile != null) {
+            if (tile != null && tile != memory.get(key)) {
                 tile.bitmap.setHasAlpha(true);  // Or Android 6 won't let the day show through at dusk, and there are black squares.
                 Tile old = memory.get(key);
                 tile.shownAt = old != null ? old.shownAt : SystemClock.uptimeMillis();
@@ -175,6 +175,8 @@ final class Tiles {
     // ---------------------------------------------------------------- loading
 
     private Tile load(int z, int x, int y, boolean dark) throws IOException {
+        Tile have = memory.get(key(z, x, y, dark));
+        if (have != null && have.partial) return named(have, z, x, y);
         String name = z + "_" + x + "_" + y, kind = dark ? "n" : "";
         File picture = new File(folder, name + kind + ".jpg"), names = new File(folder, name + kind + ".json");
         Tile saved = fromDisk(picture, names);
@@ -189,12 +191,25 @@ final class Tiles {
                 Log.w("FlightFrame", "names: " + e);
             }
             Tile t = draw(photo, vector, z, x, y);
-            t.partial = vector == null;
             t.unsaved = !t.partial;
             return t;
         } catch (IOException e) {
             if (saved != null) return saved;  // Old is better than nothing while offline.
             throw e;
+        }
+    }
+
+    /** One that has its photo but not its names and borders: only those are asked for again. The same one when they don't come. */
+    private Tile named(Tile have, int z, int x, int y) {
+        try {
+            byte[] vector = Net.get(source().replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y));
+            Tile t = draw(have.bitmap.copy(Bitmap.Config.ARGB_8888, true), vector, z, x, y);  // A copy: the other is on the screen.
+            if (t.partial) return have;
+            t.unsaved = true;
+            return t;
+        } catch (IOException e) {
+            Log.w("FlightFrame", "names: " + e);
+            return have;
         }
     }
 
@@ -383,8 +398,15 @@ final class Tiles {
     private static Tile draw(Bitmap photo, byte[] vector, int z, int tx, int ty) {
         Tile t = new Tile();
         t.bitmap = photo;
+        t.partial = true;
         if (vector == null) return t;
-        Map<String, List<Mvt.Feature>> layers = Mvt.read(vector, LAYERS);
+        Map<String, List<Mvt.Feature>> layers;
+        try {
+            layers = Mvt.read(vector, LAYERS);
+        } catch (RuntimeException e) {  // Damaged. The photo is still good.
+            Log.w("FlightFrame", "names: " + e);
+            return t;
+        }
         Canvas c = new Canvas(photo);
         Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
         line.setStyle(Paint.Style.STROKE);
@@ -406,6 +428,7 @@ final class Tiles {
             }
         }
         t.labels = labels(layers, z, tx, ty);
+        t.partial = false;
         return t;
     }
 

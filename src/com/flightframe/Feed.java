@@ -35,14 +35,15 @@ final class Feed {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
-    final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
+    private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
     java.io.File folder;  // Where the route list is kept.
     private List<double[]> stations = Collections.emptyList();  // Airports being watched: {lat, lon}.
     private int stationAt;
     private long nextStation;
     private final Object lock = new Object();
     private double lat, lon, radiusNm;
-    private boolean ready, paused, closed;
+    private boolean ready, paused;
+    private volatile boolean closed;
     private String follow;
     private List<String> watch = Collections.emptyList();
     private int watchAt;
@@ -83,7 +84,7 @@ final class Feed {
             if (!world || paused || closed || skyBusy || now < nextSky) return;
             skyBusy = true;
         }
-        extras.execute(this::sky);
+        ask(extras, this::sky);
     }
 
     /** OpenSky gives 400 credits a day without an account, and the whole world costs 4. The fewer left, the longer apart. */
@@ -98,7 +99,7 @@ final class Feed {
             int left = Net.skyLeft;
             wait = left > 240 ? 2 : left > 120 ? 4 : left > 60 ? 8 : left >= 0 ? 15 : 5;
             Log.i("FlightFrame", "sky: " + s.count + " aircraft, " + left + " credits left");
-            main.post(() -> listener.onSky(s));
+            tell(() -> listener.onSky(s));
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Log.w("FlightFrame", "sky: " + e);
             wait = skyRest = Math.min(60, e instanceof Net.HttpError && ((Net.HttpError) e).code == 429 ? 60 : Math.max(1, skyRest * 2));
@@ -144,12 +145,20 @@ final class Feed {
         synchronized (lock) { paused = value; lock.notifyAll(); }
     }
 
+    /** For small questions of others. */
+    void ask(Runnable r) { ask(quick, r); }
+
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
         extras.shutdownNow();
         lists.shutdownNow();
         quick.shutdownNow();
     }
+
+    /** Answers can come in after the map has closed: then nobody waits for them, and nothing more is asked. */
+    private void tell(Runnable r) { main.post(() -> { if (!closed) r.run(); }); }
+
+    private void ask(ExecutorService worker, Runnable r) { if (!closed) worker.execute(r); }
 
     private void run() {
         while (true) {
@@ -190,7 +199,7 @@ final class Feed {
                 try {
                     final List<Plane> found = parse(Net.sweep(circle[0], circle[1]), keep, Keep.OLD);  // Not asked again for a while.
                     sweepRest = 0;
-                    main.post(() -> listener.onNearby(found));
+                    tell(() -> listener.onNearby(found));
                 } catch (IOException | JSONException | RuntimeException e) {
                     sweepRest = Math.min(300000, Math.max(20000, sweepRest * 2));
                     Log.i("FlightFrame", "sweep: " + e.getMessage() + ", waiting " + sweepRest / 1000 + " s");
@@ -204,18 +213,18 @@ final class Feed {
                     final List<Plane> found = parse(Net.aircraft(url), null, 0);
                     final String asked = id;
                     lastOk = SystemClock.elapsedRealtime();
-                    main.post(() -> listener.onLookup(asked, found.isEmpty() ? null : found.get(0)));
+                    tell(() -> listener.onLookup(asked, found.isEmpty() ? null : found.get(0)));
                 } else {
                     String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
                     final List<Plane> found = parse(Net.aircraft(url), keep, Keep.NEW);
                     lastOk = SystemClock.elapsedRealtime();
-                    main.post(() -> listener.onNearby(found));
+                    tell(() -> listener.onNearby(found));
                 }
             } catch (Net.HttpError e) {
                 Log.w("FlightFrame", "feed: " + e.getMessage());
                 if (e.code == 404 && id != null) {
                     final String asked = id;
-                    main.post(() -> listener.onLookup(asked, null));
+                    tell(() -> listener.onLookup(asked, null));
                 }
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w("FlightFrame", "feed: " + e);
@@ -238,7 +247,7 @@ final class Feed {
     /** The path flown so far. The full file can lag a few minutes, so the recent one is added on the end. */
     void track(final String hex) {
         if (!hex.matches("[0-9a-f]{6}")) return;
-        extras.execute(() -> {
+        ask(extras, () -> {
             Track t = new Track(hex);
             for (String kind : new String[] {"full", "recent"}) {
                 try {
@@ -247,15 +256,15 @@ final class Feed {
                     Log.w("FlightFrame", "track " + kind + ": " + e);
                 }
             }
-            if (t.fixes.size() > 1) main.post(() -> listener.onTrack(t));
+            if (t.fixes.size() > 1) tell(() -> listener.onTrack(t));
         });
     }
 
     void airports(final android.content.res.AssetManager assets) {
-        extras.execute(() -> {
+        ask(extras, () -> {
             try (java.io.InputStream in = assets.open("airports.txt")) {
                 final Airports a = new Airports(in);
-                main.post(() -> listener.onAirports(a));
+                tell(() -> listener.onAirports(a));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "airports: " + e);  // The card then leaves the route out.
             }
@@ -267,7 +276,7 @@ final class Feed {
      * hundreds of flights one by one. Only the lines that name these airports are held in memory.
      */
     void routes(final List<String> codes) {
-        lists.execute(() -> {
+        ask(lists, () -> {
             java.io.File file = new java.io.File(folder, "routes.csv.gz");
             if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 7 * 86400000L) {
                 java.io.File part = new java.io.File(folder, "routes.part");
@@ -283,7 +292,7 @@ final class Feed {
             if (!file.exists()) return;
             try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(file), 65536)) {
                 final List<java.util.Map<String, String[]>> found = Routes.naming(in, codes);
-                main.post(() -> { for (int i = 0; i < codes.size(); i++) listener.onRoutes(codes.get(i), found.get(i)); });
+                tell(() -> { for (int i = 0; i < codes.size(); i++) listener.onRoutes(codes.get(i), found.get(i)); });
             } catch (IOException | RuntimeException e) {
                 Log.w("FlightFrame", "route list: " + e);
                 file.delete();  // Damaged: fetched again next time.
@@ -293,13 +302,13 @@ final class Feed {
 
     /** What the route table says about a flight number. Often out of date: Route decides whether to believe it. */
     void table(final String callsign) {
-        quick.execute(() -> {
+        ask(quick, () -> {
             try {
                 String codes = new JSONObject(Net.text("https://vrs-standing-data.adsb.lol/routes/" + callsign.substring(0, 2) + "/" + callsign + ".json")).optString("airport_codes");
                 final String[] list = codes.isEmpty() || codes.equals("unknown") ? new String[0] : codes.split("-");
-                main.post(() -> listener.onTable(callsign, list));
+                tell(() -> listener.onTable(callsign, list));
             } catch (Net.HttpError e) {
-                if (e.code == 404) main.post(() -> listener.onTable(callsign, new String[0]));
+                if (e.code == 404) tell(() -> listener.onTable(callsign, new String[0]));
             } catch (IOException | JSONException e) {
                 Log.i("FlightFrame", "route " + callsign + ": " + e.getMessage());
             }
@@ -309,13 +318,13 @@ final class Feed {
     /** Airline name for a callsign. The routes from this source are nearly always wrong, so they are not used. */
     void airline(final String callsign) {
         if (!callsign.matches("[A-Z]{3}[0-9][A-Z0-9]{0,4}")) return;
-        extras.execute(() -> {
+        ask(extras, () -> {
             try {
                 JSONObject r = new JSONObject(Net.text("https://api.adsbdb.com/v0/callsign/" + URLEncoder.encode(callsign, "UTF-8")));
                 JSONObject route = r.getJSONObject("response").getJSONObject("flightroute");
                 JSONObject airline = route.optJSONObject("airline");
                 String name = airline == null ? "" : airline.optString("name");
-                if (!name.isEmpty()) main.post(() -> listener.onAirline(callsign, name));
+                if (!name.isEmpty()) tell(() -> listener.onAirline(callsign, name));
             } catch (IOException | JSONException e) {
                 Log.i("FlightFrame", "airline " + callsign + ": " + e.getMessage());
             }
