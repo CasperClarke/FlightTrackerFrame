@@ -3,6 +3,7 @@
 Usage: python tools/make_liveries.py [preview.png]      (needs Pillow and fonttools; the preview also needs Edge or Chrome)
 The drawings are in tools/liveries/shapes.py (airliners) and private.py, and the paint in airlines.py, houses.py (makers,
 fleets and single private aircraft), nasa.py (NASA's shapes and paint) and special.py (special liveries by tail number).
+The same aircraft from above are in above.py.
 """
 import datetime, json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, 'liveries'))
@@ -84,6 +85,12 @@ assert not HOUSES - set(A), 'no such paint'
 seen = set()
 for l in L:
     if l[0] == 'C': c = l.split()[1]; assert c not in seen, 'twice: ' + c; seen.add(c)
+import above
+L = above.LINES + L  # First, so that the app can read its own without reading the rest.
+bare = sorted({t for v in types.values() for t in v} - set(above.seen))
+print('No view from above, so drawn as a plain silhouette in its paint:', ' '.join(bare))
+for k, v in A.items():
+    for c in [x for y in v.get('top', {}).values() for x in ([y] if isinstance(y, str) else y)]: assert re.fullmatch('#[0-9a-f]{6}', c), 'odd color in the top of ' + k
 # The first line numbers the file: today and a count, raised only when something changed. Frames take the higher number.
 out = os.path.join(assets, 'liveries.txt'); before = open(out, encoding='utf-8').read().split('\n', 1) if os.path.exists(out) else ['', '']
 had = int(before[0][4:]) if before[0].startswith('V 1 ') else 0
