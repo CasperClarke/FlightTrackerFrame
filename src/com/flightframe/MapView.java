@@ -1925,7 +1925,7 @@ final class MapView extends View {
             say(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, m.state == Board.LANDING ? medium : regular);
             float room = x + wide - text.measureText(when) - 12 - from;
             text.setTextAlign(Paint.Align.LEFT);
-            String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "likely to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
+            String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
             say(c, fit(far, 14, regular, room), from, y + 25, 14, SOFT, regular);
             if (tracker.planes.get(m.hex) == p) buttons.add(new Button(area, () -> look(p)));
         }
@@ -2077,7 +2077,7 @@ final class MapView extends View {
         }
         if (r.to != null) {
             text.setTextAlign(Paint.Align.RIGHT);
-            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "Likely to", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
+            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "To", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
             say(c, r.to.shown(), x + wide, y + 42, 32, r.kind == Route.LIKELY ? 0xffe4e8e7 : TEXT, medium);
             right -= text.measureText(r.to.shown()) + 16;
             say(c, fit(r.to.place, 14, regular, half), x + wide, y + 63, 14, SOFT, regular);

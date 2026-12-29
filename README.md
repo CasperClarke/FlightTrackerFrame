@@ -184,19 +184,22 @@ No free source says where a flight is really going, and tables that go by flight
 time. So the card shows only what holds up, and leaves the rest blank:
 
 - **Left** is where the aircraft's own path left the ground.
-- **Likely to** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
+- **To** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
   it comes from the route table, but only when the table also has the airport the aircraft really left from.
   When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
 
-Checked in December 2026 on 389 airline flights: halfway there, "Likely to" was shown for 254 and was the wrong airport
+Checked in December 2026 on 389 airline flights: halfway there, "To" was shown for 254 and was the wrong airport
 for 2. "Landing at" named a neighboring airport at first for about 1 in 100. Private aircraft have no listed route, so
-they get no "Likely to". That was with the route table alone.
+they get no "To". That was with the route table alone.
 
 On 73 flights that had landed (29 December 2026, 47 in the US), knowing only the airport each had left, the table named the right destination for 59
 and a wrong one for 1. With FreeFlightMap asked first it was 66 and 0; the other 7 stayed blank.
+
+The harder case is when nobody heard the takeoff. Of 135 such flights the same day, with the table alone, 3 went somewhere else than the card
+would have said. One of those was diverted.
 
 ### Expected landing, diversions
 
@@ -217,7 +220,7 @@ have just left, so delays and cancellations take care of themselves, and flights
 
 - **Landing now** and **Just left** come from height, climb and direction.
 - **On the way** (a distance) needs the route table to list the flight there, and the aircraft to be coming down towards it.
-- **From** and **likely to** come from the route table. Without a listing the aircraft type is shown instead.
+- **From** and **to** come from the route table. Without a listing the aircraft type is shown instead.
 - **Landed** can be a guess: many receivers lose aircraft in the last few hundred feet.
 
 Checked in December 2026 against 445 recorded flights: 400 of 419 landings and 252 of 270 departures were caught, landings

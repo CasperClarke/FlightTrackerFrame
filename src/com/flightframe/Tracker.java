@@ -348,7 +348,7 @@ final class Tracker implements Feed.Listener {
             boolean in = left.isEmpty();
             Board.Move m = in ? landing.get(0) : left.get(0);
             String type = MapView.calm(m.plane.desc.isEmpty() ? m.plane.type : m.plane.desc);
-            String far = m.place.isEmpty() ? "" : (in ? "From " : "Likely to ") + m.place;
+            String far = m.place.isEmpty() ? "" : (in ? "From " : "To ") + m.place;
             host.onAirportNews(b.airport, m.name + (in ? " is landing at " : " just left ") + at, far + (far.isEmpty() || type.isEmpty() ? "" : " \u00b7 ") + type);
             return;
         }
