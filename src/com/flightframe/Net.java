@@ -339,6 +339,12 @@ final class Net {
     interface Wanted { boolean still(); }
 
     /** A path file from adsb.fi's map. Tries again a few times, since it is only asked for once per flight. */
+    /** A finished day of one aircraft, for the flight log. In line with the paths that are on the screen, and tried only once. */
+    static String day(String url) throws IOException {
+        GLOBE.pass();
+        return new String(get(url, "https://globe.adsb.fi/"), "UTF-8");
+    }
+
     static String trace(String url, Wanted wanted) throws IOException {
         for (int attempt = 0; ; attempt++) {
             if (!wanted.still()) throw new IOException("no longer wanted");

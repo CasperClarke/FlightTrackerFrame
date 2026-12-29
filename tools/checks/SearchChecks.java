@@ -59,6 +59,17 @@ public final class SearchChecks {
         is("a little early still is", t.early((t.from - H) / 1000.0), false);
         is("not looked for yet", t.open(NOW), false);
         is("on its day it is", t.open(t.from + H), true);
+        is("when it usually takes off", utc(t.leaves()) + " | " + t.state(NOW, true, CLOCK) + " | " + t.state(NOW, false, CLOCK), "30 04:05 | Last left 11:05 PM | Last took off at 11:05 PM");
+        is("long past that, it says nothing", t.state(t.leaves() + H, true, CLOCK), "Not up yet");
+        is("a bit later the next day", t.heard(left + 20 * 60000) + " " + utc(t.leaves()) + " " + utc(t.from), "true 30 04:25 30 00:25");
+        is("now two days agree", t.state(NOW, true, CLOCK) + " | " + t.state(NOW, false, CLOCK), "Usually 11:25 PM | Usually takes off 11:25 PM");
+        is("the same again is nothing new", t.heard(left + 20 * 60000) + " " + t.heard(t.from + H), "false false");
+        is("at quite another time: no longer told", t.heard(left - 5 * H) + " " + t.leaves() + " " + t.state(NOW, true, CLOCK), "true 0 Not up yet");
+        is("both times are looked for", utc(t.from) + " to " + utc(t.until), "29 19:05 to 30 20:27");
+        is("and it stays that way", t.heard(left) + " " + Trip.unpack(t.pack()).leaves(), "false 0");
+        is("a number with several flights a day", Trip.on("DL1", Arrays.asList("DAL1"), today, left, -118.4, false).leaves(), 0);
+        t = Trip.on("DL1", Arrays.asList("DAL1"), Trip.tomorrow(NOW), 0, Double.NaN);
+        is("heard for the first time", t.heard(left) + " " + utc(t.leaves()) + " " + t.state(NOW, true, CLOCK) + " | " + t.state(NOW, false, CLOCK), "true 31 04:05 Tomorrow ~11:05 PM | Tomorrow, last left 11:05 PM");
         t = Trip.on("DL1", Arrays.asList("DAL1"), Trip.tomorrow(NOW), 0, Double.NaN);
         is("time not known: the whole day", utc(t.from) + " to " + utc(t.until), "30 04:00 to 31 11:00");
         is("in the list on the map", t.state(NOW, true, CLOCK), "Tomorrow");

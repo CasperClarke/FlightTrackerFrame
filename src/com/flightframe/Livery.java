@@ -394,6 +394,12 @@ final class Livery {
         return own == null ? "" : own[1];
     }
 
+    /** The name of the paint that is known for this very aircraft, or "". */
+    String paintOf(Plane p) {
+        String[] own = book != null ? book.tails.get(p.reg) : null;
+        return own == null ? "" : own[0];
+    }
+
     /** The maker's own colors, for when nothing better is known. */
     private String maker(Plane p) {
         String known = houses.get(p.type);

@@ -11,7 +11,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import java.util.Calendar;
 
 public final class MainActivity extends Activity implements Tracker.Host, SettingsPanel.Host, MapView.Actions {
     private Prefs prefs;
@@ -62,6 +61,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker = new Tracker(prefs, this);
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
+        tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
+        try { tracker.rare = new Rare(getAssets().open("rare.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(() -> { if (map != null) map.refresh(); });
@@ -76,6 +77,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private void stop() {
         tracker.feed.close();
+        tracker.log.close();
         tiles.close();
         weather.close();
         world.close();
@@ -86,6 +88,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void startOver(boolean wifiToo) {
         close();
         stop();
+        tracker.log.forget();
         tiles.trim(true);  // Makes room for the new ones.
         weather.trim(true);
         world.trim();
@@ -97,9 +100,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         }
         prefs = new Prefs(this);
         build();
-        tracker.feed.setPaused(false);
-        tiles.setPaused(false);
-        weather.setPaused(false);
+        rest();
         applyBrightness();
         Log.i("FlightFrame", "started over");
     }
@@ -120,6 +121,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override public void onUserInteraction() {
         touched = android.os.SystemClock.elapsedRealtime();
+        if (clock == null) wokenAt = touched;
         if (panel != null) { awaitLeaving(); map.busy(); }
     }
 
@@ -174,20 +176,43 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override protected void onStart() {
         super.onStart();
-        tracker.feed.setPaused(false);
-        tiles.setPaused(false);
-        weather.setPaused(false);
+        started = true;
+        rest();
         wayBack(false);
         brightness.run();
     }
 
     @Override protected void onStop() {
-        tracker.feed.setPaused(true);
-        tiles.setPaused(true);
-        weather.setPaused(true);
+        started = false;
+        rest();
         handler.removeCallbacks(brightness);
         wayBack(true);
         super.onStop();
+    }
+
+    private boolean started;
+    private NightClock clock;  // Over the map during the night hours, or null.
+    private static final long AWAKE_MS = 2 * 60000;
+    private long wokenAt = -AWAKE_MS;
+
+    /** Nothing is asked for while the map can't be seen. */
+    private void rest() {
+        boolean none = !started || clock != null;
+        tracker.feed.setPaused(none);
+        tiles.setPaused(none);
+        weather.setPaused(none);
+    }
+
+    /** Puts the clock over the map or takes it away. A map that isn't seen isn't drawn, so nothing runs behind the clock. */
+    private void showClock(boolean on) {
+        if (on == (clock != null)) return;
+        if (on) root.addView(clock = new NightClock(this, prefs, () -> { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); }));
+        else { root.removeView(clock); clock = null; }
+        map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        map.panels.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) { map.lamps.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
+        else map.awake();
+        rest();
     }
 
     /** Giving some back in time keeps Android from closing the app. */
@@ -254,15 +279,17 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     }
 
     private void applyBrightness() {
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        boolean night = prefs.nightDim && (hour >= 22 || hour < 7) && panel == null;
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null;
+        // Not before there is a place, nor while the frame doesn't know the time.
+        showClock(night && prefs.night == Prefs.CLOCK && prefs.hasHome && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
         float set = prefs.brightness < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : 0.03f + 0.97f * prefs.brightness * prefs.brightness;
-        float want = !night ? set : prefs.brightness < 0 ? 0.06f : Math.min(0.06f, set);
+        float least = clock != null ? 0.03f : 0.06f, want = !night ? set : prefs.brightness < 0 ? least : Math.min(least, set);
         if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
         handler.removeCallbacks(brightness);
-        handler.postDelayed(brightness, 60000);
+        handler.postDelayed(brightness, clock == null && night && now - wokenAt < AWAKE_MS ? AWAKE_MS - (now - wokenAt) + 50 : 60000 - System.currentTimeMillis() % 60000 + 100);  // As the minute begins.
     }
 
     /** A wall display has nobody to reopen it, so it reopens itself. */
@@ -292,6 +319,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void onFollowChanged() { if (map != null) map.followChanged(); }
     @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
+    @Override public boolean onRare(Plane p, String title, String detail) { return map != null && map.rare(p, title, detail); }
 
     // Settings
     @Override public void openSettings() { open(SettingsPanel.WATCHING); }
@@ -319,15 +347,18 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     }
     @Override public void brightnessChanged() { applyBrightness(); }
     @Override public void homeChanged() { map.goHome(false); zoneChanged(); }
-    @Override public void zoneChanged() { Zones.tick(this, prefs, () -> { map.refresh(); if (panel != null) panel.zoneChanged(); }); }
+    @Override public void zoneChanged() { Zones.tick(this, prefs, () -> { map.refresh(); if (clock != null) clock.invalidate(); if (panel != null) panel.zoneChanged(); }); }
     @Override public void tailsChanged() { tracker.tailsChanged(); }
     @Override public void airportsChanged() { tracker.airportsChanged(); }
     @Override public boolean airportsReady() { return tracker.airports != null; }
     @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
-    @Override public void settingsChanged() { map.refresh(); }
+    @Override public void settingsChanged() { map.refresh(); map.panels.invalidate(); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
-        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.live() ? w.state(tracker.followed) : tracker.parked(w, false, map::clockTime);
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
+            String lands = Tracker.lands(w, map::clockTime);
+            return w.live() ? w.state(tracker.followed) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false, map::clockTime);
+        }
         return "";
     }
     @Override public Livery livery() { return tracker.livery; }

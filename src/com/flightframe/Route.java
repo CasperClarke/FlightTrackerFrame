@@ -94,6 +94,15 @@ final class Route {
         return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
     }
 
+    /** When an aircraft that isn't on the card should be down, from where it is and the airports it flies between, or 0. */
+    static double due(Plane p, Airport from, Airport to, double now) {
+        if (to == null || !p.airborne()) return 0;
+        Route r = new Route();
+        double left = Geo.km(p.showLat, p.showLon, to.lat, to.lon), done = from == null ? left : Geo.km(from.lat, from.lon, p.showLat, p.showLon);
+        r.gone = done + left < 1 ? 0 : done / (done + left);
+        return r.landing(p.altFt, p.speedKt, left, now);
+    }
+
     /** It went quiet just before it touched down here. at: when that must have been, in Unix seconds. */
     void downAt(Airport field, double at) { to = field; kind = LANDED; gone = 1; due = 0; landed = at; strayed = null; }
 

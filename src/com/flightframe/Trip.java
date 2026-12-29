@@ -13,7 +13,7 @@ final class Trip {
     final String number;       // As on the ticket: AA123.
     final List<String> calls;  // What it may call itself on the radio, the likeliest first.
     final long day;            // The chosen day: midnight where the frame is.
-    final long from, until;    // When it may take off.
+    long from, until;          // When it may take off.
     boolean picked;            // Chosen while in the air: that aircraft, whatever its takeoff.
     String start = "", end = "";  // The airports it usually flies between, or "".
 
@@ -40,14 +40,45 @@ final class Trip {
      * On a chosen day. lastLeft: when that number last took off, or 0. startLon: of the airport it leaves from, or NaN.
      * The day is the one at that airport, whose clock its longitude gives closely enough.
      */
-    static Trip on(String number, List<String> calls, long day, long lastLeft, double startLon) {
+    static Trip on(String number, List<String> calls, long day, long lastLeft, double startLon) { return on(number, calls, day, lastLeft, startLon, true); }
+
+    /** sure: false when the number is used for several flights a day, so that the last one's time says nothing. */
+    static Trip on(String number, List<String> calls, long day, long lastLeft, double startLon, boolean sure) {
         long begins = Double.isNaN(startLon) ? day : utcDay(day) - Math.round(startLon / 15) * HOUR;
         // Usually it leaves at about the same time every day. Yesterday's, still on its way, isn't it.
         if (lastLeft > 0) {
             long due = begins + ((lastLeft - begins) % DAY + DAY) % DAY;
-            return new Trip(number, calls, day, due - 4 * HOUR, due + 16 * HOUR);
+            return new Trip(number, calls, day, due - BEFORE, due - BEFORE + (sure ? TIMED : VAGUE));
         }
-        return new Trip(number, calls, day, begins - HOUR, begins + 30 * HOUR);
+        return new Trip(number, calls, day, begins - HOUR, begins - HOUR + WHOLE);
+    }
+
+    // How long it may take off tells what is known about its time, so that nothing more has to be kept.
+    private static final long BEFORE = 4 * HOUR, TIMED = 20 * HOUR, SURE = TIMED + 60000, VAGUE = SURE + 60000, WHOLE = 31 * HOUR, CLOSE = 45 * 60000;
+
+    /** When it usually takes off, on its day, or 0 when that isn't known. */
+    long leaves() { return !picked && until - from <= SURE ? from + BEFORE : 0; }
+
+    /** Whether two days had about that time. One alone was within half an hour for only half of a sample of flights. */
+    private boolean usual() { return until - from == SURE; }
+
+    /** Its number was in the air again. Where that was at quite another time, no time is given any more. True when something changed. */
+    boolean heard(long left) {
+        if (picked || first > 0 || left <= 0) return false;
+        if (until - from == WHOLE) {
+            if (left >= from) return false;  // Perhaps this very flight.
+            long due = from + HOUR + ((left - from - HOUR) % DAY + DAY) % DAY;
+            from = due - BEFORE; until = from + TIMED;
+            return true;
+        }
+        long was = leaves();
+        if (was == 0 || left >= from) return false;
+        long due = left + Math.round((was - left) / (double) DAY) * DAY;
+        if (due == was) return false;
+        if (Math.abs(due - was) <= CLOSE) { from = due - BEFORE; until = from + SURE; return true; }
+        from = Math.min(due, was) - BEFORE;
+        until = Math.max(due, was) - BEFORE + VAGUE;
+        return true;
     }
 
     /** Whether an aircraft with its number can be this flight now. */
@@ -90,8 +121,15 @@ final class Trip {
     String state(long now, boolean brief, Route.Clock clock) {
         if (first > 0) return "Last seen " + clock.at(seen / 1000.0);
         if (now > until) return "Not seen";
-        long today = midnight(now);
-        if (day <= today) return brief ? "Not up yet" : "Today, not in the air yet";
+        long today = midnight(now), due = leaves(), day = due > 0 ? midnight(due) : this.day;  // Midnight may be between that airport and here.
+        String at = due == 0 || now > due + LATE ? "" : clock.at(Math.round(due / 300000.0) * 300);
+        if (day <= today) return at.isEmpty() ? brief ? "Not up yet" : "Today, not in the air yet" : (usual() ? brief ? "Usually " : "Usually takes off " : brief ? "Last left " : "Last took off at ") + at;
+        return on(now, today, day, brief) + (at.isEmpty() ? "" : brief ? " ~" + at : (usual() ? ", usually " : ", last left ") + at);
+    }
+
+    private static final long LATE = 30 * 60000;  // After that its usual time says nothing any more.
+
+    private static String on(long now, long today, long day, boolean brief) {
         return day == tomorrow(now) ? "Tomorrow" : new java.text.SimpleDateFormat(day - today < 7 * DAY - HOUR && brief ? "EEEE" : "EEE, MMM d", java.util.Locale.getDefault()).format(new java.util.Date(day));
     }
 
