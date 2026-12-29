@@ -70,10 +70,11 @@ GEAR = {
  'navajo': (9.94, .75, (1.1, .42), [(3.8, .55, 1, 0)], ''), 'bonanza': (8.4, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'vtail': (8.0, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'mooney': (7.9, .55, (.95, .36), [(2.95, .4, 1, 0)], ''),
 }
 # Wheels, floats or skids are in the drawing already.
-FIXED = 'longez balloon biplane pitts cropduster aerobat ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
+FIXED = 'huey s92 chinook icon lake gyro bell47 longez balloon biplane pitts cropduster aerobat ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
 
 # Lights that would land in the wrong place by themselves. See place().
 LAMPS = {
+ 'huey': dict(tip=[467, 202]), 'bell47': dict(tail=[948, 180]), 'gyro': dict(tail=[956, 373]),
  'b407': dict(tip=[455, 185], land=[165, 232], taxi=[165, 232]), 'twinheli': dict(tip=[410, 205], land=[148, 268], taxi=[148, 268]),
  **{s: {k: [-900, -900] for k in ('tip', 'tail', 'beacon', 'land', 'taxi')} for s in ('glider', 'balloon')},  # Have none: out of the picture, because the app wants a place for each.
  'mu2': dict(beacon=[687, 118, 480, 279]),
@@ -84,11 +85,11 @@ LAMPS = {
 # Airbus strobes flash twice in a row, Boeing's once.
 ONE, TWO = [1100, 0], [1150, 0, 170]
 AIRBUS = 'a319 a320 a321 bcs a332 a333 a359 a35k a346 a388 a400 beluga belugaxl atr'.split()
-LIGHT = 'dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
+LIGHT = 'huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
 RED = [1250, 550]
 
 # Blades of a propeller or main rotor, where there aren't three. A tail rotor's are counted off the drawing.
-BLADES = dict(beech18=2, mustang=4, texan=2, avanti=5, longez=2, biplane=2, pitts=2, skymaster=2, ercoupe=2, cropduster=5, c150=2, c172=2, cub=2, pa28=2, rv=2, taildragger=2, vtail=2, seminole=2, kingair=4, king350=4, king90=4, pc12=5, tbm=5, atr=6, dh8=6, saab=4, c130=4, a400=8, p3=4, guppy=4, g1=4,
+BLADES = dict(huey=2, s92=4, icon=3, gyro=2, bell47=2, beech18=2, mustang=4, texan=2, avanti=5, longez=2, biplane=2, pitts=2, skymaster=2, ercoupe=2, cropduster=5, c150=2, c172=2, cub=2, pa28=2, rv=2, taildragger=2, vtail=2, seminole=2, kingair=4, king350=4, king90=4, pc12=5, tbm=5, atr=6, dh8=6, saab=4, c130=4, a400=8, p3=4, guppy=4, g1=4,
               r44=2, b407=4, twinheli=4, ec35=4, h60=4, aw139=5, tecnam=2)
 
 METAL, SHINE, BRACE, PLATE, SEAM = '#b4bec8', '#f2f5f8', '#87929e', '#dbe1e7', '#66303c4a'

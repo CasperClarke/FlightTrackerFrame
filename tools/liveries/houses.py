@@ -153,6 +153,18 @@ house('EXTR', 'Extra', under('#17356e', (-.02, .5), (.2, .56), (.5, .7), (.75, .
 _es = '#c4cbd2'
 house('ERCP', 'Ercoupe', ribbon(['#c4202e'], (-.02, .42, .06), (.4, .44, .08), (.8, .4, .08), (1.05, .36, .08)), up=fin(_es) + [['c', 'M.02 -3 L3 -3 L3 3 L.02 3 Z', '#c4202e']], base=_es)
 A['ERCP'].update(wl='#b3bbc4', top=dict(hull=[_es], fin='#c4202e', wing=_es))
+house('ICON', 'Icon', [['b', 'M-.02 .5 L.3 .56 L.62 .62 L1.05 .6 L1.05 .66 L.62 .7 L.3 .64 L-.02 .56 Z', '#c4202e']], up=fin(W) + [['f', 'M-3 .84 L3 .84 L3 1.6 L-3 1.6 Z', '#c4202e'], ['c', 'M-.02 -.1 L.04 -.1 L.05 .06 L.16 .16 L.12 .2 L.01 .12 L-.1 .2 L-.14 .16 L-.03 .06 Z', '#c4202e']])
+A['ICON']['top'] = dict(hull=[W], fin='#c4202e')
+house('LAKE', 'Lake', ribbon(['#1f4fa8', '#1f4fa8'], (-.02, .42, .1), (.3, .5, .12), (.6, .46, .12), (.85, .34, .14), (1.05, .24, .16)), up=fin(W) + [['f', 'M-3 .2 L3 .5 L3 .8 L-3 .5 Z', '#1f4fa8'], ['f', 'M-3 .58 L3 .88 L3 1.0 L-3 .7 Z', '#1f4fa8']])
+A['LAKE']['top'] = dict(hull=[W], fin='#1f4fa8')
+house('GYRO', 'Gyrocopter', [], up=fin('#d9482b'), base='#d9482b')
+house('BELH', 'Bell', under('#1f3f73', (-.02, .5), (.3, .62), (.55, .62), (.8, .45), (1.05, .3)) + ribbon(['#d98f2b'], (-.02, .44, .05), (.3, .56, .05), (.55, .56, .05), (.8, .39, .05), (1.05, .24, .05)), up=fin('#1f3f73'))
+house('CHNK', 'Chinook', [], up=fin('#565b43'), base='#565b43')
+A['CHNK'].update(eng='#565b43', win='#22261c', top=dict(hull=['#565b43'], fin='#565b43'))
+_pg, _pk = '#c1a05a', '#17181b'
+own('PURD', 'Purdue University', ribbon([_pk, _pg], (-.02, .62, .05), (.3, .66, .06), (.55, .64, .07), (.8, .5, .09), (1.05, .3, .12)), _pg, at='body', up=fin(W) + [['f', 'M-3 -.6 L3 -.6 L3 .16 L-3 .3 Z', _pk], ['f', 'M-3 .3 L3 .16 L3 .24 L-3 .38 Z', _pg]])
+A['PURD']['top'] = dict(hull=[W], fin=W)
+MAKERS[:0] = [('CUBY', 'CC11|J2'), ('ICON', 'A5|SREY|RC3|AVTR'), ('LAKE', 'LA4|LA25'), ('GYRO', 'A002|A205|AC10|ADEL|BR54|CDUS|CHSY|CLD2|CLON|CMD1|CMDE|CMDT|DEAG|ELA7|GOBU|GYRO|HA2|HAW3|HW4P|HW4T|J4B2|JE2|MM14|MM16|MM19|MM21|MM22|MM24|MMAX|MT|OKHO|PAV4|PCA2|PHIX|RAF2|REV6|RPUP|SCII|SNAD|SPGY|SPHA|SSC|TSTR|UFHT|UM18|XNON'), ('BELH', 'UH1Y?|B205|B212|B214|B412'), ('CHNK', 'H4[67]'), ('PLAIN', 'TL20|T33|A4|MRF1|PIAT|PIVI')]
 house('DOUG', 'Douglas', [['b', 'M-.02 .4 L1.05 .4 L1.05 .52 L-.02 .52 Z', '#1f3f73'], ['b', 'M-.02 .55 L1.05 .55 L1.05 .58 L-.02 .58 Z', '#1f3f73']], up=fin('#c9d0d6') + [['f', 'M-3 .3 L3 .1 L3 .3 L-3 .5 Z', '#1f3f73']], base='#c9d0d6')
 _mg = '#c3cad0'
 house('MUST', 'Mustang', [['b', 'M-.1 -.2 L.1 -.2 L.1 1.3 L-.1 1.3 Z', '#c4202e'], ['b', 'M.1 -.2 L.39 -.2 L.39 .06 L.1 .24 Z', '#3b4338'], ['b', 'M.655 .1 L.735 .1 L.72 1.2 L.64 1.2 Z', '#f2b81f']], up=fin('#f2b81f'), base=_mg)
@@ -168,8 +180,8 @@ house('BALN', 'Balloon', [_bz(.14, '#e8622a'), _bz(.28, '#f3b321'), _bz(.42, '#2
 MAKERS[:0] = [('DOUG', 'DC3[ST]?|C47|LI2'), ('MUST', 'P51'), ('TEXN', 'T6|HARV|BT7|BT13'), ('ALBA', 'L39|L159|L59|L29'), ('MITS', 'MU2'), ('PIAG', 'P180'), ('RUTN', 'LGEZ|VEZE|COZY|VELO'), ('BALN', 'BALL'), ('PLAIN', 'P40|P47|P68.?')]
 MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO')]
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
-FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL')}
-FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
+FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL', 'PURD')}
+FLEET_NAMES = {'trustees of purdue': 'PURD', 'purdue university': 'PURD', 'purdue aviation': 'PURD', 'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
                'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH',
                'phi health': 'PHIH', 'phi air medical': 'PHIH', 'phi aviation': 'PHIH', 'life flight network': 'LIFN', 'reach air medical': 'RCHM', 'guardian flight': 'GDNF', 'skyborne': 'SKYB', 'hillsboro aero': 'HILL', 'hyannis air service': 'KAP',
                **{k: 'CBPA' for k in ('department of homeland security', 'us department of homeland security', 'u s department of homeland security', 'u s dept of homeland security', 'dept of homeland security', 'us customs', 'customs and border protection', 'united states customs')}}

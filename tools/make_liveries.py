@@ -18,7 +18,11 @@ assets = os.path.join(here, '..', 'assets')
 tar = {t: v[0] for t, v in json.load(open(os.path.join(assets, 'aircraft.json'), encoding='utf-8'))['types'].items()}
 
 # The first rule that fits wins. A type that fits none gets no picture: better than the wrong aircraft.
-RULES = [('dc3', 'DC3[ST]?|C47|LI2'), ('beech18', 'BE18|B18T'), ('mustang', 'P51|P40|SPIT|HURI|CORS|P47'), ('texan', 'T6|HARV|BT7|BT13|SNJ'), ('albatros', 'L[13]9|L159|L59|L29'), ('mu2', 'MU2'), ('avanti', 'P180'),
+RULES = [('huey', 'UH1Y?|B205|B212|B214|B412'), ('s92', 'S92|H53S?|S65C|S61R?|AS32|AS3B|EC25|PUMA|NH90|EH10|MI8|MI14|MI38'), ('chinook', 'H4[67]'), ('bell47', 'B47[GJT]|KH4|UH12|H12T'), ('icon', 'A5|SREY|RC3|AVTR'), ('lake', 'LA4|LA25'),
+ ('r44', 'UHEL|EXEJ|BABY|BRB2|B305|SCOR|A600|CH7|CH12|CH14|CHIF|COMU|DRAG|S330|S360|S434|S274|S278|S285|ULTS|G2CA'),
+ ('cub', 'CC11|J2|AR6T|CAMP|S1|FNKB|TF19|SKYR'), ('taildragger', 'CRER|TAIL|RELI|DG15|RBEL|SSTL|RS20|SAKO'), ('c150', 'PIAT|PIVI|ECHO|GX|AP22|SVNH|BD4|CH80|VTRA'), ('rv', 'SRAI|KR2|HROC|MIMU|ONEX|CASS|VP2'), ('pa28', 'EVSS|CH65|CH2T|TL20|VL3|PULS|XL2|TAMP|TB21|ALIG|RALL|LEG2|MOR2|BDOG|AP32|ZEPH'),
+ ('pitts', 'SA30|ACR2|DSA1|BLKS'), ('biplane', 'CB1|WACC'), ('bonanza', 'B14A'), ('texan', 'VALI'), ('mooney', 'MITE'), ('t34', 'TUCA|DHC1'), ('albatros', 'T33'), ('fighter', 'MRF1|A4'), ('c172', 'VO10'), ('c206', 'GA8'), ('caravan', 'DHC3'), ('baron', 'C303|PA27'), ('navajo', 'AC80|AC95'), ('king90', 'U21'), ('king350', 'SW3'), ('tbm', 'M700'), ('courier', 'SH36'), ('otter', 'BN2P'),
+ ('dc3', 'DC3[ST]?|C47|LI2'), ('beech18', 'BE18|B18T'), ('mustang', 'P51|P40|SPIT|HURI|CORS|P47'), ('texan', 'T6|HARV|BT7|BT13|SNJ'), ('albatros', 'L[13]9|L159|L59|L29'), ('mu2', 'MU2'), ('avanti', 'P180'),
  ('longez', 'LGEZ|VEZE|COZY|VELO'), ('balloon', 'BALL'), ('t34', 'T28|YK52|CJ6|F260'), ('tbm', 'LNP4|EVOT|E500'), ('king350', 'BE99'), ('baron', 'BE65'), ('g100', 'WW24'), ('cirrus', 'C240|GLAS'), ('pa28', 'BE77|P208|SIRA|PISI|NG5'),
  ('biplane', 'BE17|ST75|N3N|G164|WACF|WACO|DH82|BU31|BU33'), ('pitts', 'PTS[12]|EAGL|BOLT'), ('cropduster', 'AT[34568][TP]|SS2[TP]|PA25|PA36|C188|M18T?'), ('aerobat', 'E300|E200|E230|E330|EDGE|XA41|SU26|SU29|SU31|CP10|G2T1|LASE'),
  ('skymaster', 'C33[67]|P337'), ('ercoupe', 'ERCO'), ('glider', 'A20J|A32E|A32P|A33E|A33P|A34E|ARCE|ARCP|AS14|AS16|AS20|AS21|AS22|AS24|AS25|AS26|AS28|AS29|AS30|AS31|DG1T|DG80|DISC|DUOD|GLID|GLIM|JANU|LK17|LK19|LK20|LS10|LS8|LS9|NIMB|PK20|QINT|S10S|S12|S12S|S6|TS1J|VENT|VNTE'),  # Gliders.
@@ -38,8 +42,8 @@ RULES = [('dc3', 'DC3[ST]?|C47|LI2'), ('beech18', 'BE18|B18T'), ('mustang', 'P51
  ('r44', 'R22|R44|R66'), ('ec35', 'EC[23]0|EC[34]5|GAZL|H120|H130|H135|H145|G2CA'), ('b407', 'B06T?|B407|B427|B47.|B505|AS50|AS55|MD52|H500|H269|EN[24]8|EXEC'), ('fighter', 'F1[68]|F18[HS]|F22A?|F35|VF35|EUFI|RFAL|MIR2|SB39|TOR|HAWK|AJET'), ('c130', 'C130|C30J'), ('c17', 'C17|C141'), ('an124', 'A124|A225'), ('c5', 'C5M?'), ('il76', 'IL76|Y20'), ('a400', 'A400'), ('kc390', 'E390|C1|KC2'), ('p3', 'P3|L188')]
 HELI = {'helicopter', 'gazelle', 'dauphin', 's61', 'puma', 'blackhawk'}
 types = {}
-for t in sorted(set(tar) | {'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF', 'GA4C', 'A337', 'K100', 'T36T', 'H25B', 'S70'}):
-    hit = next((s for s, r in RULES if re.fullmatch(r, t)), None) or ('twinheli' if tar.get(t) in HELI else None)
+for t in sorted(set(tar) | {'CC11', 'SSTL', 'P28A', 'P28R', 'P28B', 'P28T', 'P32R', 'PA28', 'K35R', 'K35E', 'C135', 'R135', 'E6', 'C919', 'BLCF', 'GA4C', 'A337', 'K100', 'T36T', 'H25B', 'S70'}):
+    hit = next((s for s, r in RULES if re.fullmatch(r, t)), None) or ('twinheli' if tar.get(t) in HELI else 'gyro' if tar.get(t) == 'gyrocopter' else None)
     if hit: types.setdefault(hit, []).append(t)
 
 # Paint that no airline flies: makers' own, and single aircraft. Nothing is looked up by its name.
