@@ -107,7 +107,6 @@ final class Livery {
     private final Map<String, Above.Coat> coats = new HashMap<>();
     Runnable colored = () -> { };  // Called when aircraft on the map may look different.
     int era;  // Goes up when another livery file comes into use.
-    private long lookedUp;
 
     Livery(Context context, Typeface font, Runnable changed) {
         this.context = context;
@@ -252,7 +251,7 @@ final class Livery {
         return known;
     }
 
-    /** Which paint; null while waiting for the registry. Without asking it there, the best that is known now. */
+    /** Which paint; null while waiting for the registry. Without asking it, the best that is known now: in the end the generic paint for the type. */
     private String paint(Plane p, String shape, boolean ask) {
         String[] own = book.tails.get(p.reg);
         if (own != null) return own[0];
@@ -319,7 +318,7 @@ final class Livery {
         return kind == null && found.equals(houses.get(p.type)) ? PLAIN : found;  // Makers go by types that have a side view.
     }
 
-    /** Whether only the registry knows which airline this one is painted for. */
+    /** Whether only the registry knows which airline this one is painted for. The map never asks it: that waits until someone opens the card. */
     boolean unsure(Plane p) {
         if (book == null || p.reg.isEmpty() || p.wide || book.tails.containsKey(p.reg) || brands.containsKey(p.reg)) return false;
         String from = prefix(p);
@@ -327,14 +326,6 @@ final class Livery {
     }
 
     boolean known(String reg) { return brands.containsKey(reg); }
-
-    /** Asks the registry about one aircraft on the map, once every few seconds at most: it is free, and shared with others. */
-    void lookUp(Plane p) {
-        long now = SystemClock.elapsedRealtime();
-        if (now - lookedUp < 5000 || askedAt.containsKey(p.reg)) return;
-        lookedUp = now;
-        brand(p.reg, true);
-    }
 
     /** A paint's colors as they show from above; null until they are worked out. */
     Above.Coat coat(final String paint) {

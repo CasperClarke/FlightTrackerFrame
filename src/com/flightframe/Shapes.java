@@ -231,7 +231,6 @@ final class Shapes {
             l.unsure = livery.unsure(p);
             time.end();
         }
-        if (l.unsure) livery.lookUp(p);
         Above.Coat c = l.paint == null ? null : livery.coat(l.paint);
         return c != null ? c : l.coat != null ? l.coat : Above.PLAIN;
     }
