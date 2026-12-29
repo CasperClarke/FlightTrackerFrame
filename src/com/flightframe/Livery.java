@@ -53,6 +53,7 @@ final class Livery {
         final List<String> military = new ArrayList<>();
 
         Map<String, Above.Form> above = new HashMap<>();  // Types as they look from above.
+        Map<String, String> gears = new HashMap<>();  // Landing gear and lights of the side views, by shape.
 
         /** The aircraft from above in the app's own file, for one that has none. */
         static Map<String, Above.Form> ownAbove(Context c) throws IOException {
@@ -60,6 +61,15 @@ final class Livery {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open("liveries.txt"), "UTF-8"))) {
                 in.readLine();
                 for (String l; (l = in.readLine()) != null && l.startsWith("O "); ) Above.read(l.substring(2), out);
+            }
+            return out;
+        }
+
+        /** The landing gear and lights in the app's own file, likewise. */
+        static Map<String, String> ownGears(Context c) throws IOException {
+            Map<String, String> out = new HashMap<>();
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(c.getAssets().open("liveries.txt"), "UTF-8"))) {
+                for (String l; (l = in.readLine()) != null; ) if (l.startsWith("G ")) { int cut = l.indexOf(' ', 2); out.put(l.substring(2, cut), l.substring(cut + 1)); }
             }
             return out;
         }
@@ -130,9 +140,71 @@ final class Livery {
                 case 'R': { String[] v = then.split(" ", 2); tails.put(first, new String[] {v[0], v.length > 1 ? v[1] : ""}); break; }
                 case 'H': makers.add(new String[] {then, first}); break;
                 case 'S': shapes.put(first, then); break;
+                case 'G': gears.put(first, then); break;
                 case 'A': paints.put(first, then); break;
             }
         }
+    }
+
+    /** Where a side view's lights are, when they flash, and what turns on it. tools/liveries/gear.py explains it. In the shape's units, and milliseconds. */
+    static final class Gear {
+        final float[] tip, tail, red, land, taxi;
+        final int[] beacon, strobe;
+        final float[][] props, rotors, tails;  // Empty when there are none.
+        final Set<Integer> still = new HashSet<>();  // Steps of the drawing that show these standing still.
+
+        Gear(JSONObject o) throws JSONException {
+            JSONObject l = o.getJSONObject("lamps"), f = o.getJSONObject("flash");
+            tip = spots(l, "tip"); tail = spots(l, "tail"); red = spots(l, "beacon"); land = spots(l, "land"); taxi = spots(l, "taxi");
+            beacon = times(f, "beacon"); strobe = times(f, "strobe");
+            JSONObject s = o.optJSONObject("spin");
+            props = blades(s, "props", 5); rotors = blades(s, "rotors", 7); tails = blades(s, "tails", 5);
+            JSONArray n = s == null ? null : s.optJSONArray("still");
+            for (int i = 0; n != null && i < n.length(); i++) still.add(n.getInt(i));
+        }
+
+        private static float[] spots(JSONObject from, String name) throws JSONException {
+            JSONArray a = from.getJSONArray(name);
+            float[] out = new float[a.length()];
+            for (int i = 0; i < out.length; i++) out[i] = (float) a.getDouble(i);
+            if (out.length < 2) throw new JSONException(name);
+            return out;
+        }
+
+        /** The last number of each is how many blades it has. */
+        private static float[][] blades(JSONObject from, String name, int numbers) throws JSONException {
+            JSONArray a = from == null ? null : from.optJSONArray(name);
+            if (a == null) return new float[0][];
+            float[][] out = new float[a.length()][numbers];
+            if (out.length > 4) throw new JSONException(name);
+            for (int i = 0; i < out.length; i++) {
+                for (int k = 0; k < numbers; k++) out[i][k] = (float) a.getJSONArray(i).getDouble(k);
+                float n = out[i][numbers - 1];
+                if (!(n >= 2 && n <= 12)) throw new JSONException(name);
+            }
+            return out;
+        }
+
+        boolean turns() { return props.length + rotors.length + tails.length > 0; }
+
+        private static int[] times(JSONObject from, String name) throws JSONException {
+            JSONArray a = from.getJSONArray(name);
+            int[] out = new int[a.length()];
+            for (int i = 0; i < out.length; i++) out[i] = a.getInt(i);
+            // Nothing may flash faster than real lights do, nor keep the frame busy.
+            if (out.length < 2 || out.length > 4 || out[0] < 800 || out[0] > 10000) throw new JSONException(name);
+            for (int i = 1; i < out.length; i++) if (out[i] < 0 || out[i] >= out[0]) throw new JSONException(name);
+            return out;
+        }
+    }
+
+    /** A finished side view. */
+    static final class Side {
+        final Bitmap picture;
+        final Gear gear;  // null when nothing is known about its lights.
+        final String of;  // The same with the wheels up and down.
+        final boolean running;  // Its propellers and rotors are left out, to be drawn turning.
+        Side(Bitmap picture, Gear gear, String of, boolean running) { this.picture = picture; this.gear = gear; this.of = of; this.running = running; }
     }
 
     private volatile boolean closed;
@@ -143,7 +215,8 @@ final class Livery {
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService painter = Executors.newSingleThreadExecutor(), registry = Executors.newSingleThreadExecutor();
-    private final LruCache<String, Bitmap> pictures = new LruCache<>(4);
+    private final LruCache<String, Side> pictures = new LruCache<>(4);
+    private Side last;
     private final Set<String> painting = new HashSet<>();
     private final Map<String, String> brands = new HashMap<>();  // Tail number to the airline it is painted for; "" when not listed.
     private final Map<String, Long> askedAt = new HashMap<>();
@@ -175,6 +248,7 @@ final class Livery {
         try {
             if (b == null) b = new Book(context.getAssets().open("liveries.txt"));
             if (b.above.isEmpty()) b.above = Book.ownAbove(context);  // Published before there were any.
+            if (b.gears.isEmpty()) b.gears = Book.ownGears(context);
         } catch (IOException | RuntimeException e) {
             Log.e("FlightFrame", "liveries", e);
             return;
@@ -183,7 +257,7 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; brands.clear(); askedAt.clear(); pictures.evictAll(); painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        main.post(() -> { book = b; brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -209,9 +283,16 @@ final class Livery {
         for (String[] v : b.makers) { there(b.paints, v[1]); "".matches(v[0]); }
         there(b.shapes, "a320");
         if (b.above.isEmpty()) b.above = Book.ownAbove(context); else whole(b.above.size(), old.above.size(), "types from above");
+        if (b.gears.isEmpty()) b.gears = Book.ownGears(context); else whole(b.gears.size(), old.gears.size(), "landing gears");
         JSONObject plain = new JSONObject(b.paints.get(PLAIN)), usual = new JSONObject(b.shapes.get("a320"));
-        for (String s : b.shapes.values()) draw(new JSONObject(s), plain, "", 40).recycle();
-        for (String s : b.paints.values()) draw(usual, new JSONObject(s), "N1", 40).recycle();
+        for (String s : b.shapes.values()) draw(new JSONObject(s), null, plain, "", 40).recycle();
+        for (Map.Entry<String, String> e : b.gears.entrySet()) {
+            if (!b.shapes.containsKey(e.getKey())) continue;
+            JSONObject g = new JSONObject(e.getValue());
+            new Gear(g);
+            draw(new JSONObject(b.shapes.get(e.getKey())), g, plain, "", 40).recycle();
+        }
+        for (String s : b.paints.values()) draw(usual, null, new JSONObject(s), "N1", 40).recycle();
         for (Above.Form f : new HashSet<>(b.above.values())) Above.body(f, 28, Above.PLAIN, true).recycle();
         for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
         keep.run();
@@ -345,28 +426,41 @@ final class Livery {
         return owner.isEmpty() || small && !book.fleets.contains(owner) ? maker(p) : owner;
     }
 
-    /** The side view, this many pixels wide. null when there is none, or not yet. */
-    Bitmap picture(Plane p, final int wide) {
+    /** The side view, this many pixels wide, with the wheels up or down and the engines running or not. null when there is none, or not yet. */
+    Side picture(Plane p, boolean down, boolean on, final int wide) {
         if (book == null) return null;
         final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind, true);
         if (paint == null) return null;
         final String look = book.paints.get(paint);
         if (look == null) return null;
         final String shape = look.contains("\"cargo\":1") && book.shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
-        final String number = look.contains("\"reg\"") ? p.reg : "";
-        final String key = shape + " " + paint + " " + wide + " " + number;
-        Bitmap have = pictures.get(key);
-        if (have != null || closed || !painting.add(key)) return have;
+        final String number = look.contains("\"reg\"") ? p.reg : "", gears = book.gears.get(shape);
+        final boolean out = down && gears != null && (gears.contains("\"under\"") || gears.contains("\"over\""));  // Else its wheels are always out.
+        final boolean running = on && gears != null && gears.contains("\"spin\"");
+        final String of = shape + " " + paint + " " + wide + " " + number, key = of + (out ? " down" : "") + (running ? " running" : "");
+        Side have = pictures.get(key);
+        if (have != null) return last = have;
+        Side other = last != null && last.of.equals(of) ? last : null;  // Until this one is painted.
+        if (closed || !painting.add(key)) return other;
         final String form = book.shapes.get(shape);
         final Book from = book;
         painter.execute(() -> {
-            Bitmap b = null;
+            Side s = null;
             try {
-                b = draw(new JSONObject(form), new JSONObject(look), number, wide);
+                JSONObject g = null;
+                Gear gear = null;
+                if (gears != null) try {
+                    g = new JSONObject(gears);
+                    gear = new Gear(g);
+                } catch (JSONException e) {
+                    Log.w("FlightFrame", "gear " + shape, e);
+                }
+                boolean turns = running && gear != null;
+                s = new Side(draw(new JSONObject(form), out ? g : null, turns ? gear.still : ALL, new JSONObject(look), number, wide), gear, of, turns);
             } catch (JSONException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "livery " + key, e);
             }
-            final Bitmap done = b;
+            final Side done = s;
             main.post(() -> {
                 if (done == null || book != from) return;  // Stays marked, so it isn't tried over and over.
                 painting.remove(key);
@@ -374,7 +468,7 @@ final class Livery {
                 changed.run();
             });
         });
-        return null;
+        return other;
     }
 
     // ------------------------------------------------------------ from above
@@ -423,7 +517,7 @@ final class Livery {
         paint.remove("text");
         JSONArray at = shape.getJSONArray("b");
         float x = (float) at.getDouble(0), y = (float) at.getDouble(1), wide = (float) at.getDouble(2), tall = (float) at.getDouble(3), k = 0.1f;
-        Bitmap b = draw(shape, paint, "", 100);
+        Bitmap b = draw(shape, null, paint, "", 100);
         int[] hull = new int[10];
         for (int i = 0; i < hull.length; i++) {
             hull[i] = unlit(b.getPixel((int) ((x + wide * (i + 0.5f) / hull.length) * k), (int) ((y + tall * 0.2f) * k)));
@@ -480,13 +574,21 @@ final class Livery {
     private static final float[] ROUND_AT = {0, .16f, .34f, .55f, 1}, LONG_AT = {0, .5f, 1}, ENGINE_AT = {0, .22f, .5f, 1};
     private static final int[] ROUND = {0x1affffff, 0x61ffffff, 0x00ffffff, 0x080a1626, 0x7a0a1626}, LONG = {0x33ffffff, 0x00ffffff, 0x2e000000}, ENGINE = {0x1fffffff, 0x6bffffff, 0x00ffffff, 0x80050b14};
 
-    private Bitmap draw(JSONObject shape, JSONObject paint, String number, int wide) throws JSONException {
+    private static final Set<Integer> ALL = java.util.Collections.emptySet();
+
+    private Bitmap draw(JSONObject shape, JSONObject gear, JSONObject paint, String number, int wide) throws JSONException { return draw(shape, gear, ALL, paint, number, wide); }
+
+    /** With gear, its wheels are down. The steps with these numbers are left out. */
+    private Bitmap draw(JSONObject shape, JSONObject gear, Set<Integer> without, JSONObject paint, String number, int wide) throws JSONException {
         // Clipping leaves jagged edges, so it is drawn four times as large and shrunk.
         float k = wide * 4 / 1000f;
-        Bitmap b = Bitmap.createBitmap(wide * 4, Math.round(shape.getInt("h") * k / 4) * 4, Bitmap.Config.ARGB_8888);
+        Bitmap b = Bitmap.createBitmap(wide * 4, Math.round((gear == null ? shape : gear).getInt("h") * k / 4) * 4, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(k, k);
-        new Painter(c, shape, paint, number).run();
+        Painter painter = new Painter(c, shape, paint, number);
+        if (gear != null) painter.run(gear.optJSONArray("under"), ALL);
+        painter.run(shape.getJSONArray("steps"), without);
+        if (gear != null) painter.run(gear.optJSONArray("over"), ALL);
         for (int i = 0; i < 2; i++) {
             Bitmap half = Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
             b.recycle();
@@ -592,10 +694,11 @@ final class Livery {
             }
         }
 
-        void run() throws JSONException {
+        void run(JSONArray steps, Set<Integer> without) throws JSONException {
+            if (steps == null) return;
             int base = color(livery.optString("base", "#f7f9fb"));
-            JSONArray steps = shape.getJSONArray("steps");
             for (int i = 0; i < steps.length(); i++) {
+                if (without.contains(i)) continue;
                 JSONArray s = steps.getJSONArray(i);
                 switch (s.getString(0)) {
                     case "fin": case "body": {
@@ -641,11 +744,22 @@ final class Livery {
                     case "p": fill(path(s.getString(1)), color(s.getString(2))); break;
                     case "s": line(path(s.getString(1)), color(s.getString(2)), num(s, 3)); break;
                     case "g": shade(path(s.getString(1)), new LinearGradient(0, num(s, 4), 0, num(s, 5), color(s.getString(2)), color(s.getString(3)), Shader.TileMode.CLAMP)); break;
+                    case "w": wheel(num(s, 1), num(s, 2), num(s, 3)); break;
                     case "win": windows(s); break;
                     case "text": if (name != null) lettering(); break;
                     case "reg": if (!number.isEmpty() && livery.has("reg")) tailNumber(livery.getJSONArray("reg")); break;
                 }
             }
+        }
+
+        private void wheel(float x, float y, float r) {
+            p.setShader(null);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xff151b21); c.drawCircle(x, y, r, p);
+            p.setColor(0xffaeb8c2); c.drawCircle(x, y, r * .52f, p);
+            p.setColor(0xff6b7682); c.drawCircle(x, y, r * .36f, p);
+            p.setColor(0xffdfe5ea); c.drawCircle(x, y, r * .15f, p);
+            p.setStyle(Paint.Style.STROKE); p.setColor(0xff4a5560); p.setStrokeWidth(r * .08f); c.drawCircle(x, y, r * .8f, p);
         }
 
         private void windows(JSONArray s) throws JSONException {

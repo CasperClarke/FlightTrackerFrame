@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,7 +32,7 @@ final class Feed {
         void onRoutes(String code, java.util.Map<String, String[]> routes);
     }
 
-    private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, WATCH_ROUND_MS = 100000, CIRCLE_MS = 45000, STATION_MS = 16000;
+    private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService paths = Executors.newFixedThreadPool(2);  // These can take long, and the followed and the tapped aircraft may both need one.
@@ -41,17 +42,16 @@ final class Feed {
     private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
     private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
-    private List<double[]> stations = Collections.emptyList();  // Airports being watched: {lat, lon}.
-    private int stationAt;
-    private long nextStation;
+    // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
+    private static final long VIEW_SPARE_MS = 50000, FOLLOW_SPARE_MS = 60000, WATCH_SPARE_MS = 100000;
+    private final Question view = new Question(NEARBY_MS, VIEW_SPARE_MS, SystemClock.elapsedRealtime());
+    private Question follow;
+    private List<Question> watch = Collections.emptyList(), stations = Collections.emptyList();  // Airports being watched.
     private final Object lock = new Object();
     private double lat, lon, radiusNm;
     private boolean ready, paused;
     private volatile boolean closed;
-    private String follow;
-    private List<String> watch = Collections.emptyList();
-    private int watchAt;
-    private long nextNearby, nextFollow, nextWatch;
+    private boolean followInView;  // The last answer about the view had the followed aircraft in it.
     private long movedAt, nearbyAt = -1;  // When the view last moved, and when and where aircraft were last asked for.
     private double askedLat, askedLon, askedNm;
     volatile long lastOk;
@@ -64,6 +64,16 @@ final class Feed {
     private long nextSweep, sweepRest, nextSky, skyRest;
     private boolean world, skyBusy, sweeping;
     volatile long skyAt = -1;
+
+    // Outside the lower 48 states adsb.lol sees some aircraft that adsb.fi doesn't. It is asked now and then as well,
+    // often enough that those stay on the map in between.
+    private static final long MORE_MS = 60000, MORE_ELSEWHERE_MS = 5000, DRY_MS = 10 * 60000;
+    private static final double DRY_NM = 60;
+    private long moreAt = -1;
+    private double moreLat, moreLon, moreNm;
+    private boolean moreBusy;
+    private final List<double[]> dry = new ArrayList<>();  // Where it had nothing to add: {lat, lon, nm, until}.
+    private volatile java.util.Set<String> near;  // Addresses in adsb.fi's last answer about the view; null when it gave none.
 
     Feed(Listener listener) {
         this.listener = listener;
@@ -82,7 +92,8 @@ final class Feed {
             // Another place is asked about once the map has come to rest there. Every place it passes on the way would
             // use up in half a minute what the services allow.
             if (nearbyAt >= 0 && far(lat, lon, radiusNm, askedLat, askedLon, askedNm, 0.3)) {
-                nextNearby = Math.max(nearbyAt + 2500, Math.min(nearbyAt + NEARBY_MS, movedAt + 700));
+                view.at(Math.max(nearbyAt + 2500, Math.min(nearbyAt + NEARBY_MS, movedAt + 700)));
+                view.hurry(now);
                 lock.notifyAll();
             }
         }
@@ -125,6 +136,58 @@ final class Feed {
         synchronized (lock) { nextSky = SystemClock.elapsedRealtime() + wait * 60000; skyBusy = false; }
     }
 
+    /** Whether to ask adsb.lol about the view too. */
+    private boolean wantsMore(long now) {
+        if (!ready || moreBusy || world || !circles.isEmpty() || now - movedAt < 700 || nearbyAt < movedAt || near == null || Net.onBackup() || Net.busy()) return false;
+        if (moreAt >= 0) {
+            // A followed aircraft takes the map along slowly; only a view of somewhere else is worth asking about sooner.
+            boolean elsewhere = far(lat, lon, radiusNm, moreLat, moreLon, moreNm, 1);
+            if (now - moreAt < (elsewhere ? MORE_ELSEWHERE_MS : MORE_MS)) return false;
+        }
+        if (!Geo.abroad(lat, lon)) return false;
+        for (Iterator<double[]> it = dry.iterator(); it.hasNext(); ) {
+            double[] d = it.next();
+            if (now >= d[3]) it.remove();
+            else if (!far(lat, lon, radiusNm, d[0], d[1], d[2], 0.3)) return false;
+        }
+        return true;
+    }
+
+    private void more(double lat, double lon, double nm) {
+        try {
+            List<Plane> found = parse(Net.more(place(lat, lon, nm)), keep, Keep.NEW);
+            java.util.Set<String> known = near;
+            if (known == null) known = Collections.emptySet();
+            final List<Plane> fresh = new ArrayList<>();
+            int added = 0;
+            long now = SystemClock.elapsedRealtime();
+            for (Plane p : found) {
+                if (p.age(now) > MORE_MS) continue;  // About to be dropped anyway.
+                fresh.add(p);
+                if (!known.contains(p.hex)) added++;
+            }
+            // One in fifty is no more than those that came into view between the two answers.
+            boolean little = added * 50 <= fresh.size();
+            Log.i("FlightFrame", "adsb.lol adds " + added + " to " + known.size() + ", " + Net.lolLeft + " requests left");
+            if (little) synchronized (lock) { dry.add(new double[] {lat, lon, Math.max(DRY_NM, nm), now + DRY_MS}); }
+            if (added > 0) tell(() -> listener.onNearby(fresh));
+        } catch (IOException | JSONException | RuntimeException e) {
+            Log.i("FlightFrame", "adsb.lol as well: " + e);
+        } finally {
+            synchronized (lock) { moreBusy = false; }
+        }
+    }
+
+    private static java.util.Set<String> addresses(List<Plane> planes) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Plane p : planes) out.add(p.hex);
+        return out;
+    }
+
+    private static String place(double lat, double lon, double nm) {
+        return String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", lat, lon, nm);
+    }
+
     private double[] nextCircle(long now) {
         for (double[] c : circles) {
             Long at = askedAt.get(c[0] + "," + c[1]);
@@ -135,29 +198,44 @@ final class Feed {
 
     /** id is "r:N123AB" (registration) or "h:a1b2c3" (transponder address), or null. */
     void follow(String id) {
-        synchronized (lock) { follow = id; nextFollow = SystemClock.elapsedRealtime() + FOLLOW_MS / 2; lock.notifyAll(); }
+        synchronized (lock) {
+            long now = SystemClock.elapsedRealtime();
+            follow = id == null ? null : new Question(FOLLOW_MS, FOLLOW_SPARE_MS, now);
+            if (id != null) { follow.id = id; follow.at(now + FOLLOW_MS / 2); }
+            followInView = false;
+            lock.notifyAll();
+        }
     }
 
     /** ids are "r:N123AB", or "c:AAL123 ENY123" for a flight that uses one of those callsigns. */
     void watch(List<String> ids) {
-        synchronized (lock) { watch = new ArrayList<>(ids); watchAt = 0; nextWatch = 0; lock.notifyAll(); }
+        List<Question> all = new ArrayList<>();
+        for (Batch b : Batch.of(ids)) {
+            Question q = new Question(WATCH_MS, WATCH_SPARE_MS, SystemClock.elapsedRealtime());
+            q.batch = b;
+            all.add(q);
+        }
+        synchronized (lock) { watch = all; lock.notifyAll(); }
     }
 
     void stations(List<double[]> places) {
-        synchronized (lock) { stations = places; nextStation = 0; lock.notifyAll(); }
+        List<Question> all = new ArrayList<>();
+        for (double[] at : places) {
+            Question q = new Question(Math.max(STATION_MS, 4000 * places.size()), 0, SystemClock.elapsedRealtime());  // The map comes first: adsb.lol isn't asked.
+            q.station = at;
+            all.add(q);
+        }
+        synchronized (lock) { stations = all; lock.notifyAll(); }
     }
 
-    /** The next watched airport the ordinary view doesn't already take in, or null. */
-    private double[] nextStation(long now) {
-        if (stations.isEmpty() || now < nextStation) return null;
-        for (int i = 0; i < stations.size(); i++) {
-            double[] s = stations.get(stationAt++ % stations.size());
-            if (ready && Geo.km(lat, lon, s[0], s[1]) / 1.852 + Board.REACH_KM / 1.852 <= radiusNm) continue;
-            nextStation = now + Math.max(4000, STATION_MS / stations.size());
-            return s;
-        }
-        nextStation = now + 2000;
-        return null;
+    /** Everything that may be asked now. Those that another answer covers are left out. */
+    private List<Question> open(long now) {
+        List<Question> all = new ArrayList<>();
+        if (ready) all.add(view);
+        if (follow != null) if (followInView) follow.answered(now); else all.add(follow);
+        for (Question q : watch) if (follow == null || !q.batch.only(follow.id)) all.add(q);
+        for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > radiusNm) all.add(q);
+        return all;
     }
 
     void setPaused(boolean value) {
@@ -183,75 +261,106 @@ final class Feed {
 
     private void run() {
         while (true) {
-            String id = null;
-            double[] circle = null, station = null;
+            Question q = null;
+            double[] circle = null;
+            boolean more = false, spare = false;
             double qLat, qLon, qRadius;
             synchronized (lock) {
                 while (true) {
                     if (closed) return;
                     long now = SystemClock.elapsedRealtime();
-                    if (!paused) {
-                        if (follow != null && now >= nextFollow) { id = follow; nextFollow = now + FOLLOW_MS; break; }
-                        if (ready && now >= nextNearby) { nextNearby = now + NEARBY_MS; nearbyAt = now; askedLat = lat; askedLon = lon; askedNm = radiusNm; break; }
-                        if ((station = nextStation(now)) != null) break;
-                        if (!watch.isEmpty() && now >= nextWatch) {
-                            id = watch.get(watchAt++ % watch.size());
-                            // On start, go through the whole list quickly, then settle down. A long list still gets round
-                            // in under two minutes, or those in the air would count as gone in between.
-                            nextWatch = now + (watchAt < watch.size() ? 1500 : Math.min(WATCH_MS, WATCH_ROUND_MS / watch.size()));
-                            if (!id.equals(follow)) break;
-                            id = null;
-                            continue;
+                    boolean waiting = Net.waiting(), stuck = Net.stuck();
+                    if (stuck) limited = true;
+                    if (!paused && !stuck) {
+                        List<Question> open = open(now);
+                        spare = waiting;
+                        q = !waiting ? Question.next(open, now) : Net.backupReady() ? Question.spare(open, now) : null;
+                        if (q != null) {
+                            long wait = Net.TURNS.apart(q.every);
+                            if (spare) q.askedSpare(now, wait); else q.asked(now, wait);
+                            if (q == view) { nearbyAt = now; askedLat = lat; askedLon = lon; askedNm = radiusNm; }
+                            break;
                         }
                     }
-                    if (!paused && !sweeping && now >= nextSweep && now - movedAt > 700 && (circle = nextCircle(now)) != null) {
-                        nextSweep = now + SWEEP_MS;
+                    if (!paused && !waiting && !sweeping && now >= nextSweep && now - movedAt > 700 && (circle = nextCircle(now)) != null) {
+                        nextSweep = now + Net.TURNS.apart(SWEEP_MS);
                         sweeping = true;
                         if (askedAt.size() > 300) askedAt.clear();
                         askedAt.put(circle[0] + "," + circle[1], now);
                         break;
                     }
+                    if (!paused && (more = wantsMore(now))) {
+                        moreBusy = true;
+                        moreAt = now; moreLat = lat; moreLon = lon; moreNm = radiusNm;
+                        break;
+                    }
                     try { lock.wait(250); } catch (InterruptedException e) { return; }
                 }
-                qLat = station != null ? station[0] : lat;
-                qLon = station != null ? station[1] : lon;
-                qRadius = station != null ? Board.REACH_KM / 1.852 : radiusNm;
+                qLat = q != null && q.station != null ? q.station[0] : lat;
+                qLon = q != null && q.station != null ? q.station[1] : lon;
+                qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : radiusNm;
+            }
+            if (more) {
+                final double atLat = qLat, atLon = qLon, atNm = qRadius;
+                ask(sweeps, () -> more(atLat, atLon, atNm));
+                continue;
             }
             if (circle != null) {
                 final double[] at = circle;
                 ask(sweeps, () -> sweep(at));
                 continue;
             }
+            boolean answered = false;
             try {
-                if (id != null) {
-                    String url = (id.startsWith("r:") ? "registration/" : id.startsWith("c:") ? "callsign/" : "hex/") + id.substring(2).replace(' ', ',');
-                    final List<Plane> found = parse(Net.aircraft(url), null, 0);
-                    final String asked = id;
-                    lastOk = SystemClock.elapsedRealtime();
-                    limited = false;
+                String path = q.batch != null ? q.batch.path : q.id != null ? (q.id.startsWith("r:") ? "registration/" : "hex/") + q.id.substring(2) : place(qLat, qLon, qRadius);
+                String said = spare ? Net.backup(path) : Net.aircraft(path);
+                if (q.batch != null) {
+                    final java.util.Map<String, List<Plane>> found = q.batch.sort(parse(said, null, 0));
+                    tell(() -> {
+                        for (java.util.Map.Entry<String, List<Plane>> e : found.entrySet()) {
+                            if (e.getValue().isEmpty()) listener.onLookup(e.getKey(), null);
+                            for (Plane p : e.getValue()) listener.onLookup(e.getKey(), p);  // Several airlines may use the same flight number.
+                        }
+                    });
+                } else if (q.id != null) {
+                    final List<Plane> found = parse(said, null, 0);
+                    final String asked = q.id;
                     tell(() -> {
                         if (found.isEmpty()) listener.onLookup(asked, null);
-                        for (Plane p : found) listener.onLookup(asked, p);  // Several airlines may use the same flight number.
+                        for (Plane p : found) listener.onLookup(asked, p);
                     });
                 } else {
-                    String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
-                    final List<Plane> found = parse(Net.aircraft(url), keep, Keep.NEW);
-                    lastOk = SystemClock.elapsedRealtime();
-                    limited = false;
+                    final List<Plane> found = parse(said, keep, Keep.NEW);
+                    if (q == view) {
+                        near = Net.onBackup() ? null : addresses(found);
+                        synchronized (lock) { followInView = follow != null && has(found, follow.id); }
+                    }
                     tell(() -> listener.onNearby(found));
                 }
+                answered = true;
+                lastOk = SystemClock.elapsedRealtime();
+                limited = false;
             } catch (Net.HttpError e) {
                 Log.w("FlightFrame", "feed: " + e.getMessage());
-                limited = e.code == 429;
-                if (e.code == 404 && id != null) {
-                    final String asked = id;
-                    tell(() -> listener.onLookup(asked, null));
+                limited = Net.waiting() ? Net.TURNS.refusals() >= 3 : e.code == 429;
+                if (e.code == 404 && (q.id != null || q.batch != null)) {
+                    answered = true;
+                    final List<String> asked = q.id != null ? Collections.singletonList(q.id) : q.batch.ids;
+                    tell(() -> { for (String s : asked) listener.onLookup(s, null); });
                 }
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w("FlightFrame", "feed: " + e);
                 limited = e instanceof Net.Saving;
             }
+            synchronized (lock) { if (answered) q.answered(SystemClock.elapsedRealtime()); else if (!spare && (Net.waiting() || Net.stuck())) q.refused(); }
         }
+    }
+
+    /** id: as for follow(). */
+    private static boolean has(List<Plane> planes, String id) {
+        String name = id.substring(2);
+        for (Plane p : planes) if (id.startsWith("h:") ? name.equals(p.hex) : !p.reg.isEmpty() && Prefs.sameTail(name, p.reg)) return true;
+        return false;
     }
 
     private void sweep(double[] at) {

@@ -62,6 +62,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.addView(map);
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
+        root.addView(map.lamps);
         setContentView(root);
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
         handler.postDelayed(chores, 60000);
@@ -291,5 +292,6 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public Livery livery() { return tracker.livery; }
     @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
+    @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }
     @Override public void unwatch(Trip t) { tracker.remove(t); }
 }

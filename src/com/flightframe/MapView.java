@@ -65,6 +65,8 @@ final class MapView extends View {
      * so the map can redraw without laying out all their text again.
      */
     final android.view.View panels;
+    final Lamps lamps;
+    private final Lights lights = new Lights();
     final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
     private long panelsAt, panelsFor;
     private float panelsZoom;
@@ -122,6 +124,7 @@ final class MapView extends View {
         text.setFontFeatureSettings("tnum");
         SvgPath.append(jet, "M11 0C11 .9 9.800 1.500 8.200 1.500L3.800 1.500L-.8 9L-2.800 9L-.5 1.500L-5.100 1.500L-6.800 3.700L-8.300 3.700L-7.400 0L-8.300 -3.700L-6.800 -3.700L-5.100 -1.500L-.5 -1.500L-2.800 -9L-.8 -9L3.800 -1.500L8.200 -1.500C9.800 -1.500 11 -.9 11 0Z");
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
+        lamps = new Lamps(context);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
         tracker.livery.colored = this::refresh;
@@ -396,6 +399,7 @@ final class MapView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         touchedAt = SystemClock.uptimeMillis();
+        tracker.touchedAt = SystemClock.elapsedRealtime();
         int action = e.getActionMasked();
         fingers = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
         pinch.onTouchEvent(e);
@@ -448,6 +452,7 @@ final class MapView extends View {
 
     @Override protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis(), real = SystemClock.elapsedRealtime();
+        sinceFrame = Math.min(500, now - lastFrame);
         float gone = Math.min(0.5f, (now - lastFrame) / 1000f), dt = Math.min(0.1f, gone);
         lastFrame = now;
         tracker.tick();
@@ -505,13 +510,20 @@ final class MapView extends View {
         removeCallbacks(redraw);
         awaited = false;
         if (still) postDelayed(redraw, time.ranOut ? SOON_MS : 4000);
-        else if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest())));
+        else if (fast || time.ranOut) postInvalidateOnAnimation(); else postDelayed(redraw, inStep(Math.max(16, Math.min(leaving > 0 ? leaving + 10 : 80, rest()))));
     }
 
     private static final int SOON_MS = 500;
     private boolean awaited;     // Something new is waiting to be drawn, while settings are open.
     private long busyUntil;
     private final Runnable redraw = this::redraw;
+
+    /** Beside a chosen aircraft's ring and lights the map is redrawn in step with them, or the screen would be put together twice as often. */
+    private long inStep(long wait) {
+        if (wait < Lights.STEP_MS || tracker.shown() == null && tracker.followed == null) return wait;
+        long now = SystemClock.uptimeMillis(), next = Lights.wait(now, now + Math.max(1, wait - Lights.STEP_MS + 1));
+        return next < 16 ? next + Lights.STEP_MS : next;
+    }
 
     private void redraw() {
         long left = busyUntil - SystemClock.uptimeMillis();
@@ -590,7 +602,9 @@ final class MapView extends View {
         layoutHud(c, false);
         hud.clear();
         hud.addAll(taken);
+        lamps.wanted = false;
         layoutHud(c, true);
+        if (!lamps.wanted) lamps.setVisibility(INVISIBLE);
         boolean sliding = drawMessage(c, panelsAt);
         taken.clear();
         taken.addAll(aircraft);
@@ -1335,12 +1349,13 @@ final class MapView extends View {
         Collections.sort(list, (a, b) -> Float.compare(a.altFt, b.altFt));
         float airliner = Math.max(14, Math.min(50, 26 + (zoom - 6) * (zoom < 6 ? 5.5f : 4.5f)));
         if (zoom > 5) for (Plane p : list) drawTrail(c, p, special);
+        if (zoom >= LIT_ZOOM && prefs.look != Prefs.CLASSIC) for (Plane p : list) shineAhead(c, p, airliner);
         int ringed = 0;
         for (Plane p : list) {
             put(p);
             float x = px, y = py;
             boolean chosen = p == special || p == tracker.followed;
-            float len = shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1);
+            float len = length(p, airliner, chosen);
             float alpha = p.fade;
             if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
             else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
@@ -1367,6 +1382,13 @@ final class MapView extends View {
             image.setAlpha((int) (alpha * 255));
             c.drawBitmap(b, turn, image);
             if (p.look.blades != null) drawRotors(c, p, x, y, size);
+            if (zoom >= LIT_ZOOM && !p.wide && Shapes.formOf(p) != null && prefs.look != Prefs.CLASSIC) {
+                c.save();
+                c.translate(x, y);
+                c.rotate(p.showTrack);
+                lights.above(c, Shapes.formOf(p), Stage.of(p, tracker.airports), now + Lights.apart(p), still ? 0 : sinceFrame, len, alpha);
+                c.restore();
+            }
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
         }
@@ -1382,7 +1404,26 @@ final class MapView extends View {
         for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
     }
 
+    private static final float LIT_ZOOM = 8;  // Further out, lights would be a blur on aircraft this small.
+    private long sinceFrame;
     private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+
+    private float length(Plane p, float airliner, boolean chosen) { return shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1); }
+
+    /** At night the landing lights of an arriving aircraft light up the map ahead of it, below all aircraft. Never causes a redraw. */
+    private void shineAhead(Canvas c, Plane p, float airliner) {
+        if (p.wide || Shapes.formOf(p) == null) return;
+        boolean on = Stage.arriving(p, tracker.airports);
+        if (!on && p.stage.beam == 0) return;
+        float dark = sun.dark(p.mapX(), p.mapY());
+        p.stage.beam = Math.max(0, Math.min(1, p.stage.beam + (on ? 1 : -1) * (still ? 1 : sinceFrame / 800f)));
+        if (dark * p.stage.beam < 0.02f || !put(p)) return;
+        c.save();
+        c.translate(px, py);
+        c.rotate(p.showTrack);
+        lights.ahead(c, length(p, airliner, p == tracker.shown() || p == tracker.followed), dark * p.stage.beam * p.fade);
+        c.restore();
+    }
 
     /**
      * Rotors turn a step whenever the map is redrawn anyway, a few times a second, and never cause a redraw themselves:
@@ -1443,8 +1484,69 @@ final class MapView extends View {
             stroke.setAlpha((int) (200 * (1 - pulse)));
             c.drawCircle(SIDE / 2f, SIDE / 2f, len * (0.62f + 0.5f * pulse), stroke);
             removeCallbacks(again);
-            postDelayed(again, 80);
+            long now = SystemClock.uptimeMillis();
+            postDelayed(again, Lights.wait(now, now + 1));
         }
+    }
+
+    /**
+     * The lights and turning propellers on the card's side view. A small view of its own as well, drawn in step with the
+     * rings, and without a propeller only when a light goes on or off.
+     */
+    final class Lamps extends View {
+        private static final int WIDE = 404, TALL = 230;  // The card's width, and room for the tallest side view.
+        private final Runnable again = this::invalidate;
+        private final RectF room = new RectF();
+        private Livery.Gear gear;
+        private boolean running;
+        private int stage, apart;
+        private float x, y, perUnit;
+        boolean wanted;
+
+        Lamps(Context context) { super(context); setVisibility(INVISIBLE); }
+
+        /** In layout units: the glass they shine on, and where the side view is on it. */
+        void show(Plane p, Livery.Side side, float shown, RectF glass, RectF picture) {
+            wanted = true;
+            running = side.running;
+            setAlpha(shown);
+            gear = side.gear;
+            stage = Stage.of(p, tracker.airports);
+            apart = Lights.apart(p);
+            float top = picture.bottom + 14 - TALL;
+            room.set(0, glass.top - top, glass.width(), TALL);
+            x = picture.left - glass.left; y = picture.top - top;
+            perUnit = picture.width() / 1000;
+            setTranslationX(glass.left * unit);
+            setTranslationY(top * unit);
+            setVisibility(VISIBLE);
+            invalidate();
+        }
+
+        @Override protected void onMeasure(int wide, int tall) {
+            float k = Math.min(MeasureSpec.getSize(wide), MeasureSpec.getSize(tall)) / 800f;  // As for a Ring.
+            setMeasuredDimension((int) Math.ceil(WIDE * k), (int) Math.ceil(TALL * k));
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            c.scale(unit, unit);
+            c.clipRect(room);
+            long now = SystemClock.uptimeMillis(), step = now / Lights.STEP_MS, time = step * Lights.STEP_MS;
+            if (running) {
+                c.save();
+                c.translate(x, y);
+                c.scale(perUnit, perUnit);
+                lights.spin(c, gear, step);
+                c.restore();
+            }
+            long wait = lights.side(c, gear, stage, time + apart, x, y, perUnit, glow(perUnit));
+            removeCallbacks(again);
+            if (running) wait = 1;
+            if (wait > 0) postDelayed(again, Lights.wait(now, time + wait));
+        }
+
+        /** The lights shrink with the side view, but not as much. */
+        private float glow(float k) { return Math.max(0.75f, k / 0.368f); }
     }
 
     private final float[] trailAt = new float[34];
@@ -1849,7 +1951,7 @@ final class MapView extends View {
             say(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, m.state == Board.LANDING ? medium : regular);
             float room = x + wide - text.measureText(when) - 12 - from;
             text.setTextAlign(Paint.Align.LEFT);
-            String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "likely to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
+            String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
             say(c, fit(far, 14, regular, room), from, y + 25, 14, SOFT, regular);
             if (tracker.planes.get(m.hex) == p) buttons.add(new Button(area, () -> look(p)));
         }
@@ -1887,7 +1989,7 @@ final class MapView extends View {
         buttons.add(new Button(new RectF(r.left - 4, r.top - 8, r.right + 4, r.bottom + 8), action));
     }
 
-    private Bitmap sideShown;
+    private String sideShown = "";
     private long sideAt;
 
     private Route noted;  // Which one the note is for.
@@ -1901,7 +2003,9 @@ final class MapView extends View {
         if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> DateFormat.getTimeFormat(getContext()).format(new Date((long) (t * 1000)))); }
         float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
-        Bitmap side = tracker.livery.picture(p, Math.round((wide - 36) * unit));
+        int stage = Stage.of(p, tracker.airports);
+        Livery.Side view = tracker.livery.picture(p, Stage.down(stage), Stage.running(stage), Math.round((wide - 36) * unit));
+        Bitmap side = view == null ? null : view.picture;
         float shrink = side == null ? 0 : Math.min(1, (top - 186) / (side.getHeight() / unit)), more = shrink < 0.6f ? 0 : side.getHeight() / unit * shrink + 14;
         RectF box = new RectF(left, top - more, left + wide, top + tall);
         taken.add(new RectF(box));
@@ -1909,12 +2013,13 @@ final class MapView extends View {
         panel(c, box, 36);
         if (more > 0) {
             long now = SystemClock.uptimeMillis();
-            if (side != sideShown) { sideShown = side; sideAt = now; }
+            if (!view.of.equals(sideShown)) { sideShown = view.of; sideAt = now; }  // Wheels going up or down are no reason to fade.
             float shown = Math.min(1, (now - sideAt) / 300f), half = side.getWidth() / unit * shrink / 2;
             rect.set(left + wide / 2 - half, top - more + 16, left + wide / 2 + half, top + 2);
             image.setAlpha((int) (255 * shown));
             c.drawBitmap(side, null, rect, image);
             image.setAlpha(255);
+            if (view.gear != null) lamps.show(p, view, shown, box, rect);
             if (shown < 1) panels.postInvalidateOnAnimation();
         }
         final boolean following = p == tracker.followed;
@@ -1998,7 +2103,7 @@ final class MapView extends View {
         }
         if (r.to != null) {
             text.setTextAlign(Paint.Align.RIGHT);
-            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "Likely to", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
+            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "To", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
             say(c, r.to.shown(), x + wide, y + 42, 32, r.kind == Route.LIKELY ? 0xffe4e8e7 : TEXT, medium);
             right -= text.measureText(r.to.shown()) + 16;
             say(c, fit(r.to.place, 14, regular, half), x + wide, y + 63, 14, SOFT, regular);

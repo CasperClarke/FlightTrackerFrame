@@ -27,6 +27,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery with an edge in the color of their altitude. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
   looks: **Paint**, without the edge, and **Classic**, one-color silhouettes by altitude.
+- **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
+  final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
+  and taxi lights, flashing as real ones do, and propellers and rotors turn while it runs. Zoomed in, the map shows the
+  lights too, and at night those of a landing aircraft light up the ground ahead of it.
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
@@ -39,7 +43,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes, or its signal has been lost for 6. The list in Settings is in order of
+  has been on the ground for 2 minutes, or its signal has been lost for 6. The signal is
+  often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
+  towards it, counts as landed there unless it is heard in the air again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
   next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home and leaves the
@@ -49,7 +55,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each shows where it landed and leaves the
-  list the day after. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
+  list the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
+  with **Follow automatically** off or beyond **Only near home**. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
   time; and many flights within Europe use another number on the radio, so only their tail number works.
 - **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
   them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
@@ -76,15 +83,18 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings and flight searches on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard and sharing requests on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ShortFinalChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SharingChecks
 ```
 
 ## Install on a frame
@@ -105,17 +115,31 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Sea
 
 5. Restart the frame to check that the map opens by itself.
 
+It installs the newest [published version](https://github.com/CasperClarke/FlightTrackerFrame/releases), after checking that it is signed with the right key; `-LocalApp` installs the one
+`build.ps1` made instead. `adb` is found in the Android SDK, in `C:\adb` or on the path.
+
 `-Watch`, `-Airports` and `-HomePlace` fill in the settings from the computer. If the frame's own app comes back on top after a
-restart, use `-MakeHome`. `-Undo` removes everything. The installer never changes or removes Frameo.
+restart, use `-MakeHome`. `-Undo` removes the app and switches Frameo back on. Apart from that the installer never changes Frameo.
 
 ### A whole new frame (DPF102, Android 6.0.1)
 
 `setup.ps1` does everything in one go: the app, Frameo and the maker's test programs off, Flight Frame as the home app, the
-startup pictures, a restart, and a check of each step. Join Wi-Fi and turn on ADB access first, as above.
+startup pictures, a restart, and a check of each step. It needs this folder, the internet, and `adb` from the Android
+SDK: `platform-tools\adb.exe` in `%LOCALAPPDATA%\Android\Sdk` or in the folder `ANDROID_HOME` names.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File setup.ps1
-```
+1. On the frame, join Wi-Fi. Then **Settings > About > Beta Program**, and turn on **ADB access**.
+2. Connect it with a **USB-A to USB-C data cable**, and accept the message on its screen, if there is one.
+3. Run this. It asks once before it changes anything, and takes about 4 minutes:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File setup.ps1
+   ```
+
+4. It worked when the last lines say **Done.** in green and the frame shows the map. A step that failed says **FAILED** in red; it is safe to run it again.
+5. For the next frame, unplug this one and start again at 1.
+
+`-Check` only looks at the frame. Newer liveries arrive within about half an hour, and new versions overnight. Frames of this model can all have the same
+serial number, so connect one at a time.
 
 It installs the latest release from GitHub, so nothing has to be built first. `-LocalApp` installs `build/flight-frame.apk` instead.
 
@@ -150,9 +174,9 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 
 | What | Source | Terms |
 |---|---|---|
-| Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared with any Flight Dial or the Fireplace Pi |
+| Aircraft | [adsb.fi](https://adsb.fi) | personal, non-commercial; one request a second per internet connection, shared by all frames in the house, any Flight Dial and the Fireplace Pi. See [Several frames in one house](#several-frames-in-one-house) |
 | Aircraft worldwide, for wide views | [OpenSky Network](https://opensky-network.org) | research and non-commercial; 400 credits a day without an account, 4 per request. Asked every 2 to 15 minutes, only while a wide view is open; aircraft are moved along their course in between |
-| Aircraft, when adsb.fi refuses or takes more than a few seconds | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day |
+| Aircraft, when adsb.fi refuses or takes more than a few seconds, and outside the lower 48 states as well as adsb.fi | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day. As well as adsb.fi: once a minute, after 10 minutes where it had nothing to add, and not once 200 requests are left |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears, flight and tail numbers that are looked up | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
@@ -175,25 +199,43 @@ sent to the aircraft, map and weather services in order to fetch it; watched tai
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
+### Several frames in one house
+
+The services count requests per internet connection, so all frames in a house share one allowance, and none can see the others. They
+don't talk to each other. Instead, each
+
+- asks about all watched tails in one request, and about a followed aircraft only when it isn't in the answer about the view;
+- asks again 1 to 4 seconds after adsb.fi refuses, at a random moment, and waits longer each time it refuses again;
+- asks less often while others are busy, down to every 28 seconds or so for the view, and returns to every 8 once it goes well;
+- lets its questions take turns, the one furthest behind first, so that a refused one doesn't hold up the others;
+- goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or for a question that has gone without an
+  answer for 50 seconds (the view), 60 (a followed aircraft) or 100 (watched ones). Aircraft leave the map after 75, and a watched one counts as gone after 120.
+
+A frame takes adsb.fi 11 requests a minute with watched tails, so about five fit at full speed if it counts over a minute. It doesn't say how
+strictly it counts. More frames get slower news, and aircraft move along their course in between.
+
 ## From and to
 
 No free source says where a flight is really going, and tables that go by flight number are wrong about a third of the
 time. So the card shows only what holds up, and leaves the rest blank:
 
 - **Left** is where the aircraft's own path left the ground.
-- **Likely to** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
+- **To** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
   it comes from the route table, but only when the table also has the airport the aircraft really left from.
   When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
 
-Checked in December 2026 on 389 airline flights: halfway there, "Likely to" was shown for 254 and was the wrong airport
+Checked in December 2026 on 389 airline flights: halfway there, "To" was shown for 254 and was the wrong airport
 for 2. "Landing at" named a neighboring airport at first for about 1 in 100. Private aircraft have no listed route, so
-they get no "Likely to". That was with the route table alone.
+they get no "To". That was with the route table alone.
 
 On 73 flights that had landed (29 December 2026, 47 in the US), knowing only the airport each had left, the table named the right destination for 59
 and a wrong one for 1. With FreeFlightMap asked first it was 66 and 0; the other 7 stayed blank.
+
+The harder case is when nobody heard the takeoff. Of 135 such flights the same day, with the table alone, 3 went somewhere else than the card
+would have said. One of those was diverted.
 
 ### Expected landing, diversions
 
@@ -214,7 +256,7 @@ have just left, so delays and cancellations take care of themselves, and flights
 
 - **Landing now** and **Just left** come from height, climb and direction.
 - **On the way** (a distance) needs the route table to list the flight there, and the aircraft to be coming down towards it.
-- **From** and **likely to** come from the route table. Without a listing the aircraft type is shown instead.
+- **From** and **to** come from the route table. Without a listing the aircraft type is shown instead.
 - **Landed** can be a guess: many receivers lose aircraft in the last few hundred feet.
 
 Checked in December 2026 against 445 recorded flights: 400 of 419 landings and 252 of 270 departures were caught, landings
@@ -228,7 +270,7 @@ the listed destination for 191 of 197.
 |---|---|
 | `MapView.java` | camera, touch, and everything drawn on screen |
 | `Tracker.java` | the aircraft list, and when to follow a watched tail |
-| `Feed.java`, `Net.java` | requests for aircraft, and the switch to the backup source |
+| `Feed.java`, `Net.java`, `Batch.java`, `Question.java` | requests for aircraft, sharing them with other frames in the house, and the switch to the backup source |
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `FlightSearch.java`, `Trip.java` | looking up a flight or tail number, and a flight watched on one day |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |
@@ -247,4 +289,5 @@ the listed destination for 191 of 197.
 | `BootReceiver.java` | opens the map at startup |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
+| `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |
 | `tools/make_release.py` | builds a release, see [RELEASING.md](RELEASING.md) |

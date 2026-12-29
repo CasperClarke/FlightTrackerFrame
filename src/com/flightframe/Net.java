@@ -26,7 +26,13 @@ import javax.net.ssl.X509TrustManager;
 final class Net {
     static final class HttpError extends IOException {
         final int code;
-        HttpError(int code) { super("HTTP " + code); this.code = code; }
+        final long waitMs;  // How long the service says to stay away, or 0.
+        HttpError(int code) { this(code, null); }
+        HttpError(int code, String after) {
+            super("HTTP " + code);
+            this.code = code;
+            waitMs = after != null && after.trim().matches("[0-9]{1,6}") ? Long.parseLong(after.trim()) * 1000 : 0;
+        }
     }
 
     /** Not asked at all: the services have had enough requests for now. */
@@ -111,13 +117,14 @@ final class Net {
 
     /** What the last reply from each rationed service said was left for today; -1 when not known. */
     static volatile int skyLeft = -1, lolLeft = -1;
+    private static volatile long lolToldAt;
 
     private static void note(String url, HttpURLConnection c) {
         String left = c.getHeaderField("X-Rate-Limit-Remaining");
         if (left == null) left = c.getHeaderField("x-ratelimit-remaining");
         if (left == null || !left.trim().matches("[0-9]{1,8}")) return;
         if (url.startsWith("https://opensky-network.org/")) skyLeft = Integer.parseInt(left.trim());
-        else if (url.startsWith("https://api.adsb.lol/")) lolLeft = Integer.parseInt(left.trim());
+        else if (url.startsWith("https://api.adsb.lol/")) { lolLeft = Integer.parseInt(left.trim()); lolToldAt = SystemClock.elapsedRealtime(); }
     }
 
     static byte[] get(String url, String referer) throws IOException { return get(url, referer, 8000, 15000); }
@@ -132,7 +139,7 @@ final class Net {
         try {
             int code = c.getResponseCode();
             note(url, c);
-            if (code != 200) throw new HttpError(code);
+            if (code != 200) throw new HttpError(code, c.getHeaderField("Retry-After"));
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream(65536);
                 byte[] buffer = new byte[16384];
@@ -168,7 +175,44 @@ final class Net {
         }
     }
 
-    private static long lolNext;
+    private static volatile long lolNext;
+
+    /**
+     * Turns at adsb.fi. It counts requests per internet connection, so all frames in a house share one allowance, and
+     * none can see the others. A refusal is the only sign of them. After one, a frame asks again soon, at a random
+     * moment so that two frames don't keep meeting, and asks less often from then on until it goes well again.
+     */
+    static final class Turns {
+        private static final double MOST = 3.5;  // With 8 seconds between questions that makes 28: aircraft go away after 75.
+        private static final java.util.Random random = new java.util.Random();
+        private int refusals;
+        private long until;
+        private double stretch = 1;
+
+        synchronized void refused(long now, long waitMs) {
+            refusals++;
+            slower();
+            double first = 1200 * (1 << Math.min(4, refusals - 1));  // 1 to 4 seconds, then twice that, up to 20 to 40.
+            until = now + Math.max(Math.min(60000, waitMs), Math.min(20000, (long) first)) + random.nextInt((int) Math.min(20000, 2 * first));
+        }
+
+        synchronized void slower() { stretch = Math.min(MOST, stretch * 1.25); }
+        synchronized void answered() { refusals = 0; until = 0; stretch = Math.max(1, stretch * 0.97); }
+        synchronized int refusals() { return refusals; }
+        synchronized boolean busy() { return stretch > 1.5; }
+        synchronized boolean waiting(long now) { return now < until; }
+
+        /** How long to leave between questions that are asked every so often. Never quite the same, or frames could stay in step. */
+        synchronized long apart(long ms) { return (long) (ms * stretch * (0.9 + 0.2 * random.nextDouble())); }
+    }
+
+    static final Turns TURNS = new Turns();
+
+    /** Others in the house are using adsb.fi a lot, so what adsb.lol has left will be needed. */
+    static boolean busy() { return TURNS.busy(); }
+
+    /** adsb.fi has just refused: nothing is asked until the next try. */
+    static boolean waiting() { return TURNS.waiting(SystemClock.elapsedRealtime()); }
 
     /** Positions are soon out of date: better the other service, or the next try, than a long wait. */
     private static String soon(String url) throws IOException { return new String(get(url, null, 5000, 6000), "UTF-8"); }
@@ -176,9 +220,9 @@ final class Net {
     private static final Gate FI = new Gate(), LOL = new Gate(), GLOBE = new Gate();
 
     /**
-     * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". adsb.fi counts requests per internet
-     * connection, so a Flight Dial or the Fireplace Pi in the same house can use up its limit; adsb.lol, which
-     * answers in the same format, then fills in.
+     * Aircraft positions. path starts "registration/", "hex/", "callsign/" or "lat/". When adsb.fi refuses because other
+     * frames, a Flight Dial or the Fireplace Pi in the same house have used up its limit, this throws, and waiting()
+     * says until when. When adsb.fi doesn't work, adsb.lol stands in. Only one thread asks.
      */
     static String aircraft(String path) throws IOException {
         if (!FI.resting()) {
@@ -186,24 +230,74 @@ final class Net {
             try {
                 String s = soon("https://opendata.adsb.fi/api/" + (path.startsWith("lat/") ? "v3/" : "v2/") + path);
                 FI.result(true);
+                TURNS.answered();
+                backup = false;
                 return s;
             } catch (IOException e) {
-                if (e instanceof HttpError && ((HttpError) e).code == 404) throw e;
+                int code = e instanceof HttpError ? ((HttpError) e).code : 0;
+                if (code == 404) throw e;
+                if (code == 429 || code == 403) {  // 403: shut out for a while, after too many.
+                    TURNS.refused(SystemClock.elapsedRealtime(), ((HttpError) e).waitMs);
+                    throw e;
+                }
                 FI.result(false);
                 android.util.Log.i("FlightFrame", "adsb.fi: " + e.getMessage() + ", using adsb.lol");
             }
         }
-        // adsb.lol allows 500 requests a day. Past the first couple of hundred, spread them out.
+        return backup(path);
+    }
+
+    /** The same from adsb.lol, which answers in the same format. Its 500 requests a day are for the whole house too. */
+    static String backup(String path) throws IOException {
+        // Past the first couple of hundred, spread them out.
         long now = SystemClock.elapsedRealtime();
         if (now < lolNext) throw new Saving();
         LOL.pass();
         try {
-            return soon("https://api.adsb.lol/v2/" + path);
+            String s = soon("https://api.adsb.lol/v2/" + path);
+            backup = true;
+            return s;
         } catch (HttpError e) {
             if (e.code == 429) lolNext = now + 15 * 60000;
             throw e;
         } finally {
             if (lolLeft >= 0 && lolLeft < 300) lolNext = Math.max(lolNext, now + (lolLeft < 100 ? 90000 : 25000));
+        }
+    }
+
+    /** Whether adsb.lol may be asked just now. */
+    static boolean backupReady() { return SystemClock.elapsedRealtime() >= lolNext; }
+
+    /** adsb.fi doesn't work, and adsb.lol has had enough for the moment. */
+    static boolean stuck() { return FI.resting() && !backupReady(); }
+
+    /** What adsb.lol keeps for searches, and for when adsb.fi refuses. */
+    private static final int LOL_KEPT = 200;
+    private static long moreAfter, moreRest;
+
+    private static volatile boolean backup;
+
+    /** Whether adsb.lol gave the last answer to a main request, because adsb.fi refused or failed. */
+    static boolean onBackup() { return backup || FI.resting(); }
+
+    /**
+     * What adsb.lol sees around a place, to add to what adsb.fi sees. Never at the cost of the main requests: it throws
+     * when few requests are left for the day, and after a refusal it isn't asked for this again for a while: first a
+     * minute, as it often refuses just once, then up to 15. Only one thread asks.
+     */
+    static String more(String place) throws IOException {
+        long now = SystemClock.elapsedRealtime();
+        // With few left, one an hour finds out when the day's requests are back.
+        if (now < moreAfter || now < lolNext || lolLeft >= 0 && lolLeft <= LOL_KEPT && now - lolToldAt < 3600000) throw new Saving();
+        LOL.pass();
+        try {
+            String s = soon("https://api.adsb.lol/v2/" + place);
+            moreRest = 0;
+            return s;
+        } catch (IOException e) {
+            moreRest = Math.min(15 * 60000, Math.max(60000, moreRest * 2));
+            moreAfter = SystemClock.elapsedRealtime() + moreRest;
+            throw e;
         }
     }
 
@@ -221,6 +315,7 @@ final class Net {
                 return soon((first ? "https://opendata.adsb.fi/api/v2/" : "https://api.adsb.lol/v2/") + path);
             } catch (IOException e) {
                 android.util.Log.i("FlightFrame", "search: " + e.getMessage());
+                if (first && e instanceof HttpError && ((HttpError) e).code == 429) TURNS.slower();
                 if (attempt == 3) throw e;
             }
         }
@@ -231,9 +326,14 @@ final class Net {
      * just throws, and the caller waits.
      */
     static String sweep(double lat, double lon) throws IOException {
-        if (FI.resting()) throw new IOException("adsb.fi is resting");
+        if (FI.resting() || waiting()) throw new IOException("adsb.fi is resting");
         FI.pass();
-        return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
+        try {
+            return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
+        } catch (HttpError e) {
+            if (e.code == 429) TURNS.slower();
+            throw e;
+        }
     }
 
     interface Wanted { boolean still(); }
