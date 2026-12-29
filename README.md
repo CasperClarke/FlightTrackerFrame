@@ -43,6 +43,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stands until one higher up takes off. **Stop following** goes home and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
+- **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
+  them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
+  and misses some: then it says when the aircraft was last heard. What is known is kept until the next flight.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -65,13 +68,14 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays and the age of weather on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather and last landings on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 ```
 
 ## Install on a frame
@@ -141,7 +145,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
-| Where flight numbers went in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, and about delays every 10 minutes at most |
+| Where flight numbers went and watched tails landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
@@ -156,7 +160,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
 ## From and to

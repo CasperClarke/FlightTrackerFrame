@@ -29,6 +29,9 @@ final class Net {
         HttpError(int code) { super("HTTP " + code); this.code = code; }
     }
 
+    /** Not asked at all: the services have had enough requests for now. */
+    static final class Saving extends IOException { Saving() { super("saving requests"); } }
+
     private static final int MAX_BYTES = 24 * 1024 * 1024;
     private static final long ADSB_GAP_MS = 1200;  // Both services ask for at most one request a second.
     private static SSLSocketFactory sockets;
@@ -160,7 +163,7 @@ final class Net {
         synchronized boolean resting() { return SystemClock.elapsedRealtime() < restUntil; }
 
         synchronized void result(boolean ok) {
-            rest = ok ? 0 : Math.min(120000, Math.max(10000, rest * 2));
+            rest = ok ? 0 : Math.min(60000, Math.max(10000, rest * 2));
             restUntil = ok ? 0 : SystemClock.elapsedRealtime() + rest;
         }
     }
@@ -192,7 +195,7 @@ final class Net {
         }
         // adsb.lol allows 500 requests a day. Past the first couple of hundred, spread them out.
         long now = SystemClock.elapsedRealtime();
-        if (now < lolNext) throw new IOException("saving adsb.lol requests");
+        if (now < lolNext) throw new Saving();
         LOL.pass();
         try {
             return soon("https://api.adsb.lol/v2/" + path);

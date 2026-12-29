@@ -19,6 +19,8 @@ import org.json.JSONObject;
 /**
  * Rain, snow and storms, from weather radar. RainViewer puts the world's radars together into one picture every 10
  * minutes; LibreWXR answers in the same format, and steps in when that fails. Kept in memory only: it is soon out of date.
+ * The pictures as they were downloaded are kept too. They are small, so after a memory warning, or switched off and on
+ * again, the weather comes back without the network.
  */
 final class Weather {
     static final int MAX_Z = 7;  // RainViewer has nothing sharper. Closer in, this is stretched.
@@ -46,6 +48,16 @@ final class Weather {
     private final LruCache<Long, Tile> memory = new LruCache<Long, Tile>(8 * 1024) {
         @Override protected int sizeOf(Long key, Tile t) { return t.bitmap == null ? 1 : t.bitmap.getByteCount() / 1024; }
     };
+    /** A picture as it was downloaded: about 10 KB, where it takes 256 to draw from. */
+    private static final class Saved {
+        final Moment moment;
+        final byte[] raw;  // null where it is dry.
+        Saved(Moment moment, byte[] raw) { this.moment = moment; this.raw = raw; }
+    }
+
+    private final LruCache<Long, Saved> saved = new LruCache<Long, Saved>(1024) {
+        @Override protected int sizeOf(Long key, Saved s) { return s.raw == null ? 1 : s.raw.length / 1024 + 1; }
+    };
     private final Runnable changed;
     private final Object lock = new Object();
     private List<Long> wanted = new ArrayList<>();
@@ -54,7 +66,8 @@ final class Weather {
     private final long[] sent = new long[A_MINUTE];
     private int sends, failures, source;
     private boolean paused, closed, checking;
-    private long checkAt, skipFirstUntil;
+    private long checkAt, skipFirstUntil, noRoomUntil;
+    private boolean checkFailed;
     private volatile Moment moment;
     private volatile String name = "";
 
@@ -89,6 +102,10 @@ final class Weather {
     void want(List<Long> keys) {
         synchronized (lock) {
             if (keys.equals(wanted)) return;
+            if (wanted.isEmpty()) {  // Switched on again: what failed before is tried right away.
+                retryAt.clear();
+                if (checkFailed) checkAt = 0;
+            }
             wanted = keys;
             if (!keys.isEmpty()) lock.notifyAll();
         }
@@ -96,7 +113,11 @@ final class Weather {
 
     void setPaused(boolean value) { synchronized (lock) { paused = value; lock.notifyAll(); } }
 
-    void trim(boolean all) { memory.trimToSize(all ? 0 : 4 * 1024); }
+    /** Android is short of memory. The downloaded pictures stay: they are 1 MB at most, and bring back the rest. */
+    void trim(boolean all) {
+        synchronized (lock) { all |= wanted.isEmpty(); }
+        memory.trimToSize(all ? 0 : 4 * 1024);
+    }
 
     void close() { synchronized (lock) { closed = true; lock.notifyAll(); } }
 
@@ -126,12 +147,22 @@ final class Weather {
         if (old(moment, System.currentTimeMillis())) return -1;
         for (long key : wanted) {
             if (busy.contains(key)) continue;
+            if (now >= noRoomUntil && kept(key) != null) return key;
             Long retry = retryAt.get(key);
             if (retry != null && retry > now) continue;
             Tile t = memory.get(key);
             if (t == null || !t.moment.base.equals(moment.base)) return key;
         }
         return -1;
+    }
+
+    /** The downloaded picture for a piece that has nothing to show just now. */
+    private Saved kept(long key) {
+        long now = System.currentTimeMillis();
+        Tile t = memory.get(key);
+        if (t != null && !old(t.moment, now)) return null;
+        Saved s = saved.get(key);
+        return s == null || old(s.moment, now) ? null : s;
     }
 
     /** Looks for a newer picture, from the first source that has a recent one. */
@@ -152,7 +183,9 @@ final class Weather {
         }
         synchronized (lock) {
             checking = false;
-            checkAt = SystemClock.elapsedRealtime() + (found == null ? 60000 : CHECK_MS);
+            checkFailed = found == null;
+            boolean none = moment == null || old(moment, System.currentTimeMillis());
+            checkAt = SystemClock.elapsedRealtime() + (found != null ? CHECK_MS : none ? 15000 : 60000);
             if (found != null) {
                 if (moment == null || !found.base.equals(moment.base)) { retryAt.clear(); failures = 0; }
                 moment = found;
@@ -181,33 +214,39 @@ final class Weather {
 
     private void load(long key, Moment at) {
         Tile tile = null;
+        Saved have = kept(key);  // If there is a newer one, that follows.
         try {
-            pace();
-            byte[] raw = Net.get(at.url((int) (key >> 40), (int) (key >> 20) & 0xfffff, (int) key & 0xfffff));
-            Bitmap b = BitmapFactory.decodeByteArray(raw, 0, raw.length);
-            if (b == null) throw new IOException("bad picture");
+            byte[] raw = have == null ? null : have.raw;
+            if (have == null) {
+                pace();
+                raw = Net.get(at.url((int) (key >> 40), (int) (key >> 20) & 0xfffff, (int) key & 0xfffff));
+            }
+            Bitmap b = raw == null ? null : BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (b == null && raw != null) throw new IOException("bad picture");
             tile = new Tile();
-            tile.moment = at;
-            if (wet(b)) tile.bitmap = b; else b.recycle();
+            tile.moment = have == null ? at : have.moment;
+            if (b != null && (have != null || wet(b))) tile.bitmap = b; else if (b != null) b.recycle();
+            if (have == null) saved.put(key, new Saved(at, tile.bitmap == null ? null : raw));
         } catch (IOException | RuntimeException e) {
             tile = null;
             Log.w("FlightFrame", "weather: " + e);
         } catch (OutOfMemoryError e) {
             tile = null;
             memory.evictAll();
+            synchronized (lock) { noRoomUntil = SystemClock.elapsedRealtime() + 5000; }
         }
         synchronized (lock) {
             busy.remove(key);
             if (tile == null) {
-                retryAt.put(key, SystemClock.elapsedRealtime() + 30000);
+                if (have != null) { noRoomUntil = SystemClock.elapsedRealtime() + 5000; return; }
+                retryAt.put(key, SystemClock.elapsedRealtime() + 5000 * Math.min(6, failures + 1));
                 if (++failures >= 6) {  // The list came, but its pictures don't: try the other source for a while.
                     failures = 0;
                     if (source == 0) { skipFirstUntil = SystemClock.elapsedRealtime() + 15 * 60000; checkAt = 0; }
                 }
                 return;
             }
-            failures = 0;
-            retryAt.remove(key);
+            if (have == null) { failures = 0; retryAt.remove(key); }
             Tile before = memory.get(key);
             tile.shownAt = before != null && before.bitmap != null ? before.shownAt : SystemClock.uptimeMillis();
             memory.put(key, tile);

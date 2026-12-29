@@ -52,9 +52,9 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker = new Tracker(prefs, this);
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
-        world = new World(getAssets(), () -> { if (map != null) map.postInvalidate(); });
-        tiles = new Tiles(this, () -> { if (map != null) map.postInvalidate(); });
-        weather = new Weather(() -> { if (map != null) map.postInvalidate(); });
+        world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
+        tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
+        weather = new Weather(() -> { if (map != null) map.refresh(); });
         Shapes shapes = new Shapes(this);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
@@ -79,7 +79,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     @Override public void onUserInteraction() {
         touched = android.os.SystemClock.elapsedRealtime();
-        if (panel != null) awaitLeaving();
+        if (panel != null) { awaitLeaving(); map.busy(); }
     }
 
     /** Settings left open would keep the map standing still, and updates waiting. */
@@ -280,10 +280,13 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void airportsChanged() { tracker.airportsChanged(); }
     @Override public boolean airportsReady() { return tracker.airports != null; }
     @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
-    @Override public void settingsChanged() { map.postInvalidate(); }
+    @Override public void settingsChanged() { map.refresh(); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
-        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.state(tracker.followed);
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
+            Landings.Landing l = w.live() ? null : tracker.landings.of(tail);
+            return l == null ? w.state(tracker.followed) : Landings.full(l, System.currentTimeMillis(), map::clockTime);
+        }
         return "";
     }
 }

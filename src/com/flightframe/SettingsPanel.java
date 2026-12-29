@@ -49,6 +49,8 @@ final class SettingsPanel extends FrameLayout {
     private final Typeface regular, medium;
     private final float unit;
     private final LinearLayout box;
+    private final View back;  // The glass behind the box.
+    private static final int EDGE = 18;  // Room around it for its shadow.
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView field, note;
     private LinearLayout results;
@@ -57,7 +59,6 @@ final class SettingsPanel extends FrameLayout {
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
-    private boolean glassReady;
     private int search;  // Goes up with each search, so late answers to old ones are ignored.
     private boolean typing;
 
@@ -77,30 +78,22 @@ final class SettingsPanel extends FrameLayout {
         box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(px(30), px(26), px(30), px(30));
-        box.setBackground(new android.graphics.drawable.Drawable() {
+        // Made by the graphics chip and kept as a finished picture. Laying it down in memory instead took a weak frame
+        // longer than the rest of the page, each time a page of another height came up.
+        back = new View(activity) {
             private final android.graphics.Paint shade = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            private android.graphics.Bitmap made;  // The finished glass, so typing doesn't lay it down again for every key.
-            @Override public void draw(android.graphics.Canvas c) {
-                android.graphics.Rect b = getBounds();
-                int edge = px(18), wide = b.width() + 2 * edge, tall = b.height() + 2 * edge;
-                if (made == null || made.getWidth() != wide || made.getHeight() != tall || !glassReady) {
-                    if (made == null || made.getWidth() != wide || made.getHeight() != tall) made = android.graphics.Bitmap.createBitmap(wide, tall, android.graphics.Bitmap.Config.ARGB_8888);
-                    else made.eraseColor(0);
-                    glassReady = true;
-                    android.graphics.Canvas into = new android.graphics.Canvas(made);
-                    into.translate(edge, edge);
-                    android.graphics.RectF r = new android.graphics.RectF(0, 0, b.width(), b.height());
-                    glass.panel(into, r, 36 * unit, box.getLeft(), box.getTop(), unit);
-                    shade.setColor(0x40000000);  // More to read here than on the map.
-                    into.drawRoundRect(r, 36 * unit, 36 * unit, shade);
-                }
-                c.drawBitmap(made, b.left - edge, b.top - edge, null);
+            private final android.graphics.RectF area = new android.graphics.RectF();
+            @Override protected void onDraw(android.graphics.Canvas c) {
+                int edge = px(EDGE);
+                c.translate(edge, edge);
+                area.set(0, 0, getWidth() - 2 * edge, getHeight() - 2 * edge);
+                glass.panel(c, area, 36 * unit, box.getLeft(), box.getTop(), unit);
+                shade.setColor(0x40000000);  // More to read here than on the map.
+                c.drawRoundRect(area, 36 * unit, 36 * unit, shade);
             }
-            @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-        });
-        setClipChildren(false);  // The glass throws a shadow past its own edges.
+        };
+        back.setLayerType(LAYER_TYPE_HARDWARE, null);
+        addView(back, new LayoutParams(0, 0));
         box.setClickable(true);
         // Hung from a fixed height, so the tabs stay put when a page is longer or shorter.
         LayoutParams place = new LayoutParams(px(740), LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -110,7 +103,13 @@ final class SettingsPanel extends FrameLayout {
     }
 
     /** The map behind has changed. */
-    void glassChanged() { glassReady = false; box.invalidate(); }
+    void glassChanged() { back.invalidate(); }
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        int edge = px(EDGE);
+        back.layout(box.getLeft() - edge, box.getTop() - edge, box.getRight() + edge, box.getBottom() + edge);
+    }
 
     private int px(float v) { return Math.round(v * unit); }
 
@@ -212,7 +211,7 @@ final class SettingsPanel extends FrameLayout {
             });
         }
         LinearLayout g = group(page);
-        toggle(g, "Follow automatically", n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, () -> prefs.autoFollow = !prefs.autoFollow);
+        toggle(g, "Follow automatically", n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
         if (prefs.autoFollow) toggle(g, "Only near home", "Within " + prefs.distance(Tracker.NEAR_KM), prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
     }
 
@@ -305,7 +304,7 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout words = new LinearLayout(activity);
         words.setOrientation(LinearLayout.VERTICAL);
         words.addView(label(name, 20, TEXT, medium));
-        TextView d = label(detail, 15, SOFT, regular);
+        TextView d = label(detail, 14, SOFT, regular);
         d.setSingleLine();
         d.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(d);
@@ -392,7 +391,7 @@ final class SettingsPanel extends FrameLayout {
         Updates.watch(() -> { if (tab == FRAME && !typing) showMain(); });
         if (Admin.owner(activity)) toggle(u, "Update by itself", "Overnight, while nobody is using it", prefs.autoUpdate, () -> prefs.autoUpdate = !prefs.autoUpdate);
         final boolean on = Wireless.on();
-        toggle(u, "Wireless debugging", Wireless.detail(), on, () -> {
+        toggle(u, "Wireless debugging", Wireless.detail(), on, true, () -> {
             if (!Wireless.set(!on)) android.widget.Toast.makeText(activity, "This frame doesn't allow it", android.widget.Toast.LENGTH_LONG).show();
         });
     }
@@ -453,16 +452,28 @@ final class SettingsPanel extends FrameLayout {
         return row;
     }
 
-    private void toggle(LinearLayout group, String title, String detail, boolean on, Runnable flip) {
+    private void toggle(LinearLayout group, String title, String detail, boolean on, Runnable flip) { toggle(group, title, detail, on, false, flip); }
+
+    /** With remake, the rest of the page depends on it and is put together again. */
+    private void toggle(LinearLayout group, String title, String detail, boolean on, boolean remake, Runnable flip) {
         LinearLayout row = row(group, title, detail);
         final Switch s = new Switch(on);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(62), px(36));
         lp.rightMargin = px(8);
         row.addView(s, lp);
         row.setContentDescription(title + (on ? ", on" : ", off"));
+        final boolean[] now = {on};
         row.setOnClickListener(v -> {
             row.setClickable(false);
-            s.slide(() -> { flip.run(); changed(); });
+            s.slide(() -> {
+                flip.run();
+                if (remake || !row.isAttachedToWindow()) { changed(); return; }  // Or the page was put together meanwhile, with the old setting.
+                prefs.save();
+                host.settingsChanged();
+                now[0] = !now[0];
+                row.setContentDescription(title + (now[0] ? ", on" : ", off"));
+                row.setClickable(true);
+            });
         });
     }
 
@@ -470,6 +481,7 @@ final class SettingsPanel extends FrameLayout {
     private final class Slider extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float at;
+        private long setAt;
 
         Slider() {
             super(activity);
@@ -486,7 +498,11 @@ final class SettingsPanel extends FrameLayout {
             float r = px(15);
             at = Math.max(0, Math.min(1, (e.getX() - r) / (getWidth() - 2 * r)));
             prefs.brightness = at;
-            host.brightnessChanged();
+            // Android lays out the whole window again for each change, which is too much for every step of a finger.
+            if (what != android.view.MotionEvent.ACTION_MOVE || android.os.SystemClock.uptimeMillis() - setAt > 120) {
+                setAt = android.os.SystemClock.uptimeMillis();
+                host.brightnessChanged();
+            }
             invalidate();
             if (what == android.view.MotionEvent.ACTION_UP) prefs.save();
             return true;
@@ -507,10 +523,13 @@ final class SettingsPanel extends FrameLayout {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float at;
 
-        Switch(boolean on) { super(activity); at = on ? 1 : 0; }
+        private int to;  // Not from where it is: a slow frame may not have drawn the last step yet.
+
+        Switch(boolean on) { super(activity); at = to = on ? 1 : 0; }
 
         void slide(final Runnable then) {
-            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(at, 1 - at);
+            to = 1 - to;
+            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(at, to);
             a.setDuration(140);
             a.addUpdateListener(v -> { at = (Float) v.getAnimatedValue(); invalidate(); });
             a.start();

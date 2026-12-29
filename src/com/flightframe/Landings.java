@@ -1,0 +1,249 @@
+package com.flightframe;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+import java.util.concurrent.Executor;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Where and when each watched tail last landed: seen by the frame itself, or from FreeFlightMap, which also knows
+ * private aircraft but only goes back two days. What is known is kept, so it outlasts both that and a restart.
+ * Main thread only.
+ */
+final class Landings {
+    static final class Landing {
+        String code = "";  // The airport, or "" when only the time it was last heard is known.
+        long at;           // Clock time in milliseconds.
+        long checked;      // Up to here FreeFlightMap has been asked about newer flights.
+        boolean own;       // Seen by the frame itself, so the time is right.
+    }
+
+    /** What FreeFlightMap says about one aircraft. */
+    static final class Answer {
+        long seen;         // When it was last heard, or 0.
+        boolean read;      // Its flights were looked at too.
+        boolean flying;    // The newest flight isn't over yet.
+        long ended;        // When its last finished flight was over, or 0.
+        String code = "";  // Where that was, or "" when it isn't known.
+    }
+
+    private static final String BASE = "https://api.freeflightmap.com/v1/aircraft";
+    private static final long MINUTE = 60000, SAME_MS = 30 * MINUTE, WINDOW_MS = 48 * 60 * MINUTE;
+    private static final long GAP_MS = 12000, EVERY_MS = 30 * MINUTE, AGAIN_MS = 5 * MINUTE, SETTLE_MS = 15 * MINUTE;
+
+    private final Prefs prefs;
+    private final Flights flights;  // Shares its limit on requests.
+    private final Executor worker;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, Landing> known = new HashMap<>();  // By tail.
+    private final Map<String, Long> askedAt = new HashMap<>(), dueAt = new HashMap<>();
+    private long nextAt;
+    private boolean busy;
+
+    Landings(Prefs prefs, Flights flights, Executor worker) {
+        this.prefs = prefs; this.flights = flights; this.worker = worker;
+        known.putAll(unpack(prefs.landings));
+    }
+
+    /** null until something is known. */
+    Landing of(String tail) { return known.get(tail); }
+
+    // ------------------------------------------------------------ asking
+
+    /** Called often. Asks about one parked aircraft at a time. */
+    void tick(List<Tracker.Watch> watches) {
+        long now = SystemClock.elapsedRealtime();
+        if (busy || now < nextAt || flights.resting()) return;
+        for (Tracker.Watch w : watches) {
+            if (w.live() || w.checkedAt < 0) continue;  // In sight, or not known yet whether it is.
+            Long asked = askedAt.get(w.tail), due = dueAt.get(w.tail);
+            // A landing takes a while to be listed.
+            if (w.seenAt >= 0 && (asked == null || asked < w.seenAt + SETTLE_MS)) due = w.seenAt + SETTLE_MS;
+            if (due != null && now < due) continue;
+            askedAt.put(w.tail, now);
+            dueAt.put(w.tail, now + EVERY_MS);
+            nextAt = now + GAP_MS;
+            busy = true;
+            ask(w.tail, known.get(w.tail));
+            return;
+        }
+    }
+
+    private void ask(final String tail, Landing l) {
+        final long checked = l == null ? 0 : l.checked;
+        worker.execute(() -> {
+            Answer a = null;
+            try {
+                a = look(tail, checked);
+            } catch (Net.HttpError e) {
+                if (e.code != 404) flights.rest(e.code);
+            } catch (IOException | JSONException | RuntimeException e) {
+                Log.i("FlightFrame", "landing " + tail + ": " + e);
+            }
+            final Answer found = a;
+            main.post(() -> {
+                busy = false;
+                if (found == null) { dueAt.put(tail, SystemClock.elapsedRealtime() + AGAIN_MS); return; }
+                Landing n = merge(known.get(tail), found, System.currentTimeMillis());
+                if (n != null) { known.put(tail, n); save(); }
+            });
+        });
+    }
+
+    private static Answer look(String tail, long checked) throws IOException, JSONException {
+        Answer a = new Answer();
+        String hex = newest(Net.text(BASE + "?registration=" + URLEncoder.encode(tail, "UTF-8")), a);
+        if (!hex.isEmpty() && a.seen > checked && System.currentTimeMillis() - a.seen < WINDOW_MS) flights(Net.text(BASE + "/" + hex + "/flights"), a);
+        return a;
+    }
+
+    /** The transponder address behind a tail number, or "". Of several aircraft that have had it, the one heard last. */
+    static String newest(String json, Answer a) throws JSONException {
+        JSONArray all = new JSONObject(json).getJSONArray("aircraft");
+        String hex = "";
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.getJSONObject(i), activity = o.optJSONObject("activity");
+            long seen = activity == null ? 0 : time(activity, "lastSeen");
+            if (seen <= a.seen || !o.optString("hex").matches("[0-9a-f]{6}")) continue;
+            a.seen = seen;
+            hex = o.optString("hex");
+        }
+        return hex;
+    }
+
+    /** Takes in the list of flights, which has the newest first. */
+    static void flights(String json, Answer a) throws JSONException {
+        JSONArray all = new JSONObject(json).getJSONArray("flights");
+        a.read = true;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject f = all.getJSONObject(i);
+            long ended = time(f, "ended");
+            if (ended == 0) { a.flying |= i == 0; continue; }
+            a.ended = ended;
+            // Where it only meant to go doesn't count.
+            if ("recorded".equals(f.optString("destinationBasis")) && !f.isNull("destination")) a.code = f.optString("destination");
+            return;
+        }
+    }
+
+    /** "2026-12-29T02:14:38.707Z" in milliseconds, or 0. */
+    private static long time(JSONObject o, String key) {
+        String s = o.isNull(key) ? "" : o.optString(key);
+        if (s.length() < 19) return 0;
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        try { return f.parse(s.substring(0, 19)).getTime(); } catch (ParseException e) { return 0; }
+    }
+
+    // ------------------------------------------------------------ what is known
+
+    /** The frame saw it come down. a is null away from any airport. */
+    void landed(String tail, Airports.Airport a, long at) {
+        Landing l = new Landing();
+        l.code = a == null ? "" : a.code;
+        l.at = l.checked = at;
+        l.own = true;
+        known.put(tail, l);
+        save();
+    }
+
+    /** What to believe after an answer; old may be null, and so may the result. */
+    static Landing merge(Landing old, Answer a, long now) {
+        Landing n = new Landing();
+        if (old != null) { n.code = old.code; n.at = old.at; n.checked = old.checked; n.own = old.own; }
+        // The same landing told again, not a short hop to somewhere else.
+        boolean there = old != null && (a.code.equals(old.code) || a.code.equals("K" + old.code) || a.code.isEmpty() || old.code.isEmpty());
+        boolean same = old != null && Math.abs(a.ended - old.at) < (there ? SAME_MS : 10 * MINUTE);
+        if (a.ended > 0 && (old == null || a.ended > old.at || same)) {
+            if (!same) { n.code = a.code; n.at = a.ended; n.own = false; }
+            else if (!old.own) { if (!a.code.isEmpty()) n.code = a.code; n.at = a.ended; }
+            else if (old.code.isEmpty() || a.code.equals("K" + old.code)) n.code = a.code;  // Its name for the same field.
+        } else if (a.seen > 0) {
+            // No landing in the list. Heard since, too long ago to look up: it may have flown.
+            boolean lost = !a.read && now - a.seen >= WINDOW_MS && a.seen > (old == null ? 0 : Math.max(old.at, old.checked) + SAME_MS);
+            if (old == null || lost || old.code.isEmpty() && a.seen > old.at) { n.code = ""; n.at = a.seen; n.own = false; }
+        }
+        // The list lags: only once it has caught up is there no need to look again.
+        if (a.read && !a.flying && (a.ended > a.seen - SAME_MS || now - a.seen > 3 * 60 * MINUTE)) n.checked = Math.max(n.checked, a.seen);
+        return n.at == 0 ? null : n;
+    }
+
+    private void save() {
+        prefs.landings = pack(known, prefs.tails);
+        prefs.save();
+    }
+
+    /** Only for tails that are still on the list. */
+    static String pack(Map<String, Landing> all, List<String> tails) {
+        StringBuilder s = new StringBuilder();
+        for (String t : tails) {
+            Landing l = all.get(t);
+            if (l != null) s.append(s.length() == 0 ? "" : ",").append(t).append(' ').append(l.code.isEmpty() ? "?" : l.code).append(' ').append(l.at).append(' ').append(l.checked).append(' ').append(l.own ? 1 : 0);
+        }
+        return s.toString();
+    }
+
+    static Map<String, Landing> unpack(String s) {
+        Map<String, Landing> out = new HashMap<>();
+        for (String one : s.split(",")) {
+            String[] f = one.split(" ");
+            if (f.length != 5) continue;
+            try {
+                Landing l = new Landing();
+                l.code = f[1].equals("?") ? "" : f[1];
+                l.at = Long.parseLong(f[2]);
+                l.checked = Long.parseLong(f[3]);
+                l.own = f[4].equals("1");
+                out.put(f[0], l);
+            } catch (NumberFormatException e) { }  // Then it is asked about again.
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------ in words
+
+    /** For the list on the map: "KFCI · yesterday". */
+    static String brief(Landing l, long now, Route.Clock clock) {
+        int days = days(l.at, now);
+        String when = days == 0 ? clock.at(l.at / 1000.0) : day(l.at, days, "EEEE");
+        return l.code.isEmpty() ? "Last seen " + when : l.code + " \u00b7 " + when;
+    }
+
+    /** For Settings: "Landed KFCI, yesterday 9:14 PM". */
+    static String full(Landing l, long now, Route.Clock clock) {
+        int days = days(l.at, now);
+        String when = day(l.at, days, "EEE") + (days < 7 ? " " + clock.at(l.at / 1000.0) : "");
+        return l.code.isEmpty() ? "Last seen " + when : "Landed " + l.code + ", " + when;
+    }
+
+    private static String day(long at, int days, String week) {
+        return days == 0 ? "today" : days == 1 ? "yesterday" : new SimpleDateFormat(days < 7 ? week : "MMM d", Locale.getDefault()).format(new Date(at));
+    }
+
+    /** Midnights between then and now, where the frame is. */
+    private static int days(long at, long now) {
+        return Math.max(0, (int) Math.round((midnight(now) - midnight(at)) / 86400000.0));
+    }
+
+    private static long midnight(long t) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(t);
+        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+}
