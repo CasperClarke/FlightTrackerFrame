@@ -70,6 +70,7 @@ final class Tracker implements Feed.Listener {
     private Track track;           // The path of the followed aircraft, or of the tapped one while none is followed.
     private Track second;          // The path of one tapped while another is followed.
     private long followSeen, groundSince, prunedAt;
+    private boolean flown;  // The followed one has been in the air while followed.
 
     Tracker(Prefs prefs, Host host) {
         this.prefs = prefs;
@@ -131,6 +132,7 @@ final class Tracker implements Feed.Listener {
         Track first = path(followed != null ? followed : selected), other = followed == null ? null : path(selected);
         track = first;
         second = other == first ? null : other;
+        feed.chosen = (followed == null ? "" : followed.hex + " ") + (selected == null ? "" : selected.hex);
     }
 
     /** One from the worldwide picture becomes an aircraft like any other once it is chosen. */
@@ -265,6 +267,7 @@ final class Tracker implements Feed.Listener {
         followId = p.reg.isEmpty() ? "h:" + p.hex : "r:" + p.reg;
         followSeen = SystemClock.elapsedRealtime();
         groundSince = 0;
+        flown = p.airborne();
         Watch w = watchFor(p);
         if (w != null) w.skip = false;
         feed.follow(followId);
@@ -340,12 +343,12 @@ final class Tracker implements Feed.Listener {
     private void followReport(Plane p) {
         long now = SystemClock.elapsedRealtime();
         if (p.age(now) < 120000) followSeen = now;
-        if (p.airborne()) groundSince = 0;
+        if (p.airborne()) { groundSince = 0; flown = true; }
         else if (groundSince == 0) groundSince = now;
         else if (now - groundSince > LANDED_MS) {
             String name = p.reg.isEmpty() ? p.label() : p.reg;
-            boolean auto = watchFor(p) != null;
-            if (auto) moveOn(name + " is on the ground", "Back to the home view");
+            // One picked by hand while parked is waited for.
+            if (flown || watchFor(p) != null) moveOn(name + " is on the ground", "Back to the home view");
         }
     }
 

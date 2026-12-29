@@ -34,6 +34,9 @@ final class Feed {
     private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, WATCH_ROUND_MS = 100000, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService paths = Executors.newFixedThreadPool(2);  // These can take long, and the followed and the tapped aircraft may both need one.
+    private final java.util.Set<String> loading = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    volatile String chosen = "";  // Addresses of the aircraft whose paths are of use.
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
     private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
     java.io.File folder;  // Where the route list is kept.
@@ -151,6 +154,7 @@ final class Feed {
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
         extras.shutdownNow();
+        paths.shutdownNow();
         lists.shutdownNow();
         quick.shutdownNow();
     }
@@ -246,18 +250,20 @@ final class Feed {
 
     /** The path flown so far. The full file can lag a few minutes, so the recent one is added on the end. */
     void track(final String hex) {
-        if (!hex.matches("[0-9a-f]{6}")) return;
-        ask(extras, () -> {
-            Track t = new Track(hex);
-            for (String kind : new String[] {"full", "recent"}) {
-                try {
-                    t.read(Net.trace("https://globe.adsb.fi/data/traces/" + hex.substring(4) + "/trace_" + kind + "_" + hex + ".json"));
-                } catch (IOException | JSONException | RuntimeException e) {
-                    Log.w("FlightFrame", "track " + kind + ": " + e);
-                }
+        if (!hex.matches("[0-9a-f]{6}") || !loading.add(hex)) return;
+        ask(paths, () -> { try { path(hex); } finally { loading.remove(hex); } });
+    }
+
+    private void path(String hex) {
+        Track t = new Track(hex);
+        for (String kind : new String[] {"full", "recent"}) {
+            try {
+                t.read(Net.trace("https://globe.adsb.fi/data/traces/" + hex.substring(4) + "/trace_" + kind + "_" + hex + ".json", () -> !closed && chosen.contains(hex)));
+            } catch (IOException | JSONException | RuntimeException e) {
+                Log.w("FlightFrame", "track " + kind + ": " + e);
             }
-            if (t.fixes.size() > 1) tell(() -> listener.onTrack(t));
-        });
+        }
+        if (t.fixes.size() > 1) tell(() -> listener.onTrack(t));
     }
 
     void airports(final android.content.res.AssetManager assets) {

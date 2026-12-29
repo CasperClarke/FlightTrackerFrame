@@ -42,6 +42,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   next when one lands. Move one up with its arrow. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home and leaves the
   aircraft that are up now alone until their next flight.
+  Any other aircraft you follow by hand is let go the same way after it lands.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy

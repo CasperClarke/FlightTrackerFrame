@@ -37,6 +37,7 @@ final class Tiles {
     static final int MIN_Z = 2, MAX_Z = 13;
     private static final int SIZE = Geo.TILE;
     private static final String STYLE = "sat1";  // Change when the drawing changes, so old tiles are redrawn.
+    private static final int LOW_KB = 28 * 1024;
     private static final long DISK_LIMIT = 400L * 1024 * 1024;
     private static final long DISK_FRESH_MS = 60L * 24 * 3600 * 1000;
     private static final Set<String> LAYERS = new HashSet<>(Arrays.asList("boundary", "aeroway", "place", "aerodrome_label"));
@@ -157,6 +158,15 @@ final class Tiles {
 
     void close() {
         synchronized (lock) { closed = true; wanted = new ArrayList<>(); lock.notifyAll(); }
+    }
+
+    /**
+     * Android is short of memory. The screen needs up to 24 MB where day meets night, and those were used last, so they
+     * stay. From then on fewer others are kept, or it would soon be short again. all: the map isn't on the screen.
+     */
+    void trim(boolean all) {
+        if (memory.maxSize() > LOW_KB) memory.resize(LOW_KB);
+        if (all) memory.evictAll();
     }
 
     private long next() {

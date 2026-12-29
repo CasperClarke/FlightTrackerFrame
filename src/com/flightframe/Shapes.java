@@ -66,6 +66,8 @@ final class Shapes {
 
     int count() { return shapes.size(); }
 
+    void trim() { sprites.trimToSize(2 * 1024); }
+
     private static Shape build(JSONObject o) throws JSONException {
         Shape s = new Shape();
         s.rotates = !o.optBoolean("noRotate");

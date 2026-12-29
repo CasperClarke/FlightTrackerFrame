@@ -146,6 +146,18 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         super.onStop();
     }
 
+    /** Giving some back in time keeps Android from closing the app. */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN || map == null) return;
+        boolean away = level >= TRIM_MEMORY_BACKGROUND;
+        Log.i("FlightFrame", "short of memory: " + level);
+        tiles.trim(away);
+        weather.trim(away);
+        map.trim();
+        if (away) world.trim();
+    }
+
     @Override protected void onDestroy() {
         handler.removeCallbacks(chores);
         handler.removeCallbacks(leave);

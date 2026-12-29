@@ -552,6 +552,14 @@ final class MapView extends View {
     }
 
     int tint() { return tint; }
+
+    /** Android is short of memory: what isn't on the screen can be made again. */
+    void trim() {
+        words.trimToSize(1024);
+        shapes.trim();
+        if (round() == 0) stars = null;
+    }
+
     /**
      * While settings are open: r runs when the glass changes, and the map holds still as one finished picture. A weak
      * frame has no time to redraw it for every key typed.
@@ -641,7 +649,8 @@ final class MapView extends View {
     private float spacing() {
         if (zoom >= 7.6f) return 0;
         float full = 24 + 14 * Math.max(0, Math.min(1, (zoom - 3) / 2.5f));  // Tighter on the globe, where aircraft are drawn smaller.
-        return full * Math.min(1, (7.6f - zoom) / 0.8f);
+        float gap = full * Math.min(1, (7.6f - zoom) / 0.8f);
+        return gap < 5 ? 0 : gap;  // Next to nothing would take a grid of next to nothing sized squares: too many to hold.
     }
 
     /**

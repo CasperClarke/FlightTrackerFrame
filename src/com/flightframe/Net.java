@@ -209,9 +209,12 @@ final class Net {
         return text(String.format(java.util.Locale.US, "https://opendata.adsb.fi/api/v3/lat/%.3f/lon/%.3f/dist/250", lat, lon));
     }
 
+    interface Wanted { boolean still(); }
+
     /** A path file from adsb.fi's map. Tries again a few times, since it is only asked for once per flight. */
-    static String trace(String url) throws IOException {
+    static String trace(String url, Wanted wanted) throws IOException {
         for (int attempt = 0; ; attempt++) {
+            if (!wanted.still()) throw new IOException("no longer wanted");
             GLOBE.pass();
             try {
                 return new String(get(url, "https://globe.adsb.fi/"), "UTF-8");

@@ -96,6 +96,8 @@ final class Weather {
 
     void setPaused(boolean value) { synchronized (lock) { paused = value; lock.notifyAll(); } }
 
+    void trim(boolean all) { memory.trimToSize(all ? 0 : 4 * 1024); }
+
     void close() { synchronized (lock) { closed = true; lock.notifyAll(); } }
 
     // ---------------------------------------------------------------- loading
