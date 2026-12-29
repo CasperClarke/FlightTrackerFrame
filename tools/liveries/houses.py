@@ -93,6 +93,39 @@ own('FDXF', 'FedEx feeder', rear(_fp, .84, .1), None, at='body', up=fin(_fp) + [
 A['FDXF']['text'] = dict(s='FedEx', parts=[['Fed', _fp], ['Ex', '#ff6200']], size=.5, big=1, x=-.02)
 A['AMTH']['top'] = dict(hull=[W] * 5 + ['#c4202e'] + [_mn] * 6, fin=_mn)
 for _k in ('FDXF', 'EVAC', 'AMTH'): del A[_k]['reg']
+# Air ambulances, border patrol and flight schools, from photos.
+_STAR = 'M-.03 -.17 L.03 -.17 L.03 -.052 L.132 -.111 L.162 -.059 L.06 0 L.162 .059 L.132 .111 L.03 .052 L.03 .17 L-.03 .17 L-.03 .052 L-.132 .111 L-.162 .059 L-.06 0 L-.162 -.059 L-.132 -.111 L-.03 -.052 Z'
+def star_of_life(c, x=.0, y=.0, k=1.0): return [['c', _moved(_STAR, x, y, k), c]]
+def _moved(d, x, y, k):
+    r, n = [], 0
+    for w in d.replace('L', ' L ').replace('M', ' M ').replace('Z', ' Z').split():
+        if w in 'MLZ': r.append(w); continue
+        r.append('%.3f' % (float(w) * k + (y if n % 2 else x))); n += 1
+    return ' '.join(r)
+_py, _pk = '#f6b41a', '#17191d'
+own('PHIH', 'PHI', [['b', 'M.5 -3 L1.4 -3 L1.4 3 L.62 3 C.62 1 .6 .5 .5 -3 Z', _pk]] + ribbon([_pk], (-.02, .5, .05), (.16, .7, .07), (.36, .8, .08), (.56, .66, .2)) + [['b', 'M.93 -3 L1.4 -3 L1.4 3 L.95 3 Z', _py]], None, at='body', up=fin(_pk) + [['f', 'M-3 -3 L3 -3 L3 .3 L-3 .3 Z', _py]], base=_py)
+_lb, _lr = '#17479e', '#d3222f'
+own('LIFN', 'Life Flight Network', under('#0e2c66', (-.02, .6), (.25, .74), (.5, .66), (.7, .42), (1.05, .4)) + ribbon([_lr, W], (-.02, .56, .06), (.25, .7, .07), (.5, .6, .08), (.7, .36, .1), (1.05, .34, .1)), None, at='body', up=fin(_lb) + [['f', 'M-3 .3 L3 .3 L3 .42 L-3 .42 Z', W], ['f', 'M-3 .46 L3 .46 L3 .58 L-3 .58 Z', _lr]], base=_lb)
+A['LIFN']['text'] = dict(s='LIFE FLIGHT', c=W, size=.17, big=1, x=1.1, y=.5)
+_rr = '#bb1420'
+own('RCHM', 'REACH', under('#8f0e18', (-.02, .8), (.3, .86), (.5, .7), (.7, .5), (1.05, .5)), None, at='body', up=fin(_rr) + star_of_life(W), base=_rr)
+A['RCHM']['text'] = dict(s='REACH', c=W, size=.24, big=1, x=-.33, i=1, y=1.12)
+_cb, _cg = '#12449c', '#d9a62e'
+own('CBPA', 'Customs and Border Protection', [], None, at='body', up=fin(W) + [['f', 'M-3 .3 L3 .3 L3 .36 L-3 .36 Z', _cg], ['f', 'M-3 .36 L3 .36 L3 .7 L-3 .7 Z', _cb]])
+A['CBPA']['body'] = [['b', 'M.49 -3 L.66 -3 L.61 3 L.42 3 Z', _cb], ['b', 'M.66 -3 L.672 -3 L.622 3 L.61 3 Z', _cg], ['b', 'M.678 -3 L.684 -3 L.634 3 L.628 3 Z', '#c4202e']]
+_gn, _gr = '#15234b', '#c4202e'
+own('GDNF', 'Guardian Flight', rear(_gn, .78, .2, .5) + ribbon([_gr, None, _gr, None, _gr], (.3, 1.0, .1), (.45, .82, .2), (.62, .5, .34), (.8, .02, .5), (.95, -.6, .8)), None, at='body', up=fin(_gn) + star_of_life(W, -.02, -.06, .8))
+_sk = '#1b1e24'
+own('SKYB', 'Skyborne', [['b', 'M-.2 .42 L.16 .44 L.14 .56 L-.2 .58 Z M.4 .42 L.62 .4 L.6 .52 L.42 .54 Z', _sk], ['b', 'M.62 .4 L1.05 .22 L1.05 .27 L.61 .46 Z', _sk]], _sk, at='body', up=[['c', 'M.12 -.22 C-.02 -.28 -.18 -.18 -.12 -.06 C-.06 .04 .06 .02 .05 .1 C.03 .18 -.1 .16 -.16 .1 C-.12 .26 .14 .28 .16 .1 C.18 -.04 -.02 -.04 -.02 -.12 C-.01 -.2 .08 -.2 .12 -.22 Z', _sk], ['c', 'M.24 -3 L3 -3 L3 3 L.24 3 Z', _sk]])
+_hb2 = '#1f3f80'
+own('HILL', 'Hillsboro Aero Academy', [['b', 'M.42 .76 L.76 .58 L.79 .3 L.825 .48 L.85 .36 L.89 .5 L1.05 .4 L1.05 .46 L.88 .6 L.42 .84 Z', _hb2], ['b', 'M.79 .3 L.797 .42 L.81 .4 Z M.85 .36 L.855 .45 L.868 .43 Z', W], ['b', 'M.3 .88 L.78 .7 L1.05 .5 L1.05 .53 L.78 .74 L.3 .93 Z', '#6fa3d8']], _hb2, at='body', up=[])
+A['HILL']['fin'] = [['f', 'M-3 .62 L3 .5 L3 .56 L-3 .7 Z', _hb2]]
+A['CBPA']['top'] = dict(hull=[W] * 5 + [_cb] * 2 + [W] * 3, fin=W)
+A['PHIH']['top'] = dict(hull=[_py] * 5 + [_pk] * 4 + [_py], fin=_pk)
+A['GDNF']['top'] = dict(hull=[W] * 6 + [_gr, _gn, _gn, _gn], fin=_gn)
+_ck, _cy = '#16181c', '#c9983a'
+own('CBPH', 'Customs and Border Protection', ribbon([_cy], (-.02, .7, .05), (.3, .72, .07), (.6, .6, .07), (1.05, .34, .07)), None, at='body', up=fin(_ck) + [['f', 'M-3 .1 L3 .1 L3 .3 L-3 .3 Z', _cy]], base=_ck)
+for _k in ('CBPH', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF'): del A[_k]['reg']
 # Which paint for which type, when nothing better is known. The first that fits wins.
 MAKERS = [('GULF', 'GLF.|GA[4-8]C|G280|G150|GALX|ASTR|G159'), ('BOMB', 'CL30|CL35|CL60|GL[5-8]T|GLEX'), ('DASS', 'FA.*|F900|F2TH'), ('EMBR', 'E50P|E55P|E545|E550'), ('LEAR', 'LJ..'),
  ('CITA', 'C25.|C5[0-6].|C6[58].|C700|C750'), ('CUBY', 'J3|CUB'), ('PIPE', 'P.*'), ('CIRR', 'SR2.|S22T|SF50'), ('KING', 'BE20|BE30|B350|BE9.|BE10|B190'), ('BEEC', 'BE..|B36T|T34.|BT36|T36T|B58T|HA4T|H25.'), ('MOON', 'M20.'), ('CESS', 'C[1-4]..|C72R|C82.|C77R|T206|T210'),
@@ -108,9 +141,11 @@ house('TECN', 'Tecnam', [['b', 'M-.05 .92 ' + _tn + ' 1.3 L-.05 1.3 Z', '#b3a27a
       [['f', 'M-3 .94 L3 .5 L3 .64 L-3 1.04 Z', '#e87a1e'], ['f', 'M-3 .98 L3 .62 L3 3 L-3 3 Z', '#b3a27a']])
 MAKERS.insert(0, ('TECN', 'P06T'))
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
-FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX')}
+FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL')}
 FLEET_NAMES = {'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
-               'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH'}
+               'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH',
+               'phi health': 'PHIH', 'phi air medical': 'PHIH', 'phi aviation': 'PHIH', 'life flight network': 'LIFN', 'reach air medical': 'RCHM', 'guardian flight': 'GDNF', 'skyborne': 'SKYB', 'hillsboro aero': 'HILL', 'hyannis air service': 'KAP',
+               **{k: 'CBPA' for k in ('department of homeland security', 'us department of homeland security', 'u s department of homeland security', 'u s dept of homeland security', 'dept of homeland security', 'us customs', 'customs and border protection', 'united states customs')}}
 # ---- single aircraft, from photos
 def on_g280(d):
     """A path in the photo's points (see private.level), in the body's frame."""
@@ -148,4 +183,6 @@ N968FE N969FE N970FE N971FE N972FE N973FE N975FE N976FE N977FE N979FE N980FE N98
 N992FX N993FE N993FX N994FE N994FX N995FE N996FE N997FE N998FE N999FE'''.split()
 TAILS = {'N565AB': 'N565AB', **{t: 'LCF' for t in ('N249BA', 'N718BA', 'N747BC', 'N780BA')},
          **{t: 'FDXF' for t in FEEDERS},
+         # The Black Hawks of Customs and Border Protection are black, by registered owner, December 2026.
+         **{t: 'CBPH' for t in '''N13006 N22367 N233SK N23423 N24548 N703JP N704JP N72271 N72760 N72761 N72764 N7923 N79232 N813KB N814KB N815KB N816KB N817KB N818KB N819KB N820KB N823KB N829KB N830KB N833KB N838KB N86245 N87246'''.split()},
          'N862GT': ('GTIKN', 'Kuehne+Nagel'), 'N864GT': 'GTIW', 'N865GT': 'GTIW'}  # Tail number to paint.
