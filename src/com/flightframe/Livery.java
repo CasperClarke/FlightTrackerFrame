@@ -33,16 +33,18 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Side views of aircraft in their airline's paint, and flight numbers as passengers know them. Everything comes from
- * assets/liveries.txt, which tools/make_liveries.py builds; shapes.py there explains the drawing steps.
+ * Side views of aircraft in their own paint where it is known, else their airline's or their maker's, and flight
+ * numbers as passengers know them. Everything comes from assets/liveries.txt, which tools/make_liveries.py builds; shapes.py there explains the drawing steps.
  */
 final class Livery {
     private static final String PLAIN = "PLAIN", GREY = "GREY", COAST_GUARD = "USCG";
-    private static final Set<String> LIGHT = new HashSet<>(java.util.Arrays.asList("bizs", "bizl", "king", "turbo", "twin", "cessna", "low", "heli", "fighter"));
 
     /** What the file says. Ready once loaded is set. */
     private final Map<String, String> types = new HashMap<>(), shapes = new HashMap<>(), paints = new HashMap<>(), flies = new HashMap<>(), codes = new HashMap<>();
     private final Set<String> askFor = new HashSet<>();
+    private final Set<String> light = new HashSet<>(), fleets = new HashSet<>();  // Shapes of private aircraft, and the airlines that fly those.
+    private final Map<String, String[]> tails = new HashMap<>();  // Tail number to its paint and what that is called.
+    private final List<String[]> makers = new ArrayList<>();  // Types, and their maker's paint.
     private final List<String[]> names = new ArrayList<>();
     private final List<String> military = new ArrayList<>();
     private volatile boolean loaded;
@@ -79,6 +81,10 @@ final class Livery {
                     case 'L': askFor.add(first); break;
                     case 'N': names.add(new String[] {then, first}); break;
                     case 'M': military.add(rest); break;
+                    case 'P': java.util.Collections.addAll(light, rest.split(" ")); break;
+                    case 'F': java.util.Collections.addAll(fleets, rest.split(" ")); break;
+                    case 'R': { String[] v = then.split(" ", 2); tails.put(first, new String[] {v[0], v.length > 1 ? v[1] : ""}); break; }
+                    case 'H': makers.add(new String[] {then, first}); break;
                     case 'S': shapes.put(first, then); break;
                     case 'A': paints.put(first, then); break;
                 }
@@ -145,9 +151,24 @@ final class Livery {
         return code == null ? "" : code + digits;
     }
 
+    /** What this aircraft's own paint is called, such as Retrojet; "" for ordinary paint. */
+    String special(Plane p) {
+        String[] own = loaded ? tails.get(p.reg) : null;
+        return own == null ? "" : own[1];
+    }
+
+    /** The maker's own colors, for when nothing better is known. */
+    private String maker(Plane p) {
+        for (String[] m : makers) if (p.type.matches(m[0])) return m[1];
+        return PLAIN;
+    }
+
     /** Which paint; null while waiting for the registry. */
     private String paint(Plane p, String shape) {
-        String from = prefix(p), airline = LIGHT.contains(shape) && !from.equals("KAP") ? null : flies.get(from);
+        String[] own = tails.get(p.reg);
+        if (own != null) return own[0];
+        boolean small = light.contains(shape);
+        String from = prefix(p), airline = small && !fleets.contains(from) ? null : flies.get(from);
         if (airline != null) {
             boolean several = airline.equals("?");
             if (!several && !askFor.contains(from)) return airline;
@@ -159,24 +180,25 @@ final class Livery {
         String owner = named(p.owner);
         if (owner.equals(COAST_GUARD)) return shape.equals("c130") ? COAST_GUARD : PLAIN;
         if (owner.equals(GREY)) return GREY;
-        boolean forces = shape.equals("c17") || shape.equals("fighter") || shape.equals("c130") || p.type.matches("K35.|[CR]135|E3[CT]F|E6|P8");
+        boolean forces = shape.matches("c17|c130|fighter|f15|f18|t38|er2") || p.type.matches("K35.|[CR]135|E3[CT]F|E6|P8");
         if (forces && p.owner.isEmpty()) return GREY;
-        return owner.isEmpty() || LIGHT.contains(shape) ? PLAIN : owner;
+        return owner.isEmpty() || small && !fleets.contains(owner) ? maker(p) : owner;
     }
 
     /** The side view, this many pixels wide. null when there is none, or not yet. */
     Bitmap picture(Plane p, final int wide) {
         if (!loaded) return null;
-        final String shape = types.get(p.type);
-        final String paint = shape == null ? null : paint(p, shape);
+        final String kind = types.get(p.type), paint = kind == null ? null : paint(p, kind);
         if (paint == null) return null;
-        final String key = shape + " " + paint + " " + wide;
+        final String look = paints.get(paint), shape = look.contains("\"cargo\":1") && shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
+        final String number = look.contains("\"reg\"") ? p.reg : "";
+        final String key = shape + " " + paint + " " + wide + " " + number;
         Bitmap have = pictures.get(key);
         if (have != null || !painting.add(key)) return have;
         painter.execute(() -> {
             Bitmap b = null;
             try {
-                b = draw(new JSONObject(shapes.get(shape)), new JSONObject(paints.get(paint)), wide);
+                b = draw(new JSONObject(shapes.get(shape)), new JSONObject(look), number, wide);
             } catch (JSONException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "livery " + key, e);
             }
@@ -196,13 +218,13 @@ final class Livery {
     private static final float[] ROUND_AT = {0, .16f, .34f, .55f, 1}, LONG_AT = {0, .5f, 1}, ENGINE_AT = {0, .22f, .5f, 1};
     private static final int[] ROUND = {0x1affffff, 0x61ffffff, 0x00ffffff, 0x080a1626, 0x7a0a1626}, LONG = {0x33ffffff, 0x00ffffff, 0x2e000000}, ENGINE = {0x1fffffff, 0x6bffffff, 0x00ffffff, 0x80050b14};
 
-    private Bitmap draw(JSONObject shape, JSONObject paint, int wide) throws JSONException {
+    private Bitmap draw(JSONObject shape, JSONObject paint, String number, int wide) throws JSONException {
         // Clipping leaves jagged edges, so it is drawn four times as large and shrunk.
         float k = wide * 4 / 1000f;
         Bitmap b = Bitmap.createBitmap(wide * 4, Math.round(shape.getInt("h") * k / 4) * 4, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(k, k);
-        new Painter(c, shape, paint).run();
+        new Painter(c, shape, paint, number).run();
         for (int i = 0; i < 2; i++) {
             Bitmap half = Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
             b.recycle();
@@ -214,12 +236,14 @@ final class Livery {
     private final class Painter {
         private final Canvas c;
         private final JSONObject shape, livery, name;
+        private final String number;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float textX, textY, textSize, textEnd;
         private boolean big;
 
-        Painter(Canvas c, JSONObject shape, JSONObject livery) throws JSONException {
+        Painter(Canvas c, JSONObject shape, JSONObject livery, String number) throws JSONException {
             this.c = c;
+            this.number = number;
             this.shape = shape;
             this.livery = livery;
             name = livery.optJSONObject("text");
@@ -320,12 +344,22 @@ final class Livery {
                         c.restore();
                         break;
                     }
-                    case "wl": fill(path(s.getString(1)), color(livery.getString("wl"))); break;
+                    case "wl": {
+                        Path q = path(s.getString(1));
+                        fill(q, color(livery.getString("wl")));
+                        if (!livery.has("tip")) break;
+                        c.save();
+                        c.clipPath(q);
+                        livery("tip");
+                        c.restore();
+                        break;
+                    }
                     case "p": fill(path(s.getString(1)), color(s.getString(2))); break;
                     case "s": line(path(s.getString(1)), color(s.getString(2)), num(s, 3)); break;
                     case "g": shade(path(s.getString(1)), new LinearGradient(0, num(s, 4), 0, num(s, 5), color(s.getString(2)), color(s.getString(3)), Shader.TileMode.CLAMP)); break;
                     case "win": windows(s); break;
                     case "text": if (name != null) lettering(); break;
+                    case "reg": if (!number.isEmpty() && livery.has("reg")) tailNumber(livery.getJSONArray("reg")); break;
                 }
             }
         }
@@ -340,6 +374,27 @@ final class Livery {
             for (float x = num(s, 1); x < num(s, 2); x += step) {
                 if (behind && x > textX - step && x < textEnd + step * .3f) continue;
                 c.drawRoundRect(new RectF(x, y, x + wide, y + tall), wide * .45f, wide * .45f, p);
+            }
+        }
+
+        /** On the body or tail boom, or on the fin when the livery says so. */
+        private void tailNumber(JSONArray reg) throws JSONException {
+            boolean fin = reg.getString(1).equals("fin"), own = fin && shape.has("nf");
+            JSONArray a = shape.getJSONArray(own ? "nf" : fin ? "c" : "n");
+            float x = num(a, 0), y = num(a, 1), size = num(a, 2);
+            if (fin && !own) { y += size * .12f; size *= .2f; }
+            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+            t.setTypeface(font);
+            t.setTextSize(size);
+            t.setLetterSpacing(.05f);
+            t.setTextAlign(Paint.Align.CENTER);
+            t.setStyle(Paint.Style.FILL_AND_STROKE);
+            t.setStrokeJoin(Paint.Join.ROUND);
+            if (own) t.setTextSkewX(-num(a, 3));
+            for (int i = reg.length() > 2 ? 2 : 0; i >= 0; i -= 2) {  // First a rim in the color around it, to keep stripes off the letters.
+                t.setColor(color(reg.getString(i)));
+                t.setStrokeWidth(size * (i > 0 ? .3f : .05f));
+                c.drawText(number, x, y + size * .36f, t);
             }
         }
 

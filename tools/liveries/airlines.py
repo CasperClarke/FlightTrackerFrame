@@ -80,7 +80,21 @@ BIG = dict(big=1)
 def two(*p, **k): return dict(s=''.join(a for a, _ in p), parts=list(p), **k)
 
 # ==== United States
-air('AAL', 'AA', 'American', ('American', '#4a5a68', dict(size=.42, big=1)), [], fin('#c3ccd4') + bands('#0b3f7e', '#e9eef2', '#c4122e', '#e9eef2', '#0b3f7e', '#e9eef2', '#c4122e', '#e9eef2', '#0b3f7e', slope=-.06), '#c9d1d8', '#c9d1d8', 'ENY JIA PDT', base='#e3e8ec')
+RED, BLUE = '#d9202a', '#1b3f94'
+def _aa():
+    """American's flag, from photos of N873NN: blue bands in front, red ones behind, on silver. Heights from the foot (0) to the tip (1)."""
+    edge = lambda y: .575 - .42 * y
+    band = lambda y0, y1, c, x=None: ['f', f("M", edge(y0) if x is None else x, y0, "L3", y0, "L3", y1, "L", edge(y1) if x is None else x, y1, "Z"), c]
+    field = lambda y0, y1: [['f', f("M.03", y0, "L", edge(y0), y0, "L", edge(y1), y1, "L.03", y1, "Z"), BLUE], ['f', f("M.03", y0 + (y1 - y0) * .55, "L", edge(y0) - .05, y0 + (y1 - y0) * .55, "L", edge(y1) - .12, y1 - .012, "L.03", y1 - .012, "Z"), '#2c62b8']]
+    o = [['f', "M-3 -1 L3 -1 L3 2 L-3 2 Z", '#d5dee5'], band(-.02, .04, '#f2f5f7', .03), band(.05, .15, RED, .02), band(.16, .2, '#f2f5f7', .04), band(.2, .235, '#b4c1cb', .04)]
+    for i in range(3): y = .245 + i * .222; o += [band(y, y + .115, RED), band(y + .125, y + .16, '#eef2f5'), band(y + .16, y + .185, '#b4c1cb'), band(y + .185, y + .212, '#eef2f5')]
+    o += [band(.91, 3, RED)]
+    for i in range(6): y = .262 + i * .108; o += field(y, y + .09)
+    return o + field(.915, 1.02)
+air('AAL', 'AA', 'American', ('American', '#2f5d7a', dict(size=.5, big=1, x=.52)),
+    [['r', "M-1.28 .33 L.6 .33 L.6 .57 L-1.44 .57 Z", RED], ['r', "M-1.46 .6 L.5 .6 L.5 .66 L-1.5 .66 Z", '#eef2f5'], ['r', "M-1.52 .7 L.5 .7 L.5 .78 L-1.58 .78 Z", '#b4c1cb'],
+     ['t', "M.35 .1 L.47 .1 C.45 .17 .42 .21 .38 .25 L.26 .25 C.3 .21 .33 .16 .35 .1 Z", '#1f7fc4'], ['t', "M.2 .3 C.26 .34 .29 .39 .27 .44 C.25 .5 .2 .54 .16 .56 L.02 .56 C.06 .46 .12 .36 .2 .3 Z", RED], ['t', "M.33 .28 C.34 .36 .32 .44 .27 .5 C.31 .42 .3 .34 .24 .29 Z", '#ffffff']],
+    _aa(), '#c9d1d8', '#d3dbe2', 'ENY JIA PDT', base='#dbe4ea')
 air('DAL', 'DL', 'Delta', ('DELTA', '#0b2a5b', dict(sp=.1)), B('#0b2a5b'), fin('#0b2a5b') + poly([(-.75, .55), (.3, -.62), (.36, .06)], '#d11f3c') + poly([(.3, -.62), (.9, .5), (.36, .06)], '#a3142f'), '#0b2a5b', '#0b2a5b', 'EDV')
 air('UAL', 'UA', 'United', ('UNITED', '#0a33a8', dict(big=1, size=.5)), swoop('#0a33a8') + B(GREY, .88, .42), fin('#0a2fa0>#1f86dc') + arcs('#8ed0f5'), '#0a33a8', '#0a33a8', 'GJS UCA ASH')
 air('SWA', 'WN', 'Southwest', ('Southwest', '#ffffff', dict(big=1, size=.42)), tail('#dfe3ea', '#ffbf27', '#d5152e', w=.2, at=-2.2), fin('#304cb2') + diag('#dfe3ea', '#ffbf27', '#d5152e', x=-.18, w=.12, lean=.62), '#304cb2', '#d5152e', base='#304cb2', win='#10193a')
@@ -95,7 +109,26 @@ air('MXY', 'MX', 'Breeze', ('breeze', '#ffffff', BIG), tail('#7fd1f5', '#c9ecfb'
 air('VXP', 'XP', 'Avelo', ('avelo', '#4b2e83', BIG), tail('#f9c22e', '#00a5a8', '#4b2e83', w=.28), fin('#4b2e83') + diag('#00a5a8', '#f9c22e', x=.05, w=.2), '#4b2e83', '#4b2e83')
 air('FDX', 'FX', 'FedEx', two(('Fed', '#4d148c'), ('Ex', '#ff6200'), big=1, size=.66), tail('#4d148c', at=-2.6), fin('#4d148c'), W, '#4d148c', cargo=1)
 air('UPS', '5X', 'UPS', ('ups', '#4b2a14', dict(big=1, size=.6)), tail('#ffb500', '#4b2a14', at=-3.0, w=.18, lean=1.6), fin('#4b2a14') + [['c', "M-.15 -.2 C-.05 -.26 .05 -.26 .15 -.2 L.15 .04 C.15 .14 .06 .2 0 .24 C-.06 .2 -.15 .14 -.15 .04 Z", '#ffb500']], W, '#4b2a14', cargo=1)
-air('GTI', '5Y', 'Atlas Air', ('ATLAS AIR', '#0b2a5b', dict(big=1, size=.4)), [], fin('#0b2a5b') + ring('#d6b15e', .16, .03, 0, -.08) + tri('#d6b15e', (-.09, .26), (.09, .26), (0, .06)), W, '#0b2a5b', cargo=1)
+# Atlas holding up the world, traced from a photo of N862GT's tail, and the blue running down to the belly in front of it.
+def world(c):
+    q = lambda *a: ' '.join('%.3f' % v for v in atlas(*a))
+    lines = ["M" + q(170, 1440) + " L" + q(172, 1465) + " C" + q(180, 1500, 215, 1560, 250, 1590) + " C" + q(290, 1618, 330, 1628, 372, 1640),
+             "M" + q(228, 1430) + " C" + q(236, 1500, 252, 1545, 292, 1592), "M" + q(304, 1470) + " C" + q(312, 1520, 330, 1560, 366, 1604), "M" + q(384, 1520) + " C" + q(388, 1550, 394, 1580, 400, 1606),
+             "M" + q(200, 1540) + " C" + q(230, 1505, 270, 1485, 330, 1482), "M" + q(246, 1588) + " C" + q(285, 1550, 330, 1530, 400, 1530), "M" + q(318, 1602) + " C" + q(350, 1572, 400, 1558, 466, 1574)]
+    man = "M" + q(379, 1705) + " L" + q(384, 1655) + " C" + q(372, 1642, 350, 1632, 322, 1624) + " L" + q(326, 1612) + " C" + q(350, 1618, 365, 1620, 378, 1622) + " C" + q(374, 1600, 404, 1596, 410, 1614) + " C" + q(425, 1602, 436, 1590, 444, 1570) + " L" + q(458, 1574) + " C" + q(452, 1600, 436, 1620, 418, 1632) + " C" + q(414, 1650, 416, 1680, 420, 1703) + " L" + q(404, 1706) + " L" + q(400, 1664) + " L" + q(396, 1705) + " Z"
+    return [['c', d, c, .024] for d in lines] + [['c', man, c]]
+def atlas(*a):
+    """From the photo, which shows the other side and climbs, to the fin's frame, by three corners of the fin."""
+    o = []
+    for x, y in zip(a[::2], a[1::2]):
+        det = (600 - 155) * (1720 - 1465) - (310 - 155) * (1655 - 1465); u = ((x - 155) * (1720 - 1465) - (310 - 155) * (y - 1465)) / det; v = ((600 - 155) * (y - 1465) - (x - 155) * (1655 - 1465)) / det
+        o += [.405 + u * -1.292 + v * -.385, -.506 + u * .919 + v * 1.13]
+    return o
+SWEEP = [['b', "M.96 -.4 L.835 .06 C.79 .36 .7 .72 .59 1.02 L.59 1.3 L1.2 1.3 L1.2 -.2 Z", '#232f7c']]
+ANCHOR = [['t', circle(.24, 2.82, .4), '#232f7c', .04], ['t', circle(.033, 2.82, .255), '#232f7c', .028], ['t', "M2.82 .29 L2.82 .565 M2.745 .345 L2.895 .345 M2.69 .45 C2.7 .59 2.94 .59 2.95 .45", '#232f7c', .038]]
+air('GTI', '5Y', 'Atlas Air', dict(s='ATLAS AIR', c='#232f7c', parts=[['ATLAS ', '#232f7c'], ['AIR', '#eea02a']], big=1, size=.55, i=1), SWEEP, fin('#232f7c') + world('#f3a42e'), '#232f7c', '#232f7c', cargo=1)
+air('GTIW', '', 'Atlas Air', None, [], fin(W), W, W, cargo=1)
+air('GTIKN', '', 'Atlas Air', ('KUEHNE+NAGEL', '#232f7c', dict(big=1, size=.3)), SWEEP + ANCHOR, fin('#232f7c') + world('#f3a42e'), '#232f7c', '#232f7c', cargo=1)
 air('CKS', 'K4', 'Kalitta Air', ('Kalitta Air', '#b01e2e', dict(big=1, size=.4)), cheat('#b01e2e', '#d9a441', y=.62, h=.07), fin(W) + bands('#b01e2e', '#d9a441', a=.3, b=.62, slope=.05), W, '#b01e2e', cargo=1)
 air('PRIME', '', 'Prime Air', ('prime air', '#1a2b3c', dict(big=1, size=.42)), B('#cfd6dc', .8, .4), fin('#1a98c8') + [['c', "M-.24 .0 C-.1 .14 .1 .14 .22 .0", '#ffffff', .05]] + tri('#ffffff', (.14, -.02), (.28, -.07), (.25, .09)), W, '#1a98c8', cargo=1)
 air('ATN', '8C', 'Air Transport International', None, [], fin('#1f3f7a') + flick('#c9302c'), W, cargo=1)

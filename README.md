@@ -28,9 +28,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
-- **Liveries.** An aircraft's card shows it from the side in its airline's paint: about 200 airlines, simplified and
-  drawn for this app, on 45 shapes from airliners to Cessnas. Regional jets wear the airline they fly for. Special one-off
-  paint isn't known, private aircraft are plain white, and a type without a shape gets no picture.
+- **Liveries.** An aircraft's card shows it from the side, in the paint that very aircraft wears when its tail number is
+  known here (Atlas Air's 747s and the Dreamlifters, NASA's fleet, single private jets), otherwise in its airline's, and
+  a private aircraft in its maker's style. That is about 200 airlines on some 80 shapes from airliners to Cessnas,
+  simplified and drawn for this app. Regional jets wear the airline they fly for, military aircraft are gray, and a type
+  without a shape gets no picture.
 - **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
@@ -221,7 +223,7 @@ the listed destination for 191 of 197.
 | `Weather.java` | rain and snow from weather radar |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `SvgPath.java` | aircraft silhouettes |
-| `Livery.java`, `tools/liveries/` | side views, airline paint, flight numbers; after a change run `python tools/make_liveries.py` |
+| `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py` |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |

@@ -1761,6 +1761,8 @@ final class MapView extends View {
         else if (!p.callsign.isEmpty() && !p.callsign.equals(title)) say(c, fit(p.callsign, 18, regular, left + wide - 60 - after), after, y + 52, 18, SOFT, regular);
         if (!following) cross(c, left + wide - 40, y + 40, () -> tracker.select(null));
         String kind = p.desc.isEmpty() ? p.type.isEmpty() ? "Aircraft type not known" : p.type : calm(p.desc);
+        String special = tracker.livery.special(p);
+        if (!special.isEmpty()) kind += " \u00b7 " + special;
         String airline = tracker.airlines.get(p.callsign);
         String who = airline != null ? airline : calm(p.owner);
         say(c, fit(kind, 16, medium, inner), x, y + 80, 16, TEXT, medium);

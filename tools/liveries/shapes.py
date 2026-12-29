@@ -50,12 +50,12 @@ def prop(x, y, r, h):
     o.append(['g', P("M{} {} C{} {} {} {} {} {} C{} {} {} {} {} {} Z", x + .6, y - h, x - h * .8, y - h * .9, x - h * 1.6, y - h * .4, x - h * 1.6, y, x - h * 1.6, y + h * .4, x - h * .8, y + h * .9, x + .6, y + h), '#dbe1e7', '#737f8c', y - h, y + h])
     return o
 
-def jet(L, D, fin, chord, tip, nose='boeing', cockpit=1.0, wing=(.375, .32), rise=.55, winglet='up', engines=(), rear=None, tee=False, hump=0, windows=(1.75, 2.0, .14),
+def jet(L, D, fin, chord, tip, nose='boeing', cockpit=1.0, wing=(.375, .32), rise=.55, winglet='up', engines=(), rear=None, tee=False, windows=(1.75, 2.0, .14),
         dorsal=.6, high=False, decks=1, props=(), center=False, spin=0, cone=2.8, tall=1.0):
     """Lengths in meters. wing: where it joins and how far back it reaches, as parts of the length. engines: (front, below the belly, long, wide)."""
     x0, xe = 15.0 + (18 if spin else 0), 985.0; U = xe - x0  # Room for the spinner in front.
     s = U / L; d = D * s
-    top = fin * s + 12 + (8 if tee else 0) + (d * .5 if hump and fin * s < d else 0)
+    top = fin * s + 12 + (8 if tee else 0)
     X = lambda v: x0 + v * d
     Y = lambda v: top + v * d
     low = Y(1); T = xe - cone * d
@@ -71,9 +71,6 @@ def jet(L, D, fin, chord, tip, nose='boeing', cockpit=1.0, wing=(.375, .32), ris
     if spin:  # A nose with a propeller ends in a flat face, as high as the spinner.
         front = P("M{} {} C{} {} {} {} {} {} C{} {} {} {} {} {}", X(0), Y(.51), X(.12), Y(.45), X(.6), Y(.39), X(1.05), Y(.33), X(1.35), Y(.1), X(1.7), Y(0), X(2.2), Y(0))
         chin = P("C{} {} {} {} {} {} Z", X(1.1), Y(1), X(.3), Y(.98), X(0), Y(.81))
-    if hump:  # The 747's upper deck.
-        front = P("M{} {} C{} {} {} {} {} {} C{} {} {} {} {} {} L{} {} C{} {} {} {} {} {}", X(0), Y(.62), X(.03), Y(.44), X(.3), Y(.2), X(.62), Y(-.02), X(.85), Y(-.2), X(1.1), Y(-.27), X(1.5), Y(-.27),
-                  X(hump), Y(-.27), X(hump + .6), Y(-.27), X(hump + .9), Y(0), X(hump + 1.7), Y(0))
     body = (front + P(" L{} {} C{} {} {} {} {} {} C{} {} {} {} {} {}", T, Y(0), T + .37 * cone * d, Y(0), T + .71 * cone * d, Y(.1), xe - .13 * d, Y(.22), xe, Y(.25), xe, Y(.34), xe - .12 * d, Y(.37))
             + P(" C{} {} {} {} {} {} L{} {} ", T + .72 * cone * d, Y(.54), T + .36 * cone * d, Y(1), T - .04 * cone * d, Y(1), X(jaw), Y(1)) + chin)
     # Fin: front and back of its foot, then of its tip.
@@ -100,11 +97,9 @@ def jet(L, D, fin, chord, tip, nose='boeing', cockpit=1.0, wing=(.375, .32), ris
     a, b, step = windows
     if step: steps.append(['win', X(a), xe - b * d, Y(.33), step * d, .062 * d * tall if D < 5 else .05 * d, .1 * d * tall if D < 5 else .075 * d])
     if decks == 2: steps.append(['win', X(a + .2), xe - (b + .5) * d, Y(.1), step * d, .05 * d, .07 * d])
-    if hump: steps.append(['win', X(1.25), X(hump + .1), Y(-.14), step * d, .05 * d, .07 * d])
     # Cockpit.
     k = cockpit
     cx, cy = {'boeing': (.92, .19), 'round': (.8, .15), 'sharp': (1.62, .17)}[nose]
-    if hump: cx, cy = .98, -.1
     if decks == 2: cx, cy = .62, .33
     C = lambda u, v: (X(cx + u * k), Y(cy + v * k))
     steps.append(['p', P("M{} {} L{} {} L{} {} L{} {} L{} {} Q{} {} {} {} Z", *C(-.46, .1), *C(-.18, -.02), *C(.12, -.035), *C(.17, .115), *C(-.38, .175), *C(-.51, .165), *C(-.46, .1)), GLASS])
@@ -148,37 +143,14 @@ def jet(L, D, fin, chord, tip, nose='boeing', cockpit=1.0, wing=(.375, .32), ris
     H = max(low + 6, *[Y(p[1]) + p[4] * s + 6 for p in props], Y(.66) + spin * s + 6 if spin else 0, max([low + (e[1] * d + e[3] * s / 2) + 6 for e in engines] if engines and not high else [0]))
     big = {'h': round(H), 'body': body, 'fin': fp, 'steps': steps,
            # Frames the liveries are painted in: the body, the fin along its slant, the fin upright, and the tail end.
-           'b': [x0, top - (.27 * d if hump else 0), U, d * (1.27 if hump else 1)], 'f': [le, foot, te, foot, tipl, ft], 'c': [(le + te + tipl + tipe) / 4 + (te - le) * .04, (foot + ft) / 2, foot - ft],
+           'b': [x0, top, U, d], 'f': [le, foot, te, foot, tipl, ft], 'c': [(le + te + tipl + tipe) / 4 + (te - le) * .04, (foot + ft) / 2, foot - ft],
            'r': [te, top, d], 't': [X(1.82 if nose != 'sharp' else 2.6), Y(0 if not decks == 2 else .1), d, (wx + ww * .2)]}
     if props and high: big['t'][3] = x0 + props[0][0] * U - d * .75  # Clear of the propeller.
-    if hump: big['t'] = [X(1.8), Y(0), d, wx + ww * .3]
     if decks == 2: big['t'] = [X(1.75), Y(.14), d * .6, wx + ww * .3]
     return big
 
 def small(kind):
-    """Light aircraft, helicopters and the like: drawn by hand."""
-    if kind == 'cessna':
-        body = "M44 168 C50 156 66 149 96 146 L232 138 C262 112 296 92 330 88 L470 88 C520 92 560 116 620 132 L930 150 Q944 152 944 160 L940 172 L640 206 C560 222 460 232 380 232 L150 232 C96 232 54 224 44 204 Z"
-        fin = "M770 142 C810 136 830 120 850 92 L896 26 Q902 18 912 18 L958 18 Q966 18 965 26 L950 156 L770 156 Z"
-        st = [['fin'], ['body'], ['p', "M250 138 C276 114 304 98 330 96 L340 96 L340 142 L250 146 Z", GLASS], ['p', "M352 96 L426 96 L430 142 L352 142 Z", GLASS], ['p', "M440 96 L472 97 C500 102 524 116 546 130 L540 138 L444 142 Z", GLASS],
-              ['s', "M346 98 L346 218 L434 214 L434 98", '#663a4757', 1.6], ['s', "M400 222 L470 86", '#d5dce3', 9], ['s', "M400 222 L470 86", '#55000000', 1],
-              ['g', "M330 80 C338 62 380 58 430 62 L560 76 Q568 80 558 84 L420 92 C370 94 332 92 330 80 Z", '#f4f7fa', MID, 58, 94], ['g', "M826 158 C850 148 900 148 956 156 Q966 160 956 164 L840 166 Z", LIGHT, MID, 148, 166],
-              ['s', "M196 230 L180 262 M440 226 L462 262", '#9aa5b1', 7], ['p', "M 160.0 266.0 C 160.0 253.9 169.9 244.0 182.0 244.0 C 194.1 244.0 204.0 253.9 204.0 266.0 C 204.0 278.1 194.1 288.0 182.0 288.0 C 169.9 288.0 160.0 278.1 160.0 266.0 Z", '#1b232c'], ['p', "M 442.0 266.0 C 442.0 253.9 451.9 244.0 464.0 244.0 C 476.1 244.0 486.0 253.9 486.0 266.0 C 486.0 278.1 476.1 288.0 464.0 288.0 C 451.9 288.0 442.0 278.1 442.0 266.0 Z", '#1b232c'], ['p', "M 175.0 266.0 C 175.0 262.1 178.1 259.0 182.0 259.0 C 185.9 259.0 189.0 262.1 189.0 266.0 C 189.0 269.9 185.9 273.0 182.0 273.0 C 178.1 273.0 175.0 269.9 175.0 266.0 Z", '#c3ccd5'], ['p', "M 457.0 266.0 C 457.0 262.1 460.1 259.0 464.0 259.0 C 467.9 259.0 471.0 262.1 471.0 266.0 C 471.0 269.9 467.9 273.0 464.0 273.0 C 460.1 273.0 457.0 269.9 457.0 266.0 Z", '#c3ccd5']] + prop(44, 186, 92, 18)
-        return dict(h=294, body=body, fin=fin, steps=st, b=[42, 88, 902, 144], f=[806, 150, 950, 150, 900, 18], c=[900, 88, 132], r=[950, 130, 90], t=[600, 150, 80, 760])
-    if kind == 'low':
-        body = "M46 158 C52 146 74 137 110 132 L256 118 C300 86 350 66 410 64 C480 62 540 90 600 116 L930 140 Q946 142 946 150 L942 162 L680 196 C600 212 500 220 400 220 L150 214 C100 211 58 206 46 192 Z"
-        fin = "M770 132 C812 126 836 108 858 78 L896 24 Q902 16 912 16 L950 16 Q958 16 958 24 L950 146 L770 146 Z"
-        st = [['fin'], ['body'], ['p', "M268 120 C304 92 346 76 392 74 L396 122 L272 132 Z", GLASS], ['p', "M408 73 C452 72 492 84 520 98 L512 122 L410 124 Z", GLASS], ['p', "M532 104 L572 122 L526 122 Z", GLASS], ['s', "M402 74 L404 196 L520 188 L526 100", '#663a4757', 1.6],
-              ['g', "M812 150 C840 140 890 140 950 148 Q960 152 950 156 L826 160 Z", LIGHT, MID, 140, 160], ['g', "M318 206 C350 192 420 188 470 190 L566 178 L590 178 C580 196 540 212 500 218 C430 226 340 222 318 206 Z", '#f1f4f7', DARK, 178, 224],
-              ['s', "M190 212 L180 246 M452 214 L462 246", '#9aa5b1', 7], ['p', "M 160.0 250.0 C 160.0 239.0 169.0 230.0 180.0 230.0 C 191.0 230.0 200.0 239.0 200.0 250.0 C 200.0 261.0 191.0 270.0 180.0 270.0 C 169.0 270.0 160.0 261.0 160.0 250.0 Z", '#1b232c'], ['p', "M 444.0 250.0 C 444.0 239.0 453.0 230.0 464.0 230.0 C 475.0 230.0 484.0 239.0 484.0 250.0 C 484.0 261.0 475.0 270.0 464.0 270.0 C 453.0 270.0 444.0 261.0 444.0 250.0 Z", '#1b232c'], ['p', "M 173.0 250.0 C 173.0 246.1 176.1 243.0 180.0 243.0 C 183.9 243.0 187.0 246.1 187.0 250.0 C 187.0 253.9 183.9 257.0 180.0 257.0 C 176.1 257.0 173.0 253.9 173.0 250.0 Z", '#c3ccd5'], ['p', "M 457.0 250.0 C 457.0 246.1 460.1 243.0 464.0 243.0 C 467.9 243.0 471.0 246.1 471.0 250.0 C 471.0 253.9 467.9 257.0 464.0 257.0 C 460.1 257.0 457.0 253.9 457.0 250.0 Z", '#c3ccd5']] + prop(46, 175, 88, 17)
-        return dict(h=276, body=body, fin=fin, steps=st, b=[44, 64, 902, 156], f=[806, 140, 950, 140, 898, 16], c=[900, 80, 124], r=[950, 120, 90], t=[610, 140, 70, 760])
-    if kind == 'heli':
-        body = "M60 176 C70 130 130 84 220 74 L420 70 C480 72 500 96 530 116 L900 118 L936 122 L936 138 L560 162 C520 200 470 226 400 228 L180 226 C100 222 54 206 60 176 Z"
-        fin = "M866 122 L918 34 Q922 28 930 28 L960 28 Q966 28 964 36 L936 140 L946 184 Q946 190 938 190 L920 190 L890 140 Z"
-        st = [['p', "M250 74 L270 40 L440 40 L480 78 Z", '#6d7885'], ['p', "M340 42 L348 18 L372 18 L380 42 Z", '#4b5561'], ['fin'], ['body'], ['p', "M78 160 C92 124 144 94 214 88 L222 168 C170 176 110 176 78 160 Z", GLASS], ['p', "M240 90 L330 88 L330 152 L246 156 Z", GLASS], ['p', "M344 88 L420 88 C440 92 452 104 462 118 L456 148 L344 152 Z", GLASS],
-              ['s', "M236 86 L240 212 M336 84 L336 214 M470 112 L466 200", '#663a4757', 1.6], ['p', "M8 14 Q360 2 712 14 L712 19 Q360 10 8 19 Z", '#b0dfe6ee'], ['p', "M 898.0 96.0 C 898.0 71.7 917.7 52.0 942.0 52.0 C 966.3 52.0 986.0 71.7 986.0 96.0 C 986.0 120.3 966.3 140.0 942.0 140.0 C 917.7 140.0 898.0 120.3 898.0 96.0 Z", '#50d5dde6'], ['p', "M 934.0 96.0 C 934.0 91.6 937.6 88.0 942.0 88.0 C 946.4 88.0 950.0 91.6 950.0 96.0 C 950.0 100.4 946.4 104.0 942.0 104.0 C 937.6 104.0 934.0 100.4 934.0 96.0 Z", '#7a8592'],
-              ['s', "M190 226 L176 258 M400 226 L414 258", '#8a95a2', 7], ['s', "M96 246 Q104 260 124 260 L480 260", '#8a95a2', 8]]
-        return dict(h=272, body=body, fin=fin, steps=st, b=[60, 70, 876, 158], f=[866, 130, 940, 130, 922, 28], c=[930, 90, 110], r=[936, 110, 80], t=[560, 120, 60, 800])
+    """Drawn by hand. Private aircraft are in private.py."""
     if kind == 'fighter':
         body = "M12 174 C60 160 130 148 196 142 L340 132 C430 128 560 134 700 142 L936 152 L942 190 L820 206 C700 214 520 214 400 212 C300 210 180 202 100 190 C60 184 30 180 12 174 Z"
         fin = "M676 146 C700 142 716 134 730 118 L806 36 Q812 30 820 30 L872 30 Q880 30 878 38 L864 154 L676 150 Z"
@@ -198,9 +170,6 @@ def wide(L, D, **k):
     return jet(L, D, a.pop('fin'), a.pop('chord'), a.pop('tip'), **a)
 def tjet(L, D, **k):
     a = dict(fin=4.0, chord=4.0, tip=2.6, tee=True, wing=(.42, .27), rise=.35, winglet='up', dorsal=.5); a.update(k); return jet(L, D, a.pop('fin'), a.pop('chord'), a.pop('tip'), **a)
-def biz(L, D, **k):
-    a = dict(fin=2.9, chord=3.0, tip=1.9, tee=True, nose='sharp', cockpit=.95, wing=(.43, .26), rise=.3, winglet='up', dorsal=.5, windows=(3.0, 3.6, .55), tall=1.7, cone=2.6, rear=(.66, 3.1, 1.15, .22)); a.update(k)
-    return jet(L, D, a.pop('fin'), a.pop('chord'), a.pop('tip'), **a)
 
 SHAPES = {
  'b737': lambda: b737(33.6), 'b738': lambda: b737(39.5), 'b739': lambda: b737(42.6),
@@ -216,8 +185,6 @@ SHAPES = {
  'a359': lambda: wide(66.8, 6.0, winglet='up', fin=9.0, engines=[(.32, .1, 7.2, 3.7)]), 'a35k': lambda: wide(73.8, 6.0, winglet='up', fin=9.0, engines=[(.33, .1, 7.4, 3.8)]),
  'a346': lambda: wide(68, 5.64, winglet='small', fin=8.8, engines=[(.33, .08, 5.6, 2.7), (.42, -.02, 5.6, 2.7)]),
  'b707': lambda: jet(45, 3.8, 6.6, 5.6, 2.4, wing=(.33, .36), rise=.5, winglet='none', engines=[(.31, .1, 4.4, 1.9), (.41, .0, 4.4, 1.9)]),
- 'b744': lambda: wide(70.7, 6.5, nose='boeing', cockpit=.5, winglet='small', fin=9.6, chord=9.6, tip=3.8, hump=2.3, wing=(.32, .36), engines=[(.31, .1, 5.8, 2.9), (.43, -.02, 5.8, 2.9)]),
- 'b748': lambda: wide(76.3, 6.5, nose='boeing', cockpit=.5, winglet='none', fin=9.6, chord=9.6, tip=3.8, hump=3.0, wing=(.33, .35), engines=[(.32, .1, 6.2, 3.3), (.43, -.02, 6.2, 3.3)]),
  'a388': lambda: wide(72.7, 8.4, winglet='fence', fin=11.5, chord=11, tip=4.6, cockpit=.45, decks=2, wing=(.32, .36), rise=.5, windows=(1.35, 1.7, .075), engines=[(.31, .04, 6.6, 3.7), (.43, -.08, 6.6, 3.7)], cone=2.2),
  'md11': lambda: wide(59, 6.0, winglet='up', nose='boeing', cockpit=.6, fin=8.6, chord=7.0, tip=3.0, center=True, engines=[(.33, .1, 6.2, 3.1)]),
  'crj2': lambda: tjet(26.8, 2.7, rear=(.685, 3.6, 1.35, .22), wing=(.40, .25)), 'crj9': lambda: tjet(35.0, 2.7, rear=(.71, 4.2, 1.55, .22), wing=(.42, .24)),
@@ -226,12 +193,7 @@ SHAPES = {
  'atr': lambda: tjet(27.2, 2.75, fin=4.6, chord=4.2, tip=2.4, dorsal=2.2, wing=(.40, .11), high=True, winglet='none', props=[(.34, .06, 4.6, 1.1, 1.95)], cone=3.2),
  'dh8': lambda: tjet(32.8, 2.75, fin=4.8, chord=4.6, tip=2.8, dorsal=1.6, wing=(.42, .11), high=True, winglet='none', props=[(.345, .1, 6.6, 1.2, 2.05)], cone=3.4),
  'saab': lambda: jet(19.7, 2.4, 4.2, 3.4, 1.4, nose='sharp', dorsal=1.8, wing=(.38, .16), rise=.22, winglet='none', props=[(.29, .78, 4.4, 1.0, 1.65)], windows=(3.0, 2.8, .33)),
- 'bizs': lambda: biz(15.5, 1.75), 'bizl': lambda: biz(28, 2.55, fin=4.2, chord=4.2, tip=2.9, rear=(.655, 5.2, 1.7, .2), windows=(2.9, 4.2, .5), wing=(.42, .28)),
- 'king': lambda: jet(13.4, 1.65, 2.3, 2.3, 1.5, tee=True, nose='sharp', dorsal=1.0, wing=(.36, .16), rise=.22, winglet='none', props=[(.245, .74, 3.0, .85, 1.2)], windows=(3.0, 3.2, .5), tall=1.6),
- 'turbo': lambda: small('cessna'), 'cessna': lambda: small('cessna'), 'low': lambda: small('low'), 'heli': lambda: small('heli'), 'fighter': lambda: small('fighter'),
- 'twin': lambda: jet(9.0, 1.3, 1.9, 1.7, .95, nose='sharp', dorsal=1.0, wing=(.36, .17), rise=.2, winglet='none', props=[(.25, .72, 2.4, .62, 1.0)], windows=(3.0, 3.0, .6), tall=1.8),
+ 'fighter': lambda: small('fighter'),
  'c130': lambda: jet(29.8, 4.2, 7.0, 6.0, 2.6, nose='round', cockpit=.8, dorsal=1.2, wing=(.34, .13), high=True, winglet='none', props=[(.27, .0, 4.4, 1.0, 2.05), (.30, .06, 4.4, 1.0, 2.05)], windows=(0, 0, 0), cone=2.9),
  'c17': lambda: jet(53, 6.8, 7.2, 7.6, 5.6, nose='round', cockpit=.55, tee=True, wing=(.33, .30), high=True, winglet='none', engines=[(.32, .16, 5.8, 2.6), (.43, .14, 5.8, 2.6)], windows=(0, 0, 0), dorsal=.6, cone=2.9),
 }
-SHAPES.pop('turbo')
-SHAPES['turbo'] = lambda: jet(14.4, 1.85, 2.6, 2.7, 1.7, tee=True, nose='sharp', dorsal=1.2, wing=(.37, .24), rise=.2, winglet='small', spin=1.3, windows=(3.0, 3.0, .5), tall=1.5)
