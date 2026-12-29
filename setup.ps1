@@ -7,18 +7,20 @@ First, on the frame: join Wi-Fi, then Settings > About > Beta Program > ADB acce
   .\setup.ps1 -HomePlace "41.97,-87.90,Chicago"      Also sets the home location, so nothing has to be typed on the frame.
   .\setup.ps1 -Watch N14544,N123AB -Airports ORD,PWK Also sets the tail numbers and airports to watch.
   .\setup.ps1 -Check                                 Only looks at the frame. Changes nothing.
+  -LocalApp                  Installs build\flight-frame.apk from this computer instead of the latest release on GitHub.
   -KeepFirstLogo             Leaves the still logo that shows before Android starts.
   -TimeZone America/Chicago  When it isn't this computer's.
   -Device <serial>           Needed when more than one device is connected. See "adb devices".
 
-It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>.
+It can be run again on the same frame. The maker's startup pictures are kept in boot\saved\<serial>-<Wi-Fi address>.
 #>
-param([switch]$Check, [switch]$KeepFirstLogo, [switch]$Yes, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$TimeZone, [string]$Device)
+param([switch]$Check, [switch]$LocalApp, [switch]$KeepFirstLogo, [switch]$Yes, [string[]]$Watch, [string[]]$Airports, [string]$HomePlace, [string]$TimeZone, [string]$Device)
 $ErrorActionPreference = 'Stop'
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
 $adb = "$sdk\platform-tools\adb.exe"
 $app = 'com.flightframe'
 $there = '/data/local/tmp/ff'
+$releases = 'https://github.com/CasperClarke/FlightTrackerFrame/releases/latest/download'
 $script:failed = 0
 $script:damaged = $false
 
@@ -35,6 +37,20 @@ function Run-Step([string]$step) {
         if ($l -like 'FAILED*') { $script:failed++; Write-Host "  $l" -ForegroundColor Red } else { Write-Host "  $l" }
     }
     if ($step -ne 'save' -and $step -ne 'clean' -and $lines.Count -eq 0) { $script:failed++; Write-Host "  FAILED  no answer from the frame" -ForegroundColor Red }
+}
+# The newest published version, the same one the frames update themselves to.
+function Get-LatestApp {
+    $to = Join-Path $PSScriptRoot 'build\latest'
+    New-Item -ItemType Directory -Force $to | Out-Null
+    $why = 'Nothing was changed. Check the internet connection and run this again, or use -LocalApp to install build\flight-frame.apk.'
+    & curl.exe -fsSL --retry 2 --connect-timeout 15 -o "$to\manifest.json" "$releases/manifest.json"
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not find the latest version on GitHub. $why" }
+    $latest = Get-Content "$to\manifest.json" -Raw | ConvertFrom-Json
+    if ($latest.version -notmatch '^\d+\.\d+\.\d+$' -or $latest.url -notlike 'https://*') { Stop-Setup "The latest version on GitHub has a manifest that makes no sense. $why" }
+    & curl.exe -fsSL --retry 2 --connect-timeout 15 -o "$to\flight-frame.apk" $latest.url
+    if ($LASTEXITCODE -ne 0) { Stop-Setup "Could not download version $($latest.version). $why" }
+    Write-Host "  OK      downloaded version $($latest.version)"
+    "$to\flight-frame.apk"
 }
 function Get-Sum($path) { (Get-FileHash $path -Algorithm MD5).Hash.ToLower() }
 
@@ -71,11 +87,13 @@ if (-not $TimeZone) {
 if ($TimeZone -notmatch '^[A-Za-z_]+(/[A-Za-z_]+)+$') { $TimeZone = '-' }
 
 Write-Host '1. The app'
-$apk = Join-Path $PSScriptRoot 'build\flight-frame.apk'
-if (-not (Test-Path $apk)) { & (Join-Path $PSScriptRoot 'build.ps1') }
+if ($LocalApp) {
+    $apk = Join-Path $PSScriptRoot 'build\flight-frame.apk'
+    if (-not (Test-Path $apk)) { & (Join-Path $PSScriptRoot 'build.ps1') }
+} else { $apk = Get-LatestApp }
 $said = & $adb -s $Device install -r $apk | Out-String
 if ($said -notmatch 'Success') { Stop-Setup "The app would not install: $said" }
-Write-Host '  OK      installed'
+Write-Host "  OK      installed $(Ask-Frame "dumpsys package $app | grep versionName")"
 
 Write-Host '2. Settings, and the other apps off'
 Ask-Frame "mkdir -p $there" | Out-Null
@@ -84,7 +102,10 @@ Run-Step "apps $TimeZone"
 Run-Step 'access'
 
 Write-Host '3. Startup pictures'
-$saved = Join-Path $PSScriptRoot "boot\saved\$($Device -replace '[^\w.-]', '_')"
+# Frames of this model can all have the same serial number, so the Wi-Fi address tells them apart.
+$wifi = (Ask-Frame 'cat /sys/class/net/wlan0/address') -replace '[^0-9a-f]', ''
+if ($wifi.Length -ne 12) { Stop-Setup 'Could not read the Wi-Fi address. Turn on Wi-Fi on the frame, then run this again.' }
+$saved = Join-Path $PSScriptRoot "boot\saved\$($Device -replace '[^\w.-]', '_')-$wifi"
 if (-not (Test-Path "$saved\resource.img")) {
     New-Item -ItemType Directory -Force $saved | Out-Null
     Run-Step 'save'
