@@ -301,7 +301,7 @@ import java.util.concurrent.TimeUnit;
     }
 
     private void set(Attempt a) {
-        trying.addAndGet((a != null ? 1 : 0) - (attempt != null ? 1 : 0));
+        synchronized (trying) { trying.addAndGet((a != null ? 1 : 0) - (attempt != null ? 1 : 0)); }  // Waits for a rescue to be over.
         attempt = a;
     }
 
@@ -317,6 +317,7 @@ import java.util.concurrent.TimeUnit;
 
     private static final long LOST_MS = 3 * 60000;
     private static long lostAt = -1;
+    private static boolean rescued;  // Already in this time without Wi-Fi, and written down.
 
     /**
      * Called every minute. If the app was stopped while it was joining a network, the others are still switched off. So
@@ -324,16 +325,22 @@ import java.util.concurrent.TimeUnit;
      */
     static void rescue(Context c) {
         long now = SystemClock.elapsedRealtime();
-        if (trying.get() > 0 || Wifi.connected(c)) { lostAt = -1; return; }
+        if (trying.get() > 0 || Wifi.connected(c)) { lostAt = -1; rescued = false; return; }
         if (lostAt < 0) lostAt = now;
         if (now - lostAt < LOST_MS) return;
         lostAt = now;
+        final boolean first = !rescued;
+        rescued = true;
         final WifiManager w = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         new Thread(() -> {
             try {
-                if (trying.get() > 0 || !w.isWifiEnabled()) return;
-                Log.i("FlightFrame", "no wifi: all saved networks on");
-                restore(w);
+                synchronized (trying) {
+                    if (trying.get() > 0 || !w.isWifiEnabled()) return;
+                    Log.i("FlightFrame", "no wifi: all saved networks on");
+                    others(w);
+                    if (first) w.saveConfiguration();  // Once is enough: the router may be off for days.
+                    w.reconnect();
+                }
             } catch (RuntimeException e) {
                 Log.w("FlightFrame", "wifi: " + e);
             }

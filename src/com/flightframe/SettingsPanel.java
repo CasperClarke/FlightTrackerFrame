@@ -630,7 +630,9 @@ final class SettingsPanel extends FrameLayout {
         keyboard("Another network", "The network's name, exactly as it is written", true, "Next", s -> {
             if (s.isEmpty()) { warn("Type the name first."); return; }
             if (s.length() > 32) { warn("Names have 32 characters at most."); return; }
-            showPassword(new Networks.Spot(s, Networks.WPA), "", null);
+            Networks.Spot typed = new Networks.Spot(s, Networks.WPA);
+            for (Networks.Spot k : spots) if (k.saved && k.lock == Networks.WPA && k.name.equals(s)) typed = k;  // Its password would be replaced.
+            showPassword(typed, "", null);
         });
     }
 

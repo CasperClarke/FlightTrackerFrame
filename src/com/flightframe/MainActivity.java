@@ -92,8 +92,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.removeAllViews();
         prefs.reset();
         if (wifiToo) {  // The map would show where it has been.
-            Tiles.forget(this);
-            Networks.forgetAll(this, kept -> { if (kept > 0) android.widget.Toast.makeText(this, "Android kept the Wi-Fi. Forget it in Android's settings", android.widget.Toast.LENGTH_LONG).show(); });
+            Tiles.forget(this, () -> tell("Some map pictures are still there. Clear this app's cache in Android's settings"));
+            Networks.forgetAll(this, kept -> { if (kept > 0) tell("Android kept the Wi-Fi. Forget it in Android's settings"); });
         }
         prefs = new Prefs(this);
         build();
@@ -103,6 +103,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         applyBrightness();
         Log.i("FlightFrame", "started over");
     }
+
+    private void tell(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     /** Every minute, also while another app is in front. */
     private void doChores() {
