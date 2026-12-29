@@ -460,6 +460,7 @@ final class MapView extends View {
         if (hurry > 900) tiles.hold(250);
         look(now);
         time.start(fast ? 7 : 25);
+        if (!still) spin = (spin + 0.3f * Math.min(1, gone / 0.08f)) % 1;
         zooming = Math.abs(zoom - lastZoom) > 0.012f;
         lastZoom = zoom;
         choose(now, real);
@@ -1365,6 +1366,7 @@ final class MapView extends View {
             }
             image.setAlpha((int) (alpha * 255));
             c.drawBitmap(b, turn, image);
+            if (p.look.blades != null) drawRotors(c, p, x, y, size);
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
         }
@@ -1378,6 +1380,27 @@ final class MapView extends View {
         Collections.sort(list, (a, b) -> Double.compare(a.order, b.order));
         int tags = 0;
         for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
+    }
+
+    private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+
+    /**
+     * Rotors turn a step whenever the map is redrawn anyway, a few times a second, and never cause a redraw themselves:
+     * a weak frame would have to put the whole screen together many times more often for it.
+     */
+    private void drawRotors(Canvas c, Plane p, float x, float y, float size) {
+        Above.Form f = Shapes.formOf(p);
+        Bitmap b = p.look.blades;
+        float perMeter = Shapes.madeFor(p) / f.longest();
+        for (int i = 0; i < f.rotors(); i++) {
+            turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
+            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : spin * 360 / f.blades) + 35);  // Two rotors turn against each other.
+            turn.postTranslate(0, (f.mast(i) - f.length / 2) * perMeter);
+            turn.postScale(size, size);
+            turn.postRotate(p.showTrack);
+            turn.postTranslate(x, y);
+            c.drawBitmap(b, turn, image);
+        }
     }
 
     private double tagOrder(Plane p, Plane special) {

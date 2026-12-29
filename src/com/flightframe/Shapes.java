@@ -123,6 +123,7 @@ final class Shapes {
         private int era, style = -1;  // era: the livery file it was all looked up in.
         private Above.Coat coat;
         Bitmap rim;  // To be drawn under the picture, in the color of the altitude. null when there is none.
+        Bitmap blades;  // Of a helicopter's rotor, to be drawn over the picture. null when there is none.
         private boolean rimmed;
     }
 
@@ -135,10 +136,10 @@ final class Shapes {
             l.name = find(p);
             l.form = form(p);
             l.airliner = -1;
-            l.picture = null;
+            l.picture = l.blades = null;
             l.paint = null;
         }
-        if (l.style != prefs.look) { l.style = prefs.look; l.airliner = -1; l.picture = null; l.rim = null; }
+        if (l.style != prefs.look) { l.style = prefs.look; l.airliner = -1; l.picture = null; l.rim = l.blades = null; }
         return l.name;
     }
 
@@ -189,6 +190,8 @@ final class Shapes {
         for (int s : SIZES) if (s >= length) return s;
         return SIZES[SIZES.length - 1];
     }
+
+    static Above.Form formOf(Plane p) { return p.look.form; }
 
     /** How large the picture that sprite() gave for it was made. */
     static int madeFor(Plane p) { return p.look.size; }
@@ -249,6 +252,10 @@ final class Shapes {
             if (rimmed && rim == null) sprites.put(what, rim = l.form != null ? Above.rim(l.form, px) : Above.rim(outline, px));
             if (b == null) sprites.put(key, b = l.form != null ? Above.body(l.form, px, coat, rimmed) : Above.body(outline, px, coat, rimmed));
             time.end();
+        }
+        if (l.form != null && l.form.blades > 0) {
+            l.blades = sprites.get("blades " + what);
+            if (l.blades == null) sprites.put("blades " + what, l.blades = Above.blades(l.form, px));
         }
         l.picture = b;
         l.rim = rim;

@@ -38,6 +38,12 @@ final class Above {
         int id;  // No two are alike, whichever file they are from.
         boolean is(char flag) { return flags.indexOf(flag) >= 0; }
         float longest() { return Math.max(length, span); }
+
+        // Of a helicopter, whose span is its rotor's. Some have two rotors, one behind the other.
+        int rotors() { return blades == 0 ? 0 : is('d') ? 2 : 1; }
+        float reach() { return is('d') ? span * 0.42f : span / 2; }
+        /** How far back a rotor's middle is from the nose. */
+        float mast(int i) { return !is('d') ? span / 2 : i == 0 ? span * 0.3f : length - span * 0.3f; }
     }
 
     private static int read;
@@ -83,6 +89,22 @@ final class Above {
         Bitmap b = Bitmap.createBitmap(side(px), side(px), Bitmap.Config.ALPHA_8);
         Pen pen = new Pen(b, f, px);
         pen.outline(0xff000000, LINE + edge(px));
+        return b;
+    }
+
+    /** The blades of a rotor, around the middle of a picture of their own, so that they can turn on a finished one. */
+    static Bitmap blades(Form f, int px) {
+        float reach = f.reach() / f.longest() * px * 0.97f;
+        int side = (int) Math.ceil(2 * reach) + 4;
+        Bitmap b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+        Canvas c = centered(b);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < f.blades; i++) {
+            double a = 2 * Math.PI * i / f.blades;
+            paint.setStrokeWidth(pass == 0 ? 2.2f : 1.1f); paint.setColor(pass == 0 ? 0xc80a0f16 : 0xffdfe6ec);
+            c.drawLine(0, 0, (float) Math.cos(a) * reach, (float) Math.sin(a) * reach, paint);
+        }
         return b;
     }
 
@@ -406,18 +428,11 @@ final class Above {
             if (!f.is('d')) {  // The tail rotor and the small wing beside it.
                 paint.setStyle(Paint.Style.STROKE); paint.setColor(0xffdfe6ec); paint.setStrokeWidth(1.2f * u);
                 c.drawLine(-h * 0.9f, f.length * 0.9f, h * 0.9f, f.length * 0.9f, paint);
-                rotor(mast, f.span / 2);
-            } else { rotor(f.span * 0.3f, f.span * 0.42f); rotor(f.length - f.span * 0.3f, f.span * 0.42f); }
+            }
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0x38e1e8ee);
+            for (int i = 0; i < f.rotors(); i++) c.drawCircle(0, f.mast(i), f.reach(), paint);
         }
 
-        private void rotor(float y, float reach) {
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0x38e1e8ee); c.drawCircle(0, y, reach, paint);
-            for (int pass = 0; pass < 2; pass++) for (int i = 0; i < f.blades; i++) {
-                double a = Math.toRadians(35 + 360.0 * i / f.blades);
-                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth((pass == 0 ? 2.2f : 1.1f) * u); paint.setColor(pass == 0 ? 0xc80a0f16 : 0xffdfe6ec);
-                c.drawLine(0, y, (float) Math.cos(a) * reach * 0.97f, y + (float) Math.sin(a) * reach * 0.97f, paint);
-            }
-        }
     }
 
     private Above() {}
