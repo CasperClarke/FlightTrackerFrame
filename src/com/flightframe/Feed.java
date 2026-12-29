@@ -138,8 +138,9 @@ final class Feed {
         synchronized (lock) { follow = id; nextFollow = SystemClock.elapsedRealtime() + FOLLOW_MS / 2; lock.notifyAll(); }
     }
 
-    void watch(List<String> tails) {
-        synchronized (lock) { watch = new ArrayList<>(tails); watchAt = 0; nextWatch = 0; lock.notifyAll(); }
+    /** ids are "r:N123AB", or "c:AAL123 ENY123" for a flight that uses one of those callsigns. */
+    void watch(List<String> ids) {
+        synchronized (lock) { watch = new ArrayList<>(ids); watchAt = 0; nextWatch = 0; lock.notifyAll(); }
     }
 
     void stations(List<double[]> places) {
@@ -194,7 +195,7 @@ final class Feed {
                         if (ready && now >= nextNearby) { nextNearby = now + NEARBY_MS; nearbyAt = now; askedLat = lat; askedLon = lon; askedNm = radiusNm; break; }
                         if ((station = nextStation(now)) != null) break;
                         if (!watch.isEmpty() && now >= nextWatch) {
-                            id = "r:" + watch.get(watchAt++ % watch.size());
+                            id = watch.get(watchAt++ % watch.size());
                             // On start, go through the whole list quickly, then settle down. A long list still gets round
                             // in under two minutes, or those in the air would count as gone in between.
                             nextWatch = now + (watchAt < watch.size() ? 1500 : Math.min(WATCH_MS, WATCH_ROUND_MS / watch.size()));
@@ -223,12 +224,15 @@ final class Feed {
             }
             try {
                 if (id != null) {
-                    String url = (id.startsWith("r:") ? "registration/" : "hex/") + id.substring(2);
+                    String url = (id.startsWith("r:") ? "registration/" : id.startsWith("c:") ? "callsign/" : "hex/") + id.substring(2).replace(' ', ',');
                     final List<Plane> found = parse(Net.aircraft(url), null, 0);
                     final String asked = id;
                     lastOk = SystemClock.elapsedRealtime();
                     limited = false;
-                    tell(() -> listener.onLookup(asked, found.isEmpty() ? null : found.get(0)));
+                    tell(() -> {
+                        if (found.isEmpty()) listener.onLookup(asked, null);
+                        for (Plane p : found) listener.onLookup(asked, p);  // Several airlines may use the same flight number.
+                    });
                 } else {
                     String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
                     final List<Plane> found = parse(Net.aircraft(url), keep, Keep.NEW);
@@ -265,7 +269,7 @@ final class Feed {
     }
 
     /** keep: leaves out those it has no use for, beyond so many screens from the map; null takes all. */
-    private static List<Plane> parse(String json, Keep keep, double beyond) throws JSONException {
+    static List<Plane> parse(String json, Keep keep, double beyond) throws JSONException {
         long now = SystemClock.elapsedRealtime();
         JSONArray a = new JSONObject(json).optJSONArray("ac");
         List<Plane> out = new ArrayList<>();

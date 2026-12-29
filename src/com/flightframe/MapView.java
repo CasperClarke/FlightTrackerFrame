@@ -29,7 +29,7 @@ import java.util.Locale;
  * screen's short side is 800, so it looks the same on any panel.
  */
 final class MapView extends View {
-    interface Actions { void openSettings(); void openWatching(); }
+    interface Actions { void openSettings(); void openWatching(); void openSearch(); }
 
     private static final float MIN_ZOOM = 2.1f, MAX_ZOOM = 14f;
     // Between these the flat map curls into a globe. Just above, the map photos fade into the built-in world picture.
@@ -124,6 +124,8 @@ final class MapView extends View {
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
+        tracker.livery.colored = this::refresh;
+        shapes.livery = tracker.livery;
         panels.setLayerType(LAYER_TYPE_HARDWARE, null);  // Kept as a finished picture: glass is slow to draw.
         goHome(true);
         pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -458,6 +460,7 @@ final class MapView extends View {
         if (hurry > 900) tiles.hold(250);
         look(now);
         time.start(fast ? 7 : 25);
+        if (!still) spin = (spin + 0.3f * Math.min(1, gone / 0.08f)) % 1;
         zooming = Math.abs(zoom - lastZoom) > 0.012f;
         lastZoom = zoom;
         choose(now, real);
@@ -1313,6 +1316,7 @@ final class MapView extends View {
     }
 
     private final android.graphics.Matrix turn = new android.graphics.Matrix();
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     private void drawPlanes(Canvas c, long now, long real) {
         Plane special = tracker.shown();
@@ -1350,13 +1354,19 @@ final class MapView extends View {
             }
             Bitmap b = shapes.sprite(p, len, p.color(), time);
             if (b == null) continue;
-            image.setAlpha((int) (alpha * 255));
             float size = len / Shapes.madeFor(p), half = b.getWidth() / 2f;
             turn.setTranslate(-half, -half);
             turn.postScale(size, size);
             if (shapes.rotates(p)) turn.postRotate(p.showTrack);
             turn.postTranslate(x, y);
+            if (p.look.rim != null) {
+                rim.setColor(p.color());
+                rim.setAlpha((int) (alpha * 255));
+                c.drawBitmap(p.look.rim, turn, rim);
+            }
+            image.setAlpha((int) (alpha * 255));
             c.drawBitmap(b, turn, image);
+            if (p.look.blades != null) drawRotors(c, p, x, y, size);
             image.setAlpha(255);
             taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
         }
@@ -1370,6 +1380,27 @@ final class MapView extends View {
         Collections.sort(list, (a, b) -> Double.compare(a.order, b.order));
         int tags = 0;
         for (Plane p : list) if (tags < 45 && drawTag(c, p, p == special || p == tracker.followed, airliner)) tags++;
+    }
+
+    private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+
+    /**
+     * Rotors turn a step whenever the map is redrawn anyway, a few times a second, and never cause a redraw themselves:
+     * a weak frame would have to put the whole screen together many times more often for it.
+     */
+    private void drawRotors(Canvas c, Plane p, float x, float y, float size) {
+        Above.Form f = Shapes.formOf(p);
+        Bitmap b = p.look.blades;
+        float perMeter = Shapes.madeFor(p) / f.longest();
+        for (int i = 0; i < f.rotors(); i++) {
+            turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
+            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : spin * 360 / f.blades) + 35);  // Two rotors turn against each other.
+            turn.postTranslate(0, (f.mast(i) - f.length / 2) * perMeter);
+            turn.postScale(size, size);
+            turn.postRotate(p.showTrack);
+            turn.postTranslate(x, y);
+            c.drawBitmap(b, turn, image);
+        }
     }
 
     private double tagOrder(Plane p, Plane special) {
@@ -1532,7 +1563,7 @@ final class MapView extends View {
         if (!prefs.hasHome) { if (draw) welcome(c); return; }  // Nothing else is useful before there is a place.
         clock(c, draw);
         if (onGlass != null) { if (draw) legend(c); return; }  // Settings are open on top.
-        if (!draw) taken.add(new RectF(w - (away() ? 152 : 84), 0, w, 84));  // Round buttons.
+        if (!draw) taken.add(new RectF(w - (away() ? 220 : 152), 0, w, 84));  // Round buttons.
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
@@ -1623,6 +1654,11 @@ final class MapView extends View {
             c.drawLine(kx + 4, ly, x + 11, ly, paint);
             c.drawCircle(kx, ly, 3, paint);
         }
+        x -= 68;
+        roundButton(c, x, y, actions::openSearch);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        c.drawCircle(x - 2, y - 2, 8, paint);
+        c.drawLine(x + 4, y + 4, x + 10, y + 10, paint);
         if (away()) {
             x -= 68;
             roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });
@@ -1643,7 +1679,7 @@ final class MapView extends View {
         List<Tracker.Watch> live = new ArrayList<>();
         for (Tracker.Watch t : tracker.watches) if (t.live()) live.add(t);
         List<Tracker.Watch> parked = new ArrayList<>();
-        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.landings.of(t.tail) != null) parked.add(t);
+        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.parked(t, true, this::clockTime) != null) parked.add(t);
         boolean pill = live.isEmpty() && parked.isEmpty();
         int quiet = tracker.watches.size() - live.size() - parked.size();
         String rest = pill ? quiet == 1 ? "Watching for " + tracker.watches.get(0).tail : "Watching for " + quiet + " tails"
@@ -1670,7 +1706,7 @@ final class MapView extends View {
             }
             say(c, t.tail, x, y + 30, 18, on ? INK : TEXT, medium);
             float number = x + text.measureText(t.tail) + 10;
-            String flight = t.live() ? tracker.livery.flight(t.plane) : "", state = on ? "Following" : t.state(tracker.followed);
+            String flight = t.live() && t.trip == null ? tracker.livery.flight(t.plane) : "", state = on ? "Following" : t.state(tracker.followed);
             if (!flight.isEmpty() && number + measure(flight, 15, regular) + measure(state, 14, regular) + 14 < box.right - (on ? 22 : 38)) say(c, flight, number, y + 29.5f, 15, on ? INK : SOFT, regular);
             text.setTextAlign(Paint.Align.RIGHT);
             say(c, state, box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
@@ -1684,7 +1720,7 @@ final class MapView extends View {
         for (Tracker.Watch t : parked) {
             say(c, t.tail, x, y + 26, 16, TEXT, medium);
             text.setTextAlign(Paint.Align.RIGHT);
-            say(c, Landings.brief(tracker.landings.of(t.tail), System.currentTimeMillis(), this::clockTime), box.right - 22, y + 25.5f, 14, SOFT, regular);
+            say(c, tracker.parked(t, true, this::clockTime), box.right - 22, y + 25.5f, 14, SOFT, regular);
             text.setTextAlign(Paint.Align.LEFT);
             buttons.add(new Button(new RectF(box.left, y, box.right, y + low), actions::openWatching));
             y += low;

@@ -55,7 +55,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(() -> { if (map != null) map.refresh(); });
-        Shapes shapes = new Shapes(this);
+        Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
         root = new FrameLayout(this);
@@ -258,6 +258,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void openSettings() { open(SettingsPanel.WATCHING); }
     @Override public void openWatching() { open(SettingsPanel.WATCHING); }
 
+    @Override public void openSearch() { open(SettingsPanel.FIND); }
+
     private void open(int tab) {
         if (panel != null) return;
         panel = new SettingsPanel(this, prefs, tab, map.glass, map.tint(), this);
@@ -283,10 +285,11 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void settingsChanged() { map.refresh(); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
-        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
-            Landings.Landing l = w.live() ? null : tracker.landings.of(tail);
-            return l == null ? w.state(tracker.followed) : Landings.full(l, System.currentTimeMillis(), map::clockTime);
-        }
+        for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) return w.live() ? w.state(tracker.followed) : tracker.parked(w, false, map::clockTime);
         return "";
     }
+    @Override public Livery livery() { return tracker.livery; }
+    @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
+    @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
+    @Override public void unwatch(Trip t) { tracker.remove(t); }
 }
