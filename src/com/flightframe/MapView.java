@@ -98,6 +98,7 @@ final class MapView extends View {
     private final List<Placed> placed = new ArrayList<>();
     private boolean zooming;  // Quickly enough that details can wait a moment.
     private float lastZoom;
+    private double rushX, rushY;
     private long placedAt, fieldsAt;
     private String placedFor = "";
 
@@ -451,6 +452,10 @@ final class MapView extends View {
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
         boolean fast = drive(dt, gone, now) || fingers;
+        // While it rushes past, no new pictures are fetched: there would be fifty requests a second for places already gone.
+        double hurry = gone > 0 ? Math.hypot(cx - rushX, cy - rushY) * scale() / gone + Math.abs(zoom - lastZoom) / gone * 800 : 0;
+        rushX = cx; rushY = cy;
+        if (hurry > 900) tiles.hold(250);
         look(now);
         time.start(fast ? 7 : 25);
         zooming = Math.abs(zoom - lastZoom) > 0.012f;
@@ -531,6 +536,8 @@ final class MapView extends View {
     /** How far a picture that came at this time has faded in. */
     private float faded(long now, long shownAt) { return still ? 1 : Math.max(0, Math.min(1, (now - shownAt) / 300f)); }
 
+    private static final int LIMITED_MS = 10000;  // Without news for this long after a refusal, the clock says so. One refusal alone changes nothing on the map.
+
     /** Stands for all that the panels show, so that they are only laid out again when some of it is different. */
     private long showing(long now, long real) {
         Plane p = tracker.shown();
@@ -538,6 +545,7 @@ final class MapView extends View {
         k = k * 31 + inView;
         k = k * 31 + (tracker.feed.lastOk == 0 ? 0 : real - tracker.feed.lastOk > 45000 ? 1 : 2);
         k = k * 31 + tracker.version;
+        k = k * 31 + (tracker.feed.limited && real - tracker.feed.lastOk > LIMITED_MS ? 1 : 0);
         k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > (messageImportant ? 9000 : 4000) - 400 ? 1 : 0));
         k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
         k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0);
@@ -1559,10 +1567,11 @@ final class MapView extends View {
         String line = DateFormat.format("EEEE, MMMM d", now).toString();
         int count = inView;
         long quiet = SystemClock.elapsedRealtime() - tracker.feed.lastOk;
+        boolean limited = tracker.feed.limited && quiet > LIMITED_MS;
         boolean unset = now.getTime() < 1735689600000L;  // Before 2025: many frames forget the time without power.
         if (unset) { time = "\u2013:\u2013\u2013"; half = ""; line = "Waiting for the time"; }
-        boolean waiting = tracker.feed.lastOk == 0, lost = !waiting && quiet > 45000;
-        String state = waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
+        boolean waiting = tracker.feed.lastOk == 0, lost = limited || !waiting && quiet > 45000;
+        String state = limited ? "Too many requests. Trying again soon" : waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
         text.setFontFeatureSettings(null);  // Even spacing looks gappy this large.
         float x = 46, hours = measure(time, 60, light);
         text.setFontFeatureSettings("tnum");

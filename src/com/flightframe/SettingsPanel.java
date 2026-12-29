@@ -523,10 +523,13 @@ final class SettingsPanel extends FrameLayout {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float at;
 
-        Switch(boolean on) { super(activity); at = on ? 1 : 0; }
+        private int to;  // Not from where it is: a slow frame may not have drawn the last step yet.
+
+        Switch(boolean on) { super(activity); at = to = on ? 1 : 0; }
 
         void slide(final Runnable then) {
-            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(at, 1 - at);
+            to = 1 - to;
+            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(at, to);
             a.setDuration(140);
             a.addUpdateListener(v -> { at = (Float) v.getAnimatedValue(); invalidate(); });
             a.start();
