@@ -233,17 +233,8 @@ final class SettingsPanel extends FrameLayout {
 
     private void watchingPage(LinearLayout page) {
         int n = prefs.tails.size();
-        List<View> flights = new ArrayList<>();
-        for (final Trip t : prefs.trips) flights.add(chip("", t.number, () -> { removed = null; host.unwatch(t); }));
-        if (!flights.isEmpty()) {
-            if (n == 0) flights.add(add("+  Add a tail number", this::showTail));
-            for (int i = 0; i < flights.size(); i += 2) {
-                LinearLayout line = new LinearLayout(activity);
-                line.addView(flights.get(i), cell(false));
-                line.addView(i + 1 < flights.size() ? flights.get(i + 1) : new View(activity), cell(true));
-                page.addView(line, spaced(i == 0 ? 0 : 10));
-            }
-        } else if (n == 0) {
+        int all = n + prefs.trips.size();
+        if (all == 0) {
             LinearLayout empty = group(page);
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPadding(px(24), px(34), px(24), px(34));
@@ -252,25 +243,13 @@ final class SettingsPanel extends FrameLayout {
             t.setPadding(0, px(6), 0, px(20));
             empty.addView(t);
             empty.addView(button("Add a tail number", true, v -> showTail()));
-        }
-        if (n > 0) {
-            for (int i = 0; i < n; i += 2) {
-                LinearLayout line = new LinearLayout(activity);
-                line.addView(tail(i), cell(false));
-                line.addView(i + 1 < n ? tail(i + 1) : n < Prefs.MAX_TAILS ? add("+  Add a tail number", this::showTail) : new View(activity), cell(true));
-                page.addView(line, spaced(page.getChildCount() == 0 ? 0 : 10));
-            }
-            if (n % 2 == 0 && n < Prefs.MAX_TAILS) {
-                LinearLayout line = new LinearLayout(activity);
-                line.addView(add("+  Add a tail number", this::showTail), cell(false));
-                line.addView(new View(activity), cell(true));
-                page.addView(line, spaced(10));
-            }
-        }
-        if (n + prefs.trips.size() > 0 && removed == null) {
-            TextView tip = label("Tap one to give it a name", 15, SOFT, regular);
+        } else {
+            TextView tip = label(all == 1 ? "Tap it to give it a name" : "The top one in the air is followed first. Move them with the arrows, or tap one to name it", 15, SOFT, regular);
             tip.setPadding(px(4), 0, 0, 0);
-            page.addView(tip, spaced(10));
+            page.addView(tip, spaced(0));
+            for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
+            for (int i = 0; i < n; i++) page.addView(tail(i, all), listed());
+            if (n < Prefs.MAX_TAILS) page.addView(add("+  Add a tail number", this::showTail), listed());
         }
         if (removed != null) {
             final String tail = removed;
@@ -281,7 +260,7 @@ final class SettingsPanel extends FrameLayout {
             });
         }
         LinearLayout g = group(page);
-        toggle(g, "Follow automatically", !prefs.trips.isEmpty() ? "Flights you looked up come first, then tails in order" : n > 1 ? "With several in the air, the lowest number comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
+        toggle(g, "Follow automatically", !prefs.trips.isEmpty() ? "Flights you looked up come first, then tails in order" : n > 1 ? "With several in the air, the top one comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
         if (prefs.autoFollow) toggle(g, "Only near home", "Within " + prefs.distance(Tracker.NEAR_KM), prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
     }
 
@@ -335,7 +314,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private LinearLayout.LayoutParams cell(boolean second) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(tab == WATCHING && prefs.trips.size() + prefs.tails.size() > 7 ? 54 : 66), 1);  // Or they don't all fit.
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(66), 1);
         lp.leftMargin = second ? px(10) : 0;
         return lp;
     }
@@ -346,24 +325,52 @@ final class SettingsPanel extends FrameLayout {
         return lp;
     }
 
-    /** The list is in order of priority, so each one but the first can be moved up. */
-    private View tail(final int at) {
+    private LinearLayout.LayoutParams listed() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(62));
+        lp.topMargin = px(8);
+        return lp;
+    }
+
+    /** A looked up flight. All of them come before the tails. */
+    private View flight(final int at, int all) {
+        final Trip t = prefs.trips.get(at);
+        LinearLayout row = chip(all > 1 ? at + 1 + ".  " : "", t.number, () -> { removed = null; host.unwatch(t); });
+        arrows(row, prefs.trips, at, prefs.called(t.number));
+        return row;
+    }
+
+    private View tail(final int at, int all) {
         final String tail = prefs.tails.get(at);
-        boolean several = prefs.tails.size() > 1;
-        LinearLayout t = chip(several ? at + 1 + ".  " : "", tail, () -> {
+        LinearLayout row = chip(all > 1 ? prefs.trips.size() + at + 1 + ".  " : "", tail, () -> {
             prefs.tails.remove(tail);
             prefs.save();
             removed = tail;
             removedAt = at;
             host.tailsChanged();
         });
-        if (at > 0) t.addView(small("\u2191", "Move " + tail + " up", () -> {
-            java.util.Collections.swap(prefs.tails, at, at - 1);
-            prefs.save();
-            removed = null;
-            host.tailsChanged();
-        }), 1, new LinearLayout.LayoutParams(px(50), px(50)));
-        return t;
+        arrows(row, prefs.tails, at, prefs.called(tail));
+        return row;
+    }
+
+    /** The list is in order of priority: two buttons to change it, the one that leads nowhere faded. */
+    private void arrows(LinearLayout row, final List<?> list, final int at, String called) {
+        if (list.size() < 2) return;
+        for (int i = 0; i < 2; i++) {
+            final int to = i == 0 ? at - 1 : at + 1;
+            TextView b = small(i == 0 ? "\u2191" : "\u2193", "Move " + called + (i == 0 ? " up" : " down"), () -> {
+                java.util.Collections.swap(list, at, to);
+                prefs.save();
+                removed = null;
+                host.tailsChanged();
+            });
+            b.setTextColor(TEXT);
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px(24));
+            b.setBackground(touchable(0x33ffffff, 0x80ffffff, 25));
+            if (to < 0 || to >= list.size()) { b.setAlpha(0.3f); b.setOnClickListener(null); b.setClickable(false); }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(64), px(50));
+            lp.rightMargin = px(8);
+            row.addView(b, 1 + i, lp);
+        }
     }
 
     /** A watched tail or flight: by its nickname, with the number below. Tapping it names it. */
