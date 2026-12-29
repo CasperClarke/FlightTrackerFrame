@@ -121,7 +121,7 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; pictures.evictAll(); painting.clear(); changed.run(); });
+        main.post(() -> { book = b; brands.clear(); askedAt.clear(); pictures.evictAll(); painting.clear(); changed.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -182,6 +182,7 @@ final class Livery {
         if (asked != null && now - asked < 60000) return null;
         askedAt.put(reg, now);
         if (closed) return null;
+        final Book then = book;
         registry.execute(() -> {
             String found = null;
             try {
@@ -193,7 +194,7 @@ final class Livery {
                 Log.i("FlightFrame", "registry " + reg + ": " + e);
             }
             final String done = found;
-            main.post(() -> { if (done != null) { brands.put(reg, done); changed.run(); } });
+            main.post(() -> { if (done != null && book == then) { brands.put(reg, done); changed.run(); } });  // Newer liveries may not have that airline.
         });
         return null;
     }
@@ -252,7 +253,9 @@ final class Livery {
         if (book == null) return null;
         final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind);
         if (paint == null) return null;
-        final String look = book.paints.get(paint), shape = look.contains("\"cargo\":1") && book.shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
+        final String look = book.paints.get(paint);
+        if (look == null) return null;
+        final String shape = look.contains("\"cargo\":1") && book.shapes.containsKey(kind + "f") ? kind + "f" : kind;  // 747 freighters have a short upper deck.
         final String number = look.contains("\"reg\"") ? p.reg : "";
         final String key = shape + " " + paint + " " + wide + " " + number;
         Bitmap have = pictures.get(key);
