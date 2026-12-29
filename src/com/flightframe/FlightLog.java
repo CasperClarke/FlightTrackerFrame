@@ -215,6 +215,7 @@ final class FlightLog {
                 publish();
             } catch (JSONException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "flight log " + day + ": " + e);  // Nor will it read any better next time.
+                if (e instanceof OutOfMemoryError) nextAt = SystemClock.elapsedRealtime() + REST_MS;  // Perhaps while it was still coming in.
             }
             return;
         }

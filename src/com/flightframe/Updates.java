@@ -183,11 +183,11 @@ final class Updates {
 
     // ------------------------------------------------------------ going back
 
-    /** At every start: counts how often a new version has started without lasting, and brings the old one back. */
     /** Whether a new version is still being tried out. Until then the map has to be on the screen, or a broken one would pass unseen. */
     static boolean settling() { return settling; }
     private static volatile boolean settling;
 
+    /** At every start: counts how often a new version has started without lasting, and brings the old one back. */
     static void guard(final Context c) {
         SharedPreferences s = store(c);
         String pending = s.getString("pending", null);
