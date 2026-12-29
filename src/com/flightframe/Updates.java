@@ -23,7 +23,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
-import java.util.Calendar;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -70,11 +69,9 @@ final class Updates {
 
     /** Called every minute. Updates overnight, or whenever nobody is using it if three days have gone by. */
     static void tick(Context c, boolean idle) {
-        if (!idle || busy || SystemClock.elapsedRealtime() < retryAt || !Admin.owner(c)) return;
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        long ago = Math.abs(System.currentTimeMillis() - store(c).getLong("checked", 0));
-        if (!(hour >= 2 && hour < 5 ? ago > 12 * HOUR : ago > 3 * DAY)) return;
-        retryAt = SystemClock.elapsedRealtime() + HOUR;
+        if (!idle || busy || LiveryFile.busy() || SystemClock.elapsedRealtime() < retryAt || !Admin.owner(c)) return;
+        if (!Overnight.due(c, store(c).getLong("checked", 0), true)) return;
+        retryAt = Overnight.again();
         final Context app = c.getApplicationContext();
         run(app, () -> { look(app, false); if (readyName != null) fetch(app); });
     }

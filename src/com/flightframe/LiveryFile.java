@@ -13,7 +13,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Calendar;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.GZIPInputStream;
 import org.json.JSONException;
@@ -30,7 +29,6 @@ final class LiveryFile {
      */
     static final String FROM = "https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/";
     private static final String TAG = "FlightFrame";
-    private static final long HOUR = 3600000L, DAY = 24 * HOUR;
     private static final int MAX_BYTES = 6 * 1024 * 1024, TRIES = 3;
 
     private static final AtomicBoolean busy = new AtomicBoolean();
@@ -68,13 +66,13 @@ final class LiveryFile {
 
     // ------------------------------------------------------------ looking for a newer one
 
-    /** Overnight, or whenever nobody is using the frame if three days have gone by. */
+    static boolean busy() { return busy.get(); }
+
+    /** Called every minute while nobody is using the frame. */
     static void tick(final Context c, final Livery livery) {
-        if (SystemClock.elapsedRealtime() < retryAt || busy.get()) return;
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        long ago = Math.abs(System.currentTimeMillis() - store(c).getLong("checked", 0));
-        if (!(hour >= 2 && hour < 5 ? ago > 12 * HOUR : ago > 3 * DAY) || !busy.compareAndSet(false, true)) return;
-        retryAt = SystemClock.elapsedRealtime() + HOUR;
+        if (SystemClock.elapsedRealtime() < retryAt || Updates.busy()) return;
+        if (!Overnight.due(c, store(c).getLong("checked", 0), false) || !busy.compareAndSet(false, true)) return;
+        retryAt = Overnight.again();
         Thread t = new Thread(() -> {
             try {
                 look(c, livery, FROM);

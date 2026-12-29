@@ -8,7 +8,7 @@ https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1
 
 That is one release of this repository. It keeps the tag `liveries-v1`, and its files are replaced with every update. **It has to stay marked as a pre-release:** GitHub never makes a pre-release the latest one, and the latest release is where frames look for new versions of the app.
 
-It looks between 2 and 5 AM once nobody has touched it for 10 minutes, or after three days if it is always off at that hour. **Update by itself** under **Settings > Frame** turns this off too. Nothing shows on the screen, and the app does not restart.
+It looks between 2 and 5 AM, each frame at its own random time, once nobody has touched it for 10 minutes, or after three days if it is always off at that hour. **Update by itself** under **Settings > Frame** turns this off too. Nothing shows on the screen, and the app does not restart.
 
 ## What a frame checks
 
