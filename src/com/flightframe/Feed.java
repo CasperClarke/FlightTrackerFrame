@@ -35,6 +35,7 @@ final class Feed {
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
+    final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
     java.io.File folder;  // Where the route list is kept.
     private List<double[]> stations = Collections.emptyList();  // Airports being watched: {lat, lon}.
     private int stationAt;
@@ -147,6 +148,7 @@ final class Feed {
         synchronized (lock) { closed = true; lock.notifyAll(); }
         extras.shutdownNow();
         lists.shutdownNow();
+        quick.shutdownNow();
     }
 
     private void run() {
@@ -291,7 +293,7 @@ final class Feed {
 
     /** What the route table says about a flight number. Often out of date: Route decides whether to believe it. */
     void table(final String callsign) {
-        extras.execute(() -> {
+        quick.execute(() -> {
             try {
                 String codes = new JSONObject(Net.text("https://vrs-standing-data.adsb.lol/routes/" + callsign.substring(0, 2) + "/" + callsign + ".json")).optString("airport_codes");
                 final String[] list = codes.isEmpty() || codes.equals("unknown") ? new String[0] : codes.split("-");

@@ -59,6 +59,15 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
+`tools/checks` tries out the rules for destinations and delays on a computer, after a build, with
+[org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
+
+```powershell
+$jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\android\util\SparseArray.java
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
+```
+
 ## Install on a frame
 
 1. In Frameo: **Settings > About > Beta Program**, and turn on **ADB access**.
@@ -126,6 +135,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears | [adsbdb](https://www.adsbdb.com) | |
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
+| Where flight numbers went in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, and about delays every 10 minutes at most |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
@@ -139,7 +149,7 @@ that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, 
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
 sent to the aircraft and map services in order to fetch it; watched tail numbers and the places of watched airports are sent to adsb.fi or adsb.lol, and
-the flight number of the aircraft on the card to adsbdb and adsb.lol, and for some airlines its tail number to adsbdb.
+the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
 ## From and to
 
@@ -147,14 +157,31 @@ No free source says where a flight is really going, and tables that go by flight
 time. So the card shows only what holds up, and leaves the rest blank:
 
 - **Left** is where the aircraft's own path left the ground.
-- **Likely to** comes from the route table, but only when the table also has the airport the aircraft really left from.
+- **Likely to** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
+  it comes from the route table, but only when the table also has the airport the aircraft really left from.
+  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
 
 Checked in December 2026 on 389 airline flights: halfway there, "Likely to" was shown for 254 and was the wrong airport
 for 2. "Landing at" named a neighboring airport at first for about 1 in 100. Private aircraft have no listed route, so
-they get no "Likely to".
+they get no "Likely to". That was with the route table alone.
+
+On 73 flights that had landed (29 December 2026, 47 in the US), knowing only the airport each had left, the table named the right destination for 59
+and a wrong one for 1. With FreeFlightMap asked first it was 66 and 0; the other 7 stayed blank.
+
+### Late, diverted
+
+The line below the route is the frame's own estimate, not the airline's word. No source that is free and needs no key has today's timetable.
+
+- **Expected** comes from the distance left and the speed, with some time added for lining up to land. Early in the flight, how long the
+  same flight took last time counts for more.
+- **Late** compares that with when this flight number last landed, less how late it was then. A flight that is new, or has moved to another
+  time of day, gets no comparison.
+- **Off the usual way** and **This flight usually goes to** are the signs of a diversion: the aircraft has left the way to where its number
+  goes, or is landing somewhere else. It isn't called a diversion, because the number may simply have a new route.
+- For US airports, what holds up arrivals there is shown when the flight itself isn't late.
 
 ## Arrivals and departures
 
@@ -181,7 +208,8 @@ the listed destination for 191 of 197.
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; memory and disk cache |
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
-| `Airports.java`, `Route.java` | the airport list, and where one aircraft came from and is going |
+| `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |
+| `Flights.java`, `History.java` | where a flight number went lately, and airport delays |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |

@@ -1674,11 +1674,15 @@ final class MapView extends View {
     private Bitmap sideShown;
     private long sideAt;
 
+    private Route noted;  // Which one the note is for.
+    private String note = "";
+
     private void card(Canvas c, final Plane p, boolean draw) {
         boolean chart = tracker.track != null && tracker.track.hex.equals(p.hex) && tracker.track.fixes.size() > 4;
         Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0), left = 22, top = h - tall - 40;
+        if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> DateFormat.getTimeFormat(getContext()).format(new Date((long) (t * 1000)))); }
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         Bitmap side = tracker.livery.picture(p, Math.round((wide - 36) * unit));
         float shrink = side == null ? 0 : Math.min(1, (top - 186) / (side.getHeight() / unit)), more = shrink < 0.6f ? 0 : side.getHeight() / unit * shrink + 14;
@@ -1729,6 +1733,10 @@ final class MapView extends View {
         if (!who.isEmpty()) say(c, fit(who, 15, regular, room), x, y + 102, 15, SOFT, regular);
 
         if (ways) { route(c, route, x, y + 122, inner); y += 92; }
+        if (!note.isEmpty()) {
+            say(c, fit(note, 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
+            y += 26;
+        }
         String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
                 p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
@@ -1906,7 +1914,7 @@ final class MapView extends View {
         text.setTextAlign(Paint.Align.RIGHT);
         int z = Math.round(zoom);
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
-        String credit = "adsb.fi, adsb.lol" + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);

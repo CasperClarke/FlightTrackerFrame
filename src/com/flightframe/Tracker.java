@@ -56,6 +56,7 @@ final class Tracker implements Feed.Listener {
     private final List<News> news = new ArrayList<>();
     private long newsAt = -NEWS_GAP_MS;
     private Route route;
+    final Flights flights;
     private String routeFor = "";
     private long routeAt;
     Livery livery;        // Also knows flight numbers.
@@ -73,6 +74,7 @@ final class Tracker implements Feed.Listener {
         this.prefs = prefs;
         this.host = host;
         feed = new Feed(this);
+        flights = new Flights(feed.quick, () -> routeFor = "");
         tailsChanged();
     }
 
@@ -359,15 +361,19 @@ final class Tracker implements Feed.Listener {
 
     @Override public void onAirports(Airports a) { airports = a; routeFor = ""; airportsChanged(); }
 
-    /** Where the aircraft on the card came from and is going, or null until its path is here. */
+    /** Where the aircraft on the card came from and is going, or null until the airports are read. */
     Route route(Plane p) {
-        if (airports == null || track == null || !track.hex.equals(p.hex)) return null;
-        String key = p.hex + p.callsign + System.identityHashCode(track);
+        if (airports == null) return null;
+        // Until its path is here, or when there is none, where it is now has to do.
+        Track known = track != null && track.hex.equals(p.hex) ? track : null;
+        String key = p.hex + p.callsign + System.identityHashCode(known);
         long now = SystemClock.elapsedRealtime();
         if (!key.equals(routeFor) || now - routeAt > 4000) {
             routeFor = key;
             routeAt = now;
-            route = Route.work(track.fixes, p.callsign, tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg);
+            route = Route.work(known == null ? java.util.Collections.<Track.Fix>emptyList() : known.fixes, p.callsign,
+                    flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
+            route.delays = p.ground ? "" : flights.delay(route.to);
         }
         return route;
     }
@@ -378,6 +384,8 @@ final class Tracker implements Feed.Listener {
     void tick() {
         if (SystemClock.elapsedRealtime() - prunedAt > 3000) { prune(); loadRoutes(); }
         announce(SystemClock.elapsedRealtime());
+        Plane card = shown();
+        flights.tick(card, card == null ? null : route(card));
         if (followed != null && SystemClock.elapsedRealtime() - followSeen > LOST_MS) {
             String name = followed.reg.isEmpty() ? followed.label() : followed.reg;
             boolean watched = watchFor(followed) != null;
