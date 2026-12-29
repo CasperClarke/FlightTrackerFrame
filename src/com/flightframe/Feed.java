@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,6 +65,16 @@ final class Feed {
     private long nextSweep, sweepRest, nextSky, skyRest;
     private boolean world, skyBusy, sweeping;
     volatile long skyAt = -1;
+
+    // Outside the lower 48 states adsb.lol sees some aircraft that adsb.fi doesn't. It is asked now and then as well,
+    // often enough that those stay on the map in between.
+    private static final long MORE_MS = 60000, MORE_ELSEWHERE_MS = 5000, DRY_MS = 10 * 60000;
+    private static final double DRY_NM = 60;
+    private long moreAt = -1;
+    private double moreLat, moreLon, moreNm;
+    private boolean moreBusy;
+    private final List<double[]> dry = new ArrayList<>();  // Where it had nothing to add: {lat, lon, nm, until}.
+    private volatile java.util.Set<String> near;  // Addresses in adsb.fi's last answer about the view; null when it gave none.
 
     Feed(Listener listener) {
         this.listener = listener;
@@ -123,6 +134,58 @@ final class Feed {
             wait = skyRest = Math.min(60, e instanceof Net.HttpError && ((Net.HttpError) e).code == 429 ? 60 : Math.max(1, skyRest * 2));
         }
         synchronized (lock) { nextSky = SystemClock.elapsedRealtime() + wait * 60000; skyBusy = false; }
+    }
+
+    /** Whether to ask adsb.lol about the view too. */
+    private boolean wantsMore(long now) {
+        if (!ready || moreBusy || world || !circles.isEmpty() || now - movedAt < 700 || nearbyAt < movedAt || near == null || Net.onBackup()) return false;
+        if (moreAt >= 0) {
+            // A followed aircraft takes the map along slowly; only a view of somewhere else is worth asking about sooner.
+            boolean elsewhere = far(lat, lon, radiusNm, moreLat, moreLon, moreNm, 1);
+            if (now - moreAt < (elsewhere ? MORE_ELSEWHERE_MS : MORE_MS)) return false;
+        }
+        if (!Geo.abroad(lat, lon)) return false;
+        for (Iterator<double[]> it = dry.iterator(); it.hasNext(); ) {
+            double[] d = it.next();
+            if (now >= d[3]) it.remove();
+            else if (!far(lat, lon, radiusNm, d[0], d[1], d[2], 0.3)) return false;
+        }
+        return true;
+    }
+
+    private void more(double lat, double lon, double nm) {
+        try {
+            List<Plane> found = parse(Net.more(place(lat, lon, nm)), keep, Keep.NEW);
+            java.util.Set<String> known = near;
+            if (known == null) known = Collections.emptySet();
+            final List<Plane> fresh = new ArrayList<>();
+            int added = 0;
+            long now = SystemClock.elapsedRealtime();
+            for (Plane p : found) {
+                if (p.age(now) > MORE_MS) continue;  // About to be dropped anyway.
+                fresh.add(p);
+                if (!known.contains(p.hex)) added++;
+            }
+            // One in fifty is no more than those that came into view between the two answers.
+            boolean little = added * 50 <= fresh.size();
+            Log.i("FlightFrame", "adsb.lol adds " + added + " to " + known.size() + ", " + Net.lolLeft + " requests left");
+            if (little) synchronized (lock) { dry.add(new double[] {lat, lon, Math.max(DRY_NM, nm), now + DRY_MS}); }
+            if (added > 0) tell(() -> listener.onNearby(fresh));
+        } catch (IOException | JSONException | RuntimeException e) {
+            Log.i("FlightFrame", "adsb.lol as well: " + e);
+        } finally {
+            synchronized (lock) { moreBusy = false; }
+        }
+    }
+
+    private static java.util.Set<String> addresses(List<Plane> planes) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Plane p : planes) out.add(p.hex);
+        return out;
+    }
+
+    private static String place(double lat, double lon, double nm) {
+        return String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", lat, lon, nm);
     }
 
     private double[] nextCircle(long now) {
@@ -185,6 +248,7 @@ final class Feed {
         while (true) {
             String id = null;
             double[] circle = null, station = null;
+            boolean more = false;
             double qLat, qLon, qRadius;
             synchronized (lock) {
                 while (true) {
@@ -211,11 +275,21 @@ final class Feed {
                         askedAt.put(circle[0] + "," + circle[1], now);
                         break;
                     }
+                    if (!paused && (more = wantsMore(now))) {
+                        moreBusy = true;
+                        moreAt = now; moreLat = lat; moreLon = lon; moreNm = radiusNm;
+                        break;
+                    }
                     try { lock.wait(250); } catch (InterruptedException e) { return; }
                 }
                 qLat = station != null ? station[0] : lat;
                 qLon = station != null ? station[1] : lon;
                 qRadius = station != null ? Board.REACH_KM / 1.852 : radiusNm;
+            }
+            if (more) {
+                final double atLat = qLat, atLon = qLon, atNm = qRadius;
+                ask(sweeps, () -> more(atLat, atLon, atNm));
+                continue;
             }
             if (circle != null) {
                 final double[] at = circle;
@@ -234,8 +308,8 @@ final class Feed {
                         for (Plane p : found) listener.onLookup(asked, p);  // Several airlines may use the same flight number.
                     });
                 } else {
-                    String url = String.format(java.util.Locale.US, "lat/%.4f/lon/%.4f/dist/%.0f", qLat, qLon, qRadius);
-                    final List<Plane> found = parse(Net.aircraft(url), keep, Keep.NEW);
+                    final List<Plane> found = parse(Net.aircraft(place(qLat, qLon, qRadius)), keep, Keep.NEW);
+                    if (station == null) near = Net.onBackup() ? null : addresses(found);
                     lastOk = SystemClock.elapsedRealtime();
                     limited = false;
                     tell(() -> listener.onNearby(found));

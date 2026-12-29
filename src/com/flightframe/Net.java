@@ -111,13 +111,14 @@ final class Net {
 
     /** What the last reply from each rationed service said was left for today; -1 when not known. */
     static volatile int skyLeft = -1, lolLeft = -1;
+    private static volatile long lolToldAt;
 
     private static void note(String url, HttpURLConnection c) {
         String left = c.getHeaderField("X-Rate-Limit-Remaining");
         if (left == null) left = c.getHeaderField("x-ratelimit-remaining");
         if (left == null || !left.trim().matches("[0-9]{1,8}")) return;
         if (url.startsWith("https://opensky-network.org/")) skyLeft = Integer.parseInt(left.trim());
-        else if (url.startsWith("https://api.adsb.lol/")) lolLeft = Integer.parseInt(left.trim());
+        else if (url.startsWith("https://api.adsb.lol/")) { lolLeft = Integer.parseInt(left.trim()); lolToldAt = SystemClock.elapsedRealtime(); }
     }
 
     static byte[] get(String url, String referer) throws IOException { return get(url, referer, 8000, 15000); }
@@ -204,6 +205,34 @@ final class Net {
             throw e;
         } finally {
             if (lolLeft >= 0 && lolLeft < 300) lolNext = Math.max(lolNext, now + (lolLeft < 100 ? 90000 : 25000));
+        }
+    }
+
+    /** What adsb.lol keeps for searches, and for when adsb.fi refuses. */
+    private static final int LOL_KEPT = 200;
+    private static long moreAfter, moreRest;
+
+    /** Whether adsb.lol is answering the main requests now, because adsb.fi refused or failed. */
+    static boolean onBackup() { return FI.resting(); }
+
+    /**
+     * What adsb.lol sees around a place, to add to what adsb.fi sees. Never at the cost of the main requests: it throws
+     * when few requests are left for the day, and after a refusal it isn't asked for this again for a while: first a
+     * minute, as it often refuses just once, then up to 15. Only one thread asks.
+     */
+    static String more(String place) throws IOException {
+        long now = SystemClock.elapsedRealtime();
+        // With few left, one an hour finds out when the day's requests are back.
+        if (now < moreAfter || now < lolNext || lolLeft >= 0 && lolLeft <= LOL_KEPT && now - lolToldAt < 3600000) throw new Saving();
+        LOL.pass();
+        try {
+            String s = soon("https://api.adsb.lol/v2/" + place);
+            moreRest = 0;
+            return s;
+        } catch (IOException e) {
+            moreRest = Math.min(15 * 60000, Math.max(60000, moreRest * 2));
+            moreAfter = SystemClock.elapsedRealtime() + moreRest;
+            throw e;
         }
     }
 
