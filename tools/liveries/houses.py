@@ -164,7 +164,27 @@ A['CHNK'].update(eng='#565b43', win='#22261c', top=dict(hull=['#565b43'], fin='#
 _pg, _pk = '#c1a05a', '#17181b'
 own('PURD', 'Purdue University', ribbon([_pk, _pg], (-.02, .62, .05), (.3, .66, .06), (.55, .64, .07), (.8, .5, .09), (1.05, .3, .12)), _pg, at='body', up=fin(W) + [['f', 'M-3 -.6 L3 -.6 L3 .16 L-3 .3 Z', _pk], ['f', 'M-3 .3 L3 .16 L3 .24 L-3 .38 Z', _pg]])
 A['PURD']['top'] = dict(hull=[W], fin=W)
-MAKERS[:0] = [('CUBY', 'CC11|J2'), ('ICON', 'A5|SREY|RC3|AVTR'), ('LAKE', 'LA4|LA25'), ('GYRO', 'A002|A205|AC10|ADEL|BR54|CDUS|CHSY|CLD2|CLON|CMD1|CMDE|CMDT|DEAG|ELA7|GOBU|GYRO|HA2|HAW3|HW4P|HW4T|J4B2|JE2|MM14|MM16|MM19|MM21|MM22|MM24|MMAX|MT|OKHO|PAV4|PCA2|PHIX|RAF2|REV6|RPUP|SCII|SNAD|SPGY|SPHA|SSC|TSTR|UFHT|UM18|XNON'), ('BELH', 'UH1Y?|B205|B212|B214|B412'), ('CHNK', 'H4[67]'), ('PLAIN', 'TL20|T33|A4|MRF1|PIAT|PIVI')]
+house('GRUM', 'Grumman', under('#1f3f73', (-.02, .62), (.3, .72), (.55, .7), (.8, .5), (1.05, .3)) + ribbon(['#1f3f73'], (-.02, .5, .05), (.3, .6, .05), (.55, .58, .05), (.8, .38, .05), (1.05, .18, .05)), up=fin('#1f3f73'))
+_ay, _au = '#f2b81f', '#24529c'
+house('TRNR', 'Army trainer', [], up=fin(_ay) + [['c', 'M.1 -3 L3 -3 L3 3 L.1 3 Z', W]] + [['c', f('M.1', y, 'L3', y, 'L3', y + .07, 'L.1', y + .07, 'Z'), '#c4202e'] for y in (-.46, -.32, -.18, -.04, .1, .24, .38)], base=_au)
+A['TRNR'].update(wl=_ay, top=dict(hull=[_au], fin=_ay, wing=_ay))
+_al = '#1f8fb5'
+own('ALPA', 'Alpine Air', ribbon(['#14284b'], (-.02, .5, .07), (.3, .56, .07), (.6, .56, .07), (.85, .42, .07), (1.05, .28, .08)), '#14284b', at='body', up=fin('#14507f') + [['c', f('M-3', y, 'L3', y + .1, 'L3', y + .1 + h, 'L-3', y + h, 'Z'), c] for y, h, c in ((-.34, .05, '#8fd6ea'), (-.2, .06, '#5cbcdc'), (-.05, .08, '#3aa6cf'), (.12, .1, _al), (.3, .14, '#1c78a4'))])
+_kp = '#4b2a86'
+own('KSTA', 'Kansas State University', [['b', 'M.2 .4 C.34 .56 .5 .58 .66 .52 C.72 .5 .78 .44 .84 .36 C.78 .54 .72 .6 .64 .63 C.48 .68 .32 .62 .2 .4 Z', _kp], ['b', 'M.5 .7 C.6 .72 .7 .68 .78 .56 C.72 .76 .62 .8 .5 .7 Z', '#a9afb8']], _kp, at='body',
+    up=[['c', 'M-.2 -.12 C-.1 -.28 .12 -.28 .2 -.12 C.12 -.14 .08 -.1 .1 -.04 C.2 -.04 .24 .04 .2 .14 C.16 .06 .08 .04 .02 .08 C.06 .14 .04 .22 -.04 .26 C-.04 .18 -.08 .14 -.14 .14 C-.24 .1 -.26 -.02 -.2 -.12 Z', _kp], ['c', 'M-.1 -.08 C-.02 -.14 .06 -.12 .06 -.06 C.0 -.08 -.04 -.04 -.08 .0 Z', W]])
+_an, _ao = '#14284b', '#dd6a1f'
+own('AUBU', 'Auburn University', ribbon([_an, None, _ao, None, _an], (.1, .5, .1), (.4, .6, .16), (.6, .56, .2), (.8, .4, .24), (1.0, .2, .3)), '#17191c', at='body', up=word('AU', _an, .3, .0, .0, 0, .1) + [['c', 'M-.3 .34 C-.1 .1 .1 .08 .3 .12 C.1 .16 -.06 .22 -.2 .36 Z', '#2f6fb5']])
+_ln, _lr = '#1c3f94', '#c4202e'
+own('LIBU', 'Liberty University', under(_ln, (-.02, .6), (.3, .66), (.55, .66), (.8, .5), (1.05, .3)) + ribbon([_lr], (-.02, .54, .04), (.3, .6, .04), (.55, .6, .04), (.8, .44, .04), (1.05, .24, .04)), _ln, at='body', up=word('LU', _ln, .32, .0, .06, 0, .1) + [['f', 'M-3 .86 L3 .86 L3 1.6 L-3 1.6 Z', _ln]])
+A['LIBU']['top'] = dict(hull=[W], fin=_ln)
+own('CHIP', 'California Highway Patrol', [['b', 'M.44 -3 C.42 .2 .46 .7 .4 1.3 L1.4 1.3 L1.4 -3 Z', '#17233f'], ['b', 'M.44 -3 C.42 .2 .46 .7 .4 1.3 L.37 1.3 C.43 .7 .39 .2 .41 -3 Z', '#c9a13b']], '#c9a13b', at='body', up=fin('#17233f') + [['f', 'M-3 .3 L3 .3 L3 .36 L-3 .36 Z', '#c9a13b']])
+A['CHIP']['top'] = dict(hull=[W] * 5 + ['#17233f'] * 5, fin='#17233f')
+_bb, _br = '#233f8f', '#c4202e'
+own('BRIS', 'Bristow', [['b', 'M.1 -3 L1.4 -3 L1.4 1.3 L.98 1.3 C.86 .72 .74 .52 .56 .5 L.24 .5 C.18 .46 .14 .3 .1 -3 Z', _bb], ['b', 'M.3 .92 C.4 .7 .46 .66 .56 .62 L.8 .62 C.7 .7 .6 .72 .54 .8 C.46 .84 .38 .86 .3 .92 Z', _br]], W, at='body', up=fin(_bb))
+A['BRIS']['top'] = dict(hull=[_bb], fin=_bb)
+A['CHIP']['reg'][2:], A['BRIS']['reg'][2:] = ['#17233f'], [_bb]
+MAKERS[:0] = [('GRUM', 'G21T?|G44|G73T?'), ('TRNR', 'PT19|FA62|PT22|PT26|RYST'), ('BELH', 'B429|B427|B222|B230|B430'), ('CUBY', 'CC11|J2'), ('ICON', 'A5|SREY|RC3|AVTR'), ('LAKE', 'LA4|LA25'), ('GYRO', 'A002|A205|AC10|ADEL|BR54|CDUS|CHSY|CLD2|CLON|CMD1|CMDE|CMDT|DEAG|ELA7|GOBU|GYRO|HA2|HAW3|HW4P|HW4T|J4B2|JE2|MM14|MM16|MM19|MM21|MM22|MM24|MMAX|MT|OKHO|PAV4|PCA2|PHIX|RAF2|REV6|RPUP|SCII|SNAD|SPGY|SPHA|SSC|TSTR|UFHT|UM18|XNON'), ('BELH', 'UH1Y?|B205|B212|B214|B412'), ('CHNK', 'H4[67]'), ('PLAIN', 'TL20|T33|A4|MRF1|PIAT|PIVI')]
 house('DOUG', 'Douglas', [['b', 'M-.02 .4 L1.05 .4 L1.05 .52 L-.02 .52 Z', '#1f3f73'], ['b', 'M-.02 .55 L1.05 .55 L1.05 .58 L-.02 .58 Z', '#1f3f73']], up=fin('#c9d0d6') + [['f', 'M-3 .3 L3 .1 L3 .3 L-3 .5 Z', '#1f3f73']], base='#c9d0d6')
 _mg = '#c3cad0'
 house('MUST', 'Mustang', [['b', 'M-.1 -.2 L.1 -.2 L.1 1.3 L-.1 1.3 Z', '#c4202e'], ['b', 'M.1 -.2 L.39 -.2 L.39 .06 L.1 .24 Z', '#3b4338'], ['b', 'M.655 .1 L.735 .1 L.72 1.2 L.64 1.2 Z', '#f2b81f']], up=fin('#f2b81f'), base=_mg)
@@ -180,8 +200,8 @@ house('BALN', 'Balloon', [_bz(.14, '#e8622a'), _bz(.28, '#f3b321'), _bz(.42, '#2
 MAKERS[:0] = [('DOUG', 'DC3[ST]?|C47|LI2'), ('MUST', 'P51'), ('TEXN', 'T6|HARV|BT7|BT13'), ('ALBA', 'L39|L159|L59|L29'), ('MITS', 'MU2'), ('PIAG', 'P180'), ('RUTN', 'LGEZ|VEZE|COZY|VELO'), ('BALN', 'BALL'), ('PLAIN', 'P40|P47|P68.?')]
 MAKERS[:0] = [('STEA', 'ST75|N3N'), ('AGTR', 'AT[34568][TP]|SS2[TP]|G164|PA25|PA36|M18T?'), ('PITT', 'PTS[12]'), ('EXTR', 'E300|E200|E230|E330'), ('ERCP', 'ERCO')]
 MAKERS[:0] = [('HOND', 'HDJT'), ('DIAM', 'DA[0-9]+|DV20')]
-FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL', 'PURD')}
-FLEET_NAMES = {'trustees of purdue': 'PURD', 'purdue university': 'PURD', 'purdue aviation': 'PURD', 'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
+FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU', 'OXF', 'VJT', 'EVAC', 'AMTH', 'FDX', 'PHIH', 'LIFN', 'RCHM', 'CBPA', 'GDNF', 'SKYB', 'HILL', 'PURD', 'ALPA', 'KSTA', 'AUBU', 'LIBU', 'CHIP', 'BRIS')}
+FLEET_NAMES = {'alpine aviation inc': 'ALPA', 'alpine air express': 'ALPA', 'kansas state univ': 'KSTA', 'auburn univ': 'AUBU', 'liberty university': 'LIBU', 'california highway patrol': 'CHIP', 'department of california highway': 'CHIP', 'dept of california highway': 'CHIP', 'state of california highway': 'CHIP', 'bristow': 'BRIS', 'trustees of purdue': 'PURD', 'purdue university': 'PURD', 'purdue aviation': 'PURD', 'netjets': 'EJA', 'flexjet': 'LXJ', 'wheels up partners': 'WUP', 'wheels up llc': 'WUP', 'atp aircraft': 'CXK', 'atp taa': 'CXK', 'career track': 'CXK', 'airline transport professionals': 'CXK', 'planesense': 'CNS', 'und aerospace': 'NDU', 'university of north dakota': 'NDU',
                'civil air patrol': 'CAP', 'embry-riddle': 'ERAU', 'embry riddle': 'ERAU', 'cae aviation academy phoenix': 'OXF', 'cae oxford aviation academy phoenix': 'OXF', 'air evac ems': 'EVAC', 'air methods': 'AMTH',
                'phi health': 'PHIH', 'phi air medical': 'PHIH', 'phi aviation': 'PHIH', 'life flight network': 'LIFN', 'reach air medical': 'RCHM', 'guardian flight': 'GDNF', 'skyborne': 'SKYB', 'hillsboro aero': 'HILL', 'hyannis air service': 'KAP',
                **{k: 'CBPA' for k in ('department of homeland security', 'us department of homeland security', 'u s department of homeland security', 'u s dept of homeland security', 'dept of homeland security', 'us customs', 'customs and border protection', 'united states customs')}}

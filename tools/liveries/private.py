@@ -665,24 +665,24 @@ def dreamlifter():
     o = a.done(body, fin, (27, 541, 88, 157), (450, 526, 103), (537, 27), (440, 124, 7)); o['t'] = [a.x(128), a.y(88), 69 * a.s, a.x(385)]
     return o
 
-def jumbo(dash8=False, freighter=False):
-    """747-400 and 747-8. A freighter's upper deck is short."""
+def jumbo(dash8=False, freighter=False, classic=False):
+    """747-400 and 747-8, and the classic 747-200 with its short upper deck and plain wing tips. A freighter's upper deck is short."""
     m, n = (30, 41) if dash8 else (0, 0)  # How much longer it is in front of the wing, and in all.
     a = Trace(27, 562 + n, 24, 171)
     def at(v): return v + (m if v > 170 else 0) + (n - m if v > 400 else 0)
     a.x = lambda v, f=a.x: f(at(v))
     h = 205 if dash8 else 214  # Where the long upper deck ends. The short one is on NASA's N911NA too, and slopes down so gently that it reaches past the wing's front.
-    hump = f'L144 100 C166 100.4 {169 if dash8 else 184} 108.4 {189 if dash8 else 217} 109' if freighter else f'L{h - 22} 100 C{h - 4} 100 {h + 8} 109 {h + 34} 109'
+    hump = f'L144 100 C166 100.4 {169 if dash8 else 184} 108.4 {189 if dash8 else 217} 109' if freighter or classic else f'L{h - 22} 100 C{h - 4} 100 {h + 8} 109 {h + 34} 109'
     body = NOSE.format(f'C90 100 98 100 104 100 {hump} L430 109 L475 109.5 C505 110 525 109 537 111 Q541 114 537 119 C530 125 500 133 470 141 C440 150 415 157 392 157 L126 157')
     fin = 'M432 109.5 C442 108 448 106 453 102 L538 29 L557 28 L526 119 L456 116 Z'
     a.add('fin').line('M543 44 L551 44 M541 44 L506 108', '#38000000').add('body')
     for x in (101, 158, 262, 336, 424):
         if x == 101 or not freighter: a.line(f'M{x} 116.5 L{x + 7} 116.5 L{x + 7} 132 L{x} 132 Z', '#70384554', 1.1)
     if freighter: a.line('M402 118 L426 118 L426 142 L402 142 Z', '#60384554', 1.2).line('M56 111 C60 121 60 140 55 147', '#50384554', 1.1).p('M88 104 L90 104 L90 107 L88 107 Z M96 104 L98 104 L98 107 L96 107 Z', '#263442')
-    else: a.add('win', a.x(88), a.x(h - 10), a.y(105.5), 3.6 * a.s, 1.7 * a.s, 2.6 * a.s)
+    else: a.add('win', a.x(88), a.x(142 if classic else h - 10), a.y(105.5), 3.6 * a.s, 1.7 * a.s, 2.6 * a.s)
     a.add('win', a.x(37), a.x(436), a.y(124), 3.6 * a.s, 1.7 * a.s, 2.8 * a.s)
-    jumbo_front(a).add('text').add('reg'); jumbo_wing(a, dash8, not dash8)
-    o = a.done(body, fin, (27, 541, 100, 157), (450, 526, 109), (538, 28.5), (440, 124, 7)); o['r'] = [a.x(526), a.y(109), 48 * a.s]; o['t'] = [a.x(114), a.y(103.5 if freighter else 109), 48 * a.s, a.x(300)]
+    jumbo_front(a).add('text').add('reg'); jumbo_wing(a, dash8, not dash8 and not classic)
+    o = a.done(body, fin, (27, 541, 100, 157), (450, 526, 109), (538, 28.5), (440, 124, 7)); o['r'] = [a.x(526), a.y(109), 48 * a.s]; o['t'] = [a.x(114), a.y(103.5 if freighter or classic else 109), 48 * a.s, a.x(300)]
     return o
 
 def bonanza():
@@ -1332,7 +1332,63 @@ def bell47():
     skids(a, .5, 3.4, [(1.2, 1.0), (2.6, 2.75)], .7); tailrotor(a, 8.9, 1.62, .84); blades(a, 2.65, 2.82, 7.9, -1.25)
     return a.done(body, fin, (0, 3.0, .66, 2.1), (8.4, 9.2, 1.3), (8.5, 1.5), (5.6, 1.5, .01))
 
+def goose():
+    """Grumman's flying boats, the Goose, Widgeon and Mallard: a deep hull, the engines on a high wing. Wheels up."""
+    a = Draw(11.7, 4.75)
+    body = 'M0 1.35 C.05 1.75 .5 2.0 1.2 2.12 L1.75 2.62 C2.1 2.82 2.6 2.9 3.3 2.9 L6.0 2.86 C7.6 2.74 9.2 2.42 10.6 2.2 L11.5 2.06 L11.4 1.86 C9.6 1.42 8.2 .96 6.6 .8 L5.9 .3 L2.0 .3 C1.0 .5 .1 .86 0 1.35 Z'
+    fin = 'M7.9 2.62 C8.7 2.64 9.1 2.9 9.4 3.4 L10.0 4.3 C10.2 4.56 10.5 4.66 10.8 4.64 C11.3 4.56 11.6 4.1 11.66 3.4 L11.6 2.0 L10.6 1.94 L9.2 2.2 Z'
+    a.add('fin').line('M10.66 4.64 L10.5 2.1', '#38000000').add('body')
+    a.glass('M1.24 2.12 L1.74 2.56 L2.0 2.66 L1.96 2.04 Z', 'M2.08 2.7 L2.7 2.78 L2.7 2.04 L2.06 2.04 Z')
+    for x in (3.5, 4.5, 5.5): a.glass('M%.2f 2.36 L%.2f 2.36 L%.2f 1.86 L%.2f 1.86 Z' % (x, x + .6, x + .6, x))
+    a.line('M.1 1.2 C1.6 1.16 4.6 1.1 6.6 1.16', '#50384554', 1.4).line('M6.4 2.6 L6.4 1.5 L7.1 1.56 L7.1 2.5 Z', '#50384554', 1.2).circle(3.95, .98, .4, TIRE).add('text').add('reg')
+    a.g('M9.3 2.5 C9.8 2.66 11.0 2.66 11.6 2.5 L11.6 2.42 L9.8 2.36 Z', '#ffffff', '#8b97a4', 2.66, 2.36)
+    f = 'M3.6 .62 C3.8 .82 4.3 .9 4.8 .86 L6.1 .7 L6.1 .6 L5.4 .4 L4.0 .36 Q3.6 .42 3.6 .62 Z'
+    a.line('M4.3 .8 L4.2 2.8 M5.0 .8 L5.1 2.8', '#a3adb8', 4).g(f, '#ffffff', '#93a0ad', .9, .36).line(f, '#50303c4a', 1.2)
+    _wing(a, 'M2.9 2.94 C3.1 3.14 4.0 3.2 4.8 3.12 L5.9 2.96 L5.9 2.88 L4.8 2.8 L3.2 2.8 Q2.88 2.84 2.9 2.94 Z', (3.2, 2.8))
+    _radial(a, 1.7, 3.05, .58, 1.0, 1.7, 1.25)
+    return a.done(body, fin, (0, 11.5, .3, 2.9), (8.9, 11.4, 2.5), (10.2, 4.64), (8.3, 1.72, .32))
+
+def cornell():
+    """Fairchild's PT-19 and Ryan's PT-22: two open cockpits over a low wing, wheels always down."""
+    a = Draw(8.5, 3.0, .15)
+    body = 'M.3 1.5 C.5 1.72 1.0 1.84 1.6 1.9 L2.6 1.98 L4.9 1.94 C6.2 1.84 7.4 1.66 8.1 1.5 L8.2 1.36 L6.0 .94 C4.6 .7 3.2 .62 2.0 .66 L.9 .84 C.5 .94 .3 1.2 .3 1.5 Z'
+    fin = 'M6.4 1.76 C6.9 1.8 7.1 2.0 7.3 2.3 C7.5 2.6 7.7 2.7 7.95 2.68 C8.3 2.6 8.45 2.3 8.45 1.9 L8.3 1.36 L7.6 1.3 Z'
+    a.circle(3.35, 2.2, .15, '#5a4632').circle(4.55, 2.18, .15, '#5a4632').p('M3.15 1.94 L3.24 2.1 L3.5 2.1 L3.6 1.94 Z M4.35 1.92 L4.44 2.08 L4.7 2.08 L4.8 1.92 Z', '#27313c')
+    a.add('fin').line('M7.76 2.68 L7.7 1.3', '#38000000').line('M3.0 1.96 L3.7 2.62 M3.9 1.96 L3.7 2.62', '#5c6773', 3).add('body')
+    a.p('M2.76 1.96 L3.06 2.26 L3.12 2.26 L3.1 1.96 Z M3.98 1.94 L4.26 2.24 L4.32 2.24 L4.3 1.94 Z', '#a0b9cbd8').line('M1.8 1.9 L1.8 .7 M2.6 1.96 L2.6 .68', '#50384554', 1.2).add('text').add('reg')
+    a.g('M7.1 1.64 C7.4 1.74 8.0 1.74 8.4 1.62 L8.4 1.56 L7.4 1.52 Z', '#ffffff', '#8b97a4', 1.74, 1.52)
+    a.line('M7.7 1.2 L7.95 .72', '#87929e', 5).circle(8.0, .6, .13, TIRE).wheel(2.1, .34, (2.3, .9)).prop(.3, 1.3, 1.1, .16)
+    d = 'M2.0 .9 C2.2 1.08 3.0 1.12 3.7 1.06 L4.6 .92 L4.6 .84 L3.6 .78 L2.3 .78 Q1.96 .8 2.0 .9 Z'; a.add('wl', a.path(d)).line(d, '#50303c4a', 1.2)
+    return a.done(body, fin, (.3, 8.2, .66, 1.98), (6.9, 8.3, 1.72), (7.6, 2.68), (5.75, 1.34, .26))
+
+def b429():
+    """Bell's 429 on skids, near enough for the 222, 230 and 430."""
+    a = Draw(12.45, 4.2, 1.6)
+    body = 'M0 1.2 C.2 1.5 .7 1.74 1.1 2.0 C1.6 2.4 2.0 2.56 2.5 2.62 L2.9 2.7 C3.2 3.02 3.5 3.12 4.0 3.12 L5.4 3.06 C6.0 2.96 6.3 2.66 6.8 2.46 L11.2 2.24 L11.3 2.0 L7.0 1.76 C6.4 1.5 5.9 .92 5.2 .72 L1.3 .7 C.6 .74 .0 .92 0 1.2 Z'
+    fin = 'M10.4 2.2 L10.9 2.3 L11.5 3.5 L11.95 3.5 L11.5 2.2 L11.85 1.3 L11.4 1.3 L10.8 2.0 Z'
+    a.p('M3.95 3.1 L4.02 3.55 L4.3 3.55 L4.4 3.1 Z', '#5c6773').add('fin').add('body')
+    a.p('M3.3 2.94 L3.8 3.0 L3.8 2.74 L3.2 2.7 Z M5.3 3.04 L6.0 2.9 L6.0 2.66 L5.3 2.7 Z', '#38424d').line('M2.6 2.64 L5.9 2.6 C6.4 2.54 6.8 2.4 7.4 2.36', '#803a4757')
+    a.glass('M.9 1.8 C1.3 2.14 1.7 2.38 2.1 2.46 L2.0 1.5 C1.6 1.46 1.1 1.56 .9 1.8 Z', 'M2.24 2.48 L2.9 2.5 L2.9 1.52 L2.16 1.5 Z', 'M3.14 2.44 L3.86 2.44 L3.86 1.6 L3.14 1.6 Z', 'M4.06 2.44 L4.8 2.42 L4.96 2.0 L4.8 1.6 L4.06 1.6 Z')
+    a.line('M2.12 2.5 L2.08 .74 M3.02 2.54 L3.02 .74 M3.96 2.5 L3.96 .74 M5.06 2.4 L5.06 .8', '#803a4757').add('text').add('reg')
+    a.g('M8.8 2.14 L10.0 2.2 L10.0 2.1 L8.9 2.04 Z', '#ffffff', '#8b97a4', 2.2, 2.04).p('M9.7 2.36 L9.96 2.36 L9.86 1.7 L9.72 1.7 Z', '#dfe5eb')
+    skids(a, .9, 4.7, [(1.8, 1.65), (4.1, 4.25)], .74); tailrotor(a, 11.6, 2.66, .8); blades(a, 4.16, 3.7, 9.6, -1.5)
+    return a.done(body, fin, (0, 11.3, .7, 2.66), (10.6, 11.4, 2.2), (11.5, 3.5), (7.7, 2.0, .22))
+
+def a109():
+    """Leonardo's A109 and AW119: a long nose, wheels or skids. Wheels up."""
+    a = Draw(11.5, 3.75, 1.5)
+    body = 'M0 .82 C.3 1.06 .9 1.22 1.4 1.42 C1.9 1.8 2.3 2.06 2.8 2.12 L3.3 2.2 C3.5 2.6 3.8 2.76 4.3 2.76 L5.7 2.7 C6.4 2.56 6.8 2.2 7.4 2.06 L10.7 1.84 L10.8 1.6 L7.4 1.1 C6.8 .7 6.2 .36 5.4 .3 L1.7 .3 C.8 .36 .0 .56 0 .82 Z'
+    fin = 'M9.6 1.86 L10.2 1.96 L10.95 3.0 L11.4 3.0 L10.95 1.8 L11.05 .9 L10.6 .9 L10.1 1.5 Z'
+    a.p('M4.3 2.74 L4.38 3.2 L4.66 3.2 L4.74 2.74 Z', '#5c6773').add('fin').add('body')
+    a.p('M3.7 2.6 L4.2 2.66 L4.2 2.4 L3.6 2.36 Z M5.6 2.66 L6.3 2.5 L6.3 2.26 L5.6 2.32 Z', '#38424d').line('M2.9 2.14 L6.2 2.18 C6.8 2.12 7.2 2.04 7.8 1.98', '#803a4757')
+    a.glass('M1.24 1.34 C1.6 1.68 2.0 1.92 2.4 2.0 L2.3 1.18 C1.9 1.12 1.5 1.16 1.24 1.34 Z', 'M2.54 2.02 L3.14 2.04 L3.14 1.2 L2.46 1.18 Z', 'M3.36 1.98 L4.1 1.98 L4.1 1.26 L3.36 1.26 Z', 'M4.3 1.98 L5.0 1.98 L5.0 1.26 L4.3 1.26 Z', 'M5.2 1.96 L5.7 1.92 L5.9 1.6 L5.6 1.28 L5.2 1.28 Z')
+    a.line('M2.42 2.06 L2.36 .34 M3.24 2.1 L3.24 .34 M5.1 2.08 L5.1 .4', '#803a4757').add('text').add('reg')
+    a.g('M8.3 1.72 L9.5 1.8 L9.5 1.7 L8.4 1.62 Z', '#ffffff', '#8b97a4', 1.8, 1.62)
+    tailrotor(a, 10.7, 2.1, .82); blades(a, 4.52, 3.32, 10.0, -1.4)
+    return a.done(body, fin, (0, 10.8, .3, 2.14), (9.9, 10.9, 1.84), (10.95, 3.0), (7.7, 1.54, .22))
+
 PRIVATE = {
+ 'goose': goose, 'cornell': cornell, 'b429': b429, 'a109': a109,
  'huey': huey, 's92': s92, 'chinook': chinook, 'icon': icon, 'lake': lake, 'gyro': gyro, 'bell47': bell47,
  'dc3': dc3, 'beech18': beech18, 'mustang': mustang, 'texan': texan, 'albatros': albatros, 'mu2': mu2, 'avanti': avanti, 'longez': longez, 'balloon': balloon,
  'biplane': biplane, 'pitts': lambda: biplane(True), 'cropduster': cropduster, 'aerobat': aerobat, 'skymaster': skymaster, 'ercoupe': ercoupe, 'glider': glider,
@@ -1360,4 +1416,4 @@ PRIVATE = {
 }
 
 # The jumbos' drawings are here because they share the Dreamlifter's. One with an f is the freighter.
-JUMBOS = {'b744': jumbo, 'b744f': lambda: jumbo(freighter=True), 'b748': lambda: jumbo(True), 'b748f': lambda: jumbo(True, True), 'dreamlifter': dreamlifter, 'beluga': beluga, 'belugaxl': lambda: beluga(True)}
+JUMBOS = {'b742': lambda: jumbo(classic=True), 'b742f': lambda: jumbo(freighter=True, classic=True), 'b744': jumbo, 'b744f': lambda: jumbo(freighter=True), 'b748': lambda: jumbo(True), 'b748f': lambda: jumbo(True, True), 'dreamlifter': dreamlifter, 'beluga': beluga, 'belugaxl': lambda: beluga(True)}

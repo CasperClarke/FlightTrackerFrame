@@ -872,6 +872,37 @@ paint('MUTOY', 'Toy Story', 'B-5976', 'CES', base='#86d0ec', eng='#f1f4f6', wl='
       + [_b('#3a63b8', 'M.735 .78 L.79 .78 L.81 1.02 L.785 1.02 L.765 .88 L.745 1.02 L.72 1.02 Z'), _ov('#f3c62f', .763, .64, .02, .22), _b('#5a3820', 'M.752 .46 L.76 .48 L.756 .84 L.744 .84 Z M.774 .48 L.782 .46 L.786 .84 L.774 .84 Z'), _ov('#f6cfa6', .765, .34, .012, .14), *_face(.765, .32, .6), _b('#8a5a32', 'M.738 .26 C.75 .22 .752 .22 .754 .1 C.76 .04 .77 .04 .776 .1 C.778 .22 .78 .22 .792 .26 C.78 .32 .75 .32 .738 .26 Z'), _b('#d8262c', 'M.756 .46 L.774 .46 L.768 .54 L.762 .54 Z')],
       fin=fin('#d6eef7') + A['CES']['fin'][1:])
 
+# ---- The government's own: Air Force One and Two in the classic paint and the new one, the doomsday plane and Marine One, from photos.
+def _usa(x, y, w, h, wave=0.0, lean=0.0):
+    """The flag on a fin, its corner at x y; stars toward the nose."""
+    r, bl = '#c22635', '#22356f'; at = lambda u, v: (x + u * w - lean * v * h, y + v * h + wave * h * (.5 * u + .5 * u * u * u - 1.1 * u * u + .1) * 2.2)
+    def part(u0, u1, v0, v1, c, n=6):
+        t = [at(u0 + (u1 - u0) * i / n, v0) for i in range(n + 1)] + [at(u1 - (u1 - u0) * i / n, v1) for i in range(n + 1)]
+        return ['c', 'M' + ' L'.join('%.3f %.3f' % q for q in t) + ' Z', c]
+    dots = [q for j in range(3) for i in range(4) for q in [at(.05 + .1 * i, .1 + .17 * j)]]
+    return [part(0, 1, 0, 1, '#f7f9fb')] + [part(0, 1, k / 7, (k + 1) / 7, r) for k in (0, 2, 4, 6)] + [part(0, .42, 0, 4 / 7, bl, 3)] + [['c', circle(.011 * w / .5, *q), '#f7f9fb'] for q in dots]
+_sb, _lb, _gd, _nv, _rd = '#2d5fa5', '#8cc4e6', '#d9b15a', '#14204a', '#b8202f'
+_usaw = lambda c, size, x, y: letters('UNITED STATES OF AMERICA', c, size, x, y, 'b', bold=.03)
+_seal = lambda x, y: [_ov('#d9b15a', x, y, .0115, .11), _ov('#22356f', x, y, .0095, .09), _ov('#f4f1e2', x, y, .0045, .05)]
+paint('USAF1', 'Air Force One', '82-8000 92-9000'.split(), 'GREY', base='#f4f7f9', eng='#5fa9d6', wl='#f4f7f9', win='#2b3642', text=dict(s='UNITED STATES OF AMERICA', c='#22335c', size=.25, sp=.05),
+      body=[_b('#c9d2d9', 'M-.02 .84 L.62 .84 L1.05 .4 L1.05 1.4 L-.02 1.4 Z'), _b(_lb, 'M-.1 -.6 L.2 -.6 L.13 .3 C.3 .52 .6 .58 .8 .42 L1.05 .1 L1.05 .2 C.86 .56 .7 .8 .5 .86 L.2 .92 C.1 .92 .03 .9 -.1 .86 Z'),
+            _b(_sb, 'M-.1 -.6 L.34 -.6 L.34 -.02 C.26 .0 .2 .06 .16 .2 C.12 .36 .09 .44 .05 .47 L-.1 .5 Z')] + _seal(.165, .7),
+      fin=fin('#f4f7f9') + [['f', 'M-3 -1 L.16 -1 L.24 1.2 L-3 1.2 Z', _sb], ['f', 'M.16 -1 L.24 -1 L.3 1.2 L.24 1.2 Z', _gd]] + _usa(-.02, -.3, .42, .24))
+_new = lambda gold=.0: [_b(_gd, 'M-.05 .43 L.7 .43 C.84 .43 .95 .3 1.05 .12 L1.05 1.4 L-.05 1.4 Z'), _b(_rd, 'M-.05 .47 L.7 .47 C.84 .47 .95 .34 1.05 .16 L1.05 1.4 L-.05 1.4 Z'), _b(_gd, 'M-.05 .6 L.7 .6 C.84 .6 .95 .47 1.05 .29 L1.05 1.4 L-.05 1.4 Z'), _b(_nv, 'M-.05 .64 L.7 .64 C.84 .64 .95 .51 1.05 .33 L1.05 1.4 L-.05 1.4 Z')]
+paint('USAFN', 'Air Force One', '25-3300 N7478D'.split(), 'GREY', base='#f7f9fb', eng=_nv, wl='#f7f9fb', win='#2b3642', text=dict(s='UNITED STATES OF AMERICA', c=_nv, size=.25, sp=.05),
+      body=_new() + _seal(.165, .78), fin=fin('#f7f9fb') + _usa(-.24, -.34, .62, .44, wave=.7, lean=.35))
+paint('USAF2', 'Air Force Two', ['99-0003'], 'GREY', base='#f7f9fb', eng='#f7f9fb', wl='#f7f9fb', win='#2b3642', text=dict(s='UNITED STATES OF AMERICA', c=_nv, size=.24, sp=.02),
+      body=_new() + [_b('#dfe5ea', 'M.05 .93 L.9 .93 L.9 1.3 L.05 1.3 Z')], fin=fin('#f7f9fb') + _usa(-.24, -.34, .62, .44, wave=.7, lean=.35))
+paint('USVIP', 'US government', ['98-0001', '98-0002', '99-0004', '09-0015', '09-0016', '09-0017', '01-0015', '01-0040', '01-0041', '02-0042', '02-0201', '02-0202', '02-0203', '05-0730', '05-0932', '05-4613'], 'GREY', base='#f7f9fb', eng='#2f86c4', wl='#f7f9fb', win='#2b3642', text=dict(s='UNITED STATES OF AMERICA', c='#22335c', size=.24, sp=.02),
+      body=[_b(_gd, 'M-.1 .36 C.1 .56 .4 .62 .7 .62 C.84 .62 .95 .46 1.05 .3 L1.05 1.4 L-.1 1.4 Z'), _b('#2f86c4', 'M-.1 .4 C.1 .6 .4 .66 .7 .66 C.84 .66 .95 .5 1.05 .34 L1.05 1.4 L-.1 1.4 Z')],
+      fin=fin('#f7f9fb') + [['f', 'M-3 -1 L.2 -1 L.2 1.2 L-3 1.2 Z', '#2f86c4'], ['f', 'M.2 -1 L.26 -1 L.26 1.2 L.2 1.2 Z', _gd]] + _usa(-.02, -.28, .4, .23))
+paint('USE4B', 'Nightwatch', '73-1676 73-1677 74-0787 75-0125'.split(), 'GREY', base='#f4f6f8', eng='#d5dbe0', wl='#f4f6f8', win='#2b3642', cargo=1, text=dict(s='UNITED STATES OF AMERICA', c='#22335c', size=.25, sp=.05),
+      body=[_b('#1d3f7a', 'M-.05 .5 L.8 .5 L1.05 .3 L1.05 .4 L.8 .62 L-.05 .62 Z'), _b('#b9c2ca', 'M-.05 .84 L.8 .84 L1.05 .6 L1.05 1.4 L-.05 1.4 Z')], fin=fin('#f4f6f8') + _usa(-.14, -.3, .44, .25))
+paint('USVIG', 'US government', ['97-0400', '97-0401', '99-0402', '99-0404', '01-0028', '01-0029', '01-0030', '01-0065', '01-0076', '06-0500', '09-0525', '11-0550', '18-1942', '18-1947', '20-1941', '20-1949'], 'GREY', base='#f7f9fb', eng='#2f86c4', wl='#f7f9fb', win='#2b3642', text=None, body=A['USVIP']['body'] + letters('UNITED STATES OF AMERICA', '#22335c', .15, -5.6, .24, 'r', bold=.04), fin=A['USVIP']['fin'])
+_mg, _mw = '#2c3b2b', '#f4f6f7'
+paint('USMC1', 'Marine One', [str(n) for r in ((159350, 159361), (163259, 163268), (169177, 169200)) for n in range(*r)], 'GREY', base=_mg, eng=_mw, wl=_mg, win='#131a16', text=None,
+      body=[_b(_mw, 'M.13 -3 L.72 -3 L.7 .18 L.6 .24 L.16 .24 L.13 .2 Z')] + letters('UNITED STATES OF AMERICA', '#f4f6f7', .13, -3.3, .68, 'r', bold=.03), fin=fin(_mg))
+
 # ---- Outsize freighters
 def _beluga(code, name, band, words, top):
     air(code, '', name, None, [['r', band, '#0b3a94'], *words], fin('#0b3a94') + [
@@ -901,6 +932,7 @@ for _c, _h in dict(
         AZMIC=[_w, '#17181c', '#17181c', '#d5202b', '#d5202b', '#f7c017', '#f7c017', '#f7c017', _w, _w], AZDAI=[_w] + ['#ee8cc4'] * 5 + [_w] * 4,
         CFSGE=[_k9, _w] * 5, EWBVB=[_k9], AFJON=[_w], ITOLY=['#0a63bd'], GIPIK=[_w], GIPKM=[_w],
         JBMAR=[_mb], JBISL=['#1d3fc4'] * 5 + ['#e2402c', '#f7cf2e', '#1fa5b8', '#f59a23', '#1fa5b8'], MUTOY=['#a9dff2'],
+        USAF1=[_sb] * 3 + ['#f4f7f9'] * 7, USAFN=['#f7f9fb'], USAF2=['#f7f9fb'], USVIP=['#f7f9fb'], USVIG=['#f7f9fb'], USE4B=['#f4f6f8'], USMC1=[_mw],
         QRUCL=[_ub] * 5 + [_ubd] * 3 + [_um] * 2, NHEEV=[_w]).items():
     A[_c]['top'] = {**A[_c].get('top', {}), 'hull': _h}
 for _c in ('AZMIC', 'AZMIN', 'AZDON', 'AZDAI', 'AZGOO', 'NOZ', 'DYFRE'): A[_c]['top'] = {**A[_c].get('top', {}), 'fin': _w}
