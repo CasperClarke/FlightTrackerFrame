@@ -154,7 +154,7 @@ final class Harbor {
             boolean seen = put(a.lat, a.lon);
             float px = x, py = y;
             seen |= put(b.lat, b.lon);
-            if (!seen || km < 0.05 || km > 150 || !(Math.hypot(x - px, y - py) > 4)) { glides.remove(e.getKey()); continue; }  // Nobody would see it.
+            if (!seen || km > 150 || (km < 0.05 || !(Math.hypot(x - px, y - py) > 4)) && !(km < 2 && zoom() > FIRST && Math.abs(turn((float) a.course, b.course)) > 10)) { glides.remove(e.getKey()); continue; }  // Nobody would see it.
             g = new Glide();
             g.lat = a.lat; g.lon = a.lon; g.course = a.course; g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; g.at = real;
             g.lasts = km > 2 ? GLIDE_MS : Math.max(GLIDE_MS, Math.min(SLOW_MS, (long) (Math.max(km, Math.abs(turn((float) a.course, b.course)) / 270) * SLOW_MS)));

@@ -589,6 +589,7 @@ final class Ship {
     }
     void took(Sea.Way w, long at) { if ((to != null || astray()) && at == this.at) { way = w; wayFor = leg(); if (w != null) w.heard(in == null && !rough ? speed : 0); } }
 
+    private static final double POINTS = 5 * 60000;  // For so long its last heading counts.
     static final int SAILING = 0, DOCKED = 1, STILL = 2, LATE = 3, LOST = 4;
 
     /** Where it is now, as far as anybody can tell. */
@@ -662,6 +663,8 @@ final class Ship {
             along(p, way.gone((now - leaves) / (double) HOUR * Math.max(1, way.hours(knots) / Math.max(0.01, all)), knots));
             if (p.inside) p.knots = (float) Math.max(1, way.pace(p.gone, knots));
         }
+        // It may be turning otherwise than the way does: first as it said, and within minutes as the way runs.
+        if (in == null && !rough && heading >= 0 && age < POINTS) p.course = (float) ((heading + Sea.turn(heading, p.course) * Math.max(0, age - 2 * 60000) / (POINTS - 2 * 60000) + 360) % 360);
         return p;
     }
 
