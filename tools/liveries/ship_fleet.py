@@ -1,7 +1,7 @@
 """Which ship is of which class, and what makes her different: MMSI, name, line, year, length and beam in meters."""
 from ships import *
 from ship_kit import *
-import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l
+import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f
 
 # Class: side, from above, length, beam.
 CLASSES = {
@@ -20,6 +20,8 @@ CLASSES = {
     'magic': (lambda: x.disney('magic'), lambda: x.disney_top('magic'), 300, 32), 'dwonder': (lambda: x.disney('wonder'), lambda: x.disney_top('wonder'), 300, 32), 'dreamer': (x.disney, x.disney_top, 340, 37), 'wish': (lambda: x.disney('wish'), lambda: x.disney_top('wish'), 341, 39),
     'edge': (lambda: l.tall(l.edge(), 1.069), lambda: l.celebrity_top('edge'), 306, 39), 'beyond': (l.edge, lambda: l.celebrity_top('edge'), 327, 39), 'solstice': (l.solstice, lambda: l.celebrity_top('solstice'), 317, 37), 'reflection': (lambda: l.solstice('reflection'), lambda: l.celebrity_top('reflection'), 319, 37), 'millennium': (l.millennium, lambda: l.celebrity_top('millennium'), 294, 32),
     'sphere': (l.sphere, lambda: l.princess_top('sphere'), 345, 39), 'royalp': (l.royalp, lambda: l.princess_top('royal'), 330, 38), 'coral': (l.coral, lambda: l.princess_top('coral'), 294, 32), **{k: (lambda k=k: l.grandp(k), lambda k=k: l.princess_top(k), a, b) for k, a, b in (('grandp', 290, 36), ('ruby', 289, 36), ('caribbean', 290, 36), ('diamond', 288, 38))},
+    'qm2': (f.qm2, lambda: f.fine_top('qm2'), 345, 41), 'queen': (f.queen, lambda: f.fine_top('queen'), 294, 32), 'anne': (f.anne, lambda: f.fine_top('anne'), 323, 36), 'viking': (f.viking, lambda: f.fine_top('viking'), 228, 29),
+    'ovista': (f.ovista, lambda: f.fine_top('ovista'), 241, 32), 'omarina': (f.omarina, lambda: f.fine_top('omarina'), 239, 32), 'regatta': (f.regatta, lambda: l.hal_top('rclass'), 181, 25), 'azamara': (f.azamara, lambda: l.hal_top('rclass'), 181, 25), 'regent': (f.regent, lambda: f.fine_top('regent'), 224, 31),
     'pinnacle': (l.pinnacle, lambda: l.hal_top('pinnacle'), 299, 35), 'signature': (l.vistad, lambda: l.hal_top('vista'), 285, 32), 'zuider': (lambda: l.vistad(False), lambda: l.hal_top('vista'), 285, 32), 'rclass': (l.rclass, lambda: l.hal_top('rclass'), 238, 32),
 }
 bow = {'newtail': (84, 68, 47), 'vista': (70, 62, 47), 'dream': (70, 62, 47), 'venezia': (70, 62, 47), 'firenze': (70, 62, 47), 'splendor': (84, 68, 47), 'conquest': (84, 68, 47), 'sunshine': (84, 68, 47), 'spirit': (66, 64, 48), 'luminosa': (66, 64, 48), 'grand': (88, 70, 54), 'fantasy': (66, 82, 66)}
@@ -44,6 +46,12 @@ CELEBRITY = '''248325000 Edge edge 2018|215105000 Apex edge 2020|215808000 Beyon
 PRINCESS = '''310841000 Sun sphere 2024|310869000 Star sphere 2025|310661000 Royal royalp 2013|310674000 Regal royalp 2014|310865000 Majestic royalp 2017|310780000 Sky royalp 2019|310791000 Enchanted royalp 2020|310812000 Discovery royalp 2022
 310327000 Grand grandp 1998|310423000 Caribbean caribbean 2004|310500000 Crown ruby 2006|310531000 Emerald ruby 2007|310567000 Ruby ruby 2008|310866000 Diamond diamond 2004|310867000 Sapphire diamond 2004|310376000 Coral coral 2003|310384000 Island coral 2003'''
 HOLLAND = '''244830547 Koningsdam pinnacle 2016|244140580 Nieuw_Statendam pinnacle 2018|245464000 Rotterdam pinnacle 2021|245206000 Eurodam signature 2008|246648000 Nieuw_Amsterdam signature 2010|245304000 Zuiderdam zuider 2002|245417000 Oosterdam zuider 2003|244128000 Westerdam zuider 2004|246028000 Noordam zuider 2006|245968000 Volendam rclass 1999|246442000 Zaandam rclass 2000'''
+CUNARD = '310627000 Queen_Mary_2 qm2 2004|310625000 Queen_Elizabeth queen 2010|310624000 Queen_Victoria queen 2007|310835000 Queen_Anne anne 2024'
+VIKING = '''257903000 Star viking 2015|258215000 Sea viking 2016|259186000 Sky viking 2017|257034130 Orion viking 2018|257058920 Jupiter viking 2019|258234000 Yidun viking 2017|257552000 Venus viking 2021|257800000 Mars viking 2022|257850000 Neptune viking 2022
+258024000 Saturn viking 2023|257526000 Vela viking 2024|257944000 Vesta viking 2025|259269000 Mira viking 2026|257434240,247615400 Libra viking 2026'''
+OCEANIA = '538009952 Vista ovista 2023|538011254 Allura ovista 2025|538003668 Marina omarina 2011|538004353 Riviera omarina 2012|538001663 Insignia regatta 1998|538001664 Regatta regatta 1998|538001665 Nautica regatta 2000|538006842 Sirena regatta 1999'
+AZAMARA = '538012045 Journey azamara 2000|538012044,256216000 Quest azamara 2000|538012043 Pursuit azamara 2001|538012042 Onward azamara 1999'
+REGENT = '538006712 Explorer regent 2016|538007673 Splendor regent 2020|538010706 Grandeur regent 2023'
 def rows(s):
     for e in s.replace('\n', '|').split('|'):
         f = e.split(' '); yield f[0], ' '.join(f[1:-2]).replace('_', ' '), f[-2], f[-1]
@@ -85,6 +93,11 @@ def fleet():
         own = l.celebrity(a, 'edge' if k == 'beyond' else k); yield i, 'Celebrity ' + a, 'Celebrity', k, y, l.tall(own, 1.069) if k == 'edge' else own
     for i, a, k, y in rows(PRINCESS): yield i, a + ' Princess', 'Princess', k, y, l.princess_name(a + ' Princess', dict(royalp='royal', grandp='grand', ruby='grand', caribbean='grand').get(k, k))
     for i, a, k, y in rows(HOLLAND): yield i, a, 'Holland America', k, y, l.hal_name(a, k)
+    for i, a, k, y in rows(CUNARD): yield i, a, 'Cunard', k, y, f.cunard(a, k)
+    for i, a, k, y in rows(VIKING): yield i, 'Viking ' + a, 'Viking', k, y, f.viking_name('Viking ' + a)
+    for i, a, k, y in rows(OCEANIA): yield i, a, 'Oceania', k, y, f.oceania_name(a, k)
+    for i, a, k, y in rows(AZAMARA): yield i, 'Azamara ' + a, 'Azamara', k, y, f.azamara_name('Azamara ' + a)
+    for i, a, k, y in rows(REGENT): yield i, 'Seven Seas ' + a, 'Regent', k, y, f.regent_name('Seven Seas ' + a)
     for i, a, k, y in rows(LADIES): yield i, a + ' Lady', 'Virgin', k, y, [SPLIT] + lady_paint(a)
 
 def lines():
