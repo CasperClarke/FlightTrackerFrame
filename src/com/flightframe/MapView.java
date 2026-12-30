@@ -823,7 +823,8 @@ final class MapView extends View {
         if (!prefs.hasHome && f == null && !moved && !fingers) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
         float dz = targetZoom - zoom;
         if (Math.abs(dz) > 0.002f) {
-            zoom += dz * (1 - (float) Math.exp(-dt * 4));
+            // By hand it answers at once. By the time that has really passed, or a slow frame would also zoom slowly.
+            zoom += dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
             pan(0, 0);  // Keeps the flat map's edges out of view on the way in from the globe.
             fast |= Math.abs(dz) > 0.01f;
         } else zoom = targetZoom;
@@ -837,12 +838,72 @@ final class MapView extends View {
         tracker.touchedAt = SystemClock.elapsedRealtime();
         int action = e.getActionMasked();
         fingers = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
-        pinch.onTouchEvent(e);
-        gestures.onTouchEvent(e);
-        if (!fingers) pressed = null;
+        if (!tapped(e, action)) {
+            pinch.onTouchEvent(e);
+            gestures.onTouchEvent(e);
+            if (!fingers) pressed = null;
+        }
         invalidate();
         if (action != MotionEvent.ACTION_MOVE) panels.invalidate();
         return true;
+    }
+
+    private static final int SLIDE = 24, BESIDE = 14, LIT_MS = 160;
+    private Button tapping;  // The finger is on this button, and nothing has shown yet that it means the map.
+    private float downX, downY;
+    private long litUntil;
+
+    /**
+     * Buttons have taps of their own. Android's would leave out every second one of quick taps, as part of a double tap, and
+     * those of a finger that slides a little or rests a while. While a drawing holds things up, a quick tap looks like that too.
+     * False when the touch is meant for the map.
+     */
+    private boolean tapped(MotionEvent e, int action) {
+        float x = e.getX() / unit, y = e.getY() / unit;
+        if (action == MotionEvent.ACTION_DOWN) {
+            tapping = buttonAt(x, y);
+            if (tapping == null) tapping = beside(x, y);
+            if (tapping != null && !tapping.shows) tapping = null;
+            if (tapping == null) return false;
+            downX = x; downY = y;
+            flingX = flingY = 0;
+            pressed = tapping.area;
+            litUntil = 0;
+            return true;
+        }
+        if (tapping == null) return false;
+        if (action == MotionEvent.ACTION_UP) {
+            Button b = tapping;
+            tapping = null;
+            litUntil = SystemClock.uptimeMillis() + LIT_MS;  // Or a quick one would never be seen to light up.
+            panels.postInvalidateDelayed(LIT_MS + 10);
+            b.action.run();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) { tapping = null; pressed = null; return true; }
+        if (action == MotionEvent.ACTION_MOVE && Math.hypot(x - downX, y - downY) <= SLIDE) return true;
+        // It moves the map after all, or a second finger has come.
+        tapping = null;
+        pressed = null;
+        panels.invalidate();
+        MotionEvent start = MotionEvent.obtain(e.getDownTime(), e.getEventTime(), MotionEvent.ACTION_DOWN, e.getX(), e.getY(), 0);
+        pinch.onTouchEvent(start);
+        gestures.onTouchEvent(start);
+        start.recycle();
+        pressed = null;
+        return false;
+    }
+
+    /** A finger is wider than it seems to whoever aims with it. */
+    private Button beside(float x, float y) {
+        Button best = null;
+        double near = BESIDE;
+        for (Button b : buttons) {
+            if (!b.shows) continue;
+            double d = Math.hypot(Math.max(0, Math.max(b.area.left - x, x - b.area.right)), Math.max(0, Math.max(b.area.top - y, y - b.area.bottom)));
+            if (d < near) { near = d; best = b; }
+        }
+        return best;
     }
 
     private Button buttonAt(float x, float y) {
@@ -2552,7 +2613,7 @@ final class MapView extends View {
     }
 
     /** True while a finger is on this button, so it can light up. */
-    boolean held(float x, float y) { return fingers && pressed != null && pressed.contains(x, y); }
+    boolean held(float x, float y) { return (fingers || SystemClock.uptimeMillis() < litUntil) && pressed != null && pressed.contains(x, y); }
 
     private void roundButton(Canvas c, float x, float y, Runnable action) {
         glass.panel(c, new RectF(x - 28, y - 28, x + 28, y + 28), 28, 0, 0, 1);
