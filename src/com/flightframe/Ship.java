@@ -80,14 +80,24 @@ final class Ship {
 
     /**
      * Gives those of a port's ships that nobody heard there a berth: one their line uses, or any that is free. Those that
-     * reported from their pier stay where they are. Where ships anchor there is room for one more; else one that finds no berth
+     * reported from their pier stay where they are, unless another was heard at that very place later: then the first must have
+     * moved, to a dry dock if the port has one. Where ships anchor there is room for one more; else one that finds no berth
      * stays at the port's own place.
      */
     static void tie(Port port, List<Ship> in, Map<Ship, Place> places) {
         List<Berth> free = new ArrayList<>(port.berths);
-        for (Ship s : in) {
+        List<Ship> heard = new ArrayList<>(), moved = new ArrayList<>();
+        for (Ship s : in) if (places.get(s).tied) heard.add(s);
+        Collections.sort(heard, (a, b) -> Long.compare(b.at, a.at));
+        for (int i = 0; i < heard.size(); i++) {
+            Ship s = heard.get(i);
             Place p = places.get(s);
-            if (!p.tied) continue;
+            for (int j = 0; j < i && p.tied; j++) {
+                Ship o = heard.get(j);
+                Place q = places.get(o);
+                if (q.tied && o.at - s.at > HOUR && same(q.lat, q.lon, q.course, p.lat, p.lon)) p.tied = false;
+            }
+            if (!p.tied) { moved.add(s); p.guess = true; p.lat = port.lat; p.lon = port.lon; p.course = 270; continue; }
             Berth near = null;
             double to = 0.2, pier = 0.5;
             for (Berth b : free) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < (b.anchor ? Math.max(to, 0.5) : to)) { to = km; near = b; } }
@@ -95,12 +105,13 @@ final class Ship {
             for (Berth b : port.berths) if (b.anchor) off = b; else pier = Math.min(pier, Geo.km(p.lat, p.lon, b.lat, b.lon));
             p.anchored = near != null ? near.anchor : pier >= 0.5 && (s.status == 1 || off != null && s.status != 5);
             if (near != null) free.remove(near);
+            for (int j = free.size() - 1; j >= 0; j--) { Berth b = free.get(j); if (!b.anchor && same(b.lat, b.lon, b.course, p.lat, p.lon)) free.remove(j); }
             if (s.heading < 0 && (near != null || p.anchored)) p.course = near == null ? off == null ? p.course : off.swings(port) : near.anchor ? near.swings(port) : near.course;
         }
-        for (int pass = 0; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
+        for (int pass = -1; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
             Place p = places.get(s);
-            if (p.tied) continue;
-            for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass == 1 ? s.line : "*")) {
+            if (p.tied || pass < 0 && !moved.contains(s)) continue;
+            for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass < 0 ? "dock" : pass == 1 ? s.line : "*")) {
                 p.lat = b.lat; p.lon = b.lon; p.course = b.anchor ? b.swings(port) : pass == 0 ? s.lies : b.course; p.tied = true; p.anchored = b.anchor;
                 free.remove(b);
                 break;
@@ -117,6 +128,12 @@ final class Ship {
             double k = Math.min(1, 0.7 * (1 + more++ / off.size()) / Math.max(0.1, Geo.km(b.lat, b.lon, sea[0], sea[1])));
             p.lat = b.lat + (sea[0] - b.lat) * k; p.lon = b.lon + (sea[1] - b.lon) * k; p.course = b.swings(port); p.tied = p.anchored = true;
         }
+    }
+
+    /** Whether a ship here would lie in the place of one that lies there. Ships side by side at one pier, or behind each other, don't. */
+    private static boolean same(double lat, double lon, float course, double otherLat, double otherLon) {
+        double north = (otherLat - lat) * 111.2, east = (otherLon - lon) * 111.2 * Math.cos(Math.toRadians(lat)), a = Math.toRadians(course);
+        return Math.abs(east * Math.cos(a) - north * Math.sin(a)) < 0.03 && Math.abs(north * Math.cos(a) + east * Math.sin(a)) < 0.17;
     }
 
     // ------------------------------------------------------------ the fleet. Main thread.

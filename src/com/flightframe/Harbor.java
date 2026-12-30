@@ -650,7 +650,7 @@ final class Harbor {
         Ship.Place p = place(s);
         switch (p.how) {
             case Ship.DOCKED: return (p.anchored ? "Off " : "In ") + p.in.name;
-            case Ship.LATE: return time ? "Was due in " + p.in.name : "In " + p.in.name + "?";
+            case Ship.LATE: return time ? "Was due in " + p.in.name : "In " + p.in.name;
             case Ship.SAILING: return s.to == null ? "At sea" : "To " + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands) : "");
             case Ship.STILL: return p.guess ? "Heard " + ago(s) : "Not moving";
             default: return s.at == 0 ? "Not heard yet" : "Heard " + ago(s);

@@ -232,7 +232,7 @@ public class Look {
         paint.setColor(night ? 0xff0a1428 : 0xffa9cbe0);
         c.drawRect(0, 0, 368, 218, paint);
         sea.side(made("Bx\t" + kind + "\t672", all), night ? made("Bx\t" + kind + "\t672\tlit", all) : null, land, lamps);
-        sea.draw(c, 368, 218, true, 0, 0, 0, dark, 0);
+        sea.draw(c, 368, 218, true, false, 0, 0, 0, dark, 0);
     }
 
     // ------------------------------------------------------------ the check
