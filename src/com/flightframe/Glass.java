@@ -17,7 +17,7 @@ import android.os.SystemClock;
 final class Glass {
     interface Source { void draw(Canvas c); }
 
-    private static final int SMALL = 6, SPREAD = 4;
+    private static final int SMALL = 8, SPREAD = 3;
     private Bitmap picture;
     private Canvas into;
     private int[] pixels, spare, plain, blurred;  // plain: the map that is in the glass now, before and after it was blurred.
@@ -40,7 +40,7 @@ final class Glass {
         boolean moved = Math.hypot(cx - lastX, cy - lastY) * scale > 12 || Math.abs(zoom - lastZoom) > 0.005f;
         if (!fresh && still && !moved) return false;  // Settings are open, where the map moves only when asked to, and then in one go.
         // A slow processor redoes it less often: a tenth of its time at most, and far less once each go would show as a hitch.
-        if (!fresh && !still && now - drawnAt < Math.max(moved ? 150 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
+        if (!fresh && !still && now - drawnAt < Math.max(moved ? 200 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
         if (fresh) {
             picture = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
             into = new Canvas(picture);
@@ -74,7 +74,7 @@ final class Glass {
         return true;
     }
 
-    private static final int PART = 16, SAME = 3;  // Pixels, and steps of brightness out of 255.
+    private static final int PART = 12, SAME = 3;  // Pixels, and steps of brightness out of 255.
 
     /** Whether the map looks nearly as it did when it was last blurred, in every part of it. */
     private boolean alike(int wide, int tall) {
@@ -91,22 +91,20 @@ final class Glass {
 
     long cost() { return cost; }
 
-    private static final int NINTH = 65536 / (2 * SPREAD + 1) + 1;  // Sixteen bits up: exactly the same as dividing, without a division for each color of each pixel.
+    private static final int RB = 0xff00ff, G = 0xff00, PART_OF = 65536 / (2 * SPREAD + 1) + 1;  // Sixteen bits up: exactly the same as dividing, without a division for each color of each pixel.
 
     /** Averages along each row and writes the rows out as columns. */
     private static void average(int[] from, int[] to, int wide, int tall) {
         for (int y = 0; y < tall; y++) {
-            int row = y * wide, r = 0, g = 0, b = 0;
-            for (int x = -SPREAD; x <= SPREAD; x++) {
-                int p = from[row + Math.max(0, Math.min(wide - 1, x))];
-                r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255;
-            }
-            for (int x = 0; x < wide; x++) {
-                to[x * tall + y] = r * NINTH >> 16 << 16 | g * NINTH >> 8 & 0xff00 | b * NINTH >> 16;
-                int out = from[row + Math.max(0, x - SPREAD)], in = from[row + Math.min(wide - 1, x + SPREAD + 1)];
-                r += (in >> 16 & 255) - (out >> 16 & 255);
-                g += (in >> 8 & 255) - (out >> 8 & 255);
-                b += (in & 255) - (out & 255);
+            final int row = y * wide, first = from[row], last = from[row + wide - 1];
+            // Red and blue are added up side by side in one number: neither sum gets anywhere near 16 bits.
+            int rb = (first & RB) * (SPREAD + 1), g = (first & G) * (SPREAD + 1);
+            for (int x = 1; x <= SPREAD; x++) { int p = from[row + Math.min(wide - 1, x)]; rb += p & RB; g += p & G; }
+            for (int x = 0, at = y; x < wide; x++, at += tall) {
+                to[at] = (rb >> 16) * PART_OF & 0xff0000 | (g >> 8) * PART_OF >> 8 & G | (rb & 0xffff) * PART_OF >> 16;
+                int out = x < SPREAD ? first : from[row + x - SPREAD], in = x + SPREAD + 1 < wide ? from[row + x + SPREAD + 1] : last;
+                rb += (in & RB) - (out & RB);
+                g += (in & G) - (out & G);
             }
         }
     }

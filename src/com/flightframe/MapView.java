@@ -939,7 +939,7 @@ final class MapView extends View {
         long leaving = messageAt + stay() - 400 - now;  // When the message starts to slide away.
         if (messageTitle == null || leaving < -400) leaving = 60000;
         long since = now - panelsAt;
-        if (fresh || tinting || since > 100 && zoom != panelsZoom || since > 5000 || since > 500 && panelsFor != showing(now, real)) panels.invalidate();
+        if (fresh || tinting || since > 200 && zoom != panelsZoom || since > 5000 || since > 500 && panelsFor != showing(now, real)) panels.invalidate();
         c.restore();
 
         // Aircraft creep along between reports, so a slow redraw is smooth enough and keeps the frame cool.
@@ -1307,16 +1307,23 @@ final class MapView extends View {
         java.util.Arrays.fill(grid, 0, cells, -1);
     }
 
+    /** Whether one in this square of the grid is within the gap. */
+    private boolean near(int i, int j, float x, float y) {
+        for (int k = 0, at = (j * gridWide + i) * 4; k < 4 && grid[at + k] >= 0; k++) {
+            float dx = spotX[grid[at + k]] - x, dy = spotY[grid[at + k]] - y;
+            if (dx * dx + dy * dy < gap * gap) return true;
+        }
+        return false;
+    }
+
     /** Claims a place on the screen, unless another aircraft is within the gap. */
     private boolean room(float x, float y) {
         if (gap <= 0) return true;
-        if (round() > 0) for (RectF n : nameSpots) if (n.contains(x, y)) return false;
         int gx = Math.max(0, Math.min(gridWide - 1, (int) ((x + 120) / gap))), gy = Math.max(0, Math.min(gridTall - 1, (int) ((y + 120) / gap)));
+        if (near(gx, gy, x, y)) return false;  // Of thousands, most find their place taken right there.
+        if (round() > 0) for (RectF n : nameSpots) if (n.contains(x, y)) return false;
         for (int j = Math.max(0, gy - 1); j <= Math.min(gridTall - 1, gy + 1); j++) for (int i = Math.max(0, gx - 1); i <= Math.min(gridWide - 1, gx + 1); i++) {
-            for (int k = 0, at = (j * gridWide + i) * 4; k < 4 && grid[at + k] >= 0; k++) {
-                float dx = spotX[grid[at + k]] - x, dy = spotY[grid[at + k]] - y;
-                if (dx * dx + dy * dy < gap * gap) return false;
-            }
+            if ((i != gx || j != gy) && near(i, j, x, y)) return false;
         }
         if (spots == spotX.length) { spotX = java.util.Arrays.copyOf(spotX, spots * 2 + 256); spotY = java.util.Arrays.copyOf(spotY, spots * 2 + 256); }
         spotX[spots] = x; spotY[spots] = y;
@@ -2007,6 +2014,18 @@ final class MapView extends View {
             if (b == null) continue;
             float size = len / Shapes.madeFor(p), half = b.getWidth() / 2f;
             final boolean turns = shapes.rotates(p);
+            final boolean lit = zoom >= LIT_ZOOM && !p.wide && Shapes.formOf(p) != null && prefs.look != Prefs.CLASSIC;
+            if (!lit && p.look.blades == null && p.look.rim == null) {  // On a wide map there are hundreds, and nothing but this to draw.
+                turn.setTranslate(-half, -half);
+                turn.postScale(size, size);
+                if (turns) turn.postRotate(p.showTrack);
+                turn.postTranslate(x, y);
+                image.setAlpha((int) (alpha * 255));
+                c.drawBitmap(b, turn, image);
+                image.setAlpha(255);
+                taken.add(new RectF(x - len * 0.4f, y - len * 0.4f, x + len * 0.4f, y + len * 0.4f));
+                continue;
+            }
             c.save();  // Once for the aircraft and its lights: with a matrix each, Android does this for each.
             c.translate(x, y);
             if (turns) c.rotate(p.showTrack);
@@ -2019,7 +2038,7 @@ final class MapView extends View {
             image.setAlpha((int) (alpha * 255));
             c.drawBitmap(b, null, rect, image);
             if (p.look.blades != null) { c.save(); if (turns) c.rotate(-p.showTrack); drawRotors(c, p, 0, 0, size); c.restore(); }
-            if (zoom >= LIT_ZOOM && !p.wide && Shapes.formOf(p) != null && prefs.look != Prefs.CLASSIC) {
+            if (lit) {
                 if (!turns) c.rotate(p.showTrack);
                 lights.steady = !chosen || !prefs.blink;  // Many flashing at once are too much to look at.
                 int stage = Stage.of(p, tracker.airports);
