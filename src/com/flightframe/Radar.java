@@ -1,10 +1,10 @@
 package com.flightframe;
 
 /**
- * Makes a radar picture fit to look at. It comes in few colors with hard steps between them, and as blocks when it is
- * stretched. So the colors are turned back into how strong the rain is, which can be smoothed, and that is painted anew.
+ * Rain, snow and storms. A radar picture comes in few colors with hard steps between them, so the colors are turned back
+ * into how strong the rain is, which can be smoothed, and that is painted anew.
  */
-final class Radar {
+final class Radar extends Look {
     // RainViewer's "Universal Blue", one color for each dBZ: www.rainviewer.com/api/color-schemes.html
     private static final int RAIN_FROM = -10, SNOW_FROM = -9;
     private static final String RAIN =
@@ -22,26 +22,27 @@ final class Radar {
             + "000cffff 0009ffff 0006ffff 0002ffff 0000ffff";
 
     private static final int DRY = -10, STORM = 25;
-    // Strength, then the color there. Drizzle that hardly reaches the ground isn't shown. Light rain is a veil the color of
-    // mist, which thickens and turns to slate; only storms are warm.
-    private static final long[][] RAIN_LOOK = {{11, 0xc3d2dc00L}, {18, 0xb4c6d43cL}, {25, 0x94aec46eL}, {32, 0x6f90b09cL}, {37, 0x6484a6b4L}, {41, 0xa8a58fc4L}, {45, 0xd9b36cd4L},
-            {50, 0xd08a55e4L}, {55, 0xb95f50eeL}, {62, 0x9c4a66f4L}};
-    private static final long[][] SNOW_LOOK = {{4, 0xf0f5f800L}, {12, 0xeaf1f63cL}, {20, 0xe2ebf278L}, {30, 0xd6e3eea8L}, {40, 0xc8d8e8c8L}};
+    private static final float FEATHER = 2.2f;
+    // Strength, then the color there, as on the usual weather map: green, yellow, orange, red. Snow is icy blue.
+    // Drizzle that hardly reaches the ground isn't shown.
+    private static final long[][] RAIN_LOOK = {{12, 0x7cc4a000L}, {20, 0x70bf9458L}, {27, 0x55ad7a90L}, {34, 0x4a9a5fb0L}, {39, 0xb9c059c6L}, {43, 0xeec04cd8L},
+            {48, 0xec9140e4L}, {53, 0xdc5340ecL}, {59, 0xb83a5cf2L}, {66, 0xa65ab4f4L}};
+    private static final long[][] SNOW_LOOK = {{5, 0xb4d4ff00L}, {13, 0xb4d4ff70L}, {21, 0x98bffaa0L}, {30, 0x7ea2f2c0L}, {40, 0x8a86e8d8L}};
 
     private static final int FINE = 4, LEVELS = (75 - DRY) * FINE + 1;  // The new colors are worked out for each quarter dBZ.
-    private static final float[][] rainPaint = paint(RAIN_LOOK), snowPaint = paint(SNOW_LOOK);
-    private static final int[] colors = new int[1024];      // A small hash table, from the old color
-    private static final short[] meaning = new short[1024];  // to its strength, and 1000 more for snow.
+    private static final float[][] rainPaint = ramp(RAIN_LOOK), snowPaint = ramp(SNOW_LOOK);
+    private static final int[] colors = new int[1024];    // A small hash table, from the old color
+    private static final byte[] meaning = new byte[1024];  // to its strength, counted from 1, with the top bit for snow.
     static {
         learn(RAIN, RAIN_FROM, 0);
-        learn(SNOW, SNOW_FROM, 1000);
+        learn(SNOW, SNOW_FROM, 128);
     }
 
     private static void learn(String list, int from, int kind) {
         for (String s : list.split(" ")) {
             int c = Integer.rotateRight((int) Long.parseLong(s, 16), 8);  // As ARGB.
             int i = place(c);
-            if (colors[i] == 0) { colors[i] = c; meaning[i] = (short) (from + kind); }  // The strongest share one color, and count as the first.
+            if (colors[i] == 0) { colors[i] = c; meaning[i] = (byte) (from - DRY + 1 | kind); }  // The strongest share one color, and count as the first.
             from++;
         }
     }
@@ -52,9 +53,9 @@ final class Radar {
         return i;
     }
 
-    private static short nearest(int c) {
+    private static byte nearest(int c) {
         long least = Long.MAX_VALUE;
-        short best = DRY;
+        byte best = 0;
         for (int i = 0; i < colors.length; i++) {
             if (colors[i] == 0) continue;
             long far = 0;
@@ -64,7 +65,7 @@ final class Radar {
         return best;
     }
 
-    private static float[][] paint(long[][] look) {
+    private static float[][] ramp(long[][] look) {
         float[][] p = new float[LEVELS][4];
         for (int i = 0; i < LEVELS; i++) {
             float v = DRY + (float) i / FINE;
@@ -79,86 +80,56 @@ final class Radar {
         return p;
     }
 
-    /**
-     * Paints a square piece of a picture, or gives back null where it is dry. from: the picture, width pixels wide and high,
-     * as ARGB that isn't multiplied. soft: how far to smooth, in pixels.
-     */
-    static int[] paint(int[] from, int width, int left, int top, int size, float soft) {
-        int edge = (int) Math.ceil(soft * 3), w = size + 2 * edge;
-        float[] rain = new float[w * w], snow = null;
+    @Override byte[] read(int[] from) {
+        byte[] to = new byte[from.length];
         int[] seen = new int[4096];
-        short[] near = new short[4096];
-        float most = DRY;
-        int last = 0, means = DRY;
-        for (int y = 0, i = 0; y < w; y++) {
-            int row = Math.max(0, Math.min(width - 1, top + y - edge)) * width;
-            for (int x = 0; x < w; x++, i++) {
-                int c = from[row + Math.max(0, Math.min(width - 1, left + x - edge))];
-                if (c != last) {
-                    last = c;
-                    if (c >>> 24 == 0) means = DRY;
-                    else {
-                        int at = place(c);
-                        if (colors[at] != 0) means = meaning[at];
-                        else {  // LibreWXR has colors in between too.
-                            int k = (c * 0x9E3779B1) >>> 20;
-                            if (seen[k] != c) { seen[k] = c; near[k] = nearest(c); }
-                            means = near[k];
-                        }
+        byte[] near = new byte[4096];
+        int last = 0;
+        byte means = 0;
+        boolean wet = false;
+        for (int i = 0; i < from.length; i++) {
+            int c = from[i];
+            if (c != last) {
+                last = c;
+                means = 0;
+                if (c >>> 24 != 0) {
+                    int at = place(c);
+                    if (colors[at] != 0) means = meaning[at];
+                    else {  // LibreWXR has colors in between too.
+                        int k = (c * 0x9E3779B1) >>> 20;
+                        if (seen[k] != c) { seen[k] = c; near[k] = nearest(c); }
+                        means = near[k];
                     }
                 }
-                int v = means;
-                if (v > 500) { v -= 1000; if (snow == null) snow = new float[w * w]; snow[i] = 1; }
-                rain[i] = v;
-                if (v > most) most = v;
             }
-        }
-        if (most <= 4) return null;
-        float[] peaks = null;
-        if (most > 34) {  // Small storms would be smoothed away with the rest, so those are kept sharper.
-            peaks = new float[w * w];
-            for (int i = 0; i < peaks.length; i++) peaks[i] = Math.max(rain[i], STORM);
-            smooth(peaks, w, soft * 0.56f);
-        }
-        smooth(rain, w, soft);
-        if (snow != null) smooth(snow, w, soft);
-        int[] to = new int[size * size];
-        boolean wet = false;
-        for (int y = 0, o = 0; y < size; y++) {
-            for (int x = 0, i = (y + edge) * w + edge; x < size; x++, i++, o++) {
-                float v = rain[i], s = snow == null ? 0 : snow[i];
-                if (peaks != null && v > STORM && peaks[i] > v) v = peaks[i];
-                int level = Math.max(0, Math.min(LEVELS - 1, Math.round((v - DRY) * FINE)));
-                float[] a = rainPaint[level], b = snowPaint[level];
-                int alpha = Math.round(a[3] + (b[3] - a[3]) * s);
-                if (alpha == 0) continue;
-                wet = true;
-                to[o] = alpha << 24 | Math.round(a[0] + (b[0] - a[0]) * s) << 16 | Math.round(a[1] + (b[1] - a[1]) * s) << 8 | Math.round(a[2] + (b[2] - a[2]) * s);
-            }
+            to[i] = means;
+            wet |= (means & 127) > 13;
         }
         return wet ? to : null;
     }
 
-    /** Gaussian, first along the rows and then along the columns. */
-    private static void smooth(float[] v, int w, float soft) {
-        int r = (int) Math.ceil(soft * 2.5f);
-        float[] g = new float[r + 1], line = new float[w + 2 * r];
-        float sum = 0;
-        for (int i = 0; i <= r; i++) { g[i] = (float) Math.exp(-i * i / (2 * soft * soft)); sum += i == 0 ? g[i] : 2 * g[i]; }
-        for (int i = 0; i <= r; i++) g[i] /= sum;
-        for (int pass = 0; pass < 2; pass++) {
-            int step = pass == 0 ? 1 : w, next = pass == 0 ? w : 1;
-            for (int k = 0; k < w; k++) {
-                int start = k * next;
-                for (int i = 0; i < line.length; i++) line[i] = v[start + Math.max(0, Math.min(w - 1, i - r)) * step];
-                for (int i = 0; i < w; i++) {
-                    float t = line[i + r] * g[0];
-                    for (int d = 1; d <= r; d++) t += (line[i + r - d] + line[i + r + d]) * g[d];
-                    v[start + i * step] = t;
-                }
-            }
+    @Override int[] paint(float[] rain, float[] snow, int wide, int tall, float soft) {
+        float most = 0;
+        for (float v : rain) most = Math.max(most, v);
+        if (most <= 13) return null;
+        float[] peaks = null;
+        if (most > 45) {  // Small storms would be smoothed away with the rest, so those are kept sharper.
+            peaks = new float[rain.length];
+            for (int i = 0; i < peaks.length; i++) peaks[i] = Math.max(rain[i], STORM - DRY);
+            smooth(peaks, wide, tall, soft * 0.6f);
         }
+        smooth(rain, wide, tall, soft);
+        if (snow != null) smooth(snow, wide, tall, soft);
+        int[] to = new int[rain.length];
+        float[] solid = new float[rain.length];
+        for (int i = 0; i < to.length; i++) {
+            float v = rain[i], s = snow == null ? 0 : snow[i];
+            if (peaks != null && v > STORM - DRY && peaks[i] > v) v = peaks[i];
+            int level = Math.max(0, Math.min(LEVELS - 1, Math.round((v - 1) * FINE)));
+            float[] a = rainPaint[level], b = snowPaint[level];
+            solid[i] = a[3] + (b[3] - a[3]) * s;
+            to[i] = Math.round(a[0] + (b[0] - a[0]) * s) << 16 | Math.round(a[1] + (b[1] - a[1]) * s) << 8 | Math.round(a[2] + (b[2] - a[2]) * s);
+        }
+        return feather(to, solid, wide, tall, soft * FEATHER) ? to : null;
     }
-
-    private Radar() {}
 }

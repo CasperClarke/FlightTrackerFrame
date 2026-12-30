@@ -16,9 +16,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
   The lights are from 2016, not live. It can be turned off in Settings.
-- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Rain is a veil the color of
-  mist, which thickens to slate, and turns amber and red in storms; snow is white. The radar's picture is coarse, so it is smoothed, and drizzle that hardly reaches the ground is left out. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
-  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. Off until it is turned on in Settings.
+- **Weather.** Rain, snow and storms from weather radar lie over the map and the globe, see-through, with aircraft and names on top. Green is rain, up to
+  yellow, orange and red where it is heaviest; blue is snow. The radar's pictures are coarse, so they are smoothed, and drizzle that hardly reaches the ground is
+  left out. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
+  Most of Africa and the open sea have no radar, so a clear map there says nothing. Off until it is turned on in Settings.
+- **Clouds.** A layer of its own under the rain, also off at first: clouds as satellites see them by their cold, so by night too. There is a new picture once an hour,
+  about an hour late. They fade out towards the poles, where the satellites don't see.
 - **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
@@ -92,7 +95,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, rare aircraft, units) and *Frame*
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, clouds, rare aircraft, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -266,8 +269,9 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
-| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
+| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
+| Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
@@ -371,7 +375,8 @@ the listed destination for 191 of 197.
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
-| `Weather.java`, `Radar.java` | rain and snow from weather radar, and how it is painted |
+| `Weather.java` | the weather layers: fetches the pictures, and has them painted for what is in view |
+| `Look.java`, `Radar.java`, `Clouds.java` | how rain, snow and clouds are painted |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
