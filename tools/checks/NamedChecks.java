@@ -7,7 +7,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Checks of the search for cruise ships and ports, with those in the livery file. See README.md for how to run it. */
+/** Checks of the search for cruise ships and ports, with those in the livery file, and for spacecraft. See README.md for how to run it. */
 public final class NamedChecks {
     private static int failed;
 
@@ -53,6 +53,20 @@ public final class NamedChecks {
         for (String[] s : mistakes) { is(s[0], first(s[0]), s[1]); is(s[0] + " is asked about", meant(s[0]), "-"); }
         is("nonsense", Named.find("XQZWVK", true).size(), 0);
         for (String s : new String[] {"AA123", "DELTA 456", "N565AB", "N14544", "G-XLEA", "JA8089", "UAL12", "", " ", "-", "ISS"}) is("\"" + s + "\" is neither", Named.find(s, false).size(), 0);
+
+        List<Named.Thing> space = new ArrayList<>();
+        space.add(new Named.Thing("S25544", "Space Station", "", "Spacecraft", "ISS"));
+        space.add(new Named.Thing("S25544", "Crew Dragon 13", "", "Spacecraft", "Crew-13"));
+        space.add(new Named.Thing("Ua", "Starlink Group 6-1", "", "Rockets SpaceX X", "Falcon 9"));
+        space.add(new Named.Thing("Ub", "NROL-159", "", "Rockets SpaceX X", "Falcon 9"));
+        Named.space(space);
+        String[][] there = {{"ISS", "Space Station"}, {"SPACE STATION", "Space Station"}, {"CREW DRAGON", "Crew Dragon 13"}, {"CREW 13", "Crew Dragon 13"}, {"STARLINK", "Starlink Group 6-1"}, {"NROL 159", "NROL-159"}, {"NASSAU", "Nassau"}, {"ICON", "Icon of the Seas"}};
+        for (String[] s : there) is(s[0] + " with space", meant(s[0]), s[1]);
+        is("two launches of a rocket", Named.find("FALCON 9", false).size() + meant("FALCON 9"), "2-");
+        is("by the maker", Named.find("SPACE X", false).size(), 2);
+        is("a mistake", first("CREW DRAGN"), "Crew Dragon 13");
+        Named.forget();
+        is("gone once the search is closed", Named.find("ISS", false).size(), 0);
         System.out.println(failed == 0 ? "All right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
     }

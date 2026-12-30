@@ -62,10 +62,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stands until one higher up takes off. **Stop following** goes home two minutes later and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
-- **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships and ports. While somebody types,
+- **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, spacecraft and launches. While somebody types,
   ships and ports whose names fit are offered with what they are and where the ship is: a part of the name is enough, other spellings work (ST THOMAS, CHARLOTTE AMALIE), and with a small mistake it
   asks what was meant. Tap one to go there, as with a tap on the map: a port, or a ship in port, with all the ships around it. A ship nobody has heard yet is asked for first, and the map goes there if it is heard within two minutes.
-  The names are the frame's own, so nothing is asked for while typing. With cruise ships switched off it offers to switch them on.
+  The names are the frame's own, so nothing is asked for while typing. With cruise ships, launches or space stations switched off it offers to switch them on.
+  Space stations, Hubble and spacecraft are found by name (ISS, CREW DRAGON, SOYUZ): one that is docked opens its station. Upcoming launches are found by mission, rocket or maker (STARLINER, FALCON 9, SPACEX) and open their pad; LAUNCHES opens the whole list.
   A flight number is typed as AA123 or Delta 456. For it, or a tail number, the search looks online. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each leaves the list
@@ -184,7 +185,7 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships and ports, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
@@ -440,7 +441,7 @@ the listed destination for 191 of 197.
 | `Feed.java`, `Net.java`, `Batch.java`, `Question.java` | requests for aircraft, sharing them with other frames in the house, and the switch to the backup source |
 | `Keep.java` | which aircraft are worth keeping: those on the map or near its edge, at a watched airport, or chosen |
 | `FlightSearch.java`, `Trip.java` | looking up a flight or tail number, and a flight watched on one day |
-| `Named.java` | finding a cruise ship or port by a part of its name, with other spellings and small mistakes |
+| `Named.java` | finding a cruise ship, a port, a spacecraft or a launch by a part of its name, with other spellings and small mistakes |
 | `Tiles.java`, `Mvt.java` | imagery, names and runways; day and night mixed at dusk; memory and disk cache |
 | `Board.java`, `Routes.java` | arrivals and departures at one airport, and the route list |
 | `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |

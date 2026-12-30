@@ -79,9 +79,63 @@ final class Space {
             hidden.remove("Rpractice");
             sort(now);
             m.pick("Rpractice");
-        } else if (orbit(word) == null) m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The frame keeps asking for it" : "Switch them on in Settings, under Space", false);
-        else m.pick(word);
+        } else if (ahead(word)) {
+            Launch l = launch(word);
+            if (l == null) m.message("That launch isn't on the list any more", "", false); else look(l);
+        } else if (word.startsWith("R")) open(word);
+        else if (orbit(word) == null) {
+            if (m.prefs.orbits) { sought = word; soughtAt = SystemClock.elapsedRealtime(); }
+            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The map goes there if it comes soon" : "Switch them on in Settings, under Space", false);
+        } else m.pick(word);
     }
+
+    private static final long SEEK_MS = 2 * 60000;
+    private String sought;                                       // Searched for before its orbit was here.
+    private long soughtAt;
+
+    /** Goes to it once its orbit has come, unless somebody has touched the map since. */
+    private void seek() {
+        if (sought == null) return;
+        String id = sought;
+        if (!m.prefs.orbits || m.tracker.touchedAt > soughtAt || SystemClock.elapsedRealtime() - soughtAt > SEEK_MS) sought = null;
+        else if (orbit(id) != null) { sought = null; m.pick(id); }
+    }
+
+    /** All that the search can find here. The stations and Hubble also while they are switched off or their orbits aren't here yet. */
+    List<Named.Thing> things(long now) {
+        List<Named.Thing> out = new ArrayList<>();
+        out.add(station(ISS, "Space Station", "In orbit", "ISS", "International Space Station", "Crew Dragon", "Soyuz", "Progress", "Cygnus"));
+        out.add(station(TIANGONG, "Tiangong", "Chinese space station", "CSS", "Chinese Space Station", "Shenzhou", "Tianzhou"));
+        out.add(station(HUBBLE, "Hubble", "Space telescope", "Hubble Space Telescope", "HST"));
+        for (Orbit o : ships) if (o.number != ISS && o.number != TIANGONG && o.number != HUBBLE) out.add(new Named.Thing("S" + o.number, name(o), station(o.number) ? "Space station" : "In orbit", CRAFT, brief(name(o))));
+        if (m.prefs.orbits) for (Map.Entry<Integer, List<String>> d : docked.entrySet()) for (String s : d.getValue()) {
+            Orbit to = source.orbit(d.getKey());
+            if (to != null) out.add(new Named.Thing("S" + to.number, s, "Docked at " + name(to).replaceFirst("^The ", "the "), CRAFT, brief(s)));
+        }
+        for (Homecoming h : coming) if (!h.practice) out.add(new Named.Thing("R" + h.id, h.title.isEmpty() ? h.ship : h.title, "Coming home, lands at " + m.prefs.time(h.lands), CRAFT, h.ship));
+        List<Launch> all = m.prefs.launches ? source.ahead(now) : new ArrayList<>();
+        int n = all.size();
+        out.add(m.prefs.launches ? new Named.Thing(Named.Thing.LIST, "Upcoming launches", n == 0 ? "The list isn't here yet" : n == 1 ? "1 rocket launch" : n + " rocket launches", "Rockets", "Launches", "Rocket launches")
+            : new Named.Thing(Named.Thing.LIST, "Upcoming launches", "Switched off", "Rockets", "Launches", "Rocket launches", "SpaceX", "Falcon 9", "Falcon Heavy", "Starlink", "Starship"));
+        for (Launch l : all) if (!l.hop()) {
+            String when = l.up() || l.status == Launch.FAILURE || l.status == Launch.HOLD ? l.left(now, false) : l.when(m.prefs);
+            out.add(new Named.Thing("U" + l.id, l.mission.isEmpty() ? l.name() : l.mission, (l.mission.isEmpty() ? "" : l.name() + " \u00b7 ") + when, "Rockets " + l.maker + (l.maker.equals("SpaceX") ? " X" : ""), l.name()));
+        }
+        return out;
+    }
+
+    private static final String CRAFT = "Spacecraft Spaceships Satellites";
+
+    /** names: the last ones are of craft that fly there, for as long as nothing is known of any. */
+    private Named.Thing station(int number, String name, String what, String... names) {
+        List<String> there = m.prefs.orbits ? docked.get(number) : null;
+        if (there != null) names = java.util.Arrays.copyOf(names, 2);
+        if (!m.prefs.orbits) what += " \u00b7 Switched off";
+        return new Named.Thing("S" + number, name, what + (there == null || there.isEmpty() ? "" : " \u00b7 " + there.size() + " docked"), CRAFT, names);
+    }
+
+    /** As the flights are called for short: Crew-13, SZ-24. */
+    private static String brief(String name) { return name.replace("Crew Dragon ", "Crew-").replace("Shenzhou-", "SZ-").replace("Tianzhou-", "TZ-"); }
 
     /** From a message. */
     void open(String id) { if (launch(id) != null || landing(id) != null || orbit(id) != null) m.pick(id); }
@@ -128,6 +182,7 @@ final class Space {
         if (now / 1000 == tickAt) return;
         tickAt = now / 1000;
         source.tick(now);
+        seek();
         Launch p = source.practice;
         if (p != null && trouble.equals("HOLD")) {  // For a quarter of a minute, 15 seconds before the liftoff.
             if (p.status == Launch.GO && p.since(now) >= -15) p.status = Launch.HOLD;

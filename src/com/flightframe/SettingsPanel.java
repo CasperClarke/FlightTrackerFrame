@@ -1317,8 +1317,9 @@ final class SettingsPanel extends FrameLayout {
     private void showFind(String before) {
         finding = true;
         operated = null;
-        keyboard("Search", "A flight, like AA123 or Delta 456, a tail number, a cruise ship or a port", true, "Search", this::find);
+        keyboard("Search", "A flight, like AA123 or Delta 456, a tail number, a cruise ship, a port or a spacecraft", true, "Search", this::find);
         spots();
+        Named.space(host.space().things(System.currentTimeMillis()));
         type(before);
     }
 
@@ -1327,7 +1328,7 @@ final class SettingsPanel extends FrameLayout {
     private static final int OFFERS = 4;
     private Offer[] offers;  // Only while flights, ships and ports are searched for.
 
-    private static final int PLANE = 0, SHIP = 1, PORT = 2;
+    private static final int PLANE = 0, SHIP = 1, PORT = 2, CRAFT = 3, ROCKET = 4;
 
     private final class Offer extends LinearLayout {
         private final TextView name = label("", 19, TEXT, medium), detail = label("", 14, SOFT, regular);
@@ -1354,7 +1355,7 @@ final class SettingsPanel extends FrameLayout {
         void hide() { setVisibility(INVISIBLE); }
     }
 
-    /** What an offer is: an aircraft, a ship, or a port with the anchor it has on the map. */
+    /** What an offer is: an aircraft, a ship, a port with the anchor it has on the map, something in orbit, or a launch. */
     private final class Sign extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private int what = -1;
@@ -1382,6 +1383,14 @@ final class SettingsPanel extends FrameLayout {
                 p.addRect(10, 17, 29, 20.6f, android.graphics.Path.Direction.CW);
                 p.addRect(13, 12.8f, 25, 15.8f, android.graphics.Path.Direction.CW);
                 p.addRect(20, 8.5f, 23.5f, 11.8f, android.graphics.Path.Direction.CW);
+            } else if (what == CRAFT) {
+                c.rotate(-35, 20, 20);
+                p.addRoundRect(new android.graphics.RectF(16, 13.5f, 24, 26.5f), 2.5f, 2.5f, android.graphics.Path.Direction.CW);
+                for (float x : new float[] {5, 10, 25.6f, 30.6f}) p.addRect(x, 16, x + 4.4f, 24, android.graphics.Path.Direction.CW);
+            } else if (what == ROCKET) {
+                p.moveTo(20, 5.5f); p.quadTo(24.5f, 10, 24.5f, 16); p.lineTo(24.5f, 22); p.lineTo(28.5f, 27); p.lineTo(28.5f, 30); p.lineTo(24, 28);
+                p.lineTo(16, 28); p.lineTo(11.5f, 30); p.lineTo(11.5f, 27); p.lineTo(15.5f, 22); p.lineTo(15.5f, 16); p.quadTo(15.5f, 10, 20, 5.5f); p.close();
+                p.moveTo(17.5f, 29.5f); p.lineTo(22.5f, 29.5f); p.lineTo(20, 35); p.close();
             } else {
                 p.moveTo(20, 6.5f); p.lineTo(22, 11); p.lineTo(22, 16.5f); p.lineTo(33.5f, 23); p.lineTo(33.5f, 25.6f); p.lineTo(22, 22.4f); p.lineTo(21.4f, 28.6f); p.lineTo(25, 31.4f); p.lineTo(25, 33.2f); p.lineTo(20, 32);
                 p.lineTo(15, 33.2f); p.lineTo(15, 31.4f); p.lineTo(18.6f, 28.6f); p.lineTo(18, 22.4f); p.lineTo(6.5f, 25.6f); p.lineTo(6.5f, 23); p.lineTo(18, 16.5f); p.lineTo(18, 11); p.close();
@@ -1404,9 +1413,9 @@ final class SettingsPanel extends FrameLayout {
         String t = typed.trim();
         if (t.isEmpty()) {
             example(0, PLANE, "AA123", "Flight number");
-            example(1, PLANE, "N14544", "Tail number");
-            example(2, SHIP, "Icon of the Seas", "Cruise ship");
-            example(3, PORT, "Nassau", "Cruise port");
+            example(1, SHIP, "Icon of the Seas", "Cruise ship");
+            example(2, PORT, "Nassau", "Cruise port");
+            example(3, CRAFT, "Space Station", "Spacecraft");
             note.setText(hint);
             return;
         }
@@ -1414,24 +1423,41 @@ final class SettingsPanel extends FrameLayout {
         boolean flight = a != null && (a.tail.isEmpty() || t.length() > 3);
         List<Named.Hit> hits = Named.find(t, !flight && !airline(t));
         int n = 0;
-        if (flight) offers[n++].show(PLANE, a.tail.isEmpty() ? "Flight " + a.number() : a.tail, a.tail.isEmpty() ? a.name.isEmpty() ? "Look it up" : a.name : "Tail number", v -> lookUp(a));
-        int room = OFFERS - n;
+        boolean after = flight && named(hits);  // FALCON 9 could be a tail number, but hardly is.
+        if (flight && !after) flight(n++, a);
+        final String word = Space.word(t);
+        if (word != null && !word.matches("S\\d+")) {
+            boolean home = word.equals("LANDING"), any = word.startsWith("LAUNCH") || word.equals("BOOSTBACK");
+            offers[n++].show(ROCKET, home ? "Practice landing" : "Practice launch", home ? "A crew comes home" : any ? "Lifts off in a minute" : Named.title(word) + " \u00b7 Lifts off in a minute", v -> { host.close(); host.space(word); });
+        }
+        int room = OFFERS - n - (after ? 1 : 0);
         for (int i = 0; i < Math.min(room, hits.size()); i++) {
             final Named.Hit h = hits.get(i);
             String state, about;
-            if (h.ship != null) {
+            if (h.thing != null) {
+                state = "";
+                about = h.thing.about;
+            } else if (h.ship != null) {
                 state = prefs.ships ? host.shipState(h.ship) : "";
                 about = h.ship.guest() ? "Cruise ship" : state.isEmpty() || !h.ship.name.startsWith(h.ship.line) ? h.ship.line : "";
             } else {
                 state = prefs.ships ? host.portState(h.port) : "";
                 about = h.also.isEmpty() ? "Cruise port" : "Port \u00b7 " + h.also;
             }
-            offers[n++].show(h.ship != null ? SHIP : PORT, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
+            offers[n++].show(h.ship != null ? SHIP : h.port != null ? PORT : h.thing.orbits() || h.thing.id.startsWith("R") ? CRAFT : ROCKET, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
         }
+        if (after) flight(n++, a);
         while (n < OFFERS) offers[n++].hide();
         note.setTextColor(SOFT);
         note.setText(hits.size() > room ? hits.size() + " fit. Choose one, or type more of the name" : !hits.isEmpty() && hits.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : entered ? "Choose one of these" : hint);
     }
+
+    private void flight(int i, final FlightSearch.Asked a) {
+        offers[i].show(PLANE, a.tail.isEmpty() ? "Flight " + a.number() : a.tail, a.tail.isEmpty() ? a.name.isEmpty() ? "Look it up" : a.name : "Tail number", v -> lookUp(a));
+    }
+
+    /** Whether a name begins like that. */
+    private static boolean named(List<Named.Hit> hits) { return !hits.isEmpty() && hits.get(0).rank <= Named.OTHER; }
 
     private void example(int i, int what, final String text, String about) { offers[i].show(what, text, about, v -> { typed = ""; caret = 0; type(text); }); }
 
@@ -1440,19 +1466,26 @@ final class SettingsPanel extends FrameLayout {
     /** Whether this begins a flight's number: "Delta". */
     private boolean airline(String s) { return host.livery() != null && host.livery().book() != null && host.livery().book().airlineCalled(s.toUpperCase(java.util.Locale.US)) != null; }
 
-    /** Goes to a ship or port. */
+    /** Goes to a ship, a port or something in space. */
     private void go(final Named.Hit h) {
-        if (prefs.ships) { host.close(); if (h.ship != null) host.ship(h.ship); else host.port(h.port); return; }
+        final boolean orbits = h.thing != null && h.thing.orbits(), launches = h.thing != null && !orbits;
+        if (orbits ? prefs.orbits : launches ? prefs.launches : prefs.ships) {
+            if (launches && h.thing.id.equals(Named.Thing.LIST)) { finding = false; Named.forget(); tab = SPACE; showMain(); return; }
+            host.close();
+            if (h.thing != null) host.space(h.thing.id); else if (h.ship != null) host.ship(h.ship); else host.port(h.port);
+            return;
+        }
         typing = false;
         box.removeAllViews();
         header(h.name(), "Search again", v -> showFind(""));
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(LinearLayout.VERTICAL);
         box.addView(page, spaced(20));
-        row(group(page), "Cruise ships are switched off", "Ships and ports are only on the map while they are on");
-        say(page, "Settings, under Ships, turns them off again.");
-        page.addView(button("Switch on and go there", true, v -> {
-            prefs.ships = true;
+        row(group(page), orbits ? "Space stations are switched off" : launches ? "Rocket launches are switched off" : "Cruise ships are switched off",
+            orbits ? "They and other spacecraft are only on the map while they are on" : launches ? "The frame only asks for the list while they are on" : "Ships and ports are only on the map while they are on");
+        say(page, "Settings, under " + (h.thing != null ? "Space" : "Ships") + ", turns them off again.");
+        page.addView(button(launches ? "Switch on" : "Switch on and go there", true, v -> {
+            if (orbits) prefs.orbits = true; else if (launches) prefs.launches = true; else prefs.ships = true;
             prefs.save();
             host.settingsChanged();
             go(h);
@@ -1475,12 +1508,13 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
         if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
-        if (word != null) { host.close(); host.space(word); return; }
+        if (word != null && !word.matches("S\\d+")) { host.close(); host.space(word); return; }
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         List<Named.Hit> hits = Named.find(s, asked == null && !airline(s.trim()));
         Named.Hit meant = Named.meant(hits, asked != null);
+        if (word != null) for (Named.Hit h : hits) if (h.id().equals(word)) { meant = h; break; }  // A station.
         if (meant != null) { go(meant); return; }
-        if (asked != null) { lookUp(asked); return; }
+        if (asked != null && !named(hits)) { lookUp(asked); return; }
         if (!hits.isEmpty()) { offer(true); return; }
         warn("Nothing fits. Flights need a number, like AA123, and tail numbers have to be whole.");
     }

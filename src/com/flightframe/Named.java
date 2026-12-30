@@ -6,18 +6,29 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Cruise ships and ports by name, for the search: by the beginning of any word, in the usual spellings, and with a small mistake
+ * Cruise ships, ports, spacecraft and launches by name, for the search: by the beginning of any word, in the usual spellings, and with a small mistake
  * when nothing else fits. Only what the frame already has, nothing is asked for. Main thread, like the lists it reads.
  */
 final class Named {
+    /** A spacecraft, a launch, or the list of launches. */
+    static final class Thing {
+        static final String LIST = "list";
+        final String id, name, about;  // id: as the map follows it, or LIST.
+        final String[] names;          // Others that it goes by.
+        final String words;            // What else it may be asked for with: its maker, or "Spacecraft".
+        Thing(String id, String name, String about, String words, String... names) { this.id = id; this.name = name; this.about = about; this.words = words; this.names = names; }
+        boolean orbits() { return id.startsWith("S"); }
+    }
+
     static final class Hit {
-        final Ship ship;       // One of the two.
+        final Ship ship;       // One of the three.
         final Ship.Port port;
+        final Thing thing;
         final String also;     // The other name by which a port was found, or "".
         final int rank;
-        Hit(Of o, String also, int rank) { ship = o.ship; port = o.port; this.also = also; this.rank = rank; }
-        String id() { return ship != null ? ship.id() : port.id; }
-        String name() { return ship != null ? ship.name : port.name; }
+        Hit(Of o, String also, int rank) { ship = o.ship; port = o.port; thing = o.thing; this.also = also; this.rank = rank; }
+        String id() { return ship != null ? ship.id() : port != null ? port.id : thing.id; }
+        String name() { return ship != null ? ship.name : port != null ? port.name : thing.name; }
     }
 
     static final int WHOLE = 0, SHORT = 1, BEGINS = 2, OTHER = 3, INSIDE = 4, WORDS = 5, MISTAKE = 6;
@@ -39,6 +50,7 @@ final class Named {
     private static final class Of {
         Ship ship;
         Ship.Port port;
+        Thing thing;
         final List<Way> ways = new ArrayList<>();
         String line = "";      // "|ROYAL|CARIBBEAN".
 
@@ -52,7 +64,7 @@ final class Named {
         }
     }
 
-    private static List<Of> index = Collections.emptyList();
+    private static List<Of> index = Collections.emptyList(), space = Collections.emptyList();
     private static int version = -1;
 
     /** Capital letters, digits and single spaces; accents are left out. */
@@ -80,7 +92,7 @@ final class Named {
     /** Made anew only when another livery file came or a ship was added. */
     private static List<Of> index() {
         if (version == Ship.version) return index;
-        List<Of> all = new ArrayList<>();
+        List<Of> all = new ArrayList<>(space);
         for (Ship s : Ship.all) {
             Of o = new Of();
             o.ship = s;
@@ -103,20 +115,34 @@ final class Named {
         return all;
     }
 
-    static void forget() { index = Collections.emptyList(); version = -1; }
+    static void forget() { index = space = Collections.emptyList(); version = -1; }
+
+    /** What there is in space just now. Kept until the search is closed. */
+    static void space(List<Thing> things) {
+        forget();
+        space = new ArrayList<>();
+        for (Thing t : things) {
+            Of o = new Of();
+            o.thing = t;
+            o.add(t.name, "", 0);
+            for (String s : t.names) o.add(s, "", 2);
+            o.line = "|" + plain(t.words).replace(' ', '|');
+            space.add(o);
+        }
+    }
 
     /** What crews send for a port, like BSCCI, and nobody would type or want to read. */
     private static boolean code(String s, String port) { return s.length() == 5 && s.indexOf(' ') < 0 && s.startsWith(port.substring(0, 2)); }
 
     /** "CHARLOTTE AMALIE" as it is written. Three letters stay large. */
-    private static String title(String s) {
+    static String title(String s) {
         if (s.length() <= 3) return s;
         StringBuilder b = new StringBuilder();
         for (String w : s.toLowerCase(Locale.US).split(" ")) b.append(b.length() == 0 ? "" : " ").append(w.matches("de|la|of|a") && b.length() > 0 ? w : w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1));
         return b.toString();
     }
 
-    /** The best first; ships and ports that fit equally well take turns. mistakes: whether one may be in what was typed. */
+    /** The best first; ships, ports and spacecraft that fit equally well take turns. mistakes: whether one may be in what was typed. */
     static List<Hit> find(String typed, boolean mistakes) {
         List<Hit> out = new ArrayList<>();
         List<String> asked = new ArrayList<>();
@@ -139,11 +165,12 @@ final class Named {
     }
 
     private static void turns(List<Hit> of, List<Hit> out) {
-        List<Hit> ships = new ArrayList<>(), ports = new ArrayList<>();
-        for (Hit h : of) (h.ship != null ? ships : ports).add(h);
-        for (int i = 0; i < Math.max(ships.size(), ports.size()); i++) {
+        List<Hit> ships = new ArrayList<>(), ports = new ArrayList<>(), things = new ArrayList<>();
+        for (Hit h : of) (h.ship != null ? ships : h.port != null ? ports : things).add(h);
+        for (int i = 0; i < Math.max(things.size(), Math.max(ships.size(), ports.size())); i++) {
             if (i < ports.size()) out.add(ports.get(i));
             if (i < ships.size()) out.add(ships.get(i));
+            if (i < things.size()) out.add(things.get(i));
         }
     }
 
@@ -158,7 +185,7 @@ final class Named {
             if (r < best) { best = r; also = w.shown; }
         }
         if (best < MISTAKE) return new Hit(o, also, best);
-        if (o.ship == null) return null;
+        if (o.port != null) return null;
         for (String q : words) if (!begins(o, q)) return null;  // "royal icon".
         return new Hit(o, "", WORDS);
     }
