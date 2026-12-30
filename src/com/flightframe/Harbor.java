@@ -223,20 +223,22 @@ final class Harbor {
         Ship s = ship(m.tracker.guest);
         Ship.Port d = port(m.tracker.guest);
         if (s == null && d == null) return null;
-        if (s == null) return aim(d);
+        if (s == null) return aim(d, null);
         Ship.Place p = place(s);
+        if (p.in != null) return aim(p.in, p);
         double lat = p.lat, lon = p.lon;
-        float zoom = p.in != null ? p.tied ? PIER : 13f : p.inside ? CHANNEL : sailing(s, p.lat, p.lon);
+        float zoom = p.inside ? CHANNEL : sailing(s, p.lat, p.lon);
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
         return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};
     }
 
-    /** The same for a port: so close that all ships at its piers are in view beside the card, or the piers when none is there. */
-    private double[] aim(Ship.Port d) {
+    /** The same for a port: so close that all ships at its piers are in view beside the card, or the piers when none is there. For a ship in port too, which is in view in any case. */
+    private double[] aim(Ship.Port d, Ship.Place mine) {
         double[] box = {1, 1, 0, 0};
         List<Ship> in = lying.get(d);
         if (in != null) for (Ship s : in) { Ship.Place p = place(s); if (p.tied && Geo.km(d.lat, d.lon, p.lat, p.lon) < AROUND) with(box, p.lat, p.lon, metres(s)); }
+        if (mine != null) with(box, mine.lat, mine.lon, 300);
         if (box[0] > box[2]) for (Ship.Berth b : d.berths) if (Geo.km(d.lat, d.lon, b.lat, b.lon) < AROUND) with(box, b.lat, b.lon, 300);
         if (box[0] > box[2]) with(box, d.lat, d.lon, 900);
         boolean wide = m.w > m.h;  // The card is on the left, the list on the right; upright, the card is below.
@@ -354,11 +356,14 @@ final class Harbor {
         }
         apart();
         fade = (float) Math.min(1, (zoom - FIRST) / 0.25);
-        for (Berth b : berths) ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, guest.equals(b.ship.id()));
+        for (int first = 1; first >= 0; first--) for (Berth b : berths) if (guest.equals(b.ship.id()) == (first == 0)) ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, first == 0);
         if (zoom >= NEAR) for (Berth b : berths) if (b.place.anchored) boats(c, b, perKm);
         fade = 1;
         List<float[]> written = new ArrayList<>();
-        if (zoom >= NEAR) for (Berth b : berths) along(c, b, guest.equals(b.ship.id()), zoom < FULL, written);
+        for (int first = 1; first >= 0; first--) for (Berth b : berths) {  // The chosen one is named at any zoom, and first.
+            boolean chosen = guest.equals(b.ship.id());
+            if (chosen == (first == 1) && (chosen || zoom >= NEAR)) along(c, b, chosen, zoom < FULL, written);
+        }
         for (Object[] o : later) {  // The port's name, where the ships leave room for it.
             Ship.Port p = (Ship.Port) o[0];
             float at = (Float) o[1], top = (Float) o[2], beside = width(p.name, 15) / 2 + 17;
@@ -411,6 +416,7 @@ final class Harbor {
         float x, y, size, real, course;  // real: as long as it is at this zoom.
     }
     private float fade = 1;
+    private static final int RING = 0xff8fd8f5;  // The light blue of the anchors.
     private final List<Berth> berths = new ArrayList<>();
 
     /** The name runs along the hull, never upside down: below it, or above where the next ship's name is in the way. */
@@ -421,16 +427,19 @@ final class Harbor {
         float dx = -(float) Math.sin(a), dy = (float) Math.cos(a), out = chosen ? ring(b.size, 270) : b.size * 0.065f, half = width(b.ship.name, 15) / 2;
         int side = 1;
         boolean fits = false;
-        for (int n = 0; n < 2; n++, side = -side) {
+        for (int n = 0; n < (chosen ? 16 : 2); n++, side = -side) {  // The chosen one's name may stand farther away, as nothing else is marked.
+            if (n > 0 && n % 2 == 0) out += 9;
             boolean clear = true;
             for (int i = -4; i <= 4 && clear; i++) {
                 float px = b.x + side * dx * (out + 12) + dy * half * i / 4, py = b.y + side * dy * (out + 12) - dx * half * i / 4;
                 for (float[] w : written) if (Math.hypot(w[0] - px, w[1] - py) < 17) clear = false;
                 for (Berth o : berths) if (o != b && off(o, px, py) < o.size * 0.06f + 8) clear = false;
+                for (Object[] o : spots) if (((String) o[0]).startsWith("D") && Math.hypot((Float) o[1] - px, (Float) o[2] - py) < 21) clear = false;
             }
             if (clear) { fits = true; break; }
         }
         if (small && !fits && !chosen) return;  // Closer in there is room for it.
+        if (!fits && chosen) out = ring(b.size, 270);
         c.save();
         c.rotate(lean, b.x, b.y);
         m.word(c, b.ship.name, b.x, b.y + (side > 0 ? out + 17 : -out - 7), 15, m.medium, TEXT, 0, b.place.guess ? 0.8f : 1, true);
@@ -487,25 +496,22 @@ final class Harbor {
 
     /** How far below the ship the ring around it reaches. */
     private static float ring(float size, float course) {
-        if (size < 100) return size * 0.62f;
         float broad = size * 0.11f + 5;
-        return broad + (size * 0.55f - broad) * (float) Math.abs(Math.cos(Math.toRadians(course)));
+        return broad + (size * 0.5f + 5 - broad) * (float) Math.abs(Math.cos(Math.toRadians(course)));
     }
 
     private void ship(Canvas c, Ship s, Ship.Place p, float x, float y, float size, float course, boolean chosen) {
         spots.add(new Object[] {s.id(), x, y, size, course});
         if (chosen) {
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2.2f);
-            paint.setColor(0xb3ffffff);
-            if (size < 100) c.drawCircle(x, y, size * 0.62f, paint);
-            else {
-                float half = size * 0.55f, broad = size * 0.11f + 5;
-                c.save();
-                c.rotate(course - 270, x, y);
-                c.drawRoundRect(new RectF(x - half, y - broad, x + half, y + broad), broad, broad, paint);
-                c.restore();
-            }
+            boolean among = p.tied && size < 200;  // Between other ships it has to be seen at once.
+            paint.setStrokeWidth(among ? 2.8f : 2.2f);
+            paint.setColor(among ? RING : 0xb3ffffff);
+            float half = size * 0.5f + 5, broad = size * 0.11f + 5;
+            c.save();
+            c.rotate(course - 270, x, y);
+            c.drawRoundRect(new RectF(x - half, y - broad, x + half, y + broad), broad, broad, paint);
+            c.restore();
             paint.setStyle(Paint.Style.FILL);
         }
         boolean small = size <= ShipArt.SMALL;
