@@ -1,5 +1,7 @@
 # Updating liveries without a release
 
+**To draw something new, start at [docs/drawings](docs/drawings/README.md).** This page explains the file and how it gets to the frames.
+
 The drawings and paint are a data file, `assets/liveries.txt`. Every version of the app comes with one, and a frame also looks for a newer one here:
 
 ```
@@ -45,9 +47,15 @@ Whether the wheels are down and which lights are on is up to the app: `Stage.jav
 - **On its rocket** a Starliner or Orion is `Starliner launch` or `Orion launch`, with what it throws off on the way.
 - **For the monthly update:** compare the list with the coming launches, and look for rockets that fly for the first time, new pads and changed ones.
 
-Only the app itself can change these, with a new version: how stages, flames, smoke and legs are drawn, how the stages turn and when they burn, the landing places (drone ship, landing pad, Mechazilla's catching arms), what a word typed into the search brings up, the names of launch sites and of the places where crews land, and the built-in kinds of pads apart from their numbers. A new kind of pad can be put together with `none` and `PIECES`.
+- **Landing places** are in `tools/liveries/places.py`: the drone ship, the landing pad, the tower that catches Starship's booster, and ships or pads with a look of their own, by name. The top of that file lists what else can be drawn: legs, steering fins, what a rocket stands on. Used from version 1.14.0 on.
 
-Versions 1.7.0 and older skip these lines; they don't show launches. Version 1.8.0 skips those that start with `E`. A file without them leaves the app's own rockets in use, and a line that is no good is left out by itself.
+Only the app itself can change these, with a new version: smoke, how the stages turn and when they burn, what a word typed into the search brings up, and the built-in kinds of pads apart from their numbers. A new kind of pad can be put together with `none` and `PIECES`.
+
+### Lists
+
+`tools/liveries/tables.py` has what goes with the drawings and isn't one, in lines `Q`: names of launch sites and the tilt of orbits from there, how crews come home and where, colors of flames, how legs open, the measures of the catch tower, the aircraft worth pointing out (`assets/rare.txt`) and those of the world tour (`assets/tour.txt`), and the sea chart with corrections. The top of that file explains them. A line there goes before the app's own copy. A wrong line is left out by itself, an unknown kind is skipped. Versions before 1.14.0 skip them all.
+
+Versions 1.7.0 and older skip lines `K` and `J`; they don't show launches. Version 1.8.0 skips those that start with `E`. A file without them leaves the app's own rockets in use, and a line that is no good is left out by itself.
 
 ## Cruise ships and ports
 
@@ -70,7 +78,7 @@ Versions 1.7.0 and older skip these lines; they don't show launches. Version 1.8
 - **Names and signs** have to stay clear of windows, doors and the hull's edge: `fit()` picks the size for the room there is.
 - **Look at the date of a photo.** Ships get new funnels, slides and paint in refits; draw how a ship looks today.
 
-Ship drawings, ship names and numbers, and ports all come with this file. Only the app can change how waves, piers and ropes move, which kinds of drawing steps there are, the sea ways in `assets/sea.bin`, and how a place is estimated.
+Ship drawings, ship names and numbers, and ports all come with this file. Only the app can change how waves, piers and ropes move, which kinds of drawing steps there are, and how a place is estimated. Mistakes in the sea chart are corrected with `FIXES` in `tables.py`.
 
 Versions 1.9.1 and older skip these lines. A file without them leaves the app's own ships in use; one with a ship that can't be drawn is refused.
 
@@ -80,7 +88,7 @@ It takes a file only when all of this holds, and otherwise keeps the one it has:
 
 - Its number is higher than that of the app's own file and of the last download.
 - The download matches the checksum in `latest.json`, and the file carries the same number.
-- It has at least 80% as many shapes, paints, tail numbers, names, rockets, spacecraft, ships and ports as the frame has now, and everything it refers to is there. So a few can go, but not a whole kind. (Version 1.10.0 doesn't count rockets and spacecraft, and takes a file without any ships.)
+- It has at least 80% as many shapes, paints, tail numbers, names, rockets, spacecraft, ships and ports as the frame has now, and everything it refers to is there. So a few can go, but not a whole kind. From version 1.14.0 on the same goes for landmarks of ports and each kind of list. (Version 1.10.0 doesn't count rockets and spacecraft, and takes a file without any ships.)
 - It is at most 12 MB unpacked. Version 1.10.0 and older take 6 MB and otherwise keep the file they have.
 - The frame can draw every shape, from the side and from above, and every paint in it. This happens in the background, at a small size.
 
@@ -90,8 +98,8 @@ The file holds drawings and names, never code. The checksum catches damaged down
 
 ## Publishing
 
-1. Change the paint in `tools/liveries/` and look at it.
-2. `python tools/make_liveries.py` builds the file and raises its number.
+1. Change the drawing in `tools/liveries/` and look at it with `tools/look/look.sh`.
+2. `python tools/make_liveries.py` builds the file and raises its number. Then `bash tools/look/look.sh check`: no line may say `WRONG`.
 3. `python tools/publish_liveries.py` packs it into `release/liveries/` and prints the commands that publish it.
 4. Run those commands in that order. The first time, one of them creates the release. The new file goes up before `latest.json`, so no frame is ever sent to a file that isn't there.
 5. Check that the latest release is still the app's:

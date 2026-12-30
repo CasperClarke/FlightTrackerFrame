@@ -28,9 +28,11 @@ final class Sleigh {
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
+        Craft all = Craft.of("sleigh"), nose = Craft.of("sleigh nose");
         // A shade, to stand out from bright ground.
         fill.setColor(0x55000000);
         if (shade) c.drawOval(-92, -34, 98, 26, fill);
+        if (all != null) { all.draw(c); if (lit && nose != null) nose.draw(c); c.restore(); return; }
         c.translate(-12, 0);
         stroke(c, null, GOLD, 1);
         c.drawLine(-24, -11, 78, -6, line);

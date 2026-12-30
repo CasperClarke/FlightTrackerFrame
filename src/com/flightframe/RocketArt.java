@@ -5,6 +5,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
+import java.util.List;
 
 /**
  * Draws rockets from the side, their launch pads and landing places. One unit is a meter; 0, 0 is the middle of the
@@ -84,6 +85,17 @@ final class RocketArt {
         c.save();
         c.translate(x, foot);
         c.scale(side > 0 ? -WIDER : WIDER, 1);
+        a.draw(c);
+        c.restore();
+        return true;
+    }
+
+    /** Something in the livery file that isn't part of a rocket. False when it has none by this name. */
+    private static boolean own(Canvas c, String name, float x, float y) {
+        Craft a = Craft.of(name);
+        if (a == null) return false;
+        c.save();
+        c.translate(x, y);
         a.draw(c);
         c.restore();
         return true;
@@ -170,17 +182,18 @@ final class RocketArt {
             tube(c, 0, foot, s.wide, s.tall, s.color);
         }
         if (k.band && !real) rect(c, -h, top, h, top + 6.2f, BLACK);
+        boolean own = fins && part(c, k, "fins", 0, foot, 0);
         if (k.nose == Rocket.SHIP) {
             if (!real) for (int i = 1; i < 9; i++) rect(c, -h, foot - s.tall * i / 9, h, foot - s.tall * i / 9 + 0.3f, 0x30000000);
             if (!real) for (int i = 0; i < 4; i++) rect(c, -h + h * (0.15f + 0.5f * i), top, -h + h * (0.35f + 0.5f * i), top + 2.2f, BLACK);  // Vents for the hot staging.
-            for (int side = -1; side <= 1; side += 2) { grid(c, side * h, top + 7, side, 5, 5.5f); if (!real) rect(c, side > 0 ? h : -h - 0.9f, foot - 24, side > 0 ? h + 0.9f : -h, foot - 2, 0xff8c9298); }
-            grid(c, -1.8f, top + 7, 1, 3.6f, 5.5f);
+            for (int side = -1; side <= 1; side += 2) { if (!own) grid(c, side * h, top + 7, side, 5, 5.5f); if (!real) rect(c, side > 0 ? h : -h - 0.9f, foot - 24, side > 0 ? h + 0.9f : -h, foot - 2, 0xff8c9298); }
+            if (!own) grid(c, -1.8f, top + 7, 1, 3.6f, 5.5f);
         } else if (k.legs || k.first.wide > 6 && k.fuel == Rocket.METHANE) {
             if (s.wide > 6 && k.fuel == Rocket.METHANE) { if (!real) for (int side = -1; side <= 1; side += 2) {  // New Glenn's strakes and fins.
                 poly(c, mix(s.color, 0xff000000, 0.2f), side * h, foot - 12, side * (h + 2.4f), foot - 3, side * (h + 2.4f), foot - 1, side * h, foot - 1);
                 poly(c, k.second.color, side * h, top + 9, side * (h + 2.8f), top + 7.5f, side * (h + 2.8f), top + 5.5f, side * h, top + 5);
-            } } else for (int side = -1; side <= 1; side += 2) if (fins) grid(c, side * h, top + 5, side, 1.9f, 1.6f); else rect(c, side > 0 ? h : -h - 0.5f, top + 3.4f, side > 0 ? h + 0.5f : -h, top + 5, STEEL);
-            if (legs > 0 || s.wide < 6) { leg(c, h, foot, s, legs, 1); leg(c, h, foot, s, legs, -1); }  // The wide ones keep them inside.
+            } } else if (!own) for (int side = -1; side <= 1; side += 2) if (fins) grid(c, side * h, top + 5, side, 1.9f, 1.6f); else rect(c, side > 0 ? h : -h - 0.5f, top + 3.4f, side > 0 ? h + 0.5f : -h, top + 5, STEEL);
+            if (Craft.of(k.kind + " leg") != null) legs(c, k, foot, legs); else if (legs > 0 || s.wide < 6) { leg(c, h, foot, s, legs, 1); leg(c, h, foot, s, legs, -1); }  // The wide ones keep them inside.
         }
         if (k.flame && !real) {  // Vulcan's red swoosh.
             path.rewind();
@@ -193,6 +206,20 @@ final class RocketArt {
         // A dark stain from its own flames, once it has flown.
         if (!real && (legs > 0 || fins)) rect(c, -h, foot - s.tall * 0.55f, h, foot, 0x38101010);
         return real;
+    }
+
+    /** Legs from the livery file: drawn folded, for the right side, around the point where they turn. */
+    private void legs(Canvas c, Rocket k, float foot, float out) {
+        Craft a = Craft.of(k.kind + " leg");
+        for (String[] f : Tables.of("leg")) if (f[0].equals(k.kind)) for (int side = -1; side <= 1; side += 2) {
+            c.save();
+            c.translate(0, foot);
+            c.scale(side * WIDER, 1);
+            c.translate(Float.parseFloat(f[1]), -Float.parseFloat(f[2]));
+            c.rotate(Float.parseFloat(f[3]) * out);
+            a.draw(c);
+            c.restore();
+        }
     }
 
     private void leg(Canvas c, float h, float foot, Rocket.Part s, float out, int side) {
@@ -260,8 +287,19 @@ final class RocketArt {
 
     // ------------------------------------------------------------ fire and smoke
 
+    private static Object fires;  // The livery file that these are from.
+    private static java.util.Map<Character, int[]> colors = new java.util.HashMap<>();
+
     /** Colors of the flame from the outside in. */
     private static int[] flame(char fuel) {
+        if (fires != Tables.mark()) {
+            java.util.Map<Character, int[]> all = new java.util.HashMap<>();
+            fires = Tables.mark();
+            for (String[] f : Tables.of("flame")) all.put(f[0].charAt(0), new int[] {Tables.color(f[1]), Tables.color(f[2]), Tables.color(f[3])});
+            colors = all;
+        }
+        int[] drawn = colors.get(fuel);
+        if (drawn != null) return drawn;
         switch (fuel) {
             case Rocket.HYDROGEN: return new int[] {0x409db8ff, 0x80cfe0ff, 0xe0f4f8ff};
             case Rocket.METHANE: return new int[] {0x60c98cff, 0xb0ffb07a, 0xf0fff2df};
@@ -360,9 +398,11 @@ final class RocketArt {
         if (k.wings) return;
         pieces(c, k, 'b', t);
         if (pad == TOWER_CATCH) {
-            float x = -26;
-            lattice(c, x, ground, 11, 146, 0xff6d747c);
-            rect(c, x - 7, ground - 6, x + 7, ground, DARK);
+            float x = tower(0, -26);
+            if (!own(c, "catch tower", x, ground)) {
+                lattice(c, x, ground, 11, 146, 0xff6d747c);
+                rect(c, x - 7, ground - 6, x + 7, ground, DARK);
+            }
             // The arm with the ship's hoses swings away as it leaves.
             float away = ease((t + move(k, 0, 1)) / move(k, 1, 5)), reach = 20 - 15 * away;
             float y = -k.first.tall - 6;
@@ -399,7 +439,8 @@ final class RocketArt {
             }
         }
         // What it stands on.
-        if (pad == TOWER_CATCH) {
+        if (own(c, k.kind + " mount", 0, ground)) {  // Done.
+        } else if (pad == TOWER_CATCH) {
             for (int side = -1; side <= 1; side += 2) bar(c, side * 9, ground, side * 7, 2.5f, 1.8f, 0xff5e656d);
             rect(c, -10, 1, 10, 4, 0xff4a5058);
         } else {
@@ -414,7 +455,8 @@ final class RocketArt {
      * shut around it. high: how far up they hold, as a height above 0.
      */
     void catcher(Canvas c, float high, float close, boolean near) {
-        float x = -26, y = -high, open = 1 - close, end = x + 47 - open * 5;
+        float x = tower(0, -26), y = -high, open = 1 - close, end = x + 47 - open * 5;
+        if (arm(c, near, x, y, open)) return;
         if (near) {
             rect(c, x - 7.5f, y - 4, x + 7.5f, y + 5, 0xff3f464e);  // The carriage that rides up and down the tower.
             bar(c, x + 7, y + 1, end, y + 1 + open * 17, 3.4f, 0xff79828c);
@@ -422,9 +464,26 @@ final class RocketArt {
         } else bar(c, x + 7, y, end, y - open * 14, 3, 0xff515962);
     }
 
+    /** A number of the tower that catches, or the usual one: where it stands, how high it holds the booster's foot, how high the arms are above that, and how far their ends are apart from shut on the near and the far side. */
+    private static float tower(int i, float usual) { List<String[]> f = Tables.of("catch"); return f.isEmpty() ? usual : Float.parseFloat(f.get(0)[i]); }
+
+    /** From the livery file, drawn shut: 0, 0 is where the arm meets the tower's carriage, 40 to the right of that its end. */
+    private static boolean arm(Canvas c, boolean near, float x, float y, float open) {
+        Craft arm = Craft.of(near ? "catch arm near" : "catch arm far");
+        if (arm == null) return false;
+        if (near) own(c, "catch carriage", x, y);
+        c.save();
+        c.translate(x + 7, y);
+        c.scale((40 - 5 * open) / 40, 1);
+        c.skew(0, open * (near ? tower(3, 17) : -tower(4, 14)) / 40);
+        arm.draw(c);
+        c.restore();
+        return true;
+    }
+
     /** The booster sinks in between the arms, which close around it. left: seconds until they hold it. */
     void caught(Canvas c, Rocket k, float ground, double left, boolean burns, int beat) {
-        float hold = 46, high = hold + 61, close = ease((3.5 - left) / 3.8), up = (float) (left > 0 ? 1.6 * Math.pow(left, 1.55) : 0);
+        float hold = tower(1, 46), high = hold + tower(2, 61), close = ease((3.5 - left) / 3.8), up = (float) (left > 0 ? 1.6 * Math.pow(left, 1.55) : 0);
         pad(c, k, TOWER_CATCH, ground, 1000, beat);
         catcher(c, high, close, false);
         c.save();
@@ -440,10 +499,13 @@ final class RocketArt {
 
     // ------------------------------------------------------------ landing places
 
-    void droneShip(Canvas c, float deck, int beat, boolean night) {
+    /** place: what the launch list calls it. The livery file may have a drawing by that name, or one for all. */
+    void droneShip(Canvas c, String place, float deck, int beat, boolean night) {
         float rock = (float) Math.sin(beat * 0.12) * 0.35f;
         c.save();
         c.rotate(rock, 0, deck);
+        String name = Craft.of(place) != null ? place : "drone ship";
+        if (own(c, name, 0, deck)) { if (night) own(c, name + " lamps", 0, deck); c.restore(); return; }
         poly(c, 0xff2f353c, -44, deck, 44, deck, 39, deck + 6.5f, -39, deck + 6.5f);
         rect(c, -46, deck - 0.6f, 46, deck + 0.9f, 0xff596069);
         for (int side = -1; side <= 1; side += 2) { rect(c, side > 0 ? 34 : -42, deck - 5.4f, side > 0 ? 42 : -34, deck - 0.6f, 0xff767f88); rect(c, side > 0 ? 35 : -41, deck - 4.2f, side > 0 ? 41 : -35, deck - 3.2f, 0xff2b3036); }
@@ -451,7 +513,8 @@ final class RocketArt {
         c.restore();
     }
 
-    void landingPad(Canvas c, float ground) {
+    void landingPad(Canvas c, String place, float ground) {
+        if (own(c, place, 0, ground) || own(c, "landing pad", 0, ground)) return;
         rect(c, -34, ground - 0.4f, 34, ground + 1.6f, CONCRETE);
         rect(c, -30, ground - 0.4f, 30, ground + 0.3f, 0xffa7acb0);
         rect(c, -4, ground - 0.4f, 4, ground + 0.3f, 0xffd9b13b);

@@ -449,7 +449,7 @@ the listed destination for 191 of 197.
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
-| `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea |
+| `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea. The livery file has it too, with corrections |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
@@ -459,6 +459,8 @@ the listed destination for 191 of 197.
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |
+| `Tables.java`, `tools/liveries/tables.py` | lists in the livery file that go before the app's own: launch sites, orbits, flames, rare aircraft, the tour, the sea chart |
+| `docs/drawings/`, `tools/look/` | how planes, rockets, ships and ports are drawn, [step by step](docs/drawings/README.md); pictures of the drawings, what is missing, and the checks before publishing |
 | `LiveryFile.java`, `tools/publish_liveries.py` | newer liveries without a new version of the app; see [LIVERIES.md](LIVERIES.md) |
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |

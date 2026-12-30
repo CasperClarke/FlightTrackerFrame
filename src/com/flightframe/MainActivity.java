@@ -66,7 +66,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.airports(getAssets());
         tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
         tracker.ways.open(new java.io.File(getFilesDir(), "ways.txt"));
-        try { tracker.rare = new Rare(getAssets().open("rare.txt")); tracker.tour.more = new Rare(getAssets().open("tour.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
+        try { tracker.rare = new Rare(getAssets().open("rare.txt"), "rare"); tracker.tour.more = new Rare(getAssets().open("tour.txt"), "tour"); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(false, () -> { if (map != null) map.refresh(); });

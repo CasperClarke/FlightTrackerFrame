@@ -30,6 +30,7 @@ final class Harbor {
     final Ships source;
     final ShipArt art;
     private volatile Sea chart;               // Where there is land, once it was read.
+    private volatile Object chartOf;         // The livery file it goes with.
     private boolean charted;
     private Ship nearFor;                     // Whose zoom was worked out last, for which place, and what it was.
     private double nearLat, nearLon;
@@ -47,7 +48,12 @@ final class Harbor {
         this.m = m;
         final Context app = context.getApplicationContext();
         source = new Ships(m.prefs, m.tracker.feed::askShips, () -> {
-            if (chart == null) try { chart = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
+            Object now = Tables.mark();
+            if (chart != null && chartOf == now) return chart;
+            chartOf = now;
+            Sea newer = Sea.drawn();
+            if (newer != null) chart = newer;
+            else if (chart == null) try { chart = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
             return chart;
         });
         art = new ShipArt(app, m.medium, () -> { m.refresh(); m.panels.invalidate(); });

@@ -135,7 +135,8 @@ final class Livery {
             return out;
         }
 
-        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>();  // For Rocket and Craft.
+        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>(), tables = new ArrayList<>();  // For Rocket, Craft and Tables.
+        int shores;  // How many ports have something standing there.
         List<String> ships = new ArrayList<>(), ports = new ArrayList<>(), hulls = new ArrayList<>();  // For Ship.
 
         Book(InputStream from) throws IOException {
@@ -148,7 +149,7 @@ final class Livery {
             if (l.charAt(0) == 'W') { hulls.add(l.substring(1, Math.min(l.length(), 60)).split("\t\\[")[0]); return; }  // ShipArt reads the rest when it needs it.
             if (l.charAt(0) == 'B') { ships.add(l.substring(1, l.lastIndexOf('\t'))); return; }
             if (l.charAt(0) == 'D') { ports.add(l.substring(1)); return; }
-            if (l.charAt(0) == 'I') return;  // The shore of a port. For ShipArt too.
+            if (l.charAt(0) == 'I') { shores++; return; }  // The shore of a port. For ShipArt too.
             String rest = l.substring(2);
             int cut = rest.indexOf(' ');
             String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);
@@ -168,6 +169,7 @@ final class Livery {
                 case 'K': rockets.add(rest); break;
                 case 'J': pieces.add(rest); break;
                 case 'E': crafts.add(rest); break;
+                case 'Q': tables.add(rest); break;
                 case 'A': paints.put(first, then); break;
             }
         }
@@ -293,7 +295,7 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); Craft.take(b.crafts); Ship.take(b.ships, b.ports, b.hulls); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); Craft.take(b.crafts); Tables.take(b.tables); Ship.take(b.ships, b.ports, b.hulls); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -333,6 +335,9 @@ final class Livery {
         for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
         whole(b.rockets.size(), old.rockets.size(), "rockets");
         whole(b.crafts.size(), old.crafts.size(), "spacecraft");
+        whole(b.shores, old.shores, "shores");
+        Map<String, Integer> lists = Tables.count(b.tables);
+        for (Map.Entry<String, Integer> e : Tables.count(old.tables).entrySet()) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
         whole(b.hulls.size(), old.hulls.size(), "ship classes");
         whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
         whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");

@@ -304,8 +304,8 @@ final class Scene extends View {
         c.translate(W / 2f, H - (r.kind == Launch.SHIP ? 24 : 18));
         c.scale(z, z);
         float wide = 44 * z > W * 0.44f ? W * 0.44f / 44 / z : 1;
-        if (r.kind == Launch.SHIP) art.droneShip(c, 0, beat, dark > 0.5f);
-        else if (r.kind == Launch.PAD) art.landingPad(c, 0);
+        if (r.kind == Launch.SHIP) art.droneShip(c, r.place, 0, beat, dark > 0.5f);
+        else if (r.kind == Launch.PAD) art.landingPad(c, r.place, 0);
         int pair = 0;
         for (Launch.Return o : l.returns) if (o.side && r.side && Math.abs(o.lands - r.lands) < 30) pair++;
         for (int i = 0; i < Math.max(1, Math.min(2, pair)); i++) {

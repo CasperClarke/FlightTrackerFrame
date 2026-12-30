@@ -50,6 +50,7 @@ final class Launch {
     private double farAtBurnt, highAtBurnt, outAtBurnt, upAtBurnt, highest;
     boolean practice;
 
+    // The livery file's lists come first, see Tables.
     // Launch sites by the list's numbers: name, region, usual tilt of low orbits, and whether low and polar orbits start southward.
     private static final Object[][] SITES = {{11, "Vandenberg", "California", 70.0, true, true}, {12, "Cape Canaveral", "Florida", 51.6, false, true}, {27, "Kennedy Space Center", "Florida", 51.6, false, true},
         {21, "Wallops Island", "Virginia", 45.0, true, true}, {143, "Starbase", "Texas", 26.5, true, true}, {10, "Mahia", "New Zealand", 45.0, true, true}, {8, "Wenchang", "China", 86.5, true, true}, {17, "Jiuquan", "China", 41.5, true, true},
@@ -60,7 +61,24 @@ final class Launch {
     private static final double[] STARLINK = {0, 53, 70, 97.6, 53.2, 43, 43, 53, 53, 53, 53.2, 53, 43, 43, 43, 70, 0, 97.6};
     private static final Object[][] TILTS = {{"Shenzhou|Tianzhou", 41.5}, {"Crew-\\d|CRS|Dragon|Cygnus|Starliner|Progress|Soyuz MS|Ax-\\d|Axiom|Dream Chaser", 51.6}, {"OneWeb", 87.9}, {"Amazon Leo|Kuiper", 51.9}};
 
-    private Object[] place() { for (Object[] s : SITES) if ((Integer) s[0] == site) return s; return null; }
+    private Object[] place() {
+        for (String[] f : Tables.of("site")) if (Integer.parseInt(f[0]) == site) return new Object[] {site, f[1], f[2], Double.parseDouble(f[3]), Tables.yes(f[4]), Tables.yes(f[5])};
+        for (Object[] s : SITES) if ((Integer) s[0] == site) return s;
+        return null;
+    }
+
+    /** The tilt of the orbits of a group of Starlink satellites, or 0. */
+    private static double starlink(int group) {
+        for (String[] f : Tables.of("starlink")) if (Integer.parseInt(f[0]) == group) return Double.parseDouble(f[1]);
+        return group < STARLINK.length ? STARLINK[group] : 0;
+    }
+
+    /** The tilt that goes with the name of a mission, or 0. */
+    private static double tilt(String mission) {
+        for (String[] f : Tables.of("tilt")) if (Pattern.compile(f[0]).matcher(mission).find()) return Double.parseDouble(f[1]);
+        for (Object[] t : TILTS) if (Pattern.compile((String) t[0]).matcher(mission).find()) return (Double) t[1];
+        return 0;
+    }
 
     /** "Vandenberg, California". */
     String from() { Object[] s = place(); return s == null ? pad : s[1] + ", " + s[2]; }
@@ -149,10 +167,12 @@ final class Launch {
         if (orbit.equals("SSO") || orbit.equals("PO")) { tilt = orbit.equals("SSO") ? 97.6 : 88; south = s == null || (Boolean) s[5]; }
         else if (orbit.equals("MEO")) tilt = 55;
         else if (!orbit.equals("LEO") && !orbit.isEmpty() && !orbit.equals("N/A") && !orbit.equals("Elliptical")) { tilt = Math.abs(lat); }
-        else if (m.find() && Integer.parseInt(m.group(1)) < STARLINK.length && STARLINK[Integer.parseInt(m.group(1))] > 0) {
-            tilt = STARLINK[Integer.parseInt(m.group(1))];
-            if (tilt < 50 || tilt > 90) south = true;
-        } else for (Object[] t : TILTS) if (Pattern.compile((String) t[0]).matcher(mission).find()) { tilt = (Double) t[1]; break; }
+        else {
+            double known = m.find() && m.group(1).length() < 5 ? starlink(Integer.parseInt(m.group(1))) : 0;
+            if (known > 0 && (known < 50 || known > 90)) south = true;
+            if (known == 0) known = tilt(mission);
+            if (known > 0) tilt = known;
+        }
         double sin = Math.cos(Math.toRadians(tilt)) / Math.cos(Math.toRadians(lat));
         double c = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, sin))));
         return ((south ? 180 - c : c) + 360) % 360;
