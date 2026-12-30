@@ -410,11 +410,13 @@ final class Feed {
             synchronized (lock) { q.answered(SystemClock.elapsedRealtime()); }
             tell(() -> {
                 if (!listener.onDistress(q.code, found)) return;
-                synchronized (lock) { q.at(SystemClock.elapsedRealtime() + CONFIRM_MS); }
+                synchronized (lock) { q.confirm(SystemClock.elapsedRealtime(), CONFIRM_MS); }
             });
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Log.w("FlightFrame", "code " + q.code + ": " + e);
-            synchronized (lock) { q.gaveUp(SystemClock.elapsedRealtime()); }
+            long now = SystemClock.elapsedRealtime();
+            boolean enough = e instanceof Net.HttpError && ((Net.HttpError) e).code == 429;
+            synchronized (lock) { if (enough) q.putOff(now); else q.gaveUp(now, q.code.equals(Distress.GENERAL) ? 10 * 60000 : 60 * 60000); }
         }
     }
 

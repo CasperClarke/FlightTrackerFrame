@@ -24,6 +24,16 @@ public class DistressChecks {
     private static String due(Distress d, long now) { Distress.Case c = d.due(now, 37.5, -77.5, 0); return c == null ? "" : c.plane.hex; }
     private static String news(Distress d, long now) { Distress.Case c = d.news(now); return c == null ? "" : c.plane.hex; }
 
+    /** Seconds from 0 until it is asked again after this. */
+    private static long wait(Question q, Runnable what) {
+        what.run();
+        List<Question> one = new ArrayList<>();
+        one.add(q);
+        long t = 0;
+        while (Question.next(one, t) == null) t += 1000;
+        return t / 1000;
+    }
+
     public static void main(String[] args) {
         Object[][] places = {{"Chicago", 41.9, -87.6, true}, {"Anchorage", 61.2, -149.9, true}, {"Juneau", 58.3, -134.4, true}, {"Honolulu", 21.3, -157.9, true}, {"San Juan", 18.4, -66.0, true},
                 {"Toronto", 43.9, -79.6, false}, {"London", 51.5, -0.1, false}, {"Whitehorse", 60.7, -135.1, false}, {"Vancouver", 49.3, -123.1, false}, {"Mexico City", 19.4, -99.1, false}, {"Santo Domingo", 18.5, -69.9, false}};
@@ -73,11 +83,25 @@ public class DistressChecks {
         long now = 0, tries = 0, late = 0, last = 0;
         for (; now < 6 * 3600000L; now += 1000) {
             Question next = Question.next(both, now);
-            if (next == q) { q.asked(now, 120000); q.gaveUp(now); tries++; }
+            if (next == q) { q.asked(now, 120000); q.gaveUp(now, 3600000); tries++; }
             if (next == map) { map.asked(now, 8000); map.answered(now); late = Math.max(late, now - last); last = now; }
         }
         is("a code that is never answered is asked for less and less", tries > 5 && tries < 14, true);
         is("and doesn't hold up the map", late <= 10000, true);
+        is("no longer apart than allowed", wait(q, () -> q.gaveUp(0, 600000)), 600);
+        q.answered(0);
+        String waits = "";
+        for (int i = 0; i < 6; i++) waits += wait(q, () -> q.putOff(0)) + " ";
+        is("refused for asking too much, its usual wait each time", waits, "120 120 120 120 120 120 ");
+        is("and that doesn't count as failing", wait(q, () -> q.gaveUp(0, 3600000)), 120);
+        q.answered(0);
+        waits = wait(q, () -> q.confirm(0, 40000)) + " ";
+        for (int i = 0; i < 5; i++) waits += wait(q, () -> q.putOff(0)) + " ";
+        is("one to confirm is tried again soon, three times", waits, "40 15 15 15 120 120 ");
+        q.confirm(0, 40000); q.answered(0);
+        is("once answered it isn't in a hurry", wait(q, () -> q.putOff(0)), 120);
+        map.asked(0, 8000); map.answered(0); q.confirm(0, 0); q.putOff(0);
+        is("the map goes before it", Question.next(both, 15000) == map, true);
 
         d = new Distress();
         Plane parked = plane("a00003", "7700", 40, -90, t), odd = plane("~a0004", "7700", 40, -90, t), old = plane("a00005", "7700", 40, -90, t - 100000);

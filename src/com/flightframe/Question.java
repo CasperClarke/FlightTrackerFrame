@@ -14,6 +14,7 @@ final class Question {
     double[] station;        // an airport, or
     String code;             // aircraft anywhere that send this code. Without any of them it is about the view.
     private int failures;    // In a row, of one that is given up for longer each time.
+    private int hurries;     // How often it may still be tried again soon.
     private long due, answered, spared;
 
     Question(long every, long spareAfter, long now) {
@@ -43,12 +44,22 @@ final class Question {
     void asked(long now, long wait) { due = now + wait; }
     void askedSpare(long now, long wait) { due = now + wait; spared = now; }
     void refused() { due = 0; }
-    void answered(long now) { answered = now; failures = 0; }
+    void answered(long now) { answered = now; failures = hurries = 0; }
 
-    /** No answer, and it can wait: it isn't behind for that, and is asked less and less often, down to once an hour. */
-    void gaveUp(long now) {
+    /** No answer, and it can wait: it isn't behind for that, and is asked less and less often. most: the longest wait. */
+    void gaveUp(long now, long most) {
         answered = now;
-        due = now + Math.min(3600000, every << Math.min(5, failures++));
+        due = now + Math.min(most, every << Math.min(5, failures++));
+    }
+
+    /** What the last answer said should be looked at again after this long, and then soon again if that is refused. */
+    void confirm(long now, long wait) { due = now + wait; hurries = 3; }
+
+    /** Refused because the house has asked enough for the moment. That says nothing about this question, and it can wait its usual time. */
+    void putOff(long now) {
+        answered = now;
+        due = now + (hurries > 0 ? 15000 : every);
+        if (hurries > 0) hurries--;
     }
     void at(long when) { due = when; }
 
