@@ -49,6 +49,24 @@ Only the app itself can change these, with a new version: how stages, flames, sm
 
 Versions 1.7.0 and older skip these lines; they don't show launches. Version 1.8.0 skips those that start with `E`. A file without them leaves the app's own rockets in use, and a line that is no good is left out by itself.
 
+## Cruise ships and ports
+
+`tools/liveries/ships.py` explains how a ship is drawn, 1000 units long whatever its real length. The file has a line `W` for each class, a line `B` for each ship and a line `D` for each port.
+
+- **A new ship of a known class** gets one entry in `ship_fleet.py`: its MMSI number, name, class and year, and its own paint. Ships are looked up by their number, because the names they send are cut short and vary.
+- **A new class** is a pair of functions, from the side and from above, in the file of its line (`ship_carnival.py` and so on), and an entry in `CLASSES` with its real length and width.
+- **A sister that differs** gets the difference as a switch of the class, or in her own paint, which is drawn on top where the class says `own`.
+- **Trace from several photos.** One photo can show parts of another ship behind it. Everything on deck has to stand on something: use `dome()`, `tower()`, `cage()` and `slidetower()`, which are given the height of the deck under them.
+- **A port** is a line in `ship_ports.py`: its code, name, place, and other ways that ships write it.
+
+- **Own paint, name and details.** A class drawing has two places for what only one ship has: `["paint"]` right after the hull, for hull art, and `["own"]` at the end, for the name and what differs from the sisters. In a ship's own steps, those before `SPLIT` (`["-"]`) go to the first and the rest to the second. So windows stay visible on top of the paint. `["clip", path]` to `["unclip"]` keeps art inside the hull.
+- **Names and signs** have to stay clear of windows, doors and the hull's edge: `fit()` picks the size for the room there is.
+- **Look at the date of a photo.** Ships get new funnels, slides and paint in refits; draw how a ship looks today.
+
+Ship drawings, ship names and numbers, and ports all come with this file. Only the app can change how waves, piers and ropes move, which kinds of drawing steps there are, the sea ways in `assets/sea.bin`, and how a place is estimated.
+
+Versions 1.9.1 and older skip these lines. A file without them leaves the app's own ships in use; one with a ship that can't be drawn is refused.
+
 ## What a frame checks
 
 It takes a file only when all of this holds, and otherwise keeps the one it has:
