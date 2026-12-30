@@ -651,7 +651,7 @@ final class Harbor {
         switch (p.how) {
             case Ship.DOCKED: return (p.anchored ? "Off " : "In ") + p.in.name;
             case Ship.LATE: return time ? "Was due in " + p.in.name : "In " + p.in.name;
-            case Ship.SAILING: return s.to == null ? "At sea" : "To " + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands) : "");
+            case Ship.SAILING: return s.to == null ? "At sea" : "To " + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands, s.to) : "");
             case Ship.STILL: return p.guess ? "Heard " + ago(s) : "Not moving";
             default: return s.at == 0 ? "Not heard yet" : "Heard " + ago(s);
         }
@@ -663,10 +663,8 @@ final class Harbor {
         return in == null || in.isEmpty() ? "" : in.size() == 1 ? in.get(0).name + " is there" : in.size() + " ships in port";
     }
 
-    String when(long at) {
-        String t = m.prefs.time(at);
-        return android.text.format.DateUtils.isToday(at) ? t : android.text.format.DateFormat.format("EEE", at) + " " + t;
-    }
+    /** On the port's clock. */
+    private String when(long at, Ship.Port p) { return m.prefs.when(at, p.zone()); }
 
     private static String ago(Ship s) {
         long min = Math.max(0, System.currentTimeMillis() - s.at) / 60000;
@@ -695,11 +693,11 @@ final class Harbor {
             paint.setColor(on ? 0xffffffff : 0x33ffffff);
             c.drawRoundRect(area, 22, 22, paint);
         }
-        float room = area.width() - 32, wide = Math.min(m.measure(state, 14, m.regular), room * 0.56f);
+        float room = area.width() - 32, wide = m.asideWide(state, 14, m.regular);
+        boolean two = Times.halves(state)[1] != null;
+        if (!two) wide = Math.min(wide, room * 0.56f);
         m.say(c, m.fit(s.brief(), 17, m.medium, room - wide - 10), area.left + 16, area.top + 30, 17, on ? INK : TEXT, m.medium);
-        m.text.setTextAlign(Paint.Align.RIGHT);
-        m.say(c, m.fit(state, 14, m.regular, wide + 1), area.right - 16, area.top + 29, 14, on ? INK : SOFT, m.regular);
-        m.text.setTextAlign(Paint.Align.LEFT);
+        m.aside(c, two ? state : m.fit(state, 14, m.regular, wide + 1), area.right - 16, area.top + 29, 14, on ? INK : SOFT, m.regular);
         m.buttons.add(new MapView.Button(area, () -> { if (on) m.tracker.stopGuest(); else open(s.id()); }));
     }
 
@@ -710,9 +708,19 @@ final class Harbor {
         if (p != null) portCard(c, p, draw);
     }
 
+    /** How much taller a line gets because the frame's own time goes below it. */
+    private float more(String what, String says, float inner) {
+        return Times.halves(says)[1] != null && m.measure(says, 17, m.medium) > inner - m.measure(what, 16, m.regular) - 14 ? 18 : 0;
+    }
+
     private void line(Canvas c, String what, String says, float x, float y, float inner) {
         m.say(c, what, x, y, 16, SOFT, m.regular);
         m.text.setTextAlign(Paint.Align.RIGHT);
+        if (more(what, says, inner) > 0) {
+            String[] two = Times.halves(says);
+            m.say(c, two[1], x + inner, y + 18, 14, SOFT, m.regular);
+            says = two[0];
+        }
         m.say(c, m.fit(says, 17, m.medium, inner - m.measure(what, 16, m.regular) - 14), x + inner, y, 17, TEXT, m.medium);
         m.text.setTextAlign(Paint.Align.LEFT);
     }
@@ -724,6 +732,8 @@ final class Harbor {
     private static final class Stop {
         final String day, port, time;
         final boolean on;  // It lies there now.
+        /** The frame's own time goes below. */
+        float more() { return Times.halves(time)[1] == null ? 0 : 15; }
         Stop(String day, String port, String time, boolean on) { this.day = day; this.port = port; this.time = time; this.on = on; }
     }
 
@@ -734,7 +744,7 @@ final class Harbor {
     /** Today and the next six days by the ports' calendars, and by what the ship said. Empty when no calendar has it. Days that nobody knows about share a line. */
     private List<Stop> week(Ship s, Ship.Place p, long now) {
         List<Stop> out = new ArrayList<>();
-        int today = (int) Math.floor((now + java.util.TimeZone.getDefault().getOffset(now)) / (double) Calls.DAY);
+        int today = Times.today(now);
         List<Calls.Call> all = Calls.between(s, today, DAYS);
         if (all.isEmpty()) return out;
         Ship.Port in = p.how == Ship.DOCKED ? p.in : null;
@@ -748,13 +758,13 @@ final class Harbor {
             List<Stop> some = new ArrayList<>();
             if (d < today + DAYS) {
                 if (d == today && in != null && !here) some.add(new Stop(day(d, today, true), in.name, "In port now", true));
-                if (d == today && p.how == Ship.LATE) some.add(new Stop(day(d, today, true), p.in.name, "Was due " + when(p.lands), false));
+                if (d == today && p.how == Ship.LATE) some.add(new Stop(day(d, today, true), p.in.name, "Was due " + when(p.lands, p.in), false));
                 for (Calls.Call c : all) {
                     if (c.day != d && !(d == today && c.day < d)) continue;
                     boolean on = c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR;
                     some.add(new Stop(day(d, today, true), c.port.name, hours(c, on), on));
                 }
-                if (!said && (int) Math.floor((p.lands + java.util.TimeZone.getDefault().getOffset(p.lands)) / (double) Calls.DAY) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands), false)); said = true; }
+                if (!said && (s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands)) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands, s.to.zone()), false)); said = true; }
             }
             if (some.isEmpty() && d < today + DAYS) { if (bare < 0) bare = d; continue; }
             if (bare >= 0) { out.add(new Stop(bare == d - 1 ? day(bare, today, true) : day(bare, today, false) + "\u2013" + day(d - 1, today, false), "", "Not listed", false)); bare = -1; }
@@ -763,9 +773,12 @@ final class Harbor {
         return out.size() > DAYS + 1 ? new ArrayList<>(out.subList(0, DAYS + 1)) : out;
     }
 
-    /** On the port's own clock, as the ship's guests know it. */
+    /** On the port's own clock, as the ship's guests know it, and then on the frame's. */
     private String hours(Calls.Call c, boolean on) {
-        if (c.arrives > 0 && c.leaves > 0) return m.prefs.time(c.arrives, c.clock()) + " \u2013 " + (c.lastDay() > c.day ? android.text.format.DateFormat.format("EEE", new java.util.GregorianCalendar(1970, 0, 1 + c.lastDay())) + " " : "") + m.prefs.time(c.leaves, c.clock());
+        if (c.arrives > 0 && c.leaves > 0) {
+            String[] s = Times.span(c.arrives, c.leaves, c.clock(), m.prefs.here(), m.prefs.wholeDay);
+            return s[0] + (s[1] == null ? "" : " (" + s[1] + ")");
+        }
         return on ? "In port now" : c.arrives > 0 ? "From " + m.prefs.time(c.arrives, c.clock()) : c.leaves > 0 ? "Until " + m.prefs.time(c.leaves, c.clock()) : c.likely ? "Likely" : "Time not listed";
     }
 
@@ -790,28 +803,38 @@ final class Harbor {
         final Ship.Place p = place(s);
         List<Stop> week = week(s, p, System.currentTimeMillis());
         boolean listed = !week.isEmpty();
-        float body = 226 + (listed ? week.size() * STEP - 46 : 0);
+        float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, body = 226;
+        boolean docked = p.how == Ship.DOCKED || p.how == Ship.LATE;
+        String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands, s.to) : "");
+        String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : new String[] {"From", s.from == null ? "Not known yet" : s.from.name},
+            {docked ? "Next" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
+        float tight = 1;
+        if (listed) {
+            float days = 0;
+            for (Stop o : week) days += STEP + o.more();
+            body -= 46;
+            tight = Math.max(0.78f, Math.min(1, (m.h - 18 - Scene.TALL + 90 - body - 40 - 168) / days));  // Many second lines move closer together instead of reaching the clock.
+            body += days * tight;
+        }
+        else for (String[] l : lines) body += more(l[0], l[1], inner);
         float less = Math.max(0, Math.min(90, 18 + Scene.TALL + body + 40 + 168 - m.h));  // The clock is above.
-        float wide = Math.min(404, m.w - 44), left = 22, high = Scene.TALL - less, tall = 18 + high + body, top = m.h - tall - 40;
+        float high = Scene.TALL - less, tall = 18 + high + body, top = m.h - tall - 40;
         RectF box = new RectF(left, top, left + wide, top + tall);
         m.taken.add(new RectF(box));
         if (!draw) return;
         m.panel(c, box, 36);
         look(s, p, left + (wide - Scene.WIDE) / 2, top + 18, less);
-        float x = left + 24, inner = wide - 48, y = top + 18 + high + 28;
+        float x = left + 24, y = top + 18 + high + 28;
         m.say(c, m.fit(s.name, 28, m.medium, inner), x, y, 28, TEXT, m.medium);
         int length = Ship.length(s.kind);
         String about = s.guest() ? "Cruise ship" : s.line + " \u00b7 " + s.year + (length > 0 ? " \u00b7 " + (m.prefs.miles ? String.format(java.util.Locale.US, "%,d ft", Math.round(length * 3.28084f)) : length + " m") : "");
         m.say(c, m.fit(about, 16, m.regular, inner), x, y + 25, 16, SOFT, m.regular);
         y += 60;
-        if (listed) week(c, week, x, y - 4, inner);
+        if (listed) week(c, week, x, y - 4, inner, tight);
         else {
-            boolean docked = p.how == Ship.DOCKED || p.how == Ship.LATE;
-            if (docked) line(c, p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands) : p.in.name, x, y, inner);
-            else line(c, "From", s.from == null ? "Not known yet" : s.from.name, x, y, inner);
-            y += 26;
-            String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands) : "");
-            line(c, docked ? "Next" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound, x, y, inner);
+            line(c, lines[0][0], lines[0][1], x, y, inner);
+            y += 26 + more(lines[0][0], lines[0][1], inner);
+            line(c, lines[1][0], lines[1][1], x, y, inner);
         }
         m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Its weather report came " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (listed ? ". Port times, can change" : p.guess && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);
@@ -820,23 +843,25 @@ final class Harbor {
         m.textButton(c, "Close", new RectF(x + half + 10, foot, x + inner, foot + 48), true, m.tracker::stopGuest);
     }
 
-    private void week(Canvas c, List<Stop> week, float x, float y, float inner) {
+    private void week(Canvas c, List<Stop> week, float x, float y, float inner, float tight) {
         for (Stop s : week) {
             if (s.on) {
                 paint.setColor(0x26ffffff);
-                c.drawRoundRect(new RectF(x - 8, y - 18, x + inner + 8, y + STEP - 18), 9, 9, paint);
+                c.drawRoundRect(new RectF(x - 8, y - 18, x + inner + 8, y + (STEP + s.more()) * tight - 18), 9, 9, paint);
             }
             boolean bare = s.port.isEmpty();
-            float wide = m.measure(s.time, 14.5f, m.regular);
+            String[] two = Times.halves(s.time);
+            float wide = m.measure(two[0], 14.5f, m.regular);
             m.say(c, s.day, x, y, 15.5f, SOFT, m.regular);
             if (bare) m.say(c, s.time, x + Math.max(64, m.measure(s.day, 15.5f, m.regular) + 12), y, 15.5f, 0xff8b9694, m.regular);
             else {
                 m.say(c, m.fit(s.port, 16, m.medium, inner - 64 - wide - 8), x + 64, y, 16, TEXT, m.medium);
                 m.text.setTextAlign(Paint.Align.RIGHT);
-                m.say(c, s.time, x + inner, y, 14.5f, SOFT, m.regular);
+                m.say(c, two[0], x + inner, y, 14.5f, SOFT, m.regular);
+                if (two[1] != null) m.say(c, two[1], x + inner, y + 15 - (1 - tight) * 8, 12.5f, 0xffaeb7b5, m.regular);
                 m.text.setTextAlign(Paint.Align.LEFT);
             }
-            y += STEP;
+            y += (STEP + s.more()) * tight;
         }
     }
 
@@ -897,7 +922,7 @@ final class Harbor {
         for (int i = from; i < Math.min(many, from + n); i++, y += row) {
             Ship s = all.get(i);
             Ship.Place p = place(s);
-            row(c, s, new RectF(x - 12, y, x + inner + 12, y + row), here ? p.how == Ship.LATE ? "Was due " + when(p.lands) : p.guess ? "Estimated" : "" : when(p.lands), false);
+            row(c, s, new RectF(x - 12, y, x + inner + 12, y + row), here ? p.how == Ship.LATE ? "Was due " + when(p.lands, p.in) : p.guess ? "Estimated" : "" : when(p.lands, s.to), false);
         }
         return y + (from + n - many > 0 && from > 0 ? (from + n - many) * row : 0);
     }

@@ -48,6 +48,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         Net.init(getApplicationContext());
         Wifi.steady(this);
+        Times.load(getAssets());
         prefs = new Prefs(this);
         if (saved == null) applyExtras(getIntent());  // Else Android is bringing the map back, and they were used long ago.
         root = new FrameLayout(this);
@@ -404,13 +405,12 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
         for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
-            String lands = Tracker.lands(w, map::clockTime);
-            return w.shows() ? w.state(tracker.followed, tracker.airports) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false, map::clockTime);
+            String lands = tracker.lands(w);
+            return w.shows() ? w.state(tracker.followed, tracker.airports) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false);
         }
         return "";
     }
     @Override public Livery livery() { return tracker.livery; }
-    @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void santa() { map.practice(); }
     @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }

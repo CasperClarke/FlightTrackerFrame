@@ -37,7 +37,6 @@ final class SettingsPanel extends FrameLayout {
         /** What a watched tail is doing, in a few words. */
         String tailState(String tail);
         Livery livery();
-        String clockTime(double unixSeconds);
         /** Adds a flight. p: its aircraft when it is in the air, or null. */
         void watch(Trip t, Plane p);
         /** Moves the map to this aircraft if it is in the air. p: what the search found, or null. */
@@ -369,7 +368,8 @@ final class SettingsPanel extends FrameLayout {
     private View ship(final String kept) {
         final Ship s = Ship.of(Long.parseLong(kept.substring(0, kept.indexOf(' '))));
         final String name = kept.substring(kept.indexOf(' ') + 1);
-        LinearLayout t = chip(name, s == null ? "" : host.shipState(s), "Remove " + name, () -> {
+        String[] state = Times.halves(s == null ? "" : host.shipState(s));  // Half as wide as a plane's, so two times go below each other.
+        LinearLayout t = chip(name, state[1] == null ? state[0] : state[0] + "\n" + state[1], "Remove " + name, () -> {
             if (s != null) prefs.sail(s, false); else { prefs.fleet.remove(kept); prefs.save(); }
             removed = kept;
             host.settingsChanged();
@@ -614,10 +614,14 @@ final class SettingsPanel extends FrameLayout {
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(n);
-        TextView d = label(detail, 14, SOFT, regular);
-        d.setSingleLine();
-        d.setEllipsize(TextUtils.TruncateAt.END);
-        words.addView(d);
+        String[] lines = detail.split("\n");
+        for (String l : lines) {
+            TextView d = label(l, lines.length > 1 ? 13 : 14, SOFT, regular);
+            d.setSingleLine();
+            d.setIncludeFontPadding(lines.length == 1);
+            d.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(d);
+        }
         t.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         t.addView(small("\u2715", says, remove), new LinearLayout.LayoutParams(px(50), px(50)));
         return t;
@@ -709,7 +713,7 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout s = group(page);
         toggle(s, "Sounds", "When aircraft, ships and rockets you track leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
         if (prefs.sounds) {
-            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Silent from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil)).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
+            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Silent from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
             LinearLayout listen = row(s, "Listen", null);
             String[][] all = {{"Plane", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
             for (final String[] one : all) {
@@ -759,15 +763,17 @@ final class SettingsPanel extends FrameLayout {
                 next = (next + 1440) % 1440;
                 if (from) prefs.nightFrom = next; else prefs.nightUntil = next;
                 prefs.save();
-                shown.setText(prefs.hour(next));
+                shown.setText(prefs.hour(next) + " " + zoneNow());
                 host.settingsChanged();
             });
             b.setContentDescription(title + (by < 0 ? ", earlier" : ", later"));
             if (by > 0) row.addView(shown, new LinearLayout.LayoutParams(px(130), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.addView(b);
         }
-        shown.setText(prefs.hour(from ? prefs.nightFrom : prefs.nightUntil));
+        shown.setText(prefs.hour(from ? prefs.nightFrom : prefs.nightUntil) + " " + zoneNow());
     }
+
+    private String zoneNow() { return prefs.here().name(System.currentTimeMillis()); }
 
     private void android() {
         try {
@@ -808,7 +814,9 @@ final class SettingsPanel extends FrameLayout {
             java.util.TimeZone z = java.util.TimeZone.getTimeZone(Zones.ALL[i][0]);
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(prefs.wholeDay ? "EEE HH:mm" : "EEE h:mm a", java.util.Locale.getDefault());
             f.setTimeZone(z);
-            zone(g, Zones.ALL[i][0], Zones.ALL[i][1], f.format(new java.util.Date()));
+            Times.Zone known = Times.named(Zones.ALL[i][0]);
+            long now = System.currentTimeMillis();
+            zone(g, Zones.ALL[i][0], Zones.ALL[i][1], known == null ? f.format(new java.util.Date()) : Times.week(known.day(now)) + " " + Times.bare(now, known, prefs.wholeDay) + " " + known.name(now));
         }
     }
 
@@ -1567,8 +1575,10 @@ final class SettingsPanel extends FrameLayout {
             if (!f.sure) about = "Probably this one: it flies as " + f.plane.callsign;
         } else if (!f.looked) about = "The flight service didn't answer. You can still add it";
         else if (f.left > 0) {
-            String when = f.left >= Trip.midnight(System.currentTimeMillis()) ? "today" : f.left >= Trip.plus(System.currentTimeMillis(), -1) ? "yesterday" : new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(new java.util.Date(f.left));
-            about = "It last took off " + when + " at " + host.clockTime(f.left / 1000.0) + ", this frame's time";
+            Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);
+            Times.Zone there = from == null ? null : from.zone();
+            String when = Landings.when(f.left, System.currentTimeMillis(), t -> "at " + prefs.time((long) (t * 1000), there), there);
+            about = "It last took off " + (when.startsWith("Today") || when.startsWith("Yesterday") ? when.toLowerCase(java.util.Locale.US).charAt(0) + when.substring(1) : when);
         } else if (flight && !f.known()) about = "Nothing is known about this number. Is it right?";
         row(g, up ? "In the air now" : f.plane != null ? Stage.taxiing(f.plane) ? "Taxiing now" : "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
 
@@ -1656,20 +1666,19 @@ final class SettingsPanel extends FrameLayout {
             if (mine != search) return;
             final boolean none = calls != null && calls.isEmpty();  // Then waiting for it to take off is no use.
             final FlightSearch.Flying found = all == null || all.planes.isEmpty() && all.missed ? null : all;
-            final java.util.TimeZone there = found == null || found.planes.isEmpty() ? null : FlightSearch.clockAt(to.lat, to.lon);
             main.post(() -> {
                 if (mine != search || !isAttachedToWindow()) return;
                 if (none) warn("No " + o.name + " flights are listed on that route. The aircraft's tail number always works.");
                 else if (found == null) warn("The flight service didn't answer. Try again in a moment.");
-                else showBetween(number, o.name, from, to, found, there, 0);
+                else showBetween(number, o.name, from, to, found, 0);
             });
         }).start();
     }
 
     private static final int MOST = 5;  // Rows that fit.
 
-    /** The flights to choose from. The landing time tells them apart, as the ticket has that too. there: the clock where they land, or null. skip: how many went before on the last page. */
-    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final FlightSearch.Flying found, final java.util.TimeZone there, final int skip) {
+    /** The flights to choose from. The landing time tells them apart, as the ticket has that too. skip: how many went before on the last page. */
+    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final FlightSearch.Flying found, final int skip) {
         typing = false;
         box.removeAllViews();
         header(number, "Search again", v -> showOperated(number));
@@ -1702,7 +1711,7 @@ final class SettingsPanel extends FrameLayout {
         for (final Plane p : up.subList(skip, Math.min(skip + MOST, up.size()))) {
             double at = lands.get(p);
             boolean far = round.contains(p);
-            String time = at == 0 ? "" : there == null ? host.clockTime(at) : prefs.time((long) (at * 1000), there);
+            String time = at == 0 ? "" : prefs.time((long) (at * 1000), to.zone());
             LinearLayout r = row(g, at == 0 ? "In the air now" : far ? "Lands " + time + " or later" : "Lands about " + time, (far ? "Far off the straight way. " : "") + "Flies as " + p.callsign + (p.reg.isEmpty() ? "" : ", aircraft " + p.reg));
             if (!full) r.addView(button("Watch", true, v -> {
                 Trip t = Trip.now(number, p, System.currentTimeMillis());
@@ -1712,13 +1721,14 @@ final class SettingsPanel extends FrameLayout {
                 host.close();
             }));
         }
-        String whose = there == null ? "this frame's" : "local there, as on the ticket";
+        boolean one = Times.same((long) (now * 1000), to.zone(), prefs.here());
+        String whose = to.zone() == null ? "The time is this frame's." : (one ? "The time is" : "The first time is") + " local there, as on the ticket.";
         say(page, full ? "You are watching " + Prefs.MAX_TRIPS + " flights already. Remove one in Settings first."
-                : up.size() == 1 && !found.missed ? "This is the only one in the air on that route now. The time is " + whose + "."
-                : "Pick the one that lands when the ticket says. The time is " + whose + ".");
+                : up.size() == 1 && !found.missed ? "This is the only one in the air on that route now. " + whose
+                : "Pick the one that lands when the ticket says. " + whose);
         if (found.missed) say(page, "Not all could be checked. If yours isn't here, search again in a moment.");
         final int next = skip + MOST < up.size() ? skip + MOST : 0;
-        if (up.size() > MOST) page.addView(button(next > 0 ? "Later ones" : "Back to the first", false, v -> showBetween(number, name, from, to, found, there, next)), spaced(10));
+        if (up.size() > MOST) page.addView(button(next > 0 ? "Later ones" : "Back to the first", false, v -> showBetween(number, name, from, to, found, next)), spaced(10));
     }
 
     private void say(LinearLayout page, String s) {

@@ -24,7 +24,8 @@ final class Tracker implements Feed.Listener {
         long guessedAt = -1;   // elapsedRealtime when it was taken to be down for being quiet since far out, or -1.
         boolean lost;          // It went quiet in the air, and that is what the list says of it.
         boolean carried;       // Not heard for a while: shown where it should be by now.
-        double due;            // When it should land, in Unix seconds, or 0.
+        double due;            // When it should land, in Unix seconds, or 0,
+        Airports.Airport to;   // and where.
         final Trip trip;       // For a flight that was looked up; tail is then its number.
         Watch(String tail) { this(tail, null); }
         Watch(String tail, Trip trip) { this.tail = tail; this.trip = trip; }
@@ -267,14 +268,31 @@ final class Tracker implements Feed.Listener {
     }
 
     /** What a watched one that isn't in sight is doing. brief: for the list on the map; then null for a tail nothing is known of. */
-    String parked(Watch w, boolean brief, Route.Clock clock) {
+    String parked(Watch w, boolean brief) {
         Landings.Landing l = landings.of(w.tail);
         long now = System.currentTimeMillis();
-        if (w.trip != null && (l == null || l.at < w.trip.first)) return w.trip.state(now, brief, clock);
+        if (w.trip != null && (l == null || l.at < w.trip.first)) { Times.Zone z = zone(w.trip.start); return w.trip.state(now, brief, clock(z), z); }
         if (l == null) return brief ? null : w.state(followed, airports);
         Airports.Airport a = w.trip == null || airports == null ? null : airports.find(l.code);
         String code = a == null ? l.code : a.shown();  // Travelers know the short code.
-        return brief ? Landings.brief(l, code, now, clock) : Landings.full(l, code, now, clock);
+        Times.Zone z = zone(l.code);
+        return brief ? Landings.brief(l, code, now, clock(z), z) : Landings.full(l, code, now, clock(z), z);
+    }
+
+    private Route.Clock clock(Times.Zone place) { return t -> prefs.time((long) (t * 1000), place); }
+
+    private final Map<String, Times.Zone> zones = new HashMap<>();
+
+    /** The clock at an airport or a small field, or null. Finding a small one takes a while, and the list asks often. */
+    Times.Zone zone(String code) {
+        if (airports == null || code == null || code.isEmpty()) return null;
+        if (!zones.containsKey(code)) {
+            Airports.Airport a = airports.find(code);
+            if (a == null) a = airports.named(code, prefs.homeLat, prefs.homeLon);
+            if (zones.size() > 200) zones.clear();
+            zones.put(code, a == null ? null : a.zone());
+        }
+        return zones.get(code);
     }
 
     /** The nickname of this aircraft, or of the flight it is on; "" without one. */
@@ -984,14 +1002,14 @@ final class Tracker implements Feed.Listener {
             w.due = 0;
             if (!w.flying()) continue;
             Route r = w.plane != followed ? null : followed == shown() ? route(followed) : work(followed, path(followed));
-            if (r != null && r.to != null) w.due = r.due;
+            if (r != null && r.to != null) { w.due = r.due; w.to = r.to; }
             // Else only a looked up flight tells where it goes.
-            else if (w.trip != null) w.due = Route.due(w.plane, airports.find(w.trip.start), airports.find(w.trip.end), clock);
+            else if (w.trip != null) w.due = Route.due(w.plane, airports.find(w.trip.start), w.to = airports.find(w.trip.end), clock);
         }
     }
 
-    /** "Lands 5:40 PM", or "" when that can't be told. An estimate, so it goes by five minutes. */
-    static String lands(Watch w, Route.Clock clock) { return w.due == 0 || !w.flying() ? "" : "Lands " + clock.at(Math.round(w.due / 300) * 300); }
+    /** "Lands 5:40 PM EST", or "" when that can't be told. An estimate, so it goes by five minutes. */
+    String lands(Watch w) { return w.due == 0 || !w.flying() ? "" : "Lands " + prefs.time(Math.round(w.due / 300) * 300000, w.to == null ? null : w.to.zone()); }
 
     @Override public void onAirline(String callsign, String airline) { airlines.put(callsign, airline); }
 

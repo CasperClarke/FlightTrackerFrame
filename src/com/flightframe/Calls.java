@@ -23,7 +23,11 @@ final class Calls {
 
         Call(Ship.Port port, boolean likely, int day, long arrives, long leaves, int zone) { this.port = port; this.likely = likely; this.day = day; this.arrives = arrives; this.leaves = leaves; this.zone = zone; }
 
-        java.util.TimeZone clock() { return new java.util.SimpleTimeZone(zone, "port"); }
+        /** The port's clock. The calendar goes before the map, should they disagree. */
+        Times.Zone clock() {
+            Times.Zone z = Times.at(port.lat, port.lon);
+            return z != null && z.offset(begins()) == zone ? z : new Times.Zone(new long[] {0}, new int[] {zone / 60000}, new String[] {Times.plain(zone / 60000)});
+        }
         /** The latest it can still be there, for one without times the end of that day. */
         long over() { return leaves > 0 ? leaves : (day + 1) * DAY - zone; }
         long begins() { return arrives > 0 ? arrives : day * DAY - zone; }

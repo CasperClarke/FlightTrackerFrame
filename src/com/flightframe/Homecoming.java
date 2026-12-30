@@ -11,6 +11,9 @@ final class Homecoming {
     double lat, lon, course;  // course: the way it arrives.
     private double tilt;
 
+    /** The clock where it lands, or null. */
+    Times.Zone zone() { return Times.at(lat, lon); }
+
     static final int LEAD = 20 * 60, AIR = 13 * 60, CHUTES = 5 * 60, AFTER = 90;  // Seconds before landing, and after.
     private static final double AIR_KM = 2400, FAST = 7.6;
 

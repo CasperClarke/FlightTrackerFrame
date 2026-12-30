@@ -243,14 +243,20 @@ final class Prefs {
         return (h % 12 == 0 ? 12 : h % 12) + (m == 0 ? "" : String.format(Locale.US, ":%02d", m)) + (h < 12 ? " AM" : " PM");
     }
 
-    /** "3:45 PM" or "15:45". */
-    String time(long at) { return android.text.format.DateFormat.format(wholeDay ? "HH:mm" : "h:mm a", at).toString(); }
+    /** The frame's own clock. */
+    Times.Zone here() { return Times.here(this, System.currentTimeMillis()); }
 
-    /** The same on another place's clock. */
-    String time(long at, java.util.TimeZone zone) {
-        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(wholeDay ? "HH:mm" : "h:mm a", Locale.getDefault());
-        f.setTimeZone(zone);
-        return f.format(new java.util.Date(at));
+    /** On the frame's clock: "3:45 PM EST" or "15:45 EST". */
+    String time(long at) { return time(at, null); }
+
+    /** Something at a place, on the clock there: "3:45 PM PST (6:45 PM EST)". Only the frame's time when both clocks agree or place is null. */
+    String time(long at, Times.Zone place) { return Times.both(at, place, here(), wholeDay); }
+
+    /** The same after the day there, unless that is today's date: "Thu 3:45 PM PST (6:45 PM EST)". */
+    String when(long at, Times.Zone place) {
+        Times.Zone here = here(), z = place == null ? here : place;
+        int day = z.day(at);
+        return (day == here.day(System.currentTimeMillis()) ? "" : Times.week(day) + " ") + time(at, place);
     }
 
     /** "n123ab " becomes "N123AB"; null when it can't be a registration. */

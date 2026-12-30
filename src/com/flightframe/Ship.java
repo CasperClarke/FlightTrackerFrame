@@ -26,6 +26,10 @@ final class Ship {
         long windAt;
         List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first, and after those where ships anchor.
 
+        private Times.Zone zone;
+        /** Its clock, or null when that isn't known. */
+        Times.Zone zone() { return zone != null ? zone : (zone = Times.at(lat, lon)); }
+
         Port(String code, String name, double lat, double lon, String more, String shore) {
             this.shore = shore;
             this.code = code; this.name = name; this.lat = lat; this.lon = lon;

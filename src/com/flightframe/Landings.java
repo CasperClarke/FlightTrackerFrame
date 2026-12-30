@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -265,43 +264,40 @@ final class Landings {
     // ------------------------------------------------------------ in words
 
     /** For the list on the map: "KFCI · yesterday". */
-    static String brief(Landing l, long now, Route.Clock clock) { return brief(l, l.code, now, clock); }
+    static String brief(Landing l, long now, Route.Clock clock) { return brief(l, l.code, now, clock, null); }
 
-    /** code: what to call the airport. */
-    static String brief(Landing l, String code, long now, Route.Clock clock) {
-        int days = days(l.at, now);
-        String when = days == 0 ? clock.at(l.at / 1000.0) : day(l.at, days, "EEEE");
+    /** code: what to call the airport. place: its clock, which is the one that clock writes; null for the frame's. */
+    static String brief(Landing l, String code, long now, Route.Clock clock, Times.Zone place) {
+        int days = days(l.at, now, place);
+        String when = days <= 0 ? (days < 0 ? day(l.at, days, "EEE", place) + " " : "") + clock.at(l.at / 1000.0) : day(l.at, days, "EEEE", place);
         return l.code.isEmpty() ? "Last seen " + when : (l.guess ? "Near " : "") + code + " \u00b7 " + when;
     }
 
     /** For the flight log: "Today 2:10 PM", "Mon 9:14 PM". */
-    static String when(long at, long now, Route.Clock clock) {
-        String d = day(at, days(at, now), "EEE");
+    static String when(long at, long now, Route.Clock clock) { return when(at, now, clock, null); }
+
+    static String when(long at, long now, Route.Clock clock, Times.Zone place) {
+        String d = day(at, days(at, now, place), "EEE", place);
         return Character.toUpperCase(d.charAt(0)) + d.substring(1) + " " + clock.at(at / 1000.0);
     }
 
     /** For Settings: "Landed KFCI, yesterday 9:14 PM". */
-    static String full(Landing l, long now, Route.Clock clock) { return full(l, l.code, now, clock); }
+    static String full(Landing l, long now, Route.Clock clock) { return full(l, l.code, now, clock, null); }
 
-    static String full(Landing l, String code, long now, Route.Clock clock) {
-        int days = days(l.at, now);
-        String when = day(l.at, days, "EEE") + (days < 7 ? " " + clock.at(l.at / 1000.0) : "");
+    static String full(Landing l, String code, long now, Route.Clock clock, Times.Zone place) {
+        int days = days(l.at, now, place);
+        String when = day(l.at, days, "EEE", place) + (days < 7 ? " " + clock.at(l.at / 1000.0) : "");
         return l.code.isEmpty() ? "Last seen " + when : (l.guess ? "Probably landed near " : "Landed ") + code + ", " + when;
     }
 
-    private static String day(long at, int days, String week) {
-        return days == 0 ? "today" : days == 1 ? "yesterday" : new SimpleDateFormat(days < 7 ? week : "MMM d", Locale.getDefault()).format(new Date(at));
+    /** The date there. A day ahead of the frame's, as in Tokyo by the evening here, it has the name of the day. */
+    private static String day(long at, int days, String week, Times.Zone place) {
+        if (days == 0 || days == 1) return days == 0 ? "today" : "yesterday";
+        SimpleDateFormat f = new SimpleDateFormat(days < 7 ? week : "MMM d", Locale.getDefault());
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return f.format(new Date(at + (place == null ? TimeZone.getDefault().getOffset(at) : place.offset(at))));
     }
 
-    /** Midnights between then and now, where the frame is. */
-    private static int days(long at, long now) {
-        return Math.max(0, (int) Math.round((midnight(now) - midnight(at)) / 86400000.0));
-    }
-
-    private static long midnight(long t) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(t);
-        c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
-    }
+    /** From the date it was there to today's here. Negative when it is tomorrow there already. */
+    private static int days(long at, long now, Times.Zone place) { return place == null ? Math.max(0, Times.today(now) - Times.today(at)) : Times.today(now) - place.day(at); }
 }

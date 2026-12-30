@@ -167,8 +167,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   that ask for a user name need Android's own settings, and those with only WPA3 don't work with Android 6.
 - **Start over.** **Settings > Frame > Start over** clears the location, everything watched and all settings, and shows the first screen again.
   The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
-- **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
-  elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
+- **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame, with 12 hours unless 24 is chosen.
+  Every time names its zone. One of an airport, port or launch pad elsewhere is given by the clock there, with the frame's own beside or below it: *6:40 PM PST (9:40 PM EST)*,
+  and the day where it is another one. When both clocks agree there is only one time. Zones whose letters mean something else to most people, as China's *CST* does, are written *GMT+8*.
+  Far out at sea there is only the frame's time. Which zone a place is in comes with the app (`assets/zones.bin`), so nothing is asked for it. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
 - **Alexa.** Ask an Echo to follow a tail number, change the brightness, or say what's overhead. Off unless it is set up; see [alexa/README.md](alexa/README.md).
 - **Home Assistant.** For homes that have it, the frame can be a device there. Off unless it is set up; see [Home Assistant](#home-assistant).
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
@@ -185,12 +187,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -212,6 +214,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Tou
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MovesChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.AnnouncerChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TimesChecks
 ```
 
 ## Install on a frame
@@ -349,6 +352,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
+| Time zones of places | [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), from OpenStreetMap (ODbL), and the [tz database](https://www.iana.org/time-zones) (public domain) | Bundled, with the changes of clocks to 2037. `tools/make_zones.py` makes a new file: do so when a country changes its clocks, or for new airports and ports close to a border |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, closest in, in the United States | [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer) | public domain, credit shown on the map; no key. Only from zoom 13.75; when it doesn't answer it is left alone for a minute |
@@ -474,7 +478,8 @@ the listed destination for 191 of 197.
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
 | `Networks.java` | the Wi-Fi page: finding, joining and forgetting networks |
-| `Zones.java` | the time zone |
+| `Zones.java` | the time zone of the frame |
+| `Times.java` | the time zones of all other places, and how times are written; new texts get theirs from `Prefs.time` and `Prefs.when` |
 | `Commands.java`, `Spoken.java` | what the frame can be told from elsewhere, and numbers as they are said |
 | `HomeAssistant.java`, `Mqtt.java` | the frame as a device in Home Assistant |
 | `Alexa.java`, `Line.java`, `alexa/` | what Alexa is asked: on the frame, the connection to the relay, and the relay and the skill themselves |
