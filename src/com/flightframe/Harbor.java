@@ -32,9 +32,8 @@ final class Harbor {
     private volatile Sea chart;               // Where there is land, once it was read.
     private volatile Object chartOf;         // The livery file it goes with.
     private boolean charted;
-    private Ship nearFor;                     // Whose zoom was worked out last, for which place, and what it was.
-    private double nearLat, nearLon;
-    private float nearZoom;
+    private Ship nearFor;                     // Whose distances were worked out last, for which place, and how far the nearest port and land were, in km.
+    private double nearLat, nearLon, nearPort, nearLand;
     private final PortNews news;
     private final SeaArt sea = new SeaArt();  // For the cards of ports.
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -236,33 +235,46 @@ final class Harbor {
 
     private double zoom() { return Math.log(m.scale() / Geo.TILE) / Math.log(2); }
 
-    private static final float PIER = 15.5f, CHANNEL = 14.6f, OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
+    private static final float PIER = 15.5f, CHANNEL = 14.6f, COAST = 10.3f, HARBOR = 12.3f;
     /** Whether there is something to see closer than the map otherwise goes: a port near its middle. x and y as in Geo. */
     boolean near(double x, double y) {
         if (on()) for (Ship.Port p : Ship.ports) if (Math.abs(p.y - y) < 0.0003 && Math.abs(p.x - x) < 0.0003) return true;
         return false;
     }
 
-    private static final int BESIDE = 250;    // Pixels from the ship to the nearest land.
+    /** Whether this is a ship that isn't in port. */
+    boolean sails(String id) { Ship s = ship(id); return s != null && place(s).in == null; }
 
-    /** How close to look at a ship under way: so that the nearest land is in view, and wide on the open sea. */
-    private float sailing(Ship s, double lat, double lon) {
-        if (s == nearFor && Math.abs(lat - nearLat) < 0.005 && Math.abs(lon - nearLon) < 0.005) return nearZoom;
-        Sea land = chart;
-        if (land == null && !charted) { charted = true; m.tracker.feed.askShips(() -> source.sea.get()); }
-        double port = 1000;
-        for (Ship.Port p : Ship.ports) if (Math.abs(p.lat - lat) < 1.5) port = Math.min(port, Geo.km(lat, lon, p.lat, p.lon));
-        float zoom = Math.min(HARBOR, reach(lat, port));  // Small islands with a port are missing on the chart.
-        if (land != null) zoom = Math.max(zoom, Math.min(COAST, reach(lat, land.shore(lat, lon, 150))));
-        zoom = Math.max(OPEN, zoom);
-        if (land != null) { nearFor = s; nearLat = lat; nearLon = lon; nearZoom = zoom; }
-        return zoom;
+    private static final int BESIDE = 250;    // Pixels from the ship to the nearest land.
+    private static final double OPEN_KM = 700;  // Across the longer side of the screen on the open sea, everywhere on earth. Up to this, one request for aircraft reaches all of it.
+
+    /** How close to look at a ship under way: wide on the open sea, then so that the nearest land is in view, and closest on the last miles to a pier. A slow ship is looked at from closer than a fast one. */
+    private float sailing(Ship s, Ship.Place p) {
+        double lat = p.lat, lon = p.lon;
+        if (s != nearFor || Math.abs(lat - nearLat) >= 0.005 || Math.abs(lon - nearLon) >= 0.005) {
+            Sea land = chart;
+            if (land == null && !charted) { charted = true; m.tracker.feed.askShips(() -> source.sea.get()); }
+            nearPort = 1000;
+            for (Ship.Port o : Ship.ports) if (Math.abs(o.lat - lat) < 1.5) nearPort = Math.min(nearPort, Geo.km(lat, lon, o.lat, o.lon));
+            nearLand = land == null ? 1000 : land.shore(lat, lon, 150);
+            nearFor = land == null ? null : s; nearLat = lat; nearLon = lon;
+        }
+        float open = (float) (Math.log(Geo.kmPerPx(lat, 0) * Math.max(m.w, m.h) / OPEN_KM) / Math.log(2)), knots = p.knots >= 0 ? p.knots : s.speed;
+        float port = paced(reach(lat, nearPort), open, knots);  // Small islands with a port are missing on the chart.
+        port = p.inside ? Math.max(HARBOR, Math.min(CHANNEL, port + 1)) : Math.min(HARBOR, port);
+        float zoom = Math.max(open, Math.max(port, Math.min(COAST, paced(reach(lat, nearLand), open, knots))));
+        return Math.round(zoom * 20) / 20f;  // In steps, or every yard would be a new zoom.
+    }
+
+    /** Up to one level closer for a ship that hardly moves, half a level wider for a fast one. Not on the open sea. */
+    private static float paced(float zoom, float open, float knots) {
+        return zoom + Math.max(-0.5f, Math.min(1, (14 - knots) / 14)) * Math.max(0, Math.min(1, zoom - open));
     }
 
     /** The zoom at which so many km are BESIDE pixels. */
     private static float reach(double lat, double km) { return (float) (Math.log(Geo.kmPerPx(lat, 0) * BESIDE / Math.max(0.1, km)) / Math.log(2)); }
 
-    /** Where the map should be for the one that is followed: the middle, and how close. */
+    /** Where the map should be for the one that is followed: the middle, how close, and how many pixels it is off that middle for the card. */
     double[] aim() {
         Ship s = ship(m.tracker.guest);
         Ship.Port d = port(m.tracker.guest);
@@ -271,10 +283,10 @@ final class Harbor {
         Ship.Place p = place(s);
         if (p.in != null) return aim(p.in, p);
         double lat = p.lat, lon = p.lon;
-        float zoom = p.inside ? CHANNEL : sailing(s, p.lat, p.lon);
+        float zoom = sailing(s, p);
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
-        return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};
+        return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
     }
 
     /** The same for a port: so close that all ships at its piers are in view beside the card, or the piers when none is there. For a ship in port too, which is in view in any case. */
@@ -290,7 +302,7 @@ final class Harbor {
         double zoom = Math.log(Math.min(Math.max(200, across) / (box[2] - box[0]), Math.max(200, down) / (box[3] - box[1])) / Geo.TILE) / Math.log(2);
         zoom = Math.max(9.5, Math.min(PIER, zoom));
         double scale = Geo.TILE * Math.pow(2, zoom);
-        return new double[] {(box[0] + box[2]) / 2 - (wide ? 90 : 0) / scale, (box[1] + box[3]) / 2 + (wide ? 10 : 150) / scale, zoom};
+        return new double[] {(box[0] + box[2]) / 2 - (wide ? 90 : 0) / scale, (box[1] + box[3]) / 2 + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
     }
 
     private static final double AROUND = 15;  // Km from a port to its farthest pier.

@@ -13,6 +13,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways, and sharper aerial photos closest in over the United States. Drag, pinch,
   double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch,
   or to what it follows after 45 seconds. Closing a card leaves the map where it is until then; the round button with the crosshair goes back at once.
+  What you center the map on, by tapping, following or searching it or with that button, keeps the zoom you are at. Three minutes after the last touch the map goes back to its own zoom.
+  Ports and launches are always shown whole, and a space station from no closer than about 440 miles across.
 - **Night map.** The map shows day and night where they are right now, with a soft line of dusk between them and city lights on the dark side. On the globe the ground fades out towards the night, the
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
@@ -51,7 +53,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
-  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph; the world tour stays closer). A zoom set by hand stays. It returns home when the aircraft
+  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph; the world tour stays closer). A zoom set by hand stays until nobody has touched the screen for three minutes. It returns home when the aircraft
   has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low, or slow and quite still; a hovering helicopter doesn't), or its signal has been lost for good (see below). The signal is
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. Among mountains
@@ -129,7 +131,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Every ship of Carnival, MSC, Norwegian, Royal Caribbean, Virgin and some twenty more lines has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
   Seen from far away the ships in a port are over its anchor, and a tap there opens the port. Close up they lie at their piers in their real size:
   where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
-  The map goes closer to a ship the nearer it is to land, so that the coast is in view, and stays wide on the open sea. A zoom set by hand stays.
+  Behind a ship the map is about 430 miles wide on the open sea and closes in bit by bit: so that the nearest land is in view (down to about 45 miles), about 11 miles near a port, and up to 2 in its channel.
+  Near land a slow ship is shown from closer than a fast one. A zoom set by hand stays until nobody has touched the screen for three minutes.
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
   A light blue line shows where the tapped ship has been in the last 10 days, brighter since its last port. It is dashed where nobody heard the ship for hours, because that part is only estimated. This is asked for once a ship is tapped, one or two short questions, and kept on the frame for the last 12 ships.
   *From* is the last port the ship was seen lying in, or the last one in the port calendars. When it was silent for so long that it may have called somewhere unseen, the card has no such line.

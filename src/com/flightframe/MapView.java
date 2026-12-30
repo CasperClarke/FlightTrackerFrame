@@ -37,7 +37,7 @@ final class MapView extends View {
     private static final float BALL_ZOOM = 2.9f, FLAT_ZOOM = 3.5f, PHOTO_ZOOM = 3.6f;
     private static final float CIRCLE_ZOOM = 4.6f;  // Wider than this, single circles would take too long to fill the view.
     static final float GONE = -9999;  // Screen position of anything on the far side of the globe.
-    private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000;
+    private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000, KEEP_ZOOM_MS = 180000;
     static final int LINE = 0x33ffffff, TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410;
 
     final Prefs prefs;
@@ -82,7 +82,9 @@ final class MapView extends View {
     private double cx, cy;
     private float zoom, targetZoom;
     private boolean moved;           // Dragged away from where the map would sit by itself.
-    private boolean zoomedByHand;    // While following: keep the zoom the user picked.
+    private boolean zoomedByHand;    // The zoom stays as somebody left it, until the screen hasn't been touched for a while.
+    private long keptAt;             // Since when, as not every choice is a touch on the map.
+    private boolean arrived;         // The map has been at its own zoom for the followed one: from now on that only changes gently.
     private long touchedAt = -HOME_AFTER_MS, lastFrame, lookedAt;
     private double lookLat, lookLon, lookRadius;
     private boolean fingers;
@@ -290,7 +292,30 @@ final class MapView extends View {
 
     private void markZoomed() {
         logGo = false;
-        if (tracker.followed != null || tracker.santa || !tracker.guest.isEmpty()) zoomedByHand = true; else moved = true;
+        zoomedByHand = true;
+        keptAt = SystemClock.uptimeMillis();
+        if (!leader() && !visiting) moved = true;
+    }
+
+    /** Whether there is something that the map goes along with. */
+    private boolean leader() { return tracker.followed != null || tracker.santa || !tracker.guest.isEmpty(); }
+
+    /** Somebody centers the map on something: it goes there as close as it is now. */
+    private void keepZoom() {
+        if (!zoomedByHand) targetZoom = zoom;  // Else a step of the buttons may still be on its way.
+        zoomedByHand = true;
+        keptAt = SystemClock.uptimeMillis();
+    }
+
+    /** The button that centers: back to what is followed, as close as the map is now, or home. */
+    private void center() {
+        tracker.select(null);
+        if (!tracker.resting()) visit(null, false);
+        if (!leader() && !tracker.resting()) { goHome(false); return; }
+        log = null;
+        moved = false;
+        flingX = flingY = 0;
+        keepZoom();
     }
 
     /** Opens an airport's card. With go, the map moves there and stays. */
@@ -300,13 +325,14 @@ final class MapView extends View {
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
         peek = null;
-        if (go || a == null) { moved = false; zoomedByHand = false; flingX = flingY = 0; }
+        if (go || a == null) { moved = false; flingX = flingY = 0; }
+        if (go) keepZoom();
     }
 
     /** The map goes back to where it rests, unless somebody has moved it or reads something. a: the airport, or null when it is a port, which the tracker opens. */
     boolean rest(Airports.Airport a) {
         if (still || fingers || moved || log != null) return false;
-        if (a != null) { visit(a, true); panels.invalidate(); }
+        if (a != null) { visit(a, true); zoomedByHand = false; panels.invalidate(); }
         return true;
     }
 
@@ -316,13 +342,14 @@ final class MapView extends View {
         peek = p;
         visiting = true;  // Closing the aircraft's card leads back to the airport.
         moved = false;
+        keepZoom();
         flingX = flingY = 0;
     }
 
     void goHome(boolean now) {
         log = null;
         moved = false;
-        zoomedByHand = false;
+        zoomedByHand = arrived = false;
         flingX = flingY = 0;
         if (now) {
             cx = Geo.x(prefs.hasHome ? prefs.homeLon : -80);
@@ -375,9 +402,16 @@ final class MapView extends View {
         log = null;
         cruising = false;
         moved = false;
-        zoomedByHand = false;
+        arrived = false;
         flingX = flingY = 0;
+        String guest = tracker.guest;
+        // Launches and ports are seen whole only at a zoom of their own.
+        if (!tracker.picking || !guest.isEmpty() && !(Harbor.mine(guest) ? harbor.sails(guest) : Space.orbits(guest))) { zoomedByHand = false; return; }
+        keepZoom();
+        if (tracker.santa || Space.orbits(guest)) targetZoom = Math.min(targetZoom, FAST_ZOOM);
     }
+
+    private static final float FAST_ZOOM = 7;  // Closer, the ground would rush by under a space station.
 
     double centerLat() { return Geo.lat(cy); }
     double centerLon() { return Geo.lon(cx); }
@@ -779,14 +813,19 @@ final class MapView extends View {
         return 8.2f;
     }
 
+    private static final float GENTLE = 0.25f;  // Zoom levels in a second.
+
     /** Moves the view by itself. Returns true while something is moving fast enough to need every frame. */
     private boolean drive(float dt, float gone, long now) {
         if (still) return false;
         Plane f = tracker.followed;
-        boolean fast = false, leader = f != null || tracker.santa || !tracker.guest.isEmpty();
+        boolean fast = false, leader = leader();
         double[] guest = tracker.guest.isEmpty() ? null : Harbor.mine(tracker.guest) ? harbor.aim() : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
-                && (leader || tracker.selected == null && (tracker.open == null || visiting))) goHome(false);
+                && (leader || tracker.selected == null && (tracker.open == null || visiting))) {
+            if (leader || tracker.resting()) { moved = false; log = null; flingX = flingY = 0; } else goHome(false);
+        }
+        if (zoomedByHand && !moved && !fingers && now - Math.max(touchedAt, keptAt) > KEEP_ZOOM_MS) { zoomedByHand = false; arrived = true; }
         if (peek != tracker.selected) peek = null;
         visiting &= tracker.open != null;
         if (Math.hypot(flingX, flingY) > 15) {
@@ -811,29 +850,34 @@ final class MapView extends View {
                 ty = (peek != null ? Geo.y(peek.showLat) : Geo.y(tracker.open.airport.lat)) + (w > h ? 10 : 200) / scale();
             } else if (guest != null) {
                 if (!zoomedByHand) targetZoom = (float) guest[2];
-                tx = guest[0];
-                ty = guest[1];
+                // Room for the card takes as many pixels at every zoom.
+                double off = zoomedByHand ? 1 / scale() - Math.pow(2, -guest[2]) / Geo.TILE : 0;
+                tx = guest[0] + guest[3] * off;
+                ty = guest[1] + guest[4] * off;
             } else if (tracker.santa && santa() != null) {
                 if (!zoomedByHand) targetZoom = SANTA_ZOOM;
                 double[] at = santa.at(santaTime());
                 tx = at[0] - (w > h ? 90 : 0) / scale();
                 ty = at[1] + (w > h ? 10 : 90) / scale();
             } else if (f != null) {
-                if (!zoomedByHand) targetZoom = followZoom(f);
+                float usual = followZoom(f);  // Also tells whether it is in cruise.
+                if (!zoomedByHand) targetZoom = usual;
                 boolean wide = w > h;
                 // Leave room for the card in the bottom left.
                 tx = Geo.x(f.showLon) - (wide ? 90 : 0) / scale();
                 ty = Geo.y(f.showLat) + (wide ? 10 : 90) / scale();
             } else {
                 targetZoom = prefs.homeZoom;
+                zoomedByHand = false;
                 tx = Geo.x(prefs.homeLon);
                 ty = Geo.y(prefs.homeLat);
             }
+            if (zoomedByHand && targetZoom > MAX_ZOOM && !harbor.near(tx, ty)) targetZoom = MAX_ZOOM;
             double dx = tx - cx, dy = ty - cy;
             if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
             double px = Math.hypot(dx, dy) * scale();
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
-                cx = tx; cy = ty; zoom = targetZoom - 1.5f;
+                cx = tx; cy = ty; zoom = zoomedByHand ? targetZoom : targetZoom - 1.5f;
             } else {
                 double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
@@ -847,10 +891,13 @@ final class MapView extends View {
         float dz = targetZoom - zoom;
         if (Math.abs(dz) > 0.002f) {
             // By hand it answers at once. By the time that has really passed, or a slow frame would also zoom slowly.
-            zoom += dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
+            float by = dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
+            // As a ship nears the coast, or an aircraft leaves its cruise, the map closes in slowly.
+            boolean gentle = arrived && !zoomedByHand && !moved && log == null && peek == null && !visiting && (f != null || tracker.guest.startsWith("B"));
+            zoom += gentle ? Math.max(-GENTLE * gone, Math.min(GENTLE * gone, by)) : by;
             pan(0, 0);  // Keeps the flat map's edges out of view on the way in from the globe.
             fast |= Math.abs(dz) > 0.01f;
-        } else zoom = targetZoom;
+        } else { zoom = targetZoom; arrived |= !zoomedByHand && !moved && leader; }
         return fast;
     }
 
@@ -2692,7 +2739,7 @@ final class MapView extends View {
         buttons.add(new Button(new RectF(x - 32, y - 32, x + 32, y + 32), action));
     }
 
-    private boolean away() { return moved || zoomedByHand || visiting && !tracker.resting(); }
+    private boolean away() { return moved || visiting && !tracker.resting() || zoomedByHand && log != null; }
 
     private void corner(Canvas c) {
         float x = w - 50, y = 50;
@@ -2727,7 +2774,7 @@ final class MapView extends View {
         c.drawLine(x - 12, y, x + 12, y, paint);
         if (away()) {
             x -= 68;
-            roundButton(c, x, y, () -> { tracker.select(null); if (!tracker.resting()) visit(null, false); goHome(false); });
+            roundButton(c, x, y, this::center);
             paint.setStrokeCap(Paint.Cap.ROUND);
             c.drawCircle(x, y, 7, paint);
             for (int i = 0; i < 4; i++) {

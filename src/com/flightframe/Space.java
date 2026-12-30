@@ -140,6 +140,7 @@ final class Space {
     /** From a message. */
     void open(String id) { if (launch(id) != null || landing(id) != null || orbit(id) != null) m.pick(id); }
 
+    static boolean orbits(String id) { return id.startsWith("S"); }
     static boolean ahead(String id) { return id.startsWith("U"); }
 
     /** Goes to one from the list in the settings: to its pad, or along with it when it is on. */
@@ -397,7 +398,7 @@ final class Space {
         float zoom = (float) Math.max(3.6, Math.min(most, Math.log(Math.min(across, down) / Geo.TILE) / Math.log(2)));
         zoom = Math.round(zoom * 5) / 5f;
         double scale = Geo.TILE * Math.pow(2, zoom);
-        return new double[] {(x0 + x1) / 2 - (wide ? 70 : 0) / scale, (y0 + y1) / 2 + (wide ? -45 : 150) / scale, zoom};
+        return new double[] {(x0 + x1) / 2 - (wide ? 70 : 0) / scale, (y0 + y1) / 2 + (wide ? -45 : 150) / scale, zoom, wide ? -70 : 0, wide ? -45 : 150};
     }
 
     private static final class Way { String key = ""; double[][] at; double[] when; }

@@ -556,13 +556,17 @@ final class Tracker implements Feed.Listener {
 
     /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
+        picking = true;
         exploring = false;
         for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
         santa = false;
         if (!guest.isEmpty()) guestSkips.add(guest);
         start(p);
         byHand = true;
+        picking = false;
     }
+
+    boolean picking;  // Somebody is choosing what to follow just now: the map keeps its zoom.
 
     private void start(Plane p) {
         if (p != followed) endDrill();
@@ -629,7 +633,7 @@ final class Tracker implements Feed.Listener {
             if (eve == 0 && santa) { santa = false; host.onFollowChanged(); }
         }
         if (santa || !santaDue() || followed != null && byHand || !guest.isEmpty() && !boat() || waits()) return false;
-        followSanta();
+        goWithSanta();
         return true;
     }
 
@@ -639,7 +643,9 @@ final class Tracker implements Feed.Listener {
         santa(0, false);
     }
 
-    void followSanta() {
+    void followSanta() { picking = true; goWithSanta(); picking = false; }
+
+    private void goWithSanta() {
         if (followed != null) stopFollowing(false);
         if (!practising && prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
         santaSkip = 0;
@@ -677,7 +683,7 @@ final class Tracker implements Feed.Listener {
         return true;
     }
 
-    void followGuest(String id) { exploring = false; followGuest(id, true); }
+    void followGuest(String id) { exploring = false; picking = true; followGuest(id, true); picking = false; }
 
     /** picked: by somebody, or for being due; else the tour comes by. */
     private void followGuest(String id, boolean picked) {
