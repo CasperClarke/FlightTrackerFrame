@@ -76,7 +76,9 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, clouds, world, shapes, this);
         root.addView(map);
+        root.addView(map.crowd);
         for (View ring : map.rings) root.addView(ring);
+        root.addView(map.panes);
         root.addView(map.panels);
         root.addView(map.lamps);
         Commands commands = new Commands(prefs, tracker, map, this);
@@ -235,8 +237,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         if (on) root.addView(clock = new NightClock(this, prefs, () -> { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); }));
         else { root.removeView(clock); clock = null; }
         map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        map.panels.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        if (on) { map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
+        for (View v : new View[] {map.panes, map.panels}) v.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) { map.crowd.setVisibility(View.INVISIBLE); map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
         else map.awake();
         rest();
     }

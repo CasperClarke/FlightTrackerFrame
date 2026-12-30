@@ -58,6 +58,7 @@ final class Weather {
         int z;
         long shownAt;
         private Moment moment;
+        private boolean left;  // Given up while it was being painted. Else half a sheet could pass for clear weather.
 
         /** Whether it reaches over a view. room: a share of the view to spare. */
         boolean covers(double x, double y, double w, double h, double room) {
@@ -143,9 +144,10 @@ final class Weather {
     void forgetBefore() { before = null; }
     Globe globe() { Globe g = globe; return g == null || stale(g.moment) ? null : g; }
 
-    /** Says what is in view. scale: pixels across the flat world. round: it is a globe. hurry: the zoom is changing quickly, so this will be something else in a moment. */
+    /** Says what is in view. scale: pixels across the flat world. round: it is a globe. hurry: the map moves or zooms quickly, so this will be something else in a moment. */
     void view(double cx, double cy, double scale, float w, float h, boolean round, boolean hurry) {
         synchronized (lock) {
+            boolean wake = !active || this.hurry;  // Else nothing new is to be done: waking six threads for each drawing holds it up.
             if (!active) {  // Switched on again: what failed before is tried right away.
                 active = true;
                 retryAt.clear();
@@ -155,7 +157,7 @@ final class Weather {
             this.cx = cx; this.cy = cy; this.scale = scale; this.w = w; this.h = h; this.round = round; this.hurry = hurry;
             if (hurry) return;
             // Still good enough, with some room to move: keep it.
-            if (!round && plan != null && plan.covers(cx, cy, w / scale, h / scale, 0.04) && scale < plan.scale * 1.35 && scale > plan.scale / 1.35) { lock.notifyAll(); return; }
+            if (!round && plan != null && plan.covers(cx, cy, w / scale, h / scale, 0.04) && scale < plan.scale * 1.35 && scale > plan.scale / 1.35) { if (wake) lock.notifyAll(); return; }
             wanted = new ArrayList<>();
             if (round) {
                 plan = null;
@@ -288,6 +290,7 @@ final class Weather {
         try {
             Globe g = null;
             if (s != null) paintSheet(s, at); else g = paintGlobe(at);
+            if (s != null && s.left) return;  // The next one is painted as soon as the map is slower.
             Log.i("FlightFrame", (clouds ? "clouds" : "weather") + (s != null ? ": sheet " + s.z : ": globe") + " in " + (SystemClock.elapsedRealtime() - began) + " ms");
             synchronized (lock) {
                 if (s != null) { s.moment = at; before = sheet; sheet = s; } else { g.moment = at; g.shownAt = globe == null ? 0 : globe.shownAt; globe = g; }
@@ -309,13 +312,18 @@ final class Weather {
         return (x, y) -> all.get(key(z, x, y));
     }
 
+    /** Whether the map has left this sheet while it was being painted. */
+    private boolean gone(Sheet s) {
+        synchronized (lock) { return !active || round || !s.covers(cx, cy, w / scale, h / scale, 0) && !(plan != null && plan.cx == s.cx && plan.cy == s.cy && plan.scale == s.scale && !hurry); }
+    }
+
     private void paintSheet(Sheet s, Moment at) {
         double step = DOT / s.scale;
         int wide = (int) Math.ceil(s.wide / step), tall = (int) Math.ceil(s.tall / step);
         double[] xs = new double[wide], ys = new double[tall];
         for (int i = 0; i < wide; i++) xs[i] = s.cx + ((i + 0.5) / wide - 0.5) * s.wide;
         for (int i = 0; i < tall; i++) ys[i] = s.cy + ((i + 0.5) / tall - 0.5) * s.tall;
-        int[] p = look.paint(xs, ys, from(s.z, keys(s, s.z)), size, 1 << s.z, step, SOFT);
+        int[] p = look.paint(xs, ys, from(s.z, keys(s, s.z)), size, 1 << s.z, step, SOFT, () -> s.left |= gone(s));
         if (p != null && clouds) fadeNorth(p, ys);
         if (p != null) s.bitmap = Bitmap.createBitmap(p, wide, tall, Bitmap.Config.ARGB_8888);
     }
@@ -344,7 +352,7 @@ final class Weather {
             double lat = 90 - 180 * (k + 0.5) / tall;
             ys[k] = Math.abs(lat) > 85 ? -1 : Geo.y(lat);
         }
-        int[] p = look.paint(xs, ys, from, size, 1 << LOW, 1.0 / 1024, 1.2f);
+        int[] p = look.paint(xs, ys, from, size, 1 << LOW, 1.0 / 1024, 1.2f, null);
         if (p != null && clouds) fadeNorth(p, ys);
         for (int i = 0; p != null && i < g.parts.length; i++) {
             int start = i / World.COLS * part * wide + edge + i % World.COLS * part;

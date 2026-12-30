@@ -20,7 +20,7 @@ public final class RadarChecks {
         for (int i = 0; i < 4; i++) { read[i] = look.read(four[i % four.length]); if (read[i] == null) read[i] = Look.CLEAR; }
         double[] at = new double[2 * W];
         for (int i = 0; i < at.length; i++) at[i] = (i + 0.5) / at.length;
-        return look.paint(at, at, (x, y) -> read[y * 2 + x], W, 2, 0.5 / W, 2);
+        return look.paint(at, at, (x, y) -> read[y * 2 + x], W, 2, 0.5 / W, 2, null);
     }
     private static int at(int[] p, int x, int y) { return p[y * 2 * W + x]; }
     private static int middle(int[] p) { return at(p, W / 2, W / 2); }
