@@ -1,7 +1,7 @@
 """Which ship is of which class, and what makes her different: MMSI, name, line, year, length and beam in meters."""
 from ships import *
 from ship_kit import *
-import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n
+import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l
 
 # Class: side, from above, length, beam.
 CLASSES = {
@@ -16,12 +16,17 @@ CLASSES = {
     'aqua': (lambda: n.prima(True), lambda: n.prima_top(True), 322, 41), 'prima': (n.prima, n.prima_top, 294, 41), 'escape': (lambda: n.breakaway(True), n.breakaway_top, 326, 41), 'bliss': (lambda: n.breakaway(True, True), lambda: n.breakaway_top(True), 333, 41), 'breakaway': (n.breakaway, n.breakaway_top, 326, 40),
     'epic': (n.epic, n.epic_top, 329, 41), 'jewel': (lambda: n.older('jewel'), lambda: n.older_top('jewel'), 294, 32), 'dawn': (lambda: n.older('dawn'), lambda: n.older_top('dawn'), 294, 32), 'sun': (lambda: n.older('sun'), lambda: n.older_top('sun'), 258, 32),
     'hawaii': (n.hawaii, n.hawaii_top, 281, 32), 'leo': (n.leo, n.leo_top, 269, 32), 'lady': (lambda: lady(None), lady_top, 278, 38),
+    'enchantment': (x.enchantment, x.enchantment_top, 302, 32), 'fortuna': (lambda: c.conquest('fortuna'), lambda: c.conquest_top('fortuna'), 272, 35), 'atlantica': (lambda: c.spirit(True, True), lambda: c.spirit_top(True, True), 293, 32), 'classica': (x.paradise, x.paradise_top, 220, 31),
+    'magic': (lambda: x.disney('magic'), lambda: x.disney_top('magic'), 300, 32), 'dwonder': (lambda: x.disney('wonder'), lambda: x.disney_top('wonder'), 300, 32), 'dreamer': (x.disney, x.disney_top, 340, 37), 'wish': (lambda: x.disney('wish'), lambda: x.disney_top('wish'), 341, 39),
+    'edge': (lambda: l.tall(l.edge(), 1.069), lambda: l.celebrity_top('edge'), 306, 39), 'beyond': (l.edge, lambda: l.celebrity_top('edge'), 327, 39), 'solstice': (l.solstice, lambda: l.celebrity_top('solstice'), 317, 37), 'reflection': (lambda: l.solstice('reflection'), lambda: l.celebrity_top('reflection'), 319, 37), 'millennium': (l.millennium, lambda: l.celebrity_top('millennium'), 294, 32),
+    'sphere': (l.sphere, lambda: l.princess_top('sphere'), 345, 39), 'royalp': (l.royalp, lambda: l.princess_top('royal'), 330, 38), 'coral': (l.coral, lambda: l.princess_top('coral'), 294, 32), **{k: (lambda k=k: l.grandp(k), lambda k=k: l.princess_top(k), a, b) for k, a, b in (('grandp', 290, 36), ('ruby', 289, 36), ('caribbean', 290, 36), ('diamond', 288, 38))},
+    'pinnacle': (l.pinnacle, lambda: l.hal_top('pinnacle'), 299, 35), 'signature': (l.vistad, lambda: l.hal_top('vista'), 285, 32), 'zuider': (lambda: l.vistad(False), lambda: l.hal_top('vista'), 285, 32), 'rclass': (l.rclass, lambda: l.hal_top('rclass'), 238, 32),
 }
 bow = {'newtail': (84, 68, 47), 'vista': (70, 62, 47), 'dream': (70, 62, 47), 'venezia': (70, 62, 47), 'firenze': (70, 62, 47), 'splendor': (84, 68, 47), 'conquest': (84, 68, 47), 'sunshine': (84, 68, 47), 'spirit': (66, 64, 48), 'luminosa': (66, 64, 48), 'grand': (88, 70, 54), 'fantasy': (66, 82, 66)}
 ROYAL = '''311001178 Icon icon 2024|311001551 Star icon 2025|311001716 Legend icon 2026|311020600 Oasis oasis 2009|311020700 Allure oasis 2010|311000396 Harmony oasis 2016|311000660 Symphony oasis 2018|311001033 Wonder wonder 2022|311001259 Utopia wonder 2024
 311000267 Quantum quantum 2014|311000274 Anthem quantum 2015|311000397 Ovation quantum 2016|210563000 Spectrum odyssey 2019|311000912 Odyssey odyssey 2021|309906000 Freedom freedom 2006|309436000 Liberty freedom 2007|309374000 Independence freedom 2008
 311317000 Voyager mariner 1999|311316728,311316000 Explorer voyager 2000|311263000 Adventure mariner 2001|311478000 Navigator mariner 2002|311493000 Mariner mariner 2003|311319000 Radiance radiance 2001|311361000 Brilliance radiance 2002|311492000 Serenade radiance 2003|311583000 Jewel radiance 2004
-311315000 Grandeur vision 1996|311805000 Rhapsody vision 1997|311733000 Enchantment vision 1997|311321000 Vision vision 1998'''
+311315000 Grandeur vision 1996|311805000 Rhapsody vision 1997|311733000 Enchantment enchantment 1997|311321000 Vision vision 1998'''
 CARNIVAL = '''311001049 Mardi Gras excel 2021|311001223 Celebration excel 2022|311001390 Jubilee excel 2023|356883000 Vista vista 2016|370039000 Horizon vista 2018|374527000 Panorama vista 2019|311001253 Venezia venezia 2019|352003546 Firenze firenze 2020
 370490000 Dream dream 2009|370491000 Magic dream 2011|354842000 Breeze dream 2012|372808000 Splendor splendor 2008|357657000 Conquest conquest 2002|357659000 Glory conquest 2003|354298000 Valor conquest 2004|371083000 Liberty conquest 2005|371154000 Freedom newtail 2007
 308017000 Sunshine sunshine 1996|308045000 Sunrise sunshine 1999|355263000 Radiance sunshine 2000|311001095 Spirit spirit 2001|354215000 Pride spirit 2001|311001094 Legend spirit 2002|354277000 Miracle spirit 2004|311001201 Luminosa luminosa 2009
@@ -32,6 +37,13 @@ MSCS = '''256070000 World Europa world 2022|249193000 World America world 2025|2
 NCLS = '''311001781 Luna aqua 2026|311001559 Aqua aqua 2025|311001127 Viva prima 2023|311001059 Prima prima 2022|311000879 Encore bliss 2019|311000710 Bliss bliss 2018|311000599 Joy bliss 2017|311000341 Escape escape 2015|311050900 Getaway breakaway 2014|311050800 Breakaway breakaway 2013
 311018500 Epic epic 2010|309951000 Gem jewel 2007|309653000 Pearl jewel 2006|308416000 Jade jewel 2006|311827000 Jewel jewel 2005|366994450 Pride_of_America hawaii 2005|311307000 Dawn dawn 2002|311082000 Star dawn 2001|311109000 Sun sun 2001|311746000 Spirit leo 1998'''
 LADIES = '311000807 Scarlet lady 2021|311000983 Valiant lady 2022|311001056 Resilient lady 2023|311001167 Brilliant lady 2025'
+DISNEY = '308516000 Magic magic 1998|308457000 Wonder dwonder 1999|311042900 Dream dreamer 2011|311058700 Fantasy dreamer 2012|311001098 Wish wish 2022|311001221 Treasure wish 2024|311001540 Destiny wish 2025'
+MARGARITA = '311000969 Paradise classica 1991|311002250,255916173 Beachcomber fortuna 2003|311001063 Islander atlantica 2000'
+CELEBRITY = '''248325000 Edge edge 2018|215105000 Apex edge 2020|215808000 Beyond beyond 2022|256191000 Ascent beyond 2023|249457000 Xcel beyond 2025|249409000 Solstice solstice 2008|249667000 Equinox solstice 2009|249666000 Eclipse solstice 2010|248939000 Silhouette reflection 2011|229074000 Reflection reflection 2012
+249055000 Millennium millennium 2000|249048000 Infinity millennium 2001|249046000 Constellation millennium 2002|249047000 Summit millennium 2001'''
+PRINCESS = '''310841000 Sun sphere 2024|310869000 Star sphere 2025|310661000 Royal royalp 2013|310674000 Regal royalp 2014|310865000 Majestic royalp 2017|310780000 Sky royalp 2019|310791000 Enchanted royalp 2020|310812000 Discovery royalp 2022
+310327000 Grand grandp 1998|310423000 Caribbean caribbean 2004|310500000 Crown ruby 2006|310531000 Emerald ruby 2007|310567000 Ruby ruby 2008|310866000 Diamond diamond 2004|310867000 Sapphire diamond 2004|310376000 Coral coral 2003|310384000 Island coral 2003'''
+HOLLAND = '''244830547 Koningsdam pinnacle 2016|244140580 Nieuw_Statendam pinnacle 2018|245464000 Rotterdam pinnacle 2021|245206000 Eurodam signature 2008|246648000 Nieuw_Amsterdam signature 2010|245304000 Zuiderdam zuider 2002|245417000 Oosterdam zuider 2003|244128000 Westerdam zuider 2004|246028000 Noordam zuider 2006|245968000 Volendam rclass 1999|246442000 Zaandam rclass 2000'''
 def rows(s):
     for e in s.replace('\n', '|').split('|'):
         f = e.split(' '); yield f[0], ' '.join(f[1:-2]).replace('_', ' '), f[-2], f[-1]
@@ -46,7 +58,7 @@ def fleet():
     """MMSIs, name, line, class, year, own paint."""
     for i, a, k, y in rows(ROYAL):
         new = k in ('wonder', 'odyssey', 'icon')
-        paint = icon_name(a) if k == 'icon' else r.big(a) if new else r.big(a, FAIRLY[k][0], FAIRLY[k][1], FAIRLY[k][2]) if k in FAIRLY else r.small(a + ' of the Seas')
+        paint = icon_name(a) if k == 'icon' else r.big(a) if new else r.big(a, FAIRLY[k][0], FAIRLY[k][1], FAIRLY[k][2]) if k in FAIRLY else r.small(a + ' of the Seas') if k != 'enchantment' else r.small(a + ' of the Seas', 44, 146, 124)
         if a in ('Quantum', 'Anthem', 'Ovation'): paint += r.beast(a)
         if a in ('Voyager', 'Mariner', 'Adventure'): paint += slidetower(792, 146, 28, ('#e2b02a', '#2f7fc4') if a != 'Adventure' else ('#4f9f5c', '#7fc4d9'), .8, 1)
         if a == 'Navigator': paint += [S('#cdd6db', 1.4, (x, 131), (x, u)) for x, u in ((850, 150), (872, 145), (894, 140))] + slidetower(836, 131, 30, ('#2f7fc4', '#6fc4e0'), 1, 1)
@@ -67,6 +79,12 @@ def fleet():
         yield i, full, 'Carnival', k, y, under + [SPLIT] + paint
     for i, a, k, y in rows(MSCS): yield i, 'MSC ' + a, 'MSC', k, y, (euribia() if a == 'Euribia' else []) + [SPLIT] + (m.name('MSC ' + a) if k != 'world' else m.name('MSC ' + a, 80, 40))
     for i, a, k, y in rows(NCLS): yield i, a if a == 'Pride of America' else 'Norwegian ' + a, 'Norwegian', k, y, n.dressed(k, ART[a]())
+    for i, a, k, y in rows(DISNEY): yield i, 'Disney ' + a, 'Disney', k, y, x.disney_name('Disney ' + a, k)
+    for i, a, k, y in rows(MARGARITA): yield i, 'Margaritaville at Sea ' + a, 'Margaritaville', k, y, dict(Paradise=x.paradise_paint, Islander=x.islander, Beachcomber=x.beachcomber)[a]()
+    for i, a, k, y in rows(CELEBRITY):
+        own = l.celebrity(a, 'edge' if k == 'beyond' else k); yield i, 'Celebrity ' + a, 'Celebrity', k, y, l.tall(own, 1.069) if k == 'edge' else own
+    for i, a, k, y in rows(PRINCESS): yield i, a + ' Princess', 'Princess', k, y, l.princess_name(a + ' Princess', dict(royalp='royal', grandp='grand', ruby='grand', caribbean='grand').get(k, k))
+    for i, a, k, y in rows(HOLLAND): yield i, a, 'Holland America', k, y, l.hal_name(a, k)
     for i, a, k, y in rows(LADIES): yield i, a + ' Lady', 'Virgin', k, y, [SPLIT] + lady_paint(a)
 
 def lines():

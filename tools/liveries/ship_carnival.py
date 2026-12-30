@@ -31,7 +31,7 @@ def fantasy_top():
 
 def conquest(kind='conquest'):
     """Conquest, Splendor, and Sunshine, which is a little shorter; traced from Carnival Sunrise."""
-    short, big = kind == 'sunshine', kind == 'splendor'
+    short, big, plain_ = kind in ('sunshine', 'fortuna'), kind == 'splendor', kind == 'fortuna'  # Fortuna sails for Margaritaville: no tail.
     q, h = hull(68, 47, 44, 84, 250); fx = 0 if short else 40                       # The funnel of the longer ones stands further aft.
     front = [(40, 60), (66, 80), (92, 96), (104, 118), (128, 134), (190, 150), (240, 164), (262, 172)]; aft = [(996, 44), (978, 72), (960, 98), (952, 122), (950, 128)]
     o = terraces(890, 996, 50, 9, 2, 6)
@@ -42,24 +42,24 @@ def conquest(kind='conquest'):
     o += [G('#ffffff', '#d2dade', 176, 146, (200, 147), (232, 160), (262, 170), (300, 174), (330, 166), (400, 158), (446, 154), (452, 147)), S('#c9d3d9', .9, (210, 152), (250, 163)), G('#ffffff', '#d5dce0', 150, 118, (440, 150), (470, 146), (640, 122), (640, 118), (450, 118))]
     o += ([] if not short else [RG('#2c3a45', '#667784', 474, 640, 121, 126)]) + rail(330, 440, 158, 4)
     o += tower(318, 166, 48, 20) + dome(352, 160, 4) + dome(396, 157, 8) + dome(424, 155, 6.4) + bridge(104, 214, 111, 8, 7)
-    o += slidetower(470, 141, 24, ('#e4572e', '#f0b51f') if short else ('#f0b51f', '#2f7fc4'), .8, 1)
+    if not plain_: o += slidetower(470, 141, 24, ('#e4572e', '#f0b51f') if short else ('#f0b51f', '#2f7fc4'), .8, 1)
     # Aft: the deck with the funnel.
     a0, a1 = 598 + fx, 868 + fx * .5; o += [R('#f4f6f6', 590, 950, 119, 123)] + house(a0, a1, 123, 136, 4, 16, 'win') + rail(a1, 946, 123, 4) + cage(a1 - 92, a1 - 34, 136, 13) + house(a0 + 92 + fx * .4, a1 - 96, 136, 146, 4, 6, 'win')
     if big: o += [G('#e6eff3', '#9fb6c3', 142, 123, (548, 123), (556, 138), (610, 142), (636, 123)), *[S('#ffffff', 1, (556 + i * 13, 123), (560 + i * 12, 139)) for i in range(6)]]
-    o += dome(a0 + 40, 136, 6) + (tail(712 + fx, 145, 56, 1.16) if kind == 'newtail' else tail(706 + fx, 145, 80, .96) if fx else tail(706, 145, 70, .92)) + (dome(702 + fx, 136, 6) if short else dome(a1 - 14, 135, 5))
+    o += dome(a0 + 40, 136, 6) + (tail(712 + fx, 145, 56, 1.16) if kind == 'newtail' else tail(706 + fx, 145, 80, .96) if fx else [] if plain_ else tail(706, 145, 70, .92)) + (dome(702 + fx, 136, 6) if short else dome(a1 - 14, 135, 5))
     # Boats under their deck, the hull.
-    o += [RG('#22303b', '#7e8e99', 243, 900, 46, 62), win(250, 898, 62, 41, 2.4, 16, '#f1f4f4')] + boats([270 + i * 50 for i in range(13)] if not short else [276 + i * 51 for i in range(12)], 60, 41, ORANGE) + [R('#f6f7f6', 226, 960, 61, 63.6)]
-    o += h + [PAINT] + ports(300, 965, 34, 8, 3) + ports(420, 780, 25, 9, 2.6) + ports(520, 780, 15, 14, 2) + [win(910, 984, 56, 12, 7, 5, '#33444f'), P('#3d4a55', (620, 10), (620, 21), (628, 21), (628, 10))]
-    return o + boot('#8e1622', 84, h=2) + [OWN] + carnivallogo(808, 6, .72)
+    o += [RG('#22303b', '#7e8e99', 243, 900, 46, 62), win(250, 898, 62, 41, 2.4, 16, '#f1f4f4')] + boats([270 + i * 50 for i in range(13)] if not short else [276 + i * 51 for i in range(12)], 60, 41, ORANGE if not plain_ else '#f0b51f') + [R('#f6f7f6', 226, 960, 61, 63.6)]
+    o += h + [PAINT] + (ports(300, 965, 34, 8, 3) + ports(420, 780, 25, 9, 2.6) + ports(520, 780, 15, 14, 2) if not plain_ else bowports(262, 420, 34, 8, 3) + bowports(262, 420, 25, 9, 2.6) + bowports(262, 420, 15, 14, 2.2) + bowports(870, 965, 34, 8, 3) + ports(424, 868, 34, 8, 3) + ports(424, 495, 25, 9, 2.6) + ports(690, 780, 25, 9, 2.6) + ports(424, 495, 15, 14, 2) + ports(690, 780, 15, 14, 2)) + [win(910, 984, 56, 12, 7, 5, '#33444f'), P('#3d4a55', (620, 10), (620, 21), (628, 21), (628, 10))]
+    return o + boot('#8e1622' if not plain_ else '#1d5f9f', 84, h=2) + [OWN] + ([] if plain_ else carnivallogo(808, 6, .72))
 def conquest_top(kind='conquest'):
-    b = 62 if kind != 'sunshine' else 65; fx = 0 if kind == 'sunshine' else 40
-    o = base(b, [270 + i * 50 for i in range(13)] if fx else [276 + i * 51 for i in range(12)], 39, '#de5528', 128, blunt=.6)
+    short = kind in ('sunshine', 'fortuna'); b = 65 if short else 62; fx = 0 if short else 40
+    o = base(b, [270 + i * 50 for i in range(13)] if fx else [276 + i * 51 for i in range(12)], 39, '#de5528' if kind != 'fortuna' else '#f0b51f', 128, blunt=.6)
     o += roof(196, 440, -36, 36, '#f2f4f4', '#c7d0d6', 12, 14) + globe(396, 14, 7) + globe(424, -14, 6) + slidestop(488, .8, ('#f0b51f', '#2f7fc4', '#e4572e')) + lido(522, 636, b - 9, 1)
     if kind == 'splendor': o += [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(540, 628, -40, 40, 6)), *[S('#f4f8fa', 1.2, (540 + i * 15, 40), (540 + i * 15, -40)) for i in range(1, 6)]]
-    return o + roof(642 + fx, 772 + fx, -30, 30) + court(782 + fx, 838 + fx, 28) + tailtop(708 + fx, 1) + aftpool(886, b - 9, x1=984)
+    return o + roof(642 + fx, 772 + fx, -30, 30) + court(782 + fx, 838 + fx, 28) + (tailtop(708 + fx, 1) if kind != 'fortuna' else stack(706, 0, 20, 20, '#4fb3b8', '#1f7f8a', 5)) + aftpool(886, b - 9, x1=984)
 
-def spirit(costa=False):
-    """Spirit's class, and Luminosa, which Costa built from the same plan."""
+def spirit(costa=False, isle=False):
+    """Spirit's class, and Luminosa, which Costa built from the same plan. isle: Costa Atlantica, now with Margaritaville."""
     q, h = hull(64, 48, 46, 66, 250); look = dict(wall='#ece9dd', room='#5a6f79', rl='#8fb3bd') if costa else BLACK
     front = [(58, 60), (82, 76), (98, 96), (106, 118), (134, 136), (152, 146)]; aft = [(996, 44), (984, 70), (974, 96), (962, 120), (950, 142)]
     o = terraces(944, 994, 46, 8.6, 2, 6) + [G('#f4f6f6', '#c6d0d6', 66, 44, (36, 52), (50, 66), (280, 66), (280, 44)), G('#f4f6f6', '#c6d0d6', 66, 42, (850, 42), (850, 66), (980, 66), (990, 42))]
@@ -68,7 +68,9 @@ def spirit(costa=False):
     o += bridge(94, 236, 103, 9, 8)
     d = 142 if costa else 133
     o += rail(190, 940, d, 4) + house(196, 330, d, d + 11, 14, 12, 'win') + tower(236, d + 11, 46, 24) + [S('#dfe5e8', 1, (x, d + 4), (x, d + 24)) for x in (184, 344)]
-    if costa:
+    if isle:
+        o += dome(424, d, 8) + dome(442, d, 8) + house(556, 850, d, d + 9, 6, 14, 'win') + house(620, 760, d + 9, d + 18, 8, 6, 'win') + dome(578, d + 9, 7) + dome(790, d + 9, 7)
+    elif costa:
         o += dome(420, d, 9) + dome(452, d, 9) + dome(640, d, 8) + house(500, 690, d, d + 10, 6, 14, 'win') + dome(516, d + 10, 9) + house(740, 850, d, d + 9, 5, 8, 'win')
         # A round funnel in Carnival's colors, under a black crown.
         o += [H('#d13b46', '#a51d29', 560, 590, (560, d + 10), (562, d + 54), (592, d + 54), (588, d + 30, 590, d + 10)), P('#ffffff', (590, d + 10), (588, d + 30, 592, d + 54), (598, d + 54), (595, d + 30, 598, d + 10)), H('#2f56ab', '#152d69', 598, 612, (598, d + 10), (595, d + 30, 598, d + 54), (610, d + 54), (612, d + 10)), R('#1c2126', 558, 613, d + 54, d + 57), RG('#2a3138', '#11161a', 559, 612, d + 57, d + 67), win(560, 612, d + 67, 4, 1, 10, '#66727b'), R('#1c2126', 557, 614, d + 66, d + 68.6)]
@@ -77,12 +79,13 @@ def spirit(costa=False):
         o += dome(424, d, 8) + dome(442, d, 8) + dome(530, d, 7) + house(556, 850, d, d + 9, 6, 14, 'win') + dome(578, d + 9, 7) + dome(593, d + 9, 7)
         o += [G('#cf3442', '#8e1622', d + 50, d + 9, (612, d + 9), (650, d + 24), (674, d + 48), (690, d + 48), (690, d + 9)), *[S('#e8949c', .8, (626 + i * 12, d + 10), (626 + i * 12, d + 12 + i * 5)) for i in range(5)], S('#ffffff', .9, (612, d + 9), (650, d + 24))]
         o += tail(696, d + 9, 66, .92)
-    o += [RG('#22303b', '#7e8e99', 262, 852, 47, 64), win(270, 850, 64, 39, 2.4, 17, '#eef2f3')] + boats([296 + i * 41 for i in range(6)], 61, 37, '#f0b45a' if costa else ORANGE) + boats([700 + i * 44 for i in range(3)], 61, 39, '#e6ebee' if costa else ORANGE) + [R('#f6f7f6', 254, 900, 63.2, 65.4)]
-    o += h + [PAINT] + ports(330, 780, 27, 8, 3) + [w for x in (420, 520, 640, 770, 850) for w in ports(x, x + 60, 39, 9, 5.4)] + ports(480, 780, 16, 12, 2.2) + ports(152, 250, 47, 14, 4.4)
-    return o + boot('#8e1622', 66, h=2) + [OWN] + carnivallogo(800, 5, .72)
-def spirit_top(costa=False):
+    o += [RG('#22303b', '#7e8e99', 262, 852, 47, 64), win(270, 850, 64, 39, 2.4, 17, '#eef2f3')] + (boats([328, 364, 400, 436], 61, 33, '#e6ebee') + boats([474, 511, 548, 750, 787, 824], 61, 35, ORANGE) if isle else boats([296 + i * 41 for i in range(6)], 61, 37, '#f0b45a' if costa else ORANGE) + boats([700 + i * 44 for i in range(3)], 61, 39, '#e6ebee' if costa else ORANGE)) + [R('#f6f7f6', 254, 900, 63.2, 65.4)]
+    o += h + [PAINT] + (ports(330, 780, 27, 8, 3) if not isle else bowports(330, 420, 27, 8, 3) + ports(424, 780, 27, 8, 3) + bowports(330, 420, 16, 12, 2.4)) + [w for x in ((420, 520, 640, 770, 850) if not isle else (330, 420, 520, 640, 770, 850)) for w in ports(x, x + 60, 39, 9, 5.4)] + ports(480, 780, 16, 12, 2.2) + (ports(152, 250, 47, 14, 4.4) if not isle else [])
+    return o + boot('#8e1622' if not isle else '#1f4f9f', 66, h=2) + [OWN] + ([] if isle else carnivallogo(800, 5, .72))
+def spirit_top(costa=False, isle=False):
     b = 55
     o = base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#e9a94c' if costa else '#de5528', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + globe(392, 18, 7) + globe(420, -14, 7) + lido(440, 502, b - 9, 1)
+    if isle: return o + roof(556, 760, -30, 30) + stack(690, 0, 19, 19, '#4fb3b8', '#1f7f8a', 5) + lido(772, 850, b - 9, 1) + aftpool(884, b - 9, x1=970)
     if costa: o += roof(508, 690, -34, 34, bars=14) + stack(586, 0, 26, 22, '#c33a48', '#7e1522', 5) + globe(520, 10, 7) + globe(652, -14, 7)
     else: return o + [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(446, 498, -45, 45, 6)), *[S('#f4f8fa', 1.2, (446 + i * 13, 45), (446 + i * 13, -45)) for i in range(1, 4)]] + roof(556, 700, -30, 30) + roof(612, 690, -20, 20, '#c5333f', '#7e1522', 8) + tailtop(698, .92) + lido(738, 800, b - 9, 1) + slidestop(840, .85, ('#58a83c', '#8cc152', '#f0b51f')) + aftpool(884, b - 9, x1=970)
     return o + lido(704, 786, b - 9, 1) + court(800, 860, 32) + aftpool(880, b - 9, x1=970)
