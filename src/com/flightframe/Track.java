@@ -20,6 +20,7 @@ final class Track {
     List<Fix> fixes = new ArrayList<>();  // Every point, for the altitude chart.
     List<Fix> line = new ArrayList<>();   // Simplified, for the map.
     double lastT;
+    Airports airports;  // For the height above the ground; null while they aren't read.
 
     Track(String hex) { this.hex = hex; }
 
@@ -73,6 +74,9 @@ final class Track {
     /** Altitudes are by air pressure, so at a sea level airport they can be below 0 in flight. Here 0 means on the ground. */
     static float air(float alt) { return Math.max(1, alt); }
 
+    /** How high a point is above the airfields around it. */
+    static float above(Fix f, Airports airports) { return airports == null || !(f.alt > 0) ? f.alt : airports.above(Geo.lat(f.y), Geo.lon(f.x), f.alt); }
+
     void append(Plane p, double t) {
         if (t <= lastT + 1) return;
         Fix f = new Fix(t, p.lat, p.lon, p.ground ? 0 : air(p.altFt));
@@ -99,7 +103,7 @@ final class Track {
                 while (down > 0 && fixes.get(down - 1).alt == 0) down--;
                 Fix landed = fixes.get(down);
                 if (down > 0 && off.t - landed.t >= 300 && km(landed, off) < 15) cut = off.t - before.t < 300 ? i - 1 : i;
-            } else if (off.t - before.t > 1800 && before.alt < 5000) cut = i;  // Out of sight down low: landed there, as in Route.
+            } else if (off.t - before.t > 1800 && above(before, airports) < 5000) cut = i;  // Out of sight down low: landed there, as in Route.
             if (cut < 0) continue;
             fixes = new ArrayList<>(fixes.subList(cut, n));
             return true;
@@ -111,9 +115,17 @@ final class Track {
 
     /** True when the path starts at or near the ground, so its start is the takeoff. */
     boolean fromTakeoff() {
-        for (int i = 0; i < Math.min(3, fixes.size()); i++) if (fixes.get(i).alt < 2500) return true;
-        return false;
+        if (fixes.isEmpty()) return false;
+        if (fixes.get(0) != asked || airports != askedOf) {  // The card asks at every drawing.
+            asked = fixes.get(0); askedOf = airports; low = false;
+            for (int i = 0; i < Math.min(3, fixes.size()); i++) low |= above(fixes.get(i), airports) < 2500;
+        }
+        return low;
     }
+
+    private Fix asked;
+    private Airports askedOf;
+    private boolean low;
 
     /** Time the aircraft left the ground, or of the first point. */
     double start() {

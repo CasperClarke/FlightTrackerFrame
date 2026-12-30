@@ -18,7 +18,11 @@ final class Plane {
     Airports.Airport field;  // Where it was about to touch down at its last report, or null.
     long reachMs;      // How long after that report it gets there.
     long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
-    static final long QUIET_MS = 45000;
+    static final long QUIET_MS = 45000, VALLEY_MS = 330000;  // The latter just before a lost signal is given up.
+    Airports.Airport valley;  // Where it was coming down to, should it stay quiet that long. Else null.
+    boolean guessed;          // It is down only by that.
+    float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
+    float top = -10000;       // The highest it was heard since it was on the ground.
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
     // Whether the map has picked it to be drawn, and how far it has faded in.
@@ -133,7 +137,8 @@ final class Plane {
             double wasLat = showLat, wasLon = showLon;
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
             reachMs = downAt = 0;
-            field = null;
+            field = valley = null;
+            guessed = false;
             altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
@@ -153,6 +158,7 @@ final class Plane {
             firstSeen = now;
             showTrack = Float.isNaN(trackDeg) ? 0 : trackDeg;
         }
+        top = ground ? -10000 : altFt > top ? altFt : top;
         if (n.wide) { place(now); return; }
         if (trailX == null) { trailX = new double[TRAIL]; trailY = new double[TRAIL]; }
         if (trailCount == TRAIL) {
@@ -184,6 +190,16 @@ final class Plane {
 
     /** Whether it has been quiet for so long that it must be down. */
     boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
+
+    /** The same for one that was still far out. */
+    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > VALLEY_MS; }
+
+    /** It has come down to that field, by the shortest way at a usual speed, as far as anybody knows. */
+    void intoValley() {
+        field = valley;
+        guessed = true;
+        reachMs = Math.min(VALLEY_MS, (long) (Geo.km(lat, lon, field.lat, field.lon) * 1.2 / (170 * 1.852) * 3600000));
+    }
 
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
     void touchDown(long now) {

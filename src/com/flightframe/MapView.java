@@ -662,7 +662,7 @@ final class MapView extends View {
     }
 
     private static float followZoom(Plane p) {
-        float alt = Float.isNaN(p.altFt) ? 20000 : p.altFt;
+        float alt = Float.isNaN(p.altFt) ? 20000 : p.ground || !(p.above < 10000) ? p.altFt : Math.max(0, p.above);
         // Close in for takeoff and landing, wide for the cruise.
         if (alt < 2500) return 11.2f;
         if (alt < 10000) return 11.2f - (alt - 2500) / 7500 * 1.7f;

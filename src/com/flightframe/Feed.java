@@ -421,6 +421,8 @@ final class Feed {
         return out;
     }
 
+    private volatile Airports airports;
+
     /** The path flown so far. The full file can lag a few minutes, so the recent one is added on the end. */
     void track(final String hex) {
         if (!hex.matches("[0-9a-f]{6}") || !loading.add(hex)) return;
@@ -429,6 +431,7 @@ final class Feed {
 
     private void path(String hex) {
         Track t = new Track(hex);
+        t.airports = airports;
         for (String kind : new String[] {"full", "recent"}) {
             try {
                 t.read(Net.trace("https://globe.adsb.fi/data/traces/" + hex.substring(4) + "/trace_" + kind + "_" + hex + ".json", () -> !closed && chosen.contains(hex)));
@@ -442,7 +445,7 @@ final class Feed {
     void airports(final android.content.res.AssetManager assets) {
         ask(extras, () -> {
             try (java.io.InputStream in = assets.open("airports.txt")) {
-                final Airports a = new Airports(in);
+                final Airports a = airports = new Airports(in);
                 tell(() -> listener.onAirports(a));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "airports: " + e);  // The card then leaves the route out.

@@ -97,7 +97,34 @@ final class Airports {
         a.code = f[1]; a.iata = f[2]; a.place = f[6];
         a.lat = lat[i]; a.lon = lon[i];
         a.elevation = (int) Float.parseFloat(f[5]);
+        if (a.elevation == 0) a.elevation = missing(i);
         return a;
+    }
+
+    /** Where the list has no height it says 0, like by the sea. Among fields that all lie high it is about as high as the nearest. */
+    private int missing(int i) {
+        double near = 40, dLat = near / 110, dLon = dLat / Math.max(0.1, Math.cos(Math.toRadians(lat[i])));
+        int known = 0, lowest = Integer.MAX_VALUE, nearest = 0;
+        for (int k = band[band(lat[i] - dLat)], end = band[band(lat[i] + dLat) + 1]; k < end; k++) {
+            int j = sorted[k], at = line[j];
+            if (Math.abs(lat[j] - lat[i]) > dLat || Math.abs(lon[j] - lon[i]) > dLon) continue;
+            for (int tabs = 0; tabs < 5; ) if (text[at++] == '\t') tabs++;
+            int stop = at;
+            while (text[stop] != '\t') stop++;
+            int feet = (int) Float.parseFloat(new String(text, at, stop - at, UTF8));
+            if (feet == 0) continue;
+            known++;
+            lowest = Math.min(lowest, feet);
+            double km = Geo.km(lat[i], lon[i], lat[j], lon[j]);
+            if (km < near) { near = km; nearest = feet; }
+        }
+        return known >= 3 && lowest > 500 ? nearest : 0;
+    }
+
+    /** How high something is above the airfields around it, the larger ones before the small. Above the sea where there are none. */
+    float above(double atLat, double atLon, float altFt) {
+        Airport a = best(atLat, atLon, 40, true, (b, km) -> b.small() ? km + 10 : km);
+        return a == null ? altFt : altFt - a.elevation;
     }
 
     /** An airport that isn't small, by the code route tables use. */

@@ -173,12 +173,13 @@ final class Landings {
     /** For a flight that is looked up anew. */
     void forget(String tail) { known.remove(tail); askedAt.remove(tail); dueAt.remove(tail); }
 
-    /** The frame saw it come down. a is null away from any airport. */
-    void landed(String tail, Airports.Airport a, long at) {
+    /** The frame saw it come down. a is null away from any airport. guessed: it only went quiet on the way there, so an answer may correct it. */
+    void landed(String tail, Airports.Airport a, long at, boolean guessed) {
         Landing l = new Landing();
         l.code = a == null ? "" : a.code;
-        l.at = l.checked = at;
-        l.own = true;
+        l.at = at;
+        l.checked = guessed ? 0 : at;
+        l.own = !guessed;
         known.put(tail, l);
         save();
     }
