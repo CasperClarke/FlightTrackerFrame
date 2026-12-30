@@ -53,7 +53,7 @@ Only the app itself can change these, with a new version: smoke, how the stages 
 
 ### Lists
 
-`tools/liveries/tables.py` has what goes with the drawings and isn't one, in lines `Q`: names of launch sites and the tilt of orbits from there, how crews come home and where, colors of flames, how legs open, the measures of the catch tower, the aircraft worth pointing out (`assets/rare.txt`) and those of the world tour (`assets/tour.txt`), and the sea chart with corrections. The top of that file explains them. A line there goes before the app's own copy. A wrong line is left out by itself, an unknown kind is skipped. Versions before 1.14.0 skip them all.
+`tools/liveries/tables.py` has what goes with the drawings and isn't one, in lines `Q`: names of launch sites and the tilt of orbits from there, how crews come home and where, colors of flames, how legs open, the measures of the catch tower, the aircraft worth pointing out (`assets/rare.txt`) and those of the world tour (`assets/tour.txt`), and the sea chart with corrections. The top of that file explains them. Lines `Q calls`, when ships call where, come from `ship_calls.py`: docs/drawings/ports.md, part 8. A line there goes before the app's own copy. A wrong line is left out by itself, an unknown kind is skipped. Versions before 1.14.0 skip them all.
 
 Versions 1.7.0 and older skip lines `K` and `J`; they don't show launches. Version 1.8.0 skips those that start with `E`. A file without them leaves the app's own rockets in use, and a line that is no good is left out by itself.
 

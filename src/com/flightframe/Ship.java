@@ -277,6 +277,8 @@ final class Ship {
     String call = "";     // Its call sign, or "".
     boolean seen, rough;  // Known by a weather report; and only by that, which can be 10 km off.
     long leftAt;          // When it was last known to lie in "from".
+    long sails;           // When it leaves "in" by the port's calendar, 0 when that isn't known.
+    boolean listed;       // "to" comes from a port's calendar, not from the ship.
     private List<Sightings.Fix> track = Collections.emptyList();
     private Radio radio;
     float wave = -1, period;  // In meters and seconds; -1 when not known.
@@ -343,7 +345,8 @@ final class Ship {
     /** Puts together what the radio and the weather reports say. The later one counts, but a berth stays exact while weather reports only confirm it. */
     private void settle() {
         in = to = null;
-        seen = rough = false;
+        sails = 0;
+        seen = rough = listed = false;
         Radio r = radio;
         if (r != null) {
             lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
@@ -355,7 +358,19 @@ final class Ship {
             if (to != null && in == null && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }
         }
         if (!track.isEmpty()) weigh(r);
+        if (at > 0) plan();
         if (!wayFor.equals(leg())) way = null;
+    }
+
+    /** What the ship itself doesn't say, the calendars of the ports may know. */
+    private void plan() {
+        Calls.Call here = Calls.here(this);
+        if (here != null) sails = here.leaves;
+        if (to == null) {
+            Calls.Call next = Calls.next(this);
+            if (next == null || in == null && Geo.km(lat, lon, next.port.lat, next.port.lon) < 1) return;
+            to = next.port; due = next.arrives; listed = true;  // 0 for one without a time.
+        } else if (due <= at) due = Calls.due(this, to);
     }
 
     private void weigh(Radio r) {
@@ -535,6 +550,7 @@ final class Ship {
             hours = km / usual;
             lands = planned ? Math.max(due, at + (long) (km / MOST * HOUR)) : at + (long) (hours * HOUR);
             if (in != null && planned) leaves = Math.max(at, lands - (long) (km / USUAL * HOUR));
+            if (in != null && sails > at && sails < lands) leaves = sails;
             if (planned || in == null) p.lands = lands;
         }
         if (in != null && (now < leaves || !p.guess)) {  // Tied up, until it should have left or is heard again.

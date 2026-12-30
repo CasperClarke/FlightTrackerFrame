@@ -21,7 +21,7 @@ final class Scene extends View {
     private final MapView m;
     private final RocketArt art = new RocketArt();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path room = new Path();
+    private final Path room = new Path(), cut = new Path();
     private final Sun sun = new Sun();
     private final Runnable again = this::invalidate;
     private Launch launch;
@@ -31,6 +31,7 @@ final class Scene extends View {
     private Ship.Place place;
     private final SeaArt sea = new SeaArt();
     boolean wanted;
+    private float less;  // So much of the sky above a ship is left out, to have room for more below.
 
     Scene(Context context, MapView m) {
         super(context);
@@ -42,14 +43,15 @@ final class Scene extends View {
 
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
-        launch = l; home = h; orbit = o; ship = null;
+        launch = l; home = h; orbit = o; ship = null; less = 0;
         put(left, top);
     }
 
-    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, float left, float top) {
+    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null;
         ship = s; place = p;
+        this.less = less;
         sea.side(side, lit, shore, lamps);
         put(left, top);
     }
@@ -107,8 +109,9 @@ final class Scene extends View {
         c.scale(m.unit, m.unit);
         long wait = 1000;
         sun.set(now);
+        c.translate(0, -less);
         c.save();
-        c.clipPath(room);
+        if (less > 0) { cut.rewind(); cut.addRoundRect(new RectF(0, less, W, H), 22, 22, Path.Direction.CW); c.clipPath(cut); } else c.clipPath(room);
         if (launch != null) {
             double t = m.space.time(launch, now);
             boolean lively = launch(c, launch, t, beat);

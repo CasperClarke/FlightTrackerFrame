@@ -2,7 +2,7 @@
 
 Read [the start page](README.md) first. Formats: the port lines in LIVERIES.md, and the tops of `ship_berths.py` and `ship_tracks.py` in `tools/liveries/`.
 
-A port has up to six parts. Each may be missing: then a ship nobody hears lies at the port's place, comes in straight, or shows open water behind it.
+A port has up to six parts, and maybe a calendar (part 8). Each may be missing: then a ship nobody hears lies at the port's place, comes in straight, or shows open water behind it.
 
 All 308 ports have berths or an anchorage and ways in since December 2026, and a turning basin where there is room. 15 in the USA were measured and made by hand. The others were worked out from a map by `tools/ports/`, looked at one by one, and corrected where a real ship was seen lying elsewhere. Nobody expects them to be exact, but they must look right. Parts 2 to 5 say what is wanted, "Making them with the tools" how to do it.
 
@@ -74,3 +74,29 @@ bash tools/look/look.sh port /tmp/p.png USMIA "USMIA=Icon of the Seas" night:USM
 ## 7. The sea chart
 
 Between ports ships take the shortest way over water on a chart with squares of a quarter of a degree, `assets/sea.bin`. Where it is wrong, such as a strait that is closed, add a line to `FIXES` in `tables.py`: north, south, west and east edge, and `water` or `land`. Used from version 1.14.0 on. The way into a port is never the chart's job, that is its track.
+
+## 8. When ships call there
+
+A ship's card shows its next seven days, and the app uses them to tell where a ship is headed that doesn't say. Both come from the calendars that ports publish. **Every month:**
+
+```
+python tools/look/calendars.py            # 2 minutes; needs pdftotext, from poppler-utils
+python tools/make_liveries.py
+```
+
+The first writes `tools/liveries/calls.txt`, everything the calendars have. The second takes from it the next four months of the ships that have a drawing (`ship_calls.py`, lines `Q calls`). So the livery file has to come out at least every three months, or the days run out. Older days in it do no harm. Used from version 1.14.0 on.
+
+| Calendar | What it covers |
+|---|---|
+| Virgin Islands, viport.com | Crown Bay on Saint Thomas, and Saint Croix, about 9 months, with the port before and after. Not Havensight, the bigger pier on Saint Thomas |
+| Nassau, nassaucruiseport.com | about a month |
+| San Juan, sanjuancruiseport.com | about 3 months; its server is slow |
+| Aruba, arubaports.com | a sheet for each month |
+| Alaska, claalaska.com, by the ships' agents | the whole season, with Seattle and Vancouver |
+| San Diego, portofsandiego.org | the season, days without times |
+
+A calendar that fails, or has less than half of what it had, keeps its old lines, and the tool says so. Then look at the page: a new address or a new layout is fixed in its function in `calendars.py`. Two names that mean the same go into `SHIPS` or `NEAR` in `ship_calls.py`, which drops calls that no ship could make in time and says how many.
+
+**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Miami, Galveston, New York and Cozumel are the ones most missed.
+
+Most ships have gaps, and the card says "Not listed" for those days. It never says "At sea", because nobody knows. What is heard of a ship goes before the calendar.

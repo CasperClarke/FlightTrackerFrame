@@ -336,8 +336,8 @@ final class Livery {
         whole(b.rockets.size(), old.rockets.size(), "rockets");
         whole(b.crafts.size(), old.crafts.size(), "spacecraft");
         whole(b.shores, old.shores, "shores");
-        Map<String, Integer> lists = Tables.count(b.tables);
-        for (Map.Entry<String, Integer> e : Tables.count(old.tables).entrySet()) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
+        Map<String, Integer> lists = Tables.count(b.tables);  // How many ships have calls goes with the season.
+        for (Map.Entry<String, Integer> e : Tables.count(old.tables).entrySet()) if (!e.getKey().equals("calls")) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
         whole(b.hulls.size(), old.hulls.size(), "ship classes");
         whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
         whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");

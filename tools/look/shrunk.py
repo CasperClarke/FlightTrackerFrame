@@ -13,6 +13,7 @@ def names(text):
         if l[:1] in 'OSAGR': out.add(' '.join(l.split(' ')[:2]))
         elif l[:1] in 'KE': out.add(l.split('|')[0])
         elif l[:1] in 'WBDI': out.add(l.split('\t')[0])
+        elif l.startswith('Q calls'): out.add('Q calls')  # Which ships have some goes with the season.
         elif l[:1] == 'Q': out.add('\t'.join(l.split('\t')[:3 if l[2:6] in ('rare', 'tour') else 2]))
         elif l[:1] == 'T': out.update('T ' + t for t in l.split(' ')[2:])
     return out
