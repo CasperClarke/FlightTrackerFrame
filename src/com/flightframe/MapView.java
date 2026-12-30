@@ -285,8 +285,9 @@ final class MapView extends View {
         markZoomed();
     }
 
+    /** Quick taps add up. But while the map finds its own way somewhere, they count from what is seen: its goal can lie on the other side of that. */
     private void step(float by) {
-        targetZoom = Math.max(MIN_ZOOM, Math.min(most(), Math.round((targetZoom + by) * 2) / 2f));
+        targetZoom = Math.max(MIN_ZOOM, Math.min(most(), Math.round(((zoomedByHand ? targetZoom : zoom) + by) * 2) / 2f));
         markZoomed();
     }
 
