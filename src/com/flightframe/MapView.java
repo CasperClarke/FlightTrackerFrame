@@ -2115,7 +2115,7 @@ final class MapView extends View {
         if (!prefs.hasHome) { if (draw) welcome(c); return; }  // Nothing else is useful before there is a place.
         clock(c, draw);
         if (onGlass != null) { if (draw) legend(c); return; }  // Settings are open on top.
-        if (!draw) taken.add(new RectF(w - (away() ? 220 : 152), 0, w, 84));  // Round buttons.
+        if (!draw) taken.add(new RectF(w - (away() ? 288 : 220), 0, w, 84));  // Round buttons.
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
@@ -2211,6 +2211,21 @@ final class MapView extends View {
         paint.setStrokeCap(Paint.Cap.ROUND);
         c.drawCircle(x - 2, y - 2, 8, paint);
         c.drawLine(x + 4, y + 4, x + 10, y + 10, paint);
+        x -= 68;
+        boolean on = tracker.onTour();
+        roundButton(c, x, y, () -> { log = null; tracker.select(null); visit(null, false); goHome(false); tracker.explore(); });
+        if (on) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(tint);
+            c.drawCircle(x, y, 27, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(INK);
+        }
+        paint.setStrokeWidth(2);
+        c.drawCircle(x, y, 12, paint);  // A globe.
+        rect.set(x - 5.5f, y - 12, x + 5.5f, y + 12);
+        c.drawOval(rect, paint);
+        c.drawLine(x - 12, y, x + 12, y, paint);
         if (away()) {
             x -= 68;
             roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });

@@ -19,6 +19,7 @@ final class Tracker implements Feed.Listener {
         boolean skip;          // Stopped by hand: leave this flight alone, follow the next one.
         long upAt = -1;        // elapsedRealtime of the last report in the air.
         boolean passed;        // Already up when another was picked by hand: that choice stands for this flight.
+        boolean aside;         // Already up when somebody started the world tour, which it doesn't interrupt.
         boolean go;            // Just chosen from the search, and not known yet whether it is up: go to it if so.
         long guessedAt = -1;   // elapsedRealtime when it was taken to be down for being quiet since far out, or -1.
         double due;            // When it should land, in Unix seconds, or 0.
@@ -289,6 +290,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
+        if (exploring && w.aside) return false;
         if (!guest.isEmpty() && !boat() || waits()) return false;  // A launch comes before them too, but not before one picked by hand.
         if (santa || santaDue()) return false;  // He comes before all others, and a hand-picked one stands until it lands.
         if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
@@ -441,6 +443,7 @@ final class Tracker implements Feed.Listener {
 
     /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
+        exploring = false;
         for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
         santa = false;
         if (!guest.isEmpty()) guestSkips.add(guest);
@@ -472,6 +475,7 @@ final class Tracker implements Feed.Listener {
     }
 
     void stopFollowing(boolean byHand) {
+        if (byHand) exploring = false;
         touring(false);
         Watch w = watchFor(followed);
         if (w != null && byHand) w.skip = true;
@@ -553,11 +557,11 @@ final class Tracker implements Feed.Listener {
         guestDue = due;
         if (due.isEmpty()) guestSkips.clear();
         if (!guest.isEmpty() && !boat() || !waits() || busy || followed != null && byHand) return false;
-        followGuest(due);
+        followGuest(due, true);
         return true;
     }
 
-    void followGuest(String id) { followGuest(id, true); }
+    void followGuest(String id) { exploring = false; followGuest(id, true); }
 
     /** picked: by somebody, or for being due; else the tour comes by. */
     private void followGuest(String id, boolean picked) {
@@ -578,6 +582,7 @@ final class Tracker implements Feed.Listener {
 
     /** Sent away by hand: the watched aircraft have the map again. */
     void stopGuest() {
+        exploring = false;
         touring(false);
         tourFrom = SystemClock.elapsedRealtime() + IDLE_MS;
         guestSkips.add(guest);
@@ -680,6 +685,7 @@ final class Tracker implements Feed.Listener {
             w.upAt = -1;
         }
         w.guessedAt = p.guessed ? now : -1;
+        if (!p.airborne() && !p.guessed) w.aside = false;
         if (w.trip != null && !p.airborne() && !p.guessed && w.trip.first > 0 && w.trip.landed == 0) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
         boolean go = w.go;
         w.go = false;
@@ -790,7 +796,7 @@ final class Tracker implements Feed.Listener {
             if (w.trip == null ? !id.equals("r:" + w.tail) : !id.startsWith("c:") || java.util.Collections.disjoint(w.trip.asks(), java.util.Arrays.asList(id.substring(2).split(" ")))) continue;
             w.checkedAt = now;
             if (plane == null) w.go = false;
-            if (now - w.seenAt > 10 * 60000) w.skip = w.passed = false;
+            if (now - w.seenAt > 10 * 60000) w.skip = w.passed = w.aside = false;
         }
         prune();
     }
@@ -998,11 +1004,42 @@ final class Tracker implements Feed.Listener {
     private long tourFrom, tourUntil, tourOver, tourAskAt, tourAskedAt, tourRest, roamedAt;  // Running time. Not before; the end of this stop; since when there is nothing left to see there.
     private boolean tourAsking;
 
+    private boolean exploring;  // Somebody started it with the button on the map: then it goes on without the setting too, until it is ended by hand or sleeps.
+
     private void touring(boolean on) { touring = feed.touring = on; }
+
+    /** Whether the tour has the map, or looks for its first stop. */
+    boolean onTour() { return touring || exploring && tourSoon; }
+
+    /**
+     * The button on the map: starts the tour at once, or ends it. What is on the list and up already doesn't interrupt one
+     * that was started so, but whatever takes off after that does. When it ends, they have the map again.
+     */
+    void explore() {
+        long now = SystemClock.elapsedRealtime();
+        if (onTour()) {
+            exploring = tourSoon = false;
+            guest = "";
+            moveOn("The world tour is over", "Back to the home view");
+            tourFrom = now + IDLE_MS;
+            return;
+        }
+        if (santaEve != 0) santaSkip = santaEve;  // He can still be tapped.
+        santa = false;
+        if (waits()) guestSkips.add(guestDue);
+        if (!guest.isEmpty()) guestSkips.add(guest);
+        guest = "";
+        stopFollowing(false);
+        hush();
+        for (Watch w : watches) { w.aside = w.plane != null && w.plane.airborne() && now - w.seenAt < 10 * 60000; w.go = false; }
+        exploring = tourSoon = true;
+        tourAskAt = Math.min(tourAskAt, now + 10000);  // Not the long wait after a refusal, but not at every press either.
+        host.onMessage("World tour", "Looking for something to see. This can take a moment", true);
+    }
 
     /** This stop is over early. True while the map waits a moment where it is, for the next one. */
     private boolean tourGoesOn(long now) {
-        if (!touring || !prefs.tour) return false;
+        if (!touring || !prefs.tour && !exploring) return false;
         if (tourOver == 0) tourOver = now;
         return now - tourOver < READING_MS;
     }
@@ -1012,11 +1049,12 @@ final class Tracker implements Feed.Listener {
         if (now - roamedAt < 1000) return;
         roamedAt = now;
         if (prefs.tour && !toured) tourSoon = true;
+        if (toured && !prefs.tour) exploring = false;
         toured = prefs.tour;
         if (touring && followed == null && guest.isEmpty()) touring(false);
         boolean asleep = host.onDim() && now - touchedAt > ASLEEP_MS;  // Nobody sees it in the dark.
-        if (!prefs.tour || !prefs.hasHome || asleep) {
-            tourSoon = false;
+        if (!prefs.tour && !exploring || !prefs.hasHome || asleep) {
+            tourSoon = exploring = false;
             if (!touring) return;
             guest = "";
             moveOn("The world tour " + (asleep ? "rests for the night" : "is over"), "Back to the home view");
