@@ -1558,7 +1558,7 @@ final class MapView extends View {
         return fading;
     }
 
-    private static final float RAIN = 0.85f, CLOUDS = 0.7f;  // How solid they are: the map stays readable underneath.
+    private static final float RAIN = 0.92f, CLOUDS = 0.78f;  // How solid they are: the map stays readable underneath.
     private static final int FOLDS = Weather.FOLDS;
     private final float[] sheetAt = new float[(FOLDS + 1) * (FOLDS + 1) * 2];
     private final int[] sheetTint = new int[(FOLDS + 1) * (FOLDS + 1)];
