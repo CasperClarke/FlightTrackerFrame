@@ -110,7 +110,8 @@ assert not set(NAMES.values()) - set(A), 'a name for a paint that is not there: 
 seen = set()
 for l in L:
     if l[0] == 'C': c = l.split()[1]; assert c not in seen, 'twice: ' + c; seen.add(c)
-import above
+import above, rockets
+L += rockets.lines()
 L = above.LINES + L  # First, so that the app can read its own without reading the rest.
 bare = sorted({t for v in types.values() for t in v} - set(above.seen))
 print('No view from above, so drawn as a plain silhouette in its paint:', ' '.join(bare))
