@@ -112,4 +112,4 @@ A calendar that fails, or has less than half of what it had, keeps its old lines
 
 **Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Miami, Galveston, New York and Cozumel are the ones most missed.
 
-Most ships have gaps, and the card says "Not listed" for those days. It never says "At sea", because nobody knows. What is heard of a ship goes before the calendar.
+Most ships have gaps. One or two days between ports that far apart are "At sea" on the card. A longer gap, or one between ports close together, usually hides a port without a calendar, such as the home port, and says "At sea or not listed". What is heard of a ship goes before the calendar.

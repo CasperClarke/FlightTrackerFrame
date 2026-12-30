@@ -843,7 +843,7 @@ final class Harbor {
         return day == today ? "Today" : android.text.format.DateFormat.format(date ? "EEE d" : "EEE", new java.util.GregorianCalendar(1970, 0, 1 + day)).toString();
     }
 
-    /** Today and the next six days by the ports' calendars, and by what the ship said. Empty when no calendar has it. Days that nobody knows about share a line. */
+    /** Today and the next six days by the ports' calendars, and by what the ship said. Empty when no calendar has it. Days without a port share a line. */
     private List<Stop> week(Ship s, Ship.Place p, long now) {
         List<Stop> out = new ArrayList<>();
         int today = Times.today(now);
@@ -869,10 +869,31 @@ final class Harbor {
                 if (!said && (s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands)) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands, s.to.zone()), false)); said = true; }
             }
             if (some.isEmpty() && d < today + DAYS) { if (bare < 0) bare = d; continue; }
-            if (bare >= 0) { out.add(new Stop(bare == d - 1 ? day(bare, today, true) : day(bare, today, false) + "\u2013" + day(d - 1, today, false), "", "Not listed", false)); bare = -1; }
+            if (bare >= 0) { out.add(new Stop(bare == d - 1 ? day(bare, today, true) : day(bare, today, false) + "\u2013" + day(d - 1, today, false), "", atSea(s, p, now, bare, today) ? "At sea" : "At sea or not listed", false)); bare = -1; }
             out.addAll(some);
         }
         return out.size() > DAYS + 1 ? new ArrayList<>(out.subList(0, DAYS + 1)) : out;
+    }
+
+    /**
+     * Whether the days without a port, from this one on, are days at sea. One or two between ports nearly always are. In more there was a port
+     * that has no calendar each time it could be checked, and so there was when the ship could have been there long before: its home port, mostly.
+     */
+    private static boolean atSea(Ship s, Ship.Place p, long now, int first, int today) {
+        Ship.Port from = null, next = null;
+        int left = today - 1, comes = 0;
+        if (p.in != null && first > today) { from = p.in; left = today; }
+        if (s.to != null && s.to != p.in && p.lands > now) {
+            int d = s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands);
+            if (d < first) { from = s.to; left = d; } else { next = s.to; comes = d; }
+        }
+        for (Calls.Call c : Calls.between(s, today - 3, DAYS + 6)) {
+            if (c.lastDay() < first) { if (from == null || c.lastDay() >= left) { from = c.port; left = c.lastDay(); } }
+            else if (next == null || c.day < comes) { next = c.port; comes = c.day; }
+        }
+        if (next == null || comes - left > 3) return false;
+        if (first == today && p.how == Ship.SAILING) return true;  // It is under way right now.
+        return from != null && Geo.km(from.lat, from.lon, next.lat, next.lon) > 8 * 24 * (comes - left);
     }
 
     /** On the port's own clock, as the ship's guests know it, and then on the frame's. */
