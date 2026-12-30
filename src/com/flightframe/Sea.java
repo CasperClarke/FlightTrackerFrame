@@ -32,6 +32,20 @@ final class Sea {
     private boolean land(int cell) { return (bits[cell >> 3] & 0x80 >> (cell & 7)) != 0; }
     boolean land(double lat, double lon) { return land(row(lat) * WIDE + column(lon)); }
 
+    /** How far the nearest land is in km, to within half a cell; most if there is none that near. */
+    double shore(double lat, double lon, double most) {
+        double tall = 27.8, wide = tall * Math.max(0.1, Math.cos(Math.toRadians(lat))), best = most;
+        int r = row(lat), c = column(lon), down = (int) Math.ceil(most / tall), over = (int) Math.ceil(most / wide);
+        for (int y = Math.max(0, r - down); y <= Math.min(TALL - 1, r + down); y++) for (int x = -over; x <= over; x++) {
+            int cell = y * WIDE + ((c + x) % WIDE + WIDE) % WIDE;
+            if (!land(cell)) continue;
+            // To the cell's edge, not its middle.
+            double dy = Math.max(0, Math.abs(lat(cell) - lat) - 0.125) * 4 * tall, dx = Math.max(0, Math.abs(turn(lon, lon(cell))) - 0.125) * 4 * wide;
+            best = Math.min(best, Math.hypot(dx, dy));
+        }
+        return best;
+    }
+
     /** A way over the sea: places {latitude, longitude}, and how far each is from the start in km. */
     static final class Way {
         final double[][] at;

@@ -29,6 +29,11 @@ final class Harbor {
     private final MapView m;
     final Ships source;
     final ShipArt art;
+    private volatile Sea chart;               // Where there is land, once it was read.
+    private boolean charted;
+    private Ship nearFor;                     // Whose zoom was worked out last, for which place, and what it was.
+    private double nearLat, nearLon;
+    private float nearZoom;
     private final SeaArt sea = new SeaArt();  // For the cards of ports.
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix turn = new Matrix();
@@ -41,10 +46,9 @@ final class Harbor {
     Harbor(Context context, MapView m) {
         this.m = m;
         final Context app = context.getApplicationContext();
-        final Sea[] sea = new Sea[1];
         source = new Ships(m.prefs, m.tracker.feed::askShips, () -> {
-            if (sea[0] == null) try { sea[0] = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
-            return sea[0];
+            if (chart == null) try { chart = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
+            return chart;
         });
         art = new ShipArt(app, m.medium, () -> { m.refresh(); m.panels.invalidate(); });
     }
@@ -120,6 +124,26 @@ final class Harbor {
 
     private double zoom() { return Math.log(m.scale() / Geo.TILE) / Math.log(2); }
 
+    private static final float OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
+    private static final int BESIDE = 250;    // Pixels from the ship to the nearest land.
+
+    /** How close to look at a ship under way: so that the nearest land is in view, and wide on the open sea. */
+    private float sailing(Ship s, double lat, double lon) {
+        if (s == nearFor && Math.abs(lat - nearLat) < 0.005 && Math.abs(lon - nearLon) < 0.005) return nearZoom;
+        Sea land = chart;
+        if (land == null && !charted) { charted = true; m.tracker.feed.askShips(() -> source.sea.get()); }
+        double port = 1000;
+        for (Ship.Port p : Ship.ports) if (Math.abs(p.lat - lat) < 1.5) port = Math.min(port, Geo.km(lat, lon, p.lat, p.lon));
+        float zoom = Math.min(HARBOR, reach(lat, port));  // Small islands with a port are missing on the chart.
+        if (land != null) zoom = Math.max(zoom, Math.min(COAST, reach(lat, land.shore(lat, lon, 150))));
+        zoom = Math.max(OPEN, zoom);
+        if (land != null) { nearFor = s; nearLat = lat; nearLon = lon; nearZoom = zoom; }
+        return zoom;
+    }
+
+    /** The zoom at which so many km are BESIDE pixels. */
+    private static float reach(double lat, double km) { return (float) (Math.log(Geo.kmPerPx(lat, 0) * BESIDE / Math.max(0.1, km)) / Math.log(2)); }
+
     /** Where the map should be for the one that is followed: the middle, and how close. */
     double[] aim() {
         Ship s = ship(m.tracker.guest);
@@ -127,7 +151,7 @@ final class Harbor {
         if (s == null && d == null) return null;
         Ship.Place p = s == null ? null : place(s);
         double lat = p == null ? d.lat : p.lat, lon = p == null ? d.lon : p.lon;
-        float zoom = p == null ? 9.5f : p.in != null ? 13f : 7.6f;
+        float zoom = p == null ? 9.5f : p.in != null ? 13f : sailing(s, p.lat, p.lon);
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
         return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};
@@ -273,7 +297,7 @@ final class Harbor {
             float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
             if (p.how == Ship.SAILING) wake(c, at, top, p.course, size);
             ship(c, s, p, at, top, size, chosen);
-            if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course)))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
+            if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + (chosen ? ring(size, p.course) : size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course))))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
         }
         for (Board b : boards) if (b.box != null) board(c, b);
     }
@@ -420,6 +444,13 @@ final class Harbor {
     private static float metres(Ship s) { return Ship.length(s.kind) > 0 ? Ship.length(s.kind) : 290; }
 
     private void ship(Canvas c, Ship s, Ship.Place p, float x, float y, float size, boolean chosen) { ship(c, s, p, x, y, size, p.course, chosen); }
+
+    /** How far below the ship the ring around it reaches. */
+    private static float ring(float size, float course) {
+        if (size < 100) return size * 0.62f;
+        float broad = size * 0.11f + 5;
+        return broad + (size * 0.55f - broad) * (float) Math.abs(Math.cos(Math.toRadians(course)));
+    }
 
     private void ship(Canvas c, Ship s, Ship.Place p, float x, float y, float size, float course, boolean chosen) {
         spots.add(new Object[] {s.id(), x, y, size, course});

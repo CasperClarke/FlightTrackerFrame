@@ -36,7 +36,7 @@ final class Ships {
     long answeredAt;             // Clock milliseconds of the last answer.
     private final Prefs prefs;
     private final Executor worker;
-    private final Chart sea;
+    final Chart sea;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
