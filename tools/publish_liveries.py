@@ -13,6 +13,9 @@ if not first: sys.exit('assets/liveries.txt has no number. Run tools/make_liveri
 number = int(first[2])
 shapes, geared = (set(re.findall(rb'^%s (\S+) ' % k, text, re.M)) for k in (b'S', b'G'))
 if shapes - geared: sys.exit('No landing gear and lights for: %s. Add them in tools/liveries/gear.py and run tools/make_liveries.py. Without any, frames would use the app\'s own older ones.' % b' '.join(sorted(shapes - geared)).decode())
+size = len(text) / 1048576
+if size > 12: sys.exit('%.1f MB unpacked: frames take at most 12 (MAX_BYTES in LiveryFile.java)' % size)
+if size > 6: print('NOTE: %.1f MB unpacked. Frames with version 1.10.0 or older take at most 6 and would keep the file they have.' % size)
 where = re.search(r'FROM = "(https://github\.com/([^/"]+/[^/"]+)/releases/download/(liveries-v(\d+))/)"', (ROOT / 'src/com/flightframe/LiveryFile.java').read_text(encoding='utf-8'))
 if not where: sys.exit('FROM in LiveryFile.java does not point at a GitHub release')
 if where[4] != first[1].decode(): sys.exit('The file is version %s, but the app reads %s' % (first[1].decode(), where[3]))

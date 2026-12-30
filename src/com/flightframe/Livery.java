@@ -325,11 +325,12 @@ final class Livery {
         for (String s : b.paints.values()) draw(usual, null, new JSONObject(s), "N1", 40).recycle();
         for (Above.Form f : new HashSet<>(b.above.values())) Above.body(f, 28, Above.PLAIN, true).recycle();
         for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
-        if (b.ships.isEmpty() || b.ports.isEmpty() || b.hulls.isEmpty()) ownShips(b); else {
-            whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
-            whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");
-            ShipArt.check(new FileInputStream(file), font);
-        }
+        whole(b.rockets.size(), old.rockets.size(), "rockets");
+        whole(b.crafts.size(), old.crafts.size(), "spacecraft");
+        whole(b.hulls.size(), old.hulls.size(), "ship classes");
+        whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
+        whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");
+        if (b.ships.isEmpty() || b.ports.isEmpty() || b.hulls.isEmpty()) ownShips(b); else ShipArt.check(new FileInputStream(file), font);
         keep.run();
         use(b);
     }
