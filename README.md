@@ -122,15 +122,16 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   They never move the map: tap one or type ISS, TIANGONG or HUBBLE in the search to follow it. Its card says when it can next be seen from home, and a line at the top says so a few minutes before.
   **Settings > Space** has a switch for launches and one for orbits.
 - **Cruise ships.** Off until **Settings > Ships > Cruise ships** is on; then the ships and their ports are on the map, and nothing about ships is asked for while it is off.
-  Every ship of Carnival, MSC, Norwegian, Royal Caribbean and Virgin has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
-  Ships in a port are listed beside it with their names; tap one, or *more* for the rest on the port's card. Seen from far away a tap on them opens the port. Close up they lie at their piers in their real size:
-  where they reported from, or, if nobody hears them, at the terminal their line usually takes there (big US ports so far). In a port the map can go closer than elsewhere.
+  Every ship of Carnival, MSC, Norwegian, Royal Caribbean, Virgin and some twenty more lines has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
+  Seen from far away the ships in a port are over its anchor, and a tap there opens the port. Close up they lie at their piers in their real size:
+  where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
   The map goes closer to a ship the nearer it is to land, so that the coast is in view, and stays wide on the open sea. A zoom set by hand stays.
-  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it.
+  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
+  Where there is no pier, as at Grand Cayman, ships lie at anchor off the shore, bow into the wind, and small boats go between them and the port.
   Receivers hear ships only near a coast. Far from it many can be placed by the weather reports they send to NOAA, about once an hour and up to 10 km off: many ships of Royal Caribbean, Celebrity, Disney and Holland America,
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
   In between, the frame moves a ship on at its speed and along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
-  At 15 big US ports it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
+  At a port it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
   When a real position comes, the ship glides over to it.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:

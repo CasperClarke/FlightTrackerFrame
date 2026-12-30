@@ -17,7 +17,7 @@ Every ship is 1000 units long, bow left, heights up from the water. Measure in t
 
 1. **A sister of a known class:** one entry in `ship_fleet.py`, `MMSI Name_with_underscores class year`, entries divided by `|`. The name goes without the line's own words, which the loop for that line in `fleet()` adds. A new line needs its own list and loop. Check that `https://ais.openwaters.io/v1/vessels?mmsi=...` answers with that name.
 2. **What she has different** goes into her own paint, or becomes a switch of the class.
-3. **A new class:** copy the nearest one, a function for the side and one for above, and give it an entry in `CLASSES` with real length and width. A name used twice silently replaces the first. Files: `ship_carnival`, `ship_royal`, `ship_msc`, `ship_ncl`, `ship_lines` (Celebrity, Princess, Holland America), `ship_more` (Disney, Margaritaville), `ship_fine` (Cunard, Viking, Oceania, Azamara, Regent) and whatever came since. Pieces are in `ship_kit.py`: `hull`, `tiers`, `decks`, `recess`, `bridge`, `house`, `mast`, `dome`, `tower`, `pipes`, `slidetower`; from above `base()`, `lido()`, `stack()`, `aftpool()`. Heights up to 230 fit; small yachts are taller for their length, `tall(steps, .77)` presses them down.
+3. **A new class:** copy the nearest one, a function for the side and one for above, and give it an entry in `CLASSES` with real length and width. A name used twice silently replaces the first. Files: `ship_carnival`, `ship_royal`, `ship_msc`, `ship_ncl`, `ship_lines` (Celebrity, Princess, Holland America), `ship_more` (Disney, Margaritaville), `ship_fine` (Cunard, Viking, Oceania, Azamara, Regent), `ship_lux` (Explora, Ritz-Carlton, Four Seasons, Silversea, Seabourn, Crystal, newer Regent), `ship_euro` (AIDA, Mein Schiff, P&O, Costa) and whatever came since. Pieces are in `ship_kit.py`: `hull`, `tiers`, `decks`, `recess`, `bridge`, `house`, `mast`, `dome`, `tower`, `pipes`, `slidetower`; from above `base()`, `lido()`, `stack()`, `aftpool()`. Heights up to 230 fit; small yachts are taller for their length, `tall(steps, .77)` presses them down.
 4. **Names and signs** with `fit()`, which finds the size for the room there is.
 
 ## 4. Go through this for every ship
@@ -40,4 +40,10 @@ bash tools/look/look.sh ship /tmp/s.png "Icon of the Seas" "Queen Mary 2"
 bash tools/look/look.sh port /tmp/p.png "USMIA=Icon of the Seas"
 ```
 
-A new class costs about 20 KB of the file, a sister 1 to 3.
+A new class costs about 20 KB of the file, a sister 1 to 3. The whole file has to stay under 6 MB while frames with version 1.10.0 or older are around.
+
+From above a ship keeps its own length to width at every zoom, so the width in `CLASSES` and the drawing have to agree.
+
+## 6. Small boats
+
+Off ports without a pier ships lie at anchor. The boat that takes people ashore and the pontoon it leaves from are in `ship_boats.py`, written like classes of ships and found by the app by their names, `tender` and `pontoon`. The app moves them and turns them round.

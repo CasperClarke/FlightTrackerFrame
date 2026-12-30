@@ -102,7 +102,7 @@ final class Approach {
         if (out != null) {
             boolean tied = Geo.km(lat, lon, out.lat, out.lon) < AT;
             Spot s = nearest(out.track, lat, lon);
-            if (tied) first = lies; else if (s.km > 0.05) all.add(new double[] {s.lat, s.lon});
+            if (tied) first = out.anchor ? -1 : lies; else if (s.km > 0.05) all.add(new double[] {s.lat, s.lon});
             if (tied && out.basin != null && !back(out, lies)) {
                 List<double[]> in = new ArrayList<>();
                 int basin = basin(out, -1, in);
@@ -115,9 +115,10 @@ final class Approach {
             join(all, sea.way(at[0], at[1], lat2, lon2).at);
             return new Sea.Way(all, left, 0, first, -1, turns, -1);
         }
+        if (goal.anchor) lies2 = -1;  // It comes as the track runs, and swings with the wind once it is there.
         Spot s = nearest(goal.track, at[0], at[1]);
         List<double[]> in = new ArrayList<>();
-        boolean back = goal.basin != null && back(goal, lies2);
+        boolean back = goal.basin != null && !goal.anchor && back(goal, lies2);
         int basin = -1;
         if (s.km < JOIN) {
             in.add(at);

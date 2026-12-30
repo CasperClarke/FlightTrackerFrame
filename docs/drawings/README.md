@@ -27,6 +27,7 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `E` | drawings of rockets, spacecraft, stations, landing ships and pads, the catch tower, Santa's sleigh | `rocketart.py`, `spacecraft.py`, `places.py` |
 | `W`, `B` | classes of ships, and each ship with its numbers and paint | `ships.py`, `ship_*.py`, `ship_fleet.py` |
 | `D` | ports with berths, ways in, basins, anchorages | `ship_ports.py`, `ship_berths.py`, `ship_tracks.py`; worked out with `tools/ports/` |
+| `W` | the boats of ships at anchor | `ship_boats.py` |
 | `I` | what stands behind the ships in a port | `ship_shores.py` |
 | `Q` | lists: launch sites, orbits, crews' ways home, flame colors, legs, the catch tower's sizes, aircraft to point out, the world tour, the sea chart, when ships call where | `tables.py`; `assets/rare.txt`, `assets/tour.txt`; `ship_calls.py` with `calls.txt` |
 
@@ -36,7 +37,7 @@ An older app skips lines it doesn't know. A new kind of line therefore needs a n
 
 - **Planes:** when wheels, lights and landing light come on, how they glow, how fast propellers turn (`Stage.java`, `Lights.java`).
 - **Rockets:** smoke, how stages turn, burn and part, the glow of a capsule coming home, the built-in kinds of pads apart from their numbers. A pad of kind `none` with `PIECES` can be anything else.
-- **Ships and ports:** waves, quay, ropes, gangways and lamps, and how a place is worked out when nobody hears a ship (`SeaArt.java`, `Ship.java`, `Approach.java`).
+- **Ships and ports:** waves, how the small boats move, the anchor chain, quay, ropes, gangways and lamps, and how a place is worked out when nobody hears a ship (`SeaArt.java`, `Ship.java`, `Approach.java`).
 - What a word typed into the search brings up, Santa's way around the world, sounds, the list of airports.
 
 The app also has its own copy of most lists, for a file without them. When a version of the app is made anyway, bring them up to date.

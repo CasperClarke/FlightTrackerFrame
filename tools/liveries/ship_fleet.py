@@ -2,6 +2,7 @@
 from ships import *
 from ship_kit import *
 import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f, ship_lux as u, ship_euro as e
+from ship_boats import BOATS
 
 # Class: side, from above, length, beam.
 CLASSES = {
@@ -134,7 +135,7 @@ def lines():
     # On the blue bows portholes get a pale frame, or they can hardly be seen.
     blue = lambda o: [t for s in flat(o) for t in (framed(s, '#b9c6d6', .5) if s[0] == 'win' and s[3] > SKY - 66 and s[1] < 430 and s[5] < 7.5 else [s])]
     side = lambda k, a: whole(blue(a())) if k in bow or k == 'excel' else whole(a())
-    out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in CLASSES.items()]
+    out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in {**CLASSES, **BOATS}.items()]
     out += ['\t'.join(('B' + i, a, l, k, y, js(whole(own)))) for i, a, l, k, y, own in fleet()]
     from ship_shores import SHORES
     out += ['I' + k + '\t' + js(whole(f())) for k, f in SHORES.items()]

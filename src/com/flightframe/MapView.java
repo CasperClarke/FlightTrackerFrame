@@ -165,7 +165,7 @@ final class MapView extends View {
             // Buttons act at once. Only taps on the map wait to see whether a second tap follows.
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 Button b = buttonAt(e.getX() / unit, e.getY() / unit);
-                if (b != null) { tapUsed = true; b.action.run(); }
+                if (b != null) { tapUsed = true; b.action.run(); } else harbor.touched(e.getX() / unit, e.getY() / unit);
                 return true;
             }
             @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
@@ -1156,7 +1156,7 @@ final class MapView extends View {
         scene.wanted = false;
         layoutHud(c, true);
         if (!lamps.wanted) lamps.setVisibility(INVISIBLE);
-        if (!scene.wanted) scene.setVisibility(INVISIBLE);
+        if (!scene.wanted) scene.rest();
         boolean sliding = drawMessage(c, panelsAt);
         taken.clear();
         taken.addAll(aircraft);

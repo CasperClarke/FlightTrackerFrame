@@ -75,6 +75,10 @@ final class Ships {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
         }
+        if (looked != null && real >= windRest) {  // One at anchor swings with it.
+            Ship.Place p = looked.place(now);
+            if (p.in != null && now - p.in.windAt > 3 * Ship.HOUR) for (Ship.Berth b : p.in.berths) if (b.anchor) { wind(p.in, now); return; }
+        }
         if (fresh && next == 0 && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
         for (Ship s : Ship.all) if (s.needsWay(now, false)) { work(s); return; }
         if (real >= windRest && now / 1000 % 10 == 0) for (Ship s : Ship.all) { Ship.Port p = s.wind(now); if (p != null) { wind(p, now); return; } }

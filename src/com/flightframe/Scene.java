@@ -30,6 +30,8 @@ final class Scene extends View {
     private Ship ship;
     private Ship.Place place;
     private final SeaArt sea = new SeaArt();
+    private String shown = "";  // The ship whose picture was whole once, and since when. Until then its place stays empty.
+    private long shownAt;
     boolean wanted;
     private float less;  // So much of the sky above a ship is left out, to have room for more below.
 
@@ -43,18 +45,24 @@ final class Scene extends View {
 
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
-        launch = l; home = h; orbit = o; ship = null; less = 0;
+        launch = l; home = h; orbit = o; ship = null; less = 0; shown = "";
         put(left, top);
     }
 
-    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, float left, float top, float less) {
+    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, boolean ready, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null;
         ship = s; place = p;
         this.less = less;
         sea.side(side, lit, shore, lamps);
+        if (ready && !s.id().equals(shown)) { shown = s.id(); shownAt = SystemClock.uptimeMillis(); }
         put(left, top);
     }
+
+    void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
+
+    /** Nothing to show for now. */
+    void rest() { shown = ""; setVisibility(INVISIBLE); }
 
     private void put(float left, float top) {
         setTranslationX(left * m.unit);
@@ -140,15 +148,18 @@ final class Scene extends View {
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
         } else if (ship != null) {
             float dark = dark(place.lat, place.lon), knots = place.how == Ship.SAILING ? place.knots >= 0 ? place.knots : ship.speed > 1.5f ? ship.speed : 17 : 0;
-            boolean tied = place.how == Ship.DOCKED || place.how == Ship.LATE;
-            if (tied) knots = 0;
-            sky(c, 0, W, 0, dark);
+            boolean port = place.how == Ship.DOCKED || place.how == Ship.LATE, off = port && place.anchored, tied = port && !off;
+            if (port) knots = 0;
+            float seen = shown.equals(ship.id()) ? Math.min(1, (SystemClock.uptimeMillis() - shownAt) / 250f) : 0;
+            if (seen < 1) c.saveLayerAlpha(0, 0, W, H, (int) (255 * seen), Canvas.ALL_SAVE_FLAG);
+            if (seen > 0) sky(c, 0, W, 0, dark);
             float high = now - ship.waveAt < 6 * Ship.HOUR ? ship.wave : -1;
-            if (place.inside) high = Math.min(high, 0.3f);  // The waves are those outside.
-            sea.draw(c, W, H, tied, high, ship.period, knots, dark, SystemClock.uptimeMillis());
+            if (place.inside || off) high = Math.min(Math.max(high, off ? 0.2f : -1), 0.3f);  // The waves are those outside.
+            if (seen > 0) sea.draw(c, W, H, tied, off, high, ship.period, knots, dark, SystemClock.uptimeMillis());
+            if (seen < 1) c.restore();
             c.restore();
-            String waves = tied ? place.how == Ship.LATE ? "May have left" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
-            words(c, tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, tied ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
+            String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
+            words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
             wait = 0;
         } else c.restore();
         long at = SystemClock.uptimeMillis();
