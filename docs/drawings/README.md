@@ -26,7 +26,7 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `J` | parts of pads and rockets, and how they move | `rockets.py`, `PIECES` |
 | `E` | drawings of rockets, spacecraft, stations, landing ships and pads, the catch tower, Santa's sleigh | `rocketart.py`, `spacecraft.py`, `places.py` |
 | `W`, `B` | classes of ships, and each ship with its numbers and paint | `ships.py`, `ship_*.py`, `ship_fleet.py` |
-| `D` | ports with berths, ways in, basins, anchorages | `ship_ports.py`, `ship_berths.py`, `ship_tracks.py` |
+| `D` | ports with berths, ways in, basins, anchorages | `ship_ports.py`, `ship_berths.py`, `ship_tracks.py`; worked out with `tools/ports/` |
 | `I` | what stands behind the ships in a port | `ship_shores.py` |
 | `Q` | lists: launch sites, orbits, crews' ways home, flame colors, legs, the catch tower's sizes, aircraft to point out, the world tour, the sea chart | `tables.py`; `assets/rare.txt`, `assets/tour.txt` |
 

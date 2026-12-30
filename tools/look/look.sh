@@ -11,6 +11,7 @@
 #   look.sh craft OUT.png "Crew Dragon up" 25544 sleigh     any drawing of spacecraft.py, rocketart.py or places.py, large
 #   look.sh ship OUT.png "Icon of the Seas"         from the side and from above
 #   look.sh port OUT.png USMIA "USMIA=Icon of the Seas" night:USMIA     a port alone, with a ship at its quay, at night
+#   look.sh ways OUT.txt                           sails into and out of every berth; for tools/ports/hullway.py. No line may say WRONG.
 #   look.sh check                                   everything that has to be all right before publishing. No line may say WRONG.
 set -e
 K=$(cd "$(dirname "$0")" && pwd); R=$(cd "$K/../.." && pwd); O=${LOOK:-/tmp/flightframe-look}
@@ -74,6 +75,7 @@ check() {
 
 case $1 in
   build) build;; check) check;;
+  ways) [ -n "$2" ] || { echo "a file for the ships' places"; exit 1; }; [ -f "$O/app/done" ] || build; run "$O/app" Ways ways -Dout="$(realpath -m "$2")";;
   plane|above|rocket|liftoff|landing|craft|ship|port) [ $# -gt 2 ] || { echo "a picture's name, and what to draw"; exit 1; }; draw "$@";;
-  *) sed -n 2,16p "$0";;
+  *) sed -n 2,17p "$0";;
 esac

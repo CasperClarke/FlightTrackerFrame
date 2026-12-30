@@ -4,27 +4,63 @@ Read [the start page](README.md) first. Formats: the port lines in LIVERIES.md, 
 
 A port has up to six parts. Each may be missing: then a ship nobody hears lies at the port's place, comes in straight, or shows open water behind it.
 
+All 308 ports have berths or an anchorage and ways in since December 2026, and a turning basin where there is room. 15 in the USA were measured and made by hand. The others were worked out from a map by `tools/ports/`, looked at one by one, and corrected where a real ship was seen lying elsewhere. Nobody expects them to be exact, but they must look right. Parts 2 to 5 say what is wanted, "Making them with the tools" how to do it.
+
 ## 1. The port itself
 
 A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the cruise pier. The spellings are what crews really send as their destination. `python tools/look/missing.py ships` ends with codes that lead to no port; one crew's typing mistake isn't worth a line, real codes and names are.
 
 ## 2. Berths
 
-`ship_berths.py`: `CODE|terminal|lines, most usual first|lat,lon,course|m`. `*` is any line. The place is the **middle** of the ship, the course is where the bow points. `m` if measured from a ship that lay there: its reported place, moved from the antenna to the middle with its `to_bow` and `to_stern`. Else lay it along the quay on OpenStreetMap or an aerial photo. Neighbors have to be a ship's length apart, about 330 m, and no berth lies on land. Which line uses which terminal: the port's own pages.
+`ship_berths.py`: `CODE|terminal|lines, most usual first|lat,lon,course|m`. `*` is any line. The place is the **middle** of the ship, the course is where the bow points. `m` if measured from a ship that lay there: its reported place, moved from the antenna to the middle with its `to_bow` and `to_stern`. Else lay it along the quay on OpenStreetMap or an aerial photo. Two berths at one pier need a ship's length, about 330 m, or the pier's width between them, and no berth lies on land. The app fills a port's berths from the top, so the most usual one comes first.
+
+**Every cruise pier counts, not only the best known one.** Saint Thomas has Havensight and Crown Bay, Cozumel has three, and other islands have two. Which line uses which: the port's own pages, and ships seen there. A second pier may be up to 9 km from the port's place; the app takes a ship within 14 km as being in port.
 
 ## 3. The way in
 
-`ship_tracks.py`, `TRACKS`: from the open sea to beside the berth. Leaving is the same the other way round. Follow the dredged channel, and give every bend a point. For a berth in a slip the last points lie on the slip's axis.
+`ship_tracks.py`, `TRACKS`: from the open sea, more than 5 km out, to beside the berth. Leaving is the same the other way round. Follow the dredged channel, and give every bend a point. For a berth in a slip the way ends off the slip's mouth, in line with the berth.
 
 ## 4. Turning basins
 
-`BASINS` in `ship_tracks.py`: `CODE|terminals|lat,lon`, terminals with commas between them or nothing for all, the middle of the widest water near the berths. A ship of 345 m has to fit in all round with room to spare. The first one at Miami clipped the pier, and it was seen at once.
+`BASINS` in `ship_tracks.py`: `CODE|terminals|lat,lon`, terminals with commas between them or nothing for all, the middle of the widest water near the berths. A ship of 345 m has to fit in all round with 30 m to spare. The first one at Miami clipped the pier, and it was seen at once. A port without such water gets none: its ships leave the way they came.
 
 ## 5. Anchorages
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.
 
-**Check every berth, track and basin on an aerial photo** (USGS for the USA): the whole hull, 345 by 42 m, stays clear of land, jetties and other piers, and passes islands on the right side.
+## Making them with the tools
+
+`tools/ports/` needs Python with `pyarrow shapely scikit-image rasterio scipy opencv-python-headless pillow`, and what `look.sh` needs. What it fetches and works out goes to `/tmp/flightframe-ports` (or `$PORTS`). Run the steps with the codes of the ports you work on. Everything is in meters east and north of the port's place.
+
+1. Add the port to `ship_ports.py`. If its place is good for the card but not near the pier, put a better one into `MOVE` in `lib.py`.
+2. `python tools/ports/fetch.py CODE`, `extra.py CODE`, and `bathy.py` once for all: water, piers, breakwaters, reefs, depths and names from OpenStreetMap, by way of Overture Maps. No key needed. Overture deletes old releases: put the newest into `RELEASE` in `lib.py`.
+3. `python tools/ports/all.py CODE` lays a hull of 300 by 34 m along every quay, wholly in water, and takes the best places; then it looks for the cheapest way from the open sea, where being near land, over a reef or in shallow water costs extra. `rev.py OUT.png CODE,CODE` draws them with their numbers.
+4. **Look and choose**, one line in `fixes.txt`: `CODE|keep|add|anchor|options`. Keep: numbers from the picture, nothing for all, `-` for none. Add: `x,y,course[,length]`, which is moved to the quay, or with `!` in front stays exactly there. Anchor: `x,y`. Options, with `;` between them:
+   - `start=lat,lon` and `via=lat,lon`: where to come from and pass, for fjords and the right side of an island
+   - `head=x,y x,y` or `lane=x,y x,y`: points through a lock or an entrance; `head` from the sea on
+   - `tail=berth:x,y x,y`: the last points of one berth's way
+   - `rn=`: meters around the berth where the fine map begins
+5. `lines.txt`: which lines use which berth, `CODE|berth numbers|lines`. Without a line it is `*`.
+6. `final.py CODE`, `turn.py CODE` (basins; delete `b/CODE.pkl` first to make one again), `wide.py` to look at it.
+7. `ships.py` asks where big passenger ships lie now, 17 minutes for all ports. At most 20 questions a minute, and never two programs at once. `real.py` compares them with the berths. A real ship always wins over the map: put its place into `fixes.txt` with `!`.
+8. `check.py CODE`: the way, 46 m wide, and the hull at the berth, against land and piers. A few percent of the hull on the quay is the map's own error.
+9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
+
+The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
+
+**What went wrong before:**
+- A breakwater can be thinner than a square of the grid, and the way then goes right through it. The edge of the water is drawn as solid for that reason.
+- The nearest gap in a breakwater isn't always the ships' entrance (Barcelona, Toulon). Amsterdam lies behind a sea lock, Geiranger far up a fjord. All need a hand in `fixes.txt`.
+- The numbers in `fixes.txt` count from the port's place. Whoever moves a port in `ship_ports.py` has to move them too, or keep the old place in `MOVE`.
+- A port's place can be kilometers off. If nothing is found, look at a wider map first.
+- Overture's `physical` waters, such as seas and bays, run across islands. They are left out.
+- Checking only the middle of a ship isn't enough. Its stern swings over a pier in a turn.
+
+**Known to be rough:** the piers of Celebration Key and Great Stirrup Cay are newer than the map and were estimated. Half Moon Cay's new pier isn't in, it has an anchorage. In seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there.
+
+**How good it is:** of 48 cruise ships in port on one day in December 2026, half lay within 33 m of the worked out berth, nine of ten within 143 m, before the berths were corrected with them.
+
+**Check the ports made by hand on an aerial photo** (USGS for the USA): the whole hull stays clear of land, jetties and other piers, and passes islands on the right side.
 
 ## 6. What stands behind it
 
