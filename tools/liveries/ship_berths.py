@@ -153,9 +153,10 @@ BMBDA|2|*|32.32400,-64.83208,27|
 MXCZM|1|Royal Caribbean,Celebrity,*|20.48103,-86.97528,176|
 MXCZM|2|Royal Caribbean,Celebrity,*|20.48111,-86.97580,177|
 MXCZM|3|Carnival,Princess,Holland America,Norwegian,*|20.47840,-86.97787,357|
-MXCZM|4|Carnival,Princess,Holland America,Norwegian,*|20.47708,-86.97888,170|
-MXCZM|5|MSC,Norwegian,Disney,*|20.51046,-86.95696,20|
-MXCZM|6|MSC,Norwegian,Disney,*|20.51029,-86.95647,200|
+MXCZM|4|Carnival,Princess,Holland America,Norwegian,*|20.47883,-86.97735,357|
+MXCZM|5|Carnival,Princess,Holland America,Norwegian,*|20.47708,-86.97888,170|
+MXCZM|6|MSC,Norwegian,Disney,*|20.51046,-86.95696,20|
+MXCZM|7|MSC,Norwegian,Disney,*|20.51029,-86.95647,200|
 MXCTM|1|*|18.73126,-87.68821,61|
 MXCTM|2|*|18.73074,-87.68821,61|
 MXPGO|1|*|21.34183,-89.67440,91|
