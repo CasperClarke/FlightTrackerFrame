@@ -24,6 +24,14 @@ A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the
 
 `BASINS` in `ship_tracks.py`: `CODE|terminals|lat,lon`, terminals with commas between them or nothing for all, the middle of the widest water near the berths. A ship of 345 m has to fit in all round with 30 m to spare. The first one at Miami clipped the pier, and it was seen at once. A port without such water gets none: its ships leave the way they came.
 
+## Speeds in and out
+
+`ship_paces.py`: how fast ships leave and come in, by the distance from the berth, and how long they take to turn. They belong to the way: **whoever adds or changes a way checks the speeds as well.** The lines for `*` count for every port; a port, or some of its terminals, can have its own: `CODE|terminals|away, open, home or turn|km,knots km,knots ...`. The file's top explains them.
+
+In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. Where is `*`, a code, or a code and the middle of a berth: `USMIA 25.77926,-80.17498`. Apps read them from 1.15.0 on, older ones skip them, and a line that makes no sense is left out. The app keeps the usual ones for a file without.
+
+`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute): it prints the speeds of all calls together. Give a port its own line only from several real calls there, and only when it differs clearly from the usual ones, by a quarter or more. Ports without a receiver nearby have no such tracks; those keep the usual speeds, or get those of a port with a similar way in.
+
 ## 5. Anchorages
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.

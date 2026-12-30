@@ -126,6 +126,7 @@ final class Approach {
             join(all, sea.way(at[0], at[1], lat2, lon2).at);
             Sea.Way w = new Sea.Way(all, left, 0, first, -1, turns, -1);
             w.begun = begun;
+            w.between(out, null);
             return w;
         }
         if (goal.anchor) lies2 = -1;  // It comes as the track runs, and swings with the wind once it is there.
@@ -149,6 +150,7 @@ final class Approach {
         join(all, in.toArray(new double[0][]));
         Sea.Way w = new Sea.Way(all, left, length(in), first, lies2, turns, basin < 0 ? -1 : before + length(in.subList(0, basin + 1)));
         w.begun = begun;
+        w.between(out, goal);
         return w;
     }
 

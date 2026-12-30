@@ -114,8 +114,68 @@ final class Sea {
         private final float first, last;     // How the ship lies at its berths there, or -1.
         private static final double DOCK = 0.6, ROUND = 0.15;  // Close to a berth it slides over, so near a basin it turns.
         // How fast ships go in and out of ports, in knots: the middle of real ones, tools/ports/tempo.py. By km from the berth, and for leaving also by km from where the channel ends.
+        // The livery file can have better ones, lines "pace".
         private static final double[] AWAY = {0, 0.8, 0.1, 1.8, 0.25, 2.5, 0.5, 3.5, 1, 6, 1.5, 8, 2, 9, 3, 10, 5, 11}, OPEN = {0, 11, 2, 13, 5, 16, 8, 18, 15, 26};
         private static final double[] HOME = {0, 0.8, 0.1, 1.7, 0.25, 2.5, 0.5, 3.7, 1, 6, 2, 8.5, 3, 9.7, 5, 10.7, 8, 11.5, 12, 12, 20, 13.5, 30, 16, 45, 26};
+        private double[] away = AWAY, open = OPEN, home = HOME;
+        private double slow = TURNING, slow2 = TURNING;
+        private Object paces;
+        private String port, port2;          // Where it leaves and where it comes in, and which piers.
+        private Ship.Berth berth, berth2;
+
+        void between(Ship.Berth from, Ship.Berth to) { berth = from; berth2 = to; port = code(from); port2 = code(to); }
+
+        private static String code(Ship.Berth b) { if (b != null) for (Ship.Port p : Ship.ports) if (p.berths.contains(b)) return p.code; return ""; }
+
+        /** where: "*", "USMIA" or "USMIA 25.7793,-80.1750", the middle of a berth. 0 when it is another. */
+        private static int fits(String where, String port, Ship.Berth b) {
+            if (where.equals("*")) return 1;
+            if (!where.startsWith(port) || port.isEmpty()) return 0;
+            if (where.length() == port.length()) return 2;
+            String[] f = where.substring(port.length() + 1).split(",");
+            return Geo.km(b.lat, b.lon, Double.parseDouble(f[0]), Double.parseDouble(f[1])) < 0.1 ? 3 : 0;
+        }
+
+        /** Whether a line "pace" is good: where, what, table or minutes. Throws when it isn't. */
+        static boolean check(String[] f) {
+            if (!f[0].matches("\\*|[A-Z0-9]{5}( -?[0-9.]+,-?[0-9.]+)?")) throw new IllegalArgumentException(f[0]);
+            if (f[1].equals("turn")) Tables.number(f[2], 0, 60); else if (f[1].matches("away|open|home")) table(f[2]); else return false;
+            return true;
+        }
+
+        /** "0,0.8 0.1,1.8 ...": km and knots, for AWAY, OPEN or HOME. Throws when it makes no sense. */
+        static double[] table(String s) {
+            String[] all = s.split(" ");
+            double[] out = new double[all.length * 2];
+            for (int i = 0; i < all.length; i++) {
+                String[] f = all[i].split(",");
+                out[2 * i] = Tables.number(f[0], i == 0 ? 0 : out[2 * i - 2] + 0.01, i == 0 ? 0 : 100);
+                out[2 * i + 1] = Tables.number(f[1], 0.3, 30);
+            }
+            if (all.length < 2 || all.length > 30) throw new IllegalArgumentException("pace");
+            return out;
+        }
+
+        private void tables() {
+            if (paces == Tables.mark()) return;
+            paces = Tables.mark();
+            paced = wanted = -1;
+            away = AWAY; open = OPEN; home = HOME;
+            slow = slow2 = TURNING;
+            int a = 0, o = 0, h = 0, t = 0, t2 = 0;  // How closely the best line fits so far: 1 all ports, 2 this one, 3 this pier.
+            for (String[] f : Tables.of("pace")) {
+                int from = berth == null ? 0 : fits(f[0], port, berth), to = berth2 == null ? 0 : fits(f[0], port2, berth2);
+                switch (f[1]) {
+                    case "away": if (from > a) { a = from; away = table(f[2]); } break;
+                    case "open": if (from > o) { o = from; open = table(f[2]); } break;
+                    case "home": if (to > h) { h = to; home = table(f[2]); } break;
+                    default:
+                        if (from > t) { t = from; slow = Double.parseDouble(f[2]) / 60; }
+                        if (to > t2) { t2 = to; slow2 = Double.parseDouble(f[2]) / 60; }
+                }
+            }
+        }
+
         private static final double TURNING = 5 / 60.0, LEAST = 2, MOST = 26, NOW = 2.5, SEA = 15, BRISK = 15;  // How much longer it takes when it turns in a basin, in hours; and for so many km what a ship was heard doing counts more than what is usual.
         private double turns = -1, turns2 = -1;   // Where it turns in a basin, on the way out and on the way in, in km. 0: it already has.
         private boolean astern, astern2;          // Whether it goes backwards between the berth and the basin.
@@ -173,21 +233,22 @@ final class Sea {
         private double usual(double km, double knots) {
             double v = knots;
             if (out > 0 && v < BRISK) v += (BRISK - v) * Math.exp(-Math.max(0, km - out) / 40);  // One with time to spare spends it later.
-            if (out > 0) v = Math.min(v, Math.min(begun + km < 5 ? in(AWAY, begun + km) : 26, in(OPEN, km - out)));
-            if (in > 0) v = Math.min(v, in(HOME, length() - km));
+            if (out > 0) v = Math.min(v, Math.min(begun + km < away[away.length - 2] ? in(away, begun + km) : 26, in(open, km - out)));
+            if (in > 0) v = Math.min(v, in(home, length() - km));
             return v;
         }
 
         /** Works out x, v and t. */
         private void pace(double knots) {
+            tables();
             if (knots == paced) return;
             paced = knots;
             double end = length();
-            double[] all = new double[AWAY.length / 2 + OPEN.length / 2 + HOME.length / 2 + 14];
+            double[] all = new double[away.length / 2 + open.length / 2 + home.length / 2 + 14];
             int n = 0;
             all[n++] = 0; all[n++] = end;
-            if (out > 0) { for (int i = 0; i < AWAY.length; i += 2) all[n++] = AWAY[i] - begun; for (int i = 0; i < OPEN.length; i += 2) all[n++] = out + OPEN[i]; }
-            if (in > 0) for (int i = 0; i < HOME.length; i += 2) all[n++] = end - HOME[i];
+            if (out > 0) { for (int i = 0; i < away.length; i += 2) all[n++] = away[i] - begun; for (int i = 0; i < open.length; i += 2) all[n++] = out + open[i]; }
+            if (in > 0) for (int i = 0; i < home.length; i += 2) all[n++] = end - home[i];
             if (turns > 0) { all[n++] = turns - ROUND; all[n++] = turns + ROUND; }
             if (turns2 > 0) { all[n++] = turns2 - ROUND; all[n++] = turns2 + ROUND; }
             double more = heard > 0 ? Math.max(0.5, Math.min(2.5, heard / usual(0, knots))) - 1 : 0;
@@ -207,8 +268,8 @@ final class Sea {
 
         /** How much longer the piece up to there takes because it turns. */
         private double turning(int i) {
-            double at = (x[i] + x[i - 1]) / 2, part = TURNING * (x[i] - x[i - 1]) / (2 * ROUND);
-            return (turns > 0 && Math.abs(at - turns) < ROUND ? part : 0) + (turns2 > 0 && Math.abs(at - turns2) < ROUND ? part : 0);
+            double at = (x[i] + x[i - 1]) / 2, part = (x[i] - x[i - 1]) / (2 * ROUND);
+            return (turns > 0 && Math.abs(at - turns) < ROUND ? slow * part : 0) + (turns2 > 0 && Math.abs(at - turns2) < ROUND ? slow2 * part : 0);
         }
 
         /** How many hours it takes at so many knots at sea. */
@@ -238,6 +299,7 @@ final class Sea {
 
         /** How fast it has to be at sea to need that long, in knots. In port it is no faster or slower because of that. */
         double knots(double hours) {
+            tables();
             if (hours == wanted) return found;
             double a = LEAST, b = MOST;
             for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (hours(c) > hours) a = c; else b = c; }
