@@ -755,7 +755,7 @@ final class MapView extends View {
             cx -= Math.floor(cx);
             // Behind a moving aircraft it always trails a little: that is no reason to hurry.
             Plane led = peek != null ? peek : visiting ? null : f;
-            fast |= px > 1.5 + (led == null ? 0 : Math.min(6, led.drift * scale() * (1000 / 3.2 + gone * 500)));
+            fast |= px > 1.5 + (led == null ? guest == null || visiting ? 0 : Math.min(40, space.quick * (1000 / 3.2 + gone * 500)) : Math.min(6, led.drift * scale() * (1000 / 3.2 + gone * 500)));
         }
         if (!prefs.hasHome && f == null && !moved && !fingers) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
         float dz = targetZoom - zoom;
@@ -904,7 +904,7 @@ final class MapView extends View {
 
     /** Beside a chosen aircraft's ring and lights the map is redrawn in step with them, or the screen would be put together twice as often. */
     private long inStep(long wait) {
-        if (wait < Lights.STEP_MS || tracker.shown() == null && tracker.followed == null) return wait;
+        if (wait < Lights.STEP_MS || tracker.shown() == null && tracker.followed == null && tracker.guest.isEmpty()) return wait;
         long now = SystemClock.uptimeMillis(), next = Lights.wait(now, now + Math.max(1, wait - Lights.STEP_MS + 1));
         return next < 16 ? next + Lights.STEP_MS : next;
     }
@@ -1289,7 +1289,7 @@ final class MapView extends View {
     private Bitmap stars;
     private final Sun sun = new Sun();
     private boolean dayShown = true, nightShown;  // Which pictures the map is made of just now, for the credits.
-    private volatile boolean still;
+    volatile boolean still;
 
     /** The stars, drawn once. */
     private void drawSky(Canvas c, float k) {

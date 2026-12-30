@@ -39,7 +39,7 @@ final class Launch {
     boolean exact;             // The time is known to the minute.
     boolean american, ship;    // ship: with a capsule on top.
     String reason = "";        // What went wrong.
-    double lat, lon;
+    double lat = Double.NaN, lon = Double.NaN;
     final Map<String, Integer> times = new HashMap<>();  // Of the plan, by the list's names, in seconds after liftoff.
     final List<Return> returns = new ArrayList<>();
     Rocket kind;
@@ -67,7 +67,9 @@ final class Launch {
     /** The short name: "Falcon 9", not "Falcon 9 Block 5". */
     String name() { return rocket.replaceFirst(" (Block \\d+\\w*|V\\d|Mk\\. \\w+|VC\\d\\w|Fregat.*|Briz.*)$", "").replaceFirst(" Block \\d+$", "").replaceFirst("^Space Launch System.*", "SLS").replaceFirst("^Launch Vehicle Mark-3.*", "LVM3").replaceFirst("^Kii-based.*", "Kairos"); }
 
-    private int time(int otherwise, String... names) { for (String n : names) if (times.containsKey(n) && times.get(n) > 0) return times.get(n); return otherwise; }
+    private static final int LONGEST = 40 * 60;  // Whatever comes later isn't the way to orbit, or a slip in the list.
+
+    private int time(int otherwise, String... names) { for (String n : names) if (times.containsKey(n) && times.get(n) > 0 && times.get(n) <= LONGEST) return times.get(n); return otherwise; }
 
     /** Works out the rest once all has been read. */
     void settle() {
@@ -88,6 +90,7 @@ final class Launch {
             r.apart = r.side && apart > 0 ? apart : burnt;
             r.turned = time((int) r.apart + (near ? 55 : 20), r.side ? "Boosters Boostback Burn Shutdown" : "Booster Boostback Burn Shutdown");
             r.lands = time((int) (r.apart + (near ? 335 : 360)), r.side ? "Boosters Landing" : "Stage 1 Landing", r.side ? "Stage 1 Landing" : "Stage 1 Splashdown");
+            r.lands = Math.max(r.lands, r.apart + 230);
             r.turned = Math.min(r.turned, r.lands - 200);
             r.entry = Math.min(r.lands - 60, time((int) r.lands - 137, r.side ? "Boosters Entry Burn Startup" : "Entry Burn Startup"));
             if (r.entry <= r.turned + 30) r.entry = r.lands - 100;

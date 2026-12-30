@@ -42,6 +42,9 @@ final class Launches {
     Homecoming practiceLanding;
     int version;
     private boolean asking, read;
+    private long orbitRest;
+    private final double shift = random.nextInt(15);  // Not all frames in a house ask in the same second.
+    private long tickedAt;     // Clock milliseconds.
     private long listAt, landingsAt, orbitsAt, restUntil, rest;  // Running time; when each is due next.
     private final java.util.Map<String, String> checked = new java.util.HashMap<>();  // What was last asked about each launch.
     private final java.util.ArrayDeque<Long> asked = new java.util.ArrayDeque<>();    // When the list was asked in the last hour, in running time.
@@ -51,6 +54,7 @@ final class Launches {
 
     /** Called about once a second. */
     void tick(long now) {
+        tickedAt = now;
         if (now < NO_TIME || asking || !prefs.hasHome) return;
         long real = SystemClock.elapsedRealtime();
         if (prefs.orbits && !read) { read = true; asking = true; worker.execute(this::open); return; }
@@ -78,12 +82,12 @@ final class Launches {
     }
 
     /** The last moment to ask about it that has come, or null when there is nothing to ask. A frame that missed several asks once. */
-    private static String step(Launch l, long now) {
+    private String step(Launch l, long now) {
         double t = l.since(now);
         if (!l.exact || l.orbit.equals("Sub") || l.status == Launch.FAILURE || t > 1500) return null;
         if (l.up()) return l.american && t >= AGAIN && t < l.done() ? "up" : null;  // Once more, in case it went wrong.
         String step = null;
-        for (int a : l.american ? ASK : ABROAD) if (t >= a) step = l.net + " " + a;
+        for (int a : l.american ? ASK : ABROAD) if (t >= a + (a > 0 ? shift : 0)) step = l.net + " " + a;
         return step;
     }
 
@@ -102,16 +106,20 @@ final class Launches {
             final long away = stay;
             main.post(() -> {
                 asking = false;
-                if (done != null) { done.run(); version++; if (!orbit) { rest = 0; refused = false; } return; }
-                if (orbit && wrong < 0) orbitsAt = SystemClock.elapsedRealtime() + 3 * HOUR + random.nextInt((int) (2 * HOUR));  // No connection.
+                if (done != null) { done.run(); version++; if (orbit) orbitRest = 0; else { rest = 0; refused = false; } return; }
+                if (orbit && wrong < 0) { orbitRest = Math.min(4 * HOUR, Math.max(HOUR / 2, orbitRest * 2)); orbitsAt = SystemClock.elapsedRealtime() + orbitRest + random.nextInt((int) (10 * MINUTE)); }  // No connection.
                 if (orbit || wrong == 0) return;  // Refused: CelesTrak is asked again tomorrow.
                 long real = SystemClock.elapsedRealtime();
                 // Around a launch it tries again soon: another frame may have used up the questions, which come back one by one.
                 boolean near = nearLaunch(System.currentTimeMillis());
                 refused = true;
+                if (wrong < 0) asked.pollLast();  // Never got there, so it doesn't count.
                 rest = near ? 90000 + random.nextInt(60000) : Math.min(2 * HOUR, Math.max(10 * MINUTE, rest * 2));
                 restUntil = real + Math.max(rest, Math.min(away, HOUR));
-                if (what.equals("launches")) listAt = 0; else if (what.equals("landings")) landingsAt = 0; else checked.clear();
+                // A pause of its own ends when a launch comes up.
+                long at = tickedAt;
+                if (away == 0) for (Launch l : list) if (l.american && l.exact && l.since(at) < ASK[0]) restUntil = Math.min(restUntil, real + (long) ((ASK[0] - l.since(at)) * 1000));
+                if (what.equals("launches")) listAt = 0; else if (what.equals("landings")) landingsAt = 0; else checked.remove(about);
             });
         });
     }
@@ -138,10 +146,13 @@ final class Launches {
         list = all;
     }
 
+    private String about = "";  // The launch that was last asked about.
+
     private void check(final Launch old) {
+        about = old.id;
         ask("launch", false, () -> {
             final Launch l = LaunchReader.one(source.get(LIST + "launches/" + old.id + "/?mode=detailed"));
-            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; String step = step(l, System.currentTimeMillis()); if (step != null && !l.up()) checked.put(l.id, step); };
+            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; String step = step(l, tickedAt); if (step != null) checked.put(l.id, step); };
         });
     }
 
@@ -166,27 +177,37 @@ final class Launches {
             if (read(all).isEmpty()) throw new IOException("no orbits");
             SystemClock.sleep(2000);
             try { all += "\n" + new String(source.get(ORBITS + "CATNR=20580"), "UTF-8"); } catch (IOException e) { Log.i("FlightFrame", "Hubble: " + e); }
+            if (!has(read(all), 20580)) all += "\n" + hubble();  // That of last time will do.
             final List<Orbit> found = read(all);
             if (folder != null) try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(folder, "orbits.csv"))) { out.write(all.getBytes("UTF-8")); }
-            return () -> { for (Orbit o : orbits) if (o.number == 20580 && !has(found, 20580)) found.add(o); orbits = found; arrive(); };
+            return () -> { orbits = found; arrive(); };
         });
+    }
+
+    /** Its line in the file of last time, or nothing. The columns are those of the stations. */
+    private String hubble() {
+        String had = kept();
+        for (String l : had.split("\r?\n")) if (l.contains(",20580,")) return had.substring(0, had.indexOf('\n') + 1) + l + "\n";
+        return "";
+    }
+
+    private String kept() {
+        File f = folder == null ? null : new File(folder, "orbits.csv");
+        if (f == null || !f.exists() || f.length() > 200000) return "";
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0;
+            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+            return new String(b, 0, n, "UTF-8");
+        } catch (IOException e) { Log.i("FlightFrame", "orbits: " + e); return ""; }
     }
 
     private static boolean has(List<Orbit> l, int number) { for (Orbit o : l) if (o.number == number) return true; return false; }
 
     /** Those of last time, so that a restart doesn't ask again. */
     private void open() {
-        List<Orbit> found = new ArrayList<>();
-        long age = DAY;
-        File f = folder == null ? null : new File(folder, "orbits.csv");
-        if (f != null && f.exists() && f.length() < 200000) try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int n = 0;
-            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
-            found = read(new String(b, 0, n, "UTF-8"));
-            age = System.currentTimeMillis() - f.lastModified();
-        } catch (IOException e) { Log.i("FlightFrame", "orbits: " + e); }
-        final List<Orbit> old = found;
+        final List<Orbit> old = read(kept());
+        long age = folder == null ? DAY : System.currentTimeMillis() - new File(folder, "orbits.csv").lastModified();
         final long wait = old.isEmpty() || age < 0 ? 0 : Math.max(0, DAY - age);
         main.post(() -> { asking = false; orbits = old; arrive(); orbitsAt = SystemClock.elapsedRealtime() + wait; version++; });
     }

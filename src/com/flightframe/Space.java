@@ -24,7 +24,7 @@ final class Space {
     private static final int ISS = 25544, TIANGONG = 48274, HUBBLE = 20580;
     private static final int FLOWN = 0xffffc27a, HOME = 0xff9fe0b4, TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK;
     private static final float GONE = MapView.GONE;
-    private static final long STATION_MS = 95 * 60000, NOTE_MS = 5 * 60000, LATE_MS = 200000;
+    private static final long STATION_MS = 95 * 60000, NOTE_MS = 5 * 60000, LATE_MS = 400000;
 
     private final MapView m;
     private final RocketArt art = new RocketArt();
@@ -36,6 +36,7 @@ final class Space {
     private final Set<String> hidden = new HashSet<>(), told = new HashSet<>();
     private final Map<String, long[]> seen = new HashMap<>();    // Launches seen on the pad: when word of the liftoff came, and how old it was then.
     private Launch last;                                         // The one that is followed.
+    private Homecoming lastLanding;
     private long tickAt, shipsAt, guestAt;
     private int shipsFor = -1;
     private String was = "";
@@ -73,7 +74,7 @@ final class Space {
             hidden.remove("Rpractice");
             sort(now);
             m.pick("Rpractice");
-        } else if (orbit(word) == null) m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "Try again in a few minutes" : "Switch them on in Settings, under Map", false);
+        } else if (orbit(word) == null) m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The frame keeps asking for it" : "Switch them on in Settings, under Map", false);
         else m.pick(word);
     }
 
@@ -159,7 +160,9 @@ final class Space {
             if (l != null) { last = l; }
             else { t.guestOver(ending(now)); return; }
         } else if (t.guest.startsWith("R")) {
-            if (landing(t.guest) == null) { t.guestOver(m.prefs.launches ? "The crew should be back on Earth" : "Rocket launches are switched off"); return; }
+            Homecoming h = landing(t.guest);
+            if (h != null) lastLanding = h;
+            else { t.guestOver(landed(now)); return; }
         } else if (t.guest.startsWith("S")) {
             if (orbit(t.guest) == null) { t.guestOver("Space stations are switched off"); return; }
             if (SystemClock.elapsedRealtime() - guestAt > STATION_MS) { t.guestOver(name(orbit(t.guest)) + " has gone round the Earth once"); return; }
@@ -171,7 +174,7 @@ final class Space {
             if (t.followed != null && say(due, now, false)) told.add(due);
         }
         Launch l = launch(t.guest);
-        if (l != null && time(l, now) >= 0 && told.add("up " + l.id) && time(l, now) < 60) m.message("Liftoff!", l.name() + " from " + l.from(), true);
+        if (l != null && time(l, now) >= 0 && told.add("up " + l.id)) m.message(time(l, now) < 60 ? "Liftoff!" : l.name() + " is on its way up", time(l, now) < 60 ? l.name() + " from " + l.from() : "From " + l.from(), true);
     }
 
     private boolean say(String due, long now, boolean first) {
@@ -183,6 +186,15 @@ final class Space {
         }
         Homecoming h = landing(due);
         return h != null && m.tell(due, h.ship + " is coming home", "It should land " + h.where + " at " + m.prefs.time(h.lands), first);
+    }
+
+    /** What became of the followed crew. */
+    private String landed(long now) {
+        Homecoming h = lastLanding;
+        if (!m.prefs.launches && !(h != null && h.practice)) return "Rocket launches are switched off";
+        if (h == null) return "The crew should be back on Earth";
+        for (Homecoming x : source.landings) if (x.id.equals(h.id)) h = x;
+        return h.lands > now ? "The landing of " + h.ship + " is put off" : "The crew should be back on Earth";
     }
 
     /** What became of the followed launch. */

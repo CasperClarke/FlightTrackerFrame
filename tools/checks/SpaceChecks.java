@@ -59,6 +59,13 @@ public class SpaceChecks {
         for (Object[] o : l.steps()) steps += o[0] + "; ";
         is("steps", steps, "Liftoff; Booster lets go; Booster lands on the ship; In orbit; ");
 
+        Launch odd = Launch.example(); odd.times.put("SECO-1", 14400); odd.times.put("Stage 1 Landing", 90000); odd.settle();
+        is("odd times are left out", odd.done() < 1200, true);
+        odd.times.put("Stage 1 Landing", 160); odd.settle();
+        Launch.Spot low = odd.back(odd.returns.get(0), 300);
+        is("a landing right after the parting too", !Double.isNaN(low.lat + low.high) && odd.returns.get(0).lands > odd.burnt + 200, true);
+        is("no pad, no place", new Launch().lat, Double.NaN);
+
         String[][] kinds = {{"Falcon Heavy", "Falcon Heavy"}, {"Long March 3B/E", "Long March 3B"}, {"Long March 10A", "Long March 10"}, {"Long March 12A", "Long March 12"}, {"Atlas V N22", "Atlas V N"}, {"Starship V3", "Starship"}, {"Soyuz 2.1b/Fregat-M", "Soyuz"}, {"Vulcan VC4S", "Vulcan"}, {"Nobody's Rocket", ""}};
         for (String[] k : kinds) is("drawn as: " + k[0], Rocket.of(k[0], false).kind, k[1]);
         is("boosters from the name", Rocket.of("Vulcan VC4S", false).boosters + " " + Rocket.of("Atlas V 551", false).boosters + " " + Rocket.of("Ariane 62", false).boosters, "4 5 2");

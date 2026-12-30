@@ -120,7 +120,7 @@ final class Scene extends View {
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
         } else c.restore();
         long at = SystemClock.uptimeMillis();
-        postDelayed(again, wait > 0 ? wait + 5 : Lights.wait(at, at + 1));
+        postDelayed(again, m.still ? 1000 : wait > 0 ? wait + 5 : Lights.wait(at, at + 1));
     }
 
     // ------------------------------------------------------------ places

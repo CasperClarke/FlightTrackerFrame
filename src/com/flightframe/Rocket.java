@@ -185,7 +185,7 @@ final class Rocket {
         for (String l : rockets) try {
             String name = l.substring(0, l.indexOf('|'));
             Rocket k = new Rocket(l, name, false);
-            if (name.length() < 2 || !fits(k.first, 3) || !fits(k.second, 0) || !fits(k.top, 1) || k.booster != null && !fits(k.booster, 3) || k.boosters > 9 || k.burnt < 20 || k.orbit <= k.burnt || k.orbit > 7200 || k.apart > k.burnt || k.apart < 0
+            if (name.length() < 2 || !fits(k.first, 3) || !fits(k.second, 0) || !fits(k.top, 1) || k.booster != null && !fits(k.booster, 3) || k.boosters > 9 || k.burnt < 20 || k.orbit <= k.burnt || k.orbit > 2400 || k.apart > k.burnt || k.apart < 0
                     || !k.steady() || "FDBOSTN".indexOf(k.nose) < 0 || "KMHSY".indexOf(k.fuel) < 0) throw new IllegalArgumentException("odd");
             found.put(name, l);
         } catch (RuntimeException e) { android.util.Log.w("FlightFrame", "rocket left out: " + l); }

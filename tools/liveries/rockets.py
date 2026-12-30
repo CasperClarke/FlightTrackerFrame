@@ -117,7 +117,7 @@ def check(line):
         many, rest = boosters.split(',', 1); part(rest, 3)
         assert many == '#' and name in ('Vulcan', 'H3', 'Ariane 6') or many.isdigit() and int(many) < 10, 'boosters'
     apart, burnt, orbit = map(int, times.split(','))
-    assert 0 <= apart <= burnt < orbit <= 7200 and burnt >= 20, 'times'
+    assert 0 <= apart <= burnt < orbit <= 2400 and burnt >= 20, 'times'
     if pad and pad[0]:
         kind, _, numbers = pad[0].split('+')[0].partition(':')
         n = [float(x) for x in numbers.split(',')] if numbers else []

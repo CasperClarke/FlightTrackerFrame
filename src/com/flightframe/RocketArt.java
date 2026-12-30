@@ -331,7 +331,6 @@ final class RocketArt {
         float all = k.tall(), h = k.first.wide * WIDER / 2, sides = k.booster == null ? h : h + k.booster.wide * WIDER;
         if (k.wings) return;
         pieces(c, k, 'b', t);
-        if (pad == 0) return;
         if (pad == TOWER_CATCH) {
             float x = -26;
             lattice(c, x, ground, 11, 146, 0xff6d747c);
@@ -359,7 +358,7 @@ final class RocketArt {
                 bar(c, side * (sides + 6), ground, side * (sides * 0.75f + 0.8f), -k.first.tall * 0.55f, 0.7f, 0xff4b6350);
                 c.restore();
             }
-        } else {
+        } else if (pad == ARMS) {
             float wide = Math.max(2.6f, all * 0.075f), x = -sides - wide * 1.1f - 1;
             lattice(c, x - wide * 0.3f, ground, wide, all * 1.04f, k.nose == Rocket.ORION ? 0xff8d9298 : 0xff9aa0a6);
             bar(c, x - wide * 0.3f, ground - all * 1.04f, x - wide * 0.3f, ground - all * 1.2f, wide * 0.07f, LIGHT);
