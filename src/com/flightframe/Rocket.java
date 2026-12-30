@@ -23,7 +23,7 @@ final class Rocket {
         "Falcon Heavy|3.7,42,f2f2f0|3.7,14,f2f2f0|F,5.2,13.2,f2f2f0|2,3.7,44,f2f2f0|K|147,231,520|LX",
         "Starship|9,72,b9bec3|9,1,b9bec3|S,9,51,b9bec3||M|0,140,490|C",
         "Super Heavy|9,72,b9bec3|9,1,b9bec3|S,9,51,b9bec3||M|0,140,490|C",
-        "New Glenn|7,57,f0f2f5|7,16,2b62c9|F,7,22,f0f2f5||M|0,190,780|L",
+        "New Glenn|7,57,f0f2f5|7,16,f0f2f5|F,7,22,f0f2f5||M|0,190,780|L",
         "Vulcan|5.4,33,f3f1ee|5.4,12,f3f1ee|F,5.4,16,f3f1ee|#,1.6,22,f3f1ee|M|110,295,640|R",
         "Atlas V|3.8,32,b5713a|3.1,11,f0f0f0|F,5.4,20,f0f0f0|5,1.6,17,f0f0f0|K|105,262,720|",
         "Atlas V N|3.8,32,b5713a|3.1,11,f0f0f0|B,4.6,7,d9dde0|2,1.6,17,f0f0f0|K|140,268,715|",

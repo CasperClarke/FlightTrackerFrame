@@ -386,7 +386,7 @@ the listed destination for 191 of 197.
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
-| `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py`, see [LIVERIES.md](LIVERIES.md) |
+| `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |

@@ -4,12 +4,13 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The drawing of a spacecraft from the livery file, in meters. tools/liveries/spacecraft.py explains the lines. */
+/** The drawing of a spacecraft, or of a part of a rocket, from the livery file, in meters. tools/liveries/spacecraft.py explains the lines. */
 final class Craft {
     private static volatile Map<String, Craft> all = new HashMap<>();
 
@@ -19,7 +20,7 @@ final class Craft {
     /** Lines of a livery file. One that is no good is left out. Returns how many were taken. */
     static int take(List<String> lines) {
         Map<String, Craft> found = new HashMap<>();
-        for (String l : lines) try { if (found.size() < 100) found.put(l.substring(0, l.indexOf('|')), new Craft(l)); } catch (RuntimeException e) { android.util.Log.w("FlightFrame", "spacecraft left out: " + l.substring(0, Math.min(60, l.length()))); }
+        for (String l : lines) try { if (found.size() < 500) found.put(l.substring(0, l.indexOf('|')), new Craft(l)); } catch (RuntimeException e) { android.util.Log.w("FlightFrame", "spacecraft left out: " + l.substring(0, Math.min(60, l.length()))); }
         all = found;
         return found.size();
     }
@@ -28,6 +29,7 @@ final class Craft {
     private String[] steps;  // Until it is drawn for the first time.
     private Path[] paths;
     private Paint[] paints;
+    private final RectF bounds = new RectF();
 
     private Craft(String line) {
         String[] f = line.split("\\|");
@@ -59,9 +61,21 @@ final class Craft {
         return p;
     }
 
+    /** Where it is, around its 0, 0. Only from the screen's own thread. */
+    RectF bounds() {
+        load();
+        return bounds;
+    }
+
     /** At 0, 0 of the canvas. Only from the screen's own thread. */
     void draw(Canvas c) {
+        load();
+        for (int i = 0; i < paths.length; i++) c.drawPath(paths[i], paints[i]);
+    }
+
+    private void load() {
         if (paths == null) {
+            RectF one = new RectF();
             Path[] made = new Path[steps.length];
             paints = new Paint[steps.length];
             for (int i = 0; i < steps.length; i++) {
@@ -69,10 +83,11 @@ final class Craft {
                 made[i] = new Path();
                 paints[i] = paint(steps[i].substring(0, cut), false);
                 try { SvgPath.append(made[i], steps[i].substring(cut + 1)); } catch (RuntimeException e) { made[i].rewind(); }
+                made[i].computeBounds(one, true);
+                bounds.union(one);
             }
             paths = made;
             steps = null;
         }
-        for (int i = 0; i < paths.length; i++) c.drawPath(paths[i], paints[i]);
     }
 }

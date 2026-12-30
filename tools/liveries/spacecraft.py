@@ -4,7 +4,9 @@
 
     name     Crew Dragon         the capsule alone, as it comes home. 0,0 is the middle of its heat shield, up is negative, in meters.
              Crew Dragon up      with everything it has in space or on its rocket. 0,0 is the middle of its foot.
+             Starliner launch    the same on its rocket, where it looks different there. Crew Dragon and Starliner go without, Orion can't.
              Crew Dragon chutes  the open parachutes and their lines. 0,0 is where they hold the capsule, sizes as they look good on the card.
+             25544               a station, by its number in the orbit list. 0,0 is its middle.
     across   how wide the drawing is, to fit it to a place
     step     paint, a space and a path as in SVG. They are drawn in order. The paint is
                  f0f2f4              a color, or with its opacity in front, as in 80f0f2f4
@@ -88,8 +90,8 @@ def trunk():
     s += [shift(x, T) for x in dragon(False)]
     return s + [shift(x, T) for x in ('b3bbc2 M-.28 -.98C-.28 -1.1 .1 -1.1 .1 -.98V.24C.1 .38 -.28 .38 -.28 .24Z', 'fafbfb M-.26 -.98C-.26 -1.07 .05 -1.07 .05 -.98V.2C.05 .32 -.26 .32 -.26 .2Z', '2c333a M-.17 -.84H-.04V-.3H-.17Z')]
 
-def canopy(x, y, r, lean):
-    """An open parachute, seen a little from below: red and white strips, and a white skirt."""
+def canopy(x, y, r, lean, strips='cc4a34', rings=()):
+    """An open parachute, seen a little from below: colored strips from the top down to a white skirt, or rings: color, from and until how far down."""
     import math
     a = math.radians(lean)
     def at(u, v): return n(x + (u * math.cos(a) - v * math.sin(a)) * r), n(y + (u * math.sin(a) + v * math.cos(a)) * r)
@@ -101,27 +103,171 @@ def canopy(x, y, r, lean):
          'f7f4f0 ' + P((-1, 0), (-1.02, -.5, -.55, -.8, 0, -.8), (.55, -.8, 1.02, -.5, 1, 0), (.96, .2, .5, .3, 0, .3), (-.5, .3, -.96, .2, -1, 0))]
     edge = lambda k, v: (math.sin(k) * (1 - .0 * v), 0)
     m = 8
-    for i in range(m):  # Every other strip is red, from the top down to where the white skirt begins.
+    for c, hi, lo in rings:
+        w = lambda v: math.sin(math.pi / 2 * min(1, v) ** .55); h = lambda v: -.8 + .8 * v
+        s.append(c + ' ' + P((-w(lo), h(lo)), (-w(lo) * .5, h(lo) + .26 * lo, w(lo) * .5, h(lo) + .26 * lo, w(lo), h(lo)), (w((lo + hi) / 2) * 1.01, h((lo + hi) / 2), w(hi), h(hi), w(hi), h(hi)), (w(hi) * .5, h(hi) + .26 * hi, -w(hi) * .5, h(hi) + .26 * hi, -w(hi), h(hi)), (-w(hi), h(hi), -w((lo + hi) / 2) * 1.01, h((lo + hi) / 2), -w(lo), h(lo))))
+    for i in range(0 if rings else m):  # Every other strip is red, from the top down to where the white skirt begins.
         k0, k1 = -math.pi / 2 + math.pi * (i + .1) / m, -math.pi / 2 + math.pi * (i + .62) / m
         lo = lambda k: (.99 * math.sin(k), -.12 + .2 * math.cos(k)); hi = lambda k: (.17 * math.sin(k), -.77 + .03 * math.cos(k)); mid = lambda k: (.76 * math.sin(k), -.56 + .1 * math.cos(k))
-        s.append('cc4a34 ' + P(hi(k0), hi(k1), (*mid(k1), *lo(k1), *lo(k1)), lo(k0), (*mid(k0), *hi(k0), *hi(k0))))
+        s.append(strips + ' ' + P(hi(k0), hi(k1), (*mid(k1), *lo(k1), *lo(k1)), lo(k0), (*mid(k0), *hi(k0), *hi(k0))))
     s += [fade('00000000', '00000000', '38000000', x0=x - r, x1=x + r) + ' ' + P((-1, 0), (-1.02, -.5, -.55, -.8, 0, -.8), (.55, -.8, 1.02, -.5, 1, 0), (.96, .2, .5, .3, 0, .3), (-.5, .3, -.96, .2, -1, 0)),
           '66b5aca3~.12 ' + 'M%s %s' % at(-.99, .02) + 'C%s %s %s %s %s %s' % (*at(-.5, .2), *at(.5, .2), *at(.99, .02))]
     return s
 
-def chutes():
-    where = [(-15.5, -31.5, 7.4, -14), (15.5, -31, 7.4, 15), (-4.4, -35.5, 7.8, -4), (5.4, -27.5, 8, 5)]
+FOUR = [(-15.5, -31.5, 7.4, -14), (15.5, -31, 7.4, 15), (-4.4, -35.5, 7.8, -4), (5.4, -27.5, 8, 5)]
+THREE = [(-13.5, -31.5, 8, -13), (13.5, -31.5, 8, 13), (0, -33.5, 8.4, 0)]
+def chutes(where=FOUR, **look):
     lines = 'c0f1f1ee~.13 '
     for x, y, r, _ in where:
         for u in (-.9, -.3, .3, .9): lines += 'M0 -4L%s %s' % (n(x * .06 + u * .3), n(-10)) + 'L%s %s' % (n(x + u * r), n(y + r * .2))
-    return [lines] + [s for w in where for s in canopy(*w)]
+    return [lines] + [s for w in where for s in canopy(*w, **look)]
 
-SHIPS = {'Crew Dragon': (4.1, dragon(True)), 'Crew Dragon up': (5.6, trunk()), 'Crew Dragon chutes': (46, chutes())}
+
+def tube(x0, y0, x1, y1, c=('b9c0c6', 'f7f8f8', 'e3e7ea', '8f989f'), flat=False):
+    """A round module: upright, or with flat lying on its side."""
+    return fade(*c, y0=y0, y1=y1) + ' ' + box(x0, y0, x1, y1) if flat else fade(*c, x0=x0, x1=x1) + ' ' + box(x0, y0, x1, y1)
+def grid(x0, y0, x1, y1, nx, ny, c, w=.03):
+    return '%s~%s ' % (c, n(w)) + ''.join('M%s %sV%s' % (n(x0 + (x1 - x0) * i / nx), n(y0), n(y1)) for i in range(nx + 1)) + ''.join('M%s %sH%s' % (n(x0), n(y0 + (y1 - y0) * i / ny), n(x1)) for i in range(ny + 1))
+def panel(x0, y0, x1, y1, nx, ny, c=('24395f', '3c5a8c', '1c2d4c'), line='607f9ac4', w=.05):
+    return [fade(*c, x0=x0, y0=y0, x1=x1, y1=y1) + ' ' + box(x0, y0, x1, y1), grid(x0, y0, x1, y1, nx, ny, line, w)]
+
+# ---------------------------------------------------------------- The Space Station: NASA photos jsc2021e064213_alt and jsc2021e064215_alt, on its round flight in 2021
+def iss():
+    s = []
+    for side in (-1, 1):
+        for x in (35, 49):  # Its big wings, two strips of cells with a mast between, and on six of the eight the newer dark ones in front.
+            x *= side
+            for up in (-1, 1):
+                y0, y1 = sorted((up * 3.5, up * 37))
+                for d in (-1, 1): s += panel(*sorted((x + d * .7, x + d * 5.3))[:1], y0, sorted((x + d * .7, x + d * 5.3))[1], y1, 3, 16, ('8a5a34', 'b87a45', '5e3b22'), '703a2414', .22)
+                s += ['d8d2c4~.5 M%s %sV%s' % (n(x), n(y0), n(y1)), 'e8e4da~.7 M%s %sH%s' % (n(x - 5.4), n(up * 37), n(x + 5.4))]
+                if not (x == -35 and up == 1 or x == 49 and up == -1):
+                    a, b = sorted((up * 4, up * 23)); s += panel(x - 3.6, a, x + 3.6, b, 2, 9, ('1d2a4a', '32477a', '141d36'), '706c86bd', .16)
+        s += [tube(side * 42 - 1.7, 1.5, side * 42 + 1.7, 14, ('c9d2da', 'f4f7f9', 'aab6c0')), grid(side * 42 - 1.7, 1.5, side * 42 + 1.7, 14, 1, 6, '90788694', .2)]
+        for i in (0, 1, 2):  # The white radiators.
+            x = side * (12.5 + i * 3.5); s += [fade('f7fafc', 'cfdbe6', 'e9f0f5', y0=2, y1=24) + ' ' + box(x - 1.6, 2, x + 1.6, 24), grid(x - 1.6, 2, x + 1.6, 24, 1, 8, '808a9cac', .2)]
+    # The long truss.
+    s += [fade('d9dde0', 'f6f6f4', '8d9499', y0=-2.2, y1=2.2) + ' ' + box(-54, -2.1, 54, 2.1), '806b7177~.35 ' + ''.join('M%s -2L%s 2L%s -2' % (n(x), n(x + 2.25), n(x + 4.5)) for x in [i * 4.5 - 54 for i in range(24)]), 'c0a87b42 ' + ''.join(box(x - 1.3, -2.6, x + 1.3, 2.6) for x in (-49, -35, 35, 49)), 'e6e3da ' + ''.join(box(x - .8, -3, x + .8, 3) for x in (-28, 28))]
+    flat = dict(flat=True)
+    # Across: Columbus and Kibo in front, Tranquility and Quest behind the truss.
+    s += [tube(-9.5, -13.2, -2, -8.8, **flat), tube(2, -13.2, 13.5, -8.8, **flat), '90808a92~.2 M-7 -13.2V-8.8M-4.5 -13.2V-8.8M5 -13.2V-8.8M8 -13.2V-8.8M11 -13.2V-8.8', 'c3ccd3 M13.5 -12.6H20V-9H13.5Z', '7d8b97 M14.5 -14.4H16.3V-12H14.5ZM17.2 -14.8H19.2V-12H17.2ZM15 -9.6H17V-7.4H15ZM18 -9.6H19.8V-7.8H18Z', tube(6, -17.4, 10, -13.2),
+          tube(-9.5, 4.2, -2, 8.6, **flat), tube(2, 4, 7.5, 8, **flat), 'c9882f ' + oval(-6, 9.6, 1.6, 1.6), 'f0d9a8~.25 M-7.6 9.6H-4.4M-6 8V11.2', 'e4e7e9 ' + oval(6, 10, 2, 2.6)]
+    # In line: a Dragon at the front, Harmony, Destiny, Unity, Zarya, Zvezda, a Soyuz at the end.
+    s += [fade('d5dade', 'ffffff', 'a9b2ba', x0=-2, x1=2) + ' M-2 -21.5H2L1.1 -17.6H-1.1Z', '1b2738 ' + box(-1.8, -24.8, 1.8, -21.5), tube(-2.2, -17.6, 2.2, -8), tube(-2.2, -7.6, 2.2, 2.6), tube(-2.2, 3, 2.2, 9), 'b0707a82~.22 M-2.2 -13.5H2.2M-2.2 -4.5H2.2M-2.2 -1H2.2M-2.2 6H2.2', '2f363d ' + box(-1.4, 9, 1.4, 10.4)]
+    for y in (15, 27): s += panel(-15 if y == 27 else -8.5, y - 1.7, -2, y + 1.7, 8, 2, ('2d4f86', '4b73b4', '223c68'), '80a4bede', .14) + panel(2, y - 1.7, 15 if y == 27 else 8.5, y + 1.7, 8, 2, ('2d4f86', '4b73b4', '223c68'), '80a4bede', .14)
+    G = ('8f9288', 'e4e4da', 'c0c1b6', '6d7069')
+    s += [tube(-2, 10.4, 2, 22.5, G), tube(-2.1, 23.5, 2.1, 31, G), tube(-1.5, 31, 1.5, 36, G), 'c0545750 ' + box(-2.3, 22.3, 2.3, 23.6), tube(-6.5, 21.2, -2, 24.6, G, True), tube(2, 21.6, 5.5, 24.2, G, True), '904b4e48~.2 M-2 14H2M-2 18.5H2M-2.1 27H2.1']
+    s += panel(-5, 39.2, -1, 40.6, 4, 1) + panel(1, 39.2, 5, 40.6, 4, 1) + [tube(-1.2, 36, 1.2, 38.4, ('1c1f1e', '4b4f4b', '141615')), tube(-1.3, 38.4, 1.3, 42, ('9a9d9b', 'eceeec', '6f7371'))]
+    return s
+
+# ---------------------------------------------------------------- Tiangong: from its published layout and sizes, no photo at hand yet. Three modules like a T, long wings at the ends.
+def tiangong():
+    s = []
+    blue = ('2a3f78', '4a66ad', '1f2f5c')
+    for side in (-1, 1):
+        x = side * 20.5
+        for up in (-1, 1):
+            y0, y1 = sorted((up * 2.6, up * 28)); s += panel(x - 2.2, y0, x + 2.2, y1, 2, 14, blue, '70a9bde6', .13) + ['d9dcdf~.35 M%s %sV%s' % (n(x), n(y0), n(y1)), 'e8eaec~.5 M%s %sH%s' % (n(x - 2.3), n(up * 28), n(x + 2.3))]
+        a, b = sorted((side * 2, side * 14)); s += panel(a, 11.2, b, 14.2, 10, 2, blue, '70a9bde6', .12)
+        a, b = sorted((side * 2, side * 19)); c, d = sorted((side * 18.6, side * 21.6))
+        s += [tube(a, -2.1, b, 2.1, flat=True), tube(c, -1.4, d, 1.4, flat=True), '90808a92~.16 ' + ''.join('M%s -2.1V2.1' % n(side * v) for v in (5, 8.5, 12, 15.5)), 'c8463c ' + box(*sorted((side * 9.4, side * 11.2))[:1], -.5, sorted((side * 9.4, side * 11.2))[1], .5)]
+    s += [tube(-1.4, 1.5, 1.4, 8.5), 'e9ecee M-1.4 8.5L-2.1 10H2.1L1.4 8.5Z', tube(-2.1, 10, 2.1, 17.5), '90808a92~.16 M-1.4 5H1.4M-2.1 12.5H2.1M-2.1 15H2.1', 'c8463c ' + box(-.45, 13, .45, 14.6), fade('ffffff', 'dfe4e7', '9aa3ab', x0=-2, x1=2) + ' ' + oval(0, 0, 2.3, 2.3), '5b6670 ' + oval(0, 0, .9, .9)]
+    # A cargo ship at the back, a crew ship in front.
+    s += panel(-9, 22, -1.7, 24, 6, 1, blue) + panel(1.7, 22, 9, 24, 6, 1, blue) + [tube(-1.7, 18, 1.7, 25.5, ('a9b0b5', 'f1f2f2', '848c92')), '6b747b ' + box(-1.2, 25.5, 1.2, 26.3)]
+    s += panel(-7, -9.6, -1.3, -8, 5, 1, blue) + panel(1.3, -9.6, 7, -8, 5, 1, blue) + [tube(-1.1, -4.6, 1.1, -2.2, ('a0a59c', 'e6e8e0', '7e837b')), tube(-1.25, -7, 1.25, -4.8, ('8b9087', 'd7dad1', '6b7068')), tube(-1.35, -10.4, 1.35, -7.2, ('a0a59c', 'e6e8e0', '7e837b'))]
+    return s
+
+# ---------------------------------------------------------------- Hubble: NASA photos GSFC_20171208_Archive_e002151 and s31-151-008
+def hubble():
+    foil = ('77716a', 'f1eee6', 'c9c3b7', '9d968a', '4e4943'); s = []
+    for side in (-1, 1):
+        a, b = sorted((side * 3.4, side * 6.2))
+        s += ['c9c4b8~.16 M%s .6H%s' % (n(side * 1.6), n(side * 3.4)), fade('b39a62', 'e2d3a4', '8d7340', x0=a, x1=b, y0=-3, y1=4) + ' ' + box(a, -3.1, b, 4.1), grid(a, -3.1, b, 4.1, 2, 4, 'e0e9e2cf', .09), 'a05c4520 ' + ''.join(box(a + .5 + i * 1.4 - .12, y, a + .5 + i * 1.4 + .3, y + .16) for i in range(2) for y in (-2.4, -1.4, -.4, 1.1, 2.1, 3.1)), '7a6a48~.07 M%s .5L%s -3.1M%s .5L%s 4.1' % (n(side * 3.4), n(side * 6.2), n(side * 3.4), n(side * 6.2))]
+        s += ['c7c9ca~.12 M%s -1.4L%s -2.4' % (n(side * 1.5), n(side * 2.7)), 'e3e4e4 ' + oval(side * 2.8, -2.6, .55, .3, side * 35)]  # Its dishes.
+    s += ['3a3632 M-1.5 -6.6L-2.6 -9.3C-2.4 -9.7 -1.6 -9.8 -1.2 -9.5L-.6 -6.6Z', fade('d8d4ca', '8c867c', x0=-2.4, x1=-.8) + ' M-1.5 -6.7L-2.5 -9.2C-2.2 -9.5 -1.7 -9.6 -1.35 -9.4L-.8 -6.7Z']  # The open lid.
+    s += [fade(*foil, x0=-1.55, x1=1.55) + ' ' + box(-1.55, -6.6, 1.55, .4), '1c1a18 ' + oval(0, -6.6, 1.5, .28), fade(*foil, x0=-2.15, x1=2.15) + ' M-1.6 .4H1.6L2.15 1.1V6.2C2.1 6.6 1.7 6.8 1.4 6.8H-1.4C-1.7 6.8 -2.1 6.6 -2.15 6.2V1.1Z']
+    s += ['80504a42~.06 M-1.55 -5H1.55M-1.55 -3.2H1.55M-1.55 -1.4H1.55M-2.15 1.5H2.15M-2.15 3H2.15M-2.15 5.6H2.15M-.9 1.5V5.6M.35 1.5V5.6M1.4 1.5V5.6', 'd8b04a~.09 M-1.55 -.6H1.55M-2 1H2', '60ffffff ' + box(-1.05, -6.3, -.75, .3), '50ffffff ' + box(-1.5, 1.6, -1.15, 5.5), '8a5d564c ' + box(.45, 3.2, 1.3, 5.3)]
+    return s
+
+# ---------------------------------------------------------------- Soyuz: NASA photos iss073e1197951 and iss074e0814100, landed ones NHQ201806030027. Shenzhou has the same build: no photo at hand yet.
+def soyuz(dark, light, cloth, span, band):
+    s = []
+    for side in (-1, 1):
+        a, b = sorted((side * 1.2, side * span)); s += panel(a, -2.1, b, -.75, 10, 2, ('2b2f3a', '4c5262', '1d2029'), '90b9b08c', .035)
+        s += ['d8d6cc~.07 ' + ''.join('M%s -2.15V-.7' % n(side * (1.2 + (span - 1.2) * i / 4)) for i in range(1, 5))]
+    s += ['3a3d40 M-.45 0H.45L.62 .32H-.62Z', tube(-1.36, -.5, 1.36, 0, light), fade(*light, x0=-1.36, x1=1.36) + ' M-1.1 -2.6L-1.36 -.5H1.36L1.1 -2.6Z', '907b7f80~.03 M-1.33 -.7H1.33M-1.2 -1.9H1.2', tube(-1.1, -2.9, 1.1, -2.6, dark)]
+    s += [fade(*dark, x0=-1.1, x1=1.1) + ' M-1.1 -2.9C-1.12 -3.6 -.95 -4.4 -.62 -4.85H.62C.95 -4.4 1.12 -3.6 1.1 -2.9Z', fade(*dark, x0=-1.12, x1=1.12) + ' M-.62 -4.85C-1.0 -5.05 -1.15 -5.5 -1.13 -5.95C-1.1 -6.6 -.75 -7.0 -.45 -7.1H.45C.75 -7.0 1.1 -6.6 1.13 -5.95C1.15 -5.5 1.0 -5.05 .62 -4.85Z',
+          'b9bdbd ' + box(-.45, -7.32, .45, -7.08), '7d8283 ' + box(-.16, -7.62, .16, -7.32), cloth + '~.035 M-1.05 -3.4C-.4 -3.2 .4 -3.2 1.05 -3.4M-.9 -4.2C-.4 -4.05 .4 -4.05 .9 -4.2M-1.1 -5.6C-.5 -5.4 .5 -5.4 1.1 -5.6',
+          '11151a ' + oval(.55, -3.75, .17, .19), 'c8cccf~.05 ' + oval(.55, -3.75, .17, .19)] + band
+    s += ['c9cccc~.06 M1.0 -6.3L1.6 -6.75', 'e8e9e6 ' + oval(1.75, -6.85, .32, .2, -50), '8f9494 ' + oval(1.78, -6.87, .16, .1, -50)]
+    return s
+RUSSIA = ['f2f2f0 ' + box(-.55, -5.98, .25, -5.82), '2f57a6 ' + box(-.55, -5.82, .25, -5.66), 'c93a34 ' + box(-.55, -5.66, .25, -5.5)]
+CHINA = ['d23a32 ' + box(-.5, -6.05, .3, -5.55), 'f4d35a ' + oval(-.33, -5.9, .08, .08)]
+def bell(k):
+    """The capsule of a Soyuz, burnt by the heat. k makes it a little larger, or it would be lost under its parachute."""
+    b = lambda *v: tuple(x * k for x in v)
+    shape = 'M%s 0C%s %s %s %s %s %sC%s %s %s %s 0 %sC%s %s %s %s %s %sC%s %s %s %s %s 0Z' % tuple(map(n, b(-1.08, -1.14, -.7, -.98, -1.45, -.66, -1.88, -.45, -2.08, -.2, -2.12, -2.12, .2, -2.12, .45, -2.08, .66, -1.88, .98, -1.45, 1.14, -.7, 1.08)))
+    return ['1c1917 M%s 0C%s %s %s %s %s 0Z' % tuple(map(n, b(-1.08, -.7, .28, .7, .28, 1.08))), fade('5d5046', 'a08d78', '84725f', '3a312a', x0=-1.1 * k, x1=1.1 * k) + ' ' + shape, fade('00000000', '8024190f', y0=-1.7 * k, y1=0) + ' ' + shape,
+            '60d8c39c M%s %sL%s %sL%s %sL%s %sZ' % tuple(map(n, b(-.62, -1.7, -.2, -1.95, -.3, -1.1, -.6, -.9))), '503a2f26~.04 M%s %sH%sM%s %sH%s' % tuple(map(n, b(-.98, -1.2, .98, -1.1, -.5, 1.1))),
+            '0f1113 ' + oval(.35 * k, -1.0 * k, .2 * k, .22 * k), 'b9a98f~.06 ' + oval(.35 * k, -1.0 * k, .2 * k, .22 * k), '2a2420 ' + oval(-.35 * k, -1.45 * k, .16 * k, .2 * k)]
+
+# ---------------------------------------------------------------- Starliner: NASA photos KSC-20191016-PH-BOE01_0001, KSC-20210729-PH-KLS01_0011, KSC-20220518-PH-KLS01_0071
+def starliner(home):
+    s = []
+    cone = 'M-2.2 -.55L-1.02 -2.62C-.8 -2.98 -.4 -3.2 0 -3.2C.4 -3.2 .8 -2.98 1.02 -2.62L2.2 -.55Z'
+    s += ['2a2420 M-2.1 -.05C-1.4 .3 1.4 .3 2.1 -.05Z'] if home else []
+    s += [fade('8d9499', 'f4f5f5', 'c9ced2', '6d757b', x0=-2.28, x1=2.28) + ' M-2.2 -.55C-2.34 -.4 -2.32 -.12 -2.1 0H2.1C2.32 -.12 2.34 -.4 2.2 -.55Z', fade('c3c8cc', 'f6f7f7', 'e4e7e9', 'a2abb2', x0=-2, x1=2) + ' ' + cone,
+          '23272c M-2.2 -.55L-2.05 -.82H2.05L2.2 -.55Z', 'd8dcdf~.04 M-1.95 -.68H1.95', '70949ca3~.03 M-1.05 -2.6H1.05M.1 -2.6L.25 -.82M-1.7 -1.45H1.75']
+    # The black panels with the windows, the stripes, Boeing's round sign, the flag, the thrusters.
+    s += ['1d2126 M-1.62 -1.42L-1.16 -2.22H-.42L-.6 -1.42Z', 'd3d7d9 ' + oval(-.86, -1.82, .23, .26), '0e1114 ' + oval(-.86, -1.82, .16, .19), '707f97ad M-.95 -1.93L-.82 -1.98L-.93 -1.74Z', '1d2126 M-1.86 -.95L-1.7 -1.24H-1.42V-.95ZM-1.3 -.95V-1.24H-1.02V-.95Z', 'cfd4d6 ' + oval(-1.6, -1.08, .07, .1) + oval(-1.16, -1.08, .07, .1), '1d2126 M.95 -.9V-1.2H1.72L1.9 -.9Z',
+          '2f6fd6 ' + ''.join('M%s -2.4L%s -2.24H%sL%s -2.4Z' % (n(x + .07), n(x), n(x + .15), n(x + .22)) for x in (-.3, 0, .72)), '2f6fd6 ' + oval(.52, -1.98, .27, .27), 'f1f4f6~.045 ' + oval(.52, -1.98, .16, .09, -25), '2f6fd6 ' + ''.join(box(x, -1.36, x + .1, -1.24) for x in (-.3, -.16, -.02, .12, .26, .4)), 'e8e9ea ' + box(.72, -1.44, 1.12, -1.22), 'c93a34~.03 M.86 -1.42H1.12M.72 -1.33H1.12M.72 -1.24H1.12', '28468c ' + box(.72, -1.44, .87, -1.33)]
+    if home: s += [fade('00806040', '60664a30', y0=-2.4, y1=-.2) + ' ' + cone]
+    return s
+def starliner_up(launch):
+    T = -2.6 - (1.6 if launch else 0); foot = -1.6 if launch else 0; s = []
+    if launch: s += [fade('9aa1a6', 'eef0f0', 'c4c9cc', '757d83', x0=-2, x1=2) + ' M-1.55 0H1.55L2.3 -1.1V-1.7H-2.3V-1.1Z', '80707a82~.04 M-2.3 -1.1H2.3']
+    else: s += ['3c4147 ' + ''.join('M%s 0H%sL%s .5H%sZ' % (n(x - .22), n(x + .22), n(x + .36), n(x - .36)) for x in (-1.2, 0, 1.2)), '26324a ' + box(-1.9, -.06, 1.9, .05)]
+    s += [tube(-2.28, T + .45, 2.28, foot, ('c6cbce', 'fafafa', 'eceeef', 'a4adb3')), fade('1b1f24', '3a4047', '14171b', x0=-2.35, x1=2.35) + ' M-2.35 %sH2.35L2.28 %sH-2.28Z' % (n(T + .4), n(T + .75)), 'c0dfe3e5 ' + ''.join(oval(x / 4, T + .57, .045, .06) for x in range(-8, 9)),
+          tube(-2.2, T + .02, 2.2, T + .4, ('c6cbce', 'fafafa', 'eceeef', 'a4adb3')), '809aa2a8 ' + ''.join(oval(x * .55, T + y, .035, .035) for x in (-3, -2, -1, 0, 1, 2, 3) for y in (1.1, 1.55, 2.0))]
+    for x in (-2.35, -.35, 1.65): s += [fade('b4bbc0', 'ffffff', 'd2d7da', x0=x, x1=x + .7) + ' M%s %sC%s %s %s %s %s %sV%sC%s %s %s %s %s %sZ' % tuple(map(n, (x, T + .95, x, T + .7, x + .7, T + .7, x + .7, T + .95, T + 1.75, x + .7, T + 1.95, x, T + 1.95, x, T + 1.75))), '4a5259 ' + oval(x + .35, T + 1.2, .11, .11) + oval(x + .35, T + 1.55, .11, .11)]
+    return s + [shift(x, T) for x in starliner(False)]
+
+# ---------------------------------------------------------------- Orion: NASA photos KSC-314D-0556_0008 (after landing), cmasaw4_20221118222348_076 and art002e012489 (in space), KSC-20260410-PH-JNV01_0001 (parachutes)
+def orion(home):
+    cone = 'M-2.5 -.45L-1.12 -2.65H1.12L2.5 -.45C2.56 -.2 2.4 0 2.15 0H-2.15C-2.4 0 -2.56 -.2 -2.5 -.45Z'
+    s = ['6b5a48 M-2.4 -.05C-1.6 .52 1.6 .52 2.4 -.05Z' if home else 'c9b48e M-2.4 -.05C-1.6 .4 1.6 .4 2.4 -.05Z', fade('23272b', '5e666c', '43494f', '15181b', x0=-2.4, x1=2.4) + ' ' + cone, '50808a92~.025 ' + ''.join('M%s -2.6L%s -.1' % (n(x * .45), n(x)) for x in (-2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2)) + ''.join('M%s %sH%s' % (n(-2.5 + k * 1.38), n(-.45 - k * 2.2), n(2.5 - k * 1.38)) for k in (0, .2, .4, .6, .8))]
+    for x in (-1.15, -.42, .42, 1.15): s += ['14171a M%s -1.55L%s -2.12H%sL%s -1.55Z' % (n(x - .27), n(x * .82 - .17), n(x * .82 + .17), n(x + .27)), ('a98d6c' if home else '8fa3b3') + ' M%s -1.63L%s -2.02H%sL%s -1.63Z' % (n(x - .17), n(x * .84 - .1), n(x * .84 + .1), n(x + .17))]
+    s += ['14171a ' + oval(-1.75, -.75, .12, .12) + oval(-1.42, -.75, .12, .12) + oval(1.6, -.75, .12, .12) + oval(.1, -.95, .1, .1), 'c5cbd0~.02 ' + oval(-1.75, -.75, .12, .12) + oval(-1.42, -.75, .12, .12) + oval(1.6, -.75, .12, .12), 'e6e8e9 ' + box(-.95, -.98, -.35, -.68), 'c93a34~.04 M-.95 -.93H-.35M-.95 -.83H-.35M-.95 -.73H-.35', '28468c ' + box(-.95, -.98, -.7, -.83),
+          fade('6b7277', 'c9ced1', '4d5358', x0=-1.1, x1=1.1) + ' ' + box(-1.05, -3.0, 1.05, -2.65), '8f979c ' + box(-.62, -3.3, .62, -3.0), '2d3236 ' + oval(-.8, -2.82, .14, .12) + oval(.8, -2.82, .14, .12)]
+    if home: s += [fade('00553c28', '80553c28', y0=-2.6, y1=0) + ' ' + cone]
+    return s
+def orion_up():
+    s = []
+    for side in (-1, 1):
+        a, b = sorted((side * 2.3, side * 9)); s += panel(a, -2.7, b, -.7, 9, 4, ('33261c', '5a4534', '241a13'), '90a08a6c', .035) + ['b9bdc0~.09 M%s -1.7H%s' % (n(side * 2), n(side * 2.4)), 'c9ccce~.07 ' + ''.join('M%s -2.75V-.65' % n(side * v) for v in (2.3, 4.5, 6.8, 9))]
+    s += ['4a4f54 M-.5 0H.5L.95 .95H-.95Z', '70777c~.05 M-.7 .45H.7', tube(-2.05, -3.4, 2.05, 0, ('c3c9cd', 'ffffff', 'eff1f2', '9da6ad')), '80909aa2~.03 M-2.05 -1.1H2.05M-2.05 -2.2H2.05M-.7 -3.4V0M.8 -3.4V0', '5a6268 ' + oval(-1.35, -2.8, .13, .13) + oval(-1.0, -2.8, .13, .13) + oval(1.4, -2.8, .13, .13) + oval(1.4, -.6, .13, .13) + oval(-1.35, -.6, .13, .13),
+          fade('c3c9cd', 'ffffff', 'f3f4f5', 'a0a9b0', x0=-2.55, x1=2.55) + ' M-2.1 -3.4L-2.55 -3.8V-5.2H2.55V-3.8L2.1 -3.4Z', '3b4248~.06 M-2.55 -5.17H2.55M-2.5 -3.85H2.5', 'd23a32~.09 M-.75 -4.35V-4.75L-.5 -4.35V-4.75M-.36 -4.35L-.2 -4.75L-.04 -4.35M.36 -4.75H.16V-4.55H.36V-4.35H.12M.5 -4.35L.66 -4.75L.82 -4.35']
+    return s + [shift(x, -5.2) for x in orion(False)]
+def orion_launch():
+    W = ('b9c0c5', 'ffffff', 'f1f2f3', '99a2a9')
+    return [fade('b98a4e', 'e3b87a', '966a34', x0=-2.6, x1=2.6) + ' M-2.55 0H2.55V-1.1H-2.55Z', tube(-2.6, -6.4, 2.6, -1.1, W), '70909aa2~.04 M-2.6 -2.8H2.6M-2.6 -4.9H2.6M-.9 -6.4V-1.1M.9 -6.4V-1.1', 'd23a32~.12 M-.95 -3.6V-4.2L-.6 -3.6V-4.2M-.42 -3.6L-.2 -4.2L.02 -3.6M.55 -4.2H.27V-3.9H.55V-3.6H.22M.75 -3.6L.97 -4.2L1.19 -3.6',
+            fade(*W, x0=-2.6, x1=2.6) + ' M-2.6 -6.4C-2.55 -8.2 -1.9 -9.9 -.85 -11.1L-.5 -11.9H.5L.85 -11.1C1.9 -9.9 2.55 -8.2 2.6 -6.4Z', '60808a92~.04 M-2.6 -6.4H2.6M-1.75 -9.7H1.75M0 -11.1V-6.4', '30363b ' + box(-.35, -7.6, .35, -6.9),
+            tube(-.46, -18.4, .46, -11.9, W), '3b4248 ' + ''.join('M%s -12.5L%s -12.1L%s -12.6Z' % (n(a * .46), n(a * .8), n(a * .46)) for a in (-1, 1)), '40464b~.1 M-.46 -14.6H.46M-.46 -16.9H.46', 'a8b0b6 ' + oval(-.2, -17.3, .07, .14) + oval(.2, -17.3, .07, .14), fade(*W, x0=-.46, x1=.46) + ' M-.46 -18.4C-.4 -19.1 -.2 -19.7 0 -20C.2 -19.7 .4 -19.1 .46 -18.4Z']
+
+BLUEISH = ('5c625c', 'e9ebe5', 'cfd2ca', '8b9088')
+SHIPS = {'Crew Dragon': (4.1, dragon(True)), 'Crew Dragon up': (5.6, trunk()), 'Crew Dragon chutes': (46, chutes()),
+    'Starliner': (4.6, starliner(True)), 'Starliner up': (4.8, starliner_up(False)), 'Starliner launch': (4.8, starliner_up(True)),
+    'Starliner chutes': (44, chutes(THREE, rings=(('2f57a6', .02, .3), ('c93a34', .55, .86)))),
+    'Orion': (5.1, orion(True)), 'Orion up': (18.2, orion_up()), 'Orion launch': (5.2, orion_launch()), 'Orion chutes': (44, chutes(THREE)),
+    'Soyuz': (3, bell(1.35)), 'Soyuz up': (10.6, soyuz(('0f1211', '474c47', '2a2e2b', '090b0a'), ('a3a7a6', 'fbfbf9', 'e6e7e4', '868c8c'), '80a5673a', 5.3, RUSSIA)), 'Soyuz chutes': (28, chutes([(0, -31, 12.5, 0)], rings=(('e07b34', .05, .3), ('e07b34', .52, .74)))),
+    'Shenzhou': (3.4, bell(1.5)), 'Shenzhou up': (13, soyuz(('6d736b', 'd9dcd2', 'b4b8ae', '595f57'), BLUEISH, '806d7268', 6.5, CHINA)), 'Shenzhou chutes': (28, chutes([(0, -31, 12.5, 0)], rings=(('d2432f', .05, .26), ('d2432f', .44, .62), ('d2432f', .78, .92)))),
+    '25544': (109, iss()), '48274': (62, tiangong()), '20580': (21, hubble())}
 
 COLOR = '[0-9a-f]{6}(?:[0-9a-f]{2})?'
-def lines():
+def lines(rockets):
+    import rocketart
     out = []
-    for name, (across, steps) in SHIPS.items():
+    for name, (across, steps) in [*SHIPS.items(), *rocketart.drawings(rockets).items()]:
         for s in steps:
             assert re.fullmatch(r'%s(~[\d.]+|(>%s)+@(-?[\d.]+,){3}-?[\d.]+)? M[-MLHVCSQTAZmlhvcsqtaz0-9., ]+' % (COLOR, COLOR), s), 'spacecraft.py: %s: %s' % (name, s)
         assert '|' not in name and len(steps) <= 400

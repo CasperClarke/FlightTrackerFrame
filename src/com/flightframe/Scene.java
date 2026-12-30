@@ -240,7 +240,7 @@ final class Scene extends View {
         Launch.Spot s = l.back(r, t);
         sky(c, left, right, s.high, dark(s.lat, s.lon));
         Rocket k = l.kind;
-        float tall = k.first.tall, z = H * 0.5f / tall;
+        float tall = k.first.tall, z = H * 0.55f / tall;
         c.save();
         c.translate((left + right) / 2, H * 0.45f);
         c.rotate((float) l.lean(r, t));

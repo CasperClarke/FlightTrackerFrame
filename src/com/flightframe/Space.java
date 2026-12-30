@@ -173,6 +173,7 @@ final class Space {
         }
         if (t.guests(due, m.busyNow())) {
             told.add(due);
+            if (due.startsWith("R")) lastLanding = landing(due);
             say(due, now, true);
         } else if (!due.isEmpty() && !t.guest.equals(due) && !told.contains(due) && !hidden.contains(due)) {
             if (t.followed != null && say(due, now, false)) told.add(due);

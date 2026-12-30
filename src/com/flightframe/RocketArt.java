@@ -77,13 +77,25 @@ final class RocketArt {
 
     // ------------------------------------------------------------ rockets
 
+    /** A part from the livery file: first, second, top or booster. False when it has none. side: 1 to see it from the other side. */
+    private boolean part(Canvas c, Rocket k, String what, float x, float foot, int side) {
+        Craft a = Craft.of(k.kind + " " + what);
+        if (a == null) return false;
+        c.save();
+        c.translate(x, foot);
+        c.scale(side > 0 ? -WIDER : WIDER, 1);
+        a.draw(c);
+        c.restore();
+        return true;
+    }
+
     /** The part that goes on to orbit, standing at foot. */
     void upper(Canvas c, Rocket k, float foot, boolean fairing) {
         Rocket.Part s = k.second, t = k.top;
-        if (k.nose == Rocket.SHIP) { ship(c, foot, t); c.save(); c.translate(0, foot); pieces(c, k, '2', 0); c.restore(); return; }
-        tube(c, 0, foot, s.wide, s.tall, s.color);
+        if (k.nose == Rocket.SHIP) { if (!part(c, k, "top", 0, foot, 0)) ship(c, foot, t); c.save(); c.translate(0, foot); pieces(c, k, '2', 0); c.restore(); return; }
+        if (!part(c, k, "second", 0, foot, 0)) tube(c, 0, foot, s.wide, s.tall, s.color);
         float at = foot - s.tall, h = t.wide * WIDER / 2;
-        Craft real = k.nose == Rocket.DRAGON ? Craft.of("Crew Dragon up") : k.nose == Rocket.STARLINER ? Craft.of("Starliner up") : k.nose == Rocket.ORION ? Craft.of("Orion up") : null;
+        Craft real = k.nose == Rocket.DRAGON ? Craft.of("Crew Dragon up") : k.nose == Rocket.STARLINER ? Craft.of("Starliner launch") : k.nose == Rocket.ORION ? Craft.of("Orion launch") : null;
         if (real != null) {
             c.save();
             c.translate(0, at);
@@ -115,6 +127,7 @@ final class RocketArt {
             poly(c, 0xfff0f0f0, -h, at - 7, h, at - 7, h * 0.22f, at - 12, -h * 0.22f, at - 12);
             rect(c, -h * 0.2f, at - t.tall + 1.5f, h * 0.2f, at - 12, 0xffe6e6e6);
             poly(c, 0xffe6e6e6, -h * 0.2f, at - t.tall + 1.6f, h * 0.2f, at - t.tall + 1.6f, 0, at - t.tall);
+        } else if (fairing && part(c, k, k.nose == Rocket.TOWER ? "crew" : "top", 0, at, 0)) {  // Done.
         } else if (k.nose == Rocket.TOWER) {
             fairing(c, 0, at, s.wide, t.wide, t.tall * 0.75f, t.color);
             rect(c, -0.4f, at - t.tall, 0.4f, at - t.tall * 0.72f, 0xffd8d8d4);
@@ -146,34 +159,40 @@ final class RocketArt {
     }
 
     /** The first stage alone. legs: from 0, folded, to 1, out. fins: whether they stand out. */
-    void first(Canvas c, Rocket k, float foot, float legs, boolean fins) {
+    void first(Canvas c, Rocket k, float foot, float legs, boolean fins) { first(c, k, foot, legs, fins, "first"); }
+
+    private boolean first(Canvas c, Rocket k, float foot, float legs, boolean fins, String what) {
         Rocket.Part s = k.first;
         float h = s.wide * WIDER / 2, top = foot - s.tall;
-        nozzles(c, 0, foot, s.wide, k.nose == Rocket.SHIP ? 5 : s.wide > 5 ? 4 : s.wide > 3.4f ? 3 : 2);
-        tube(c, 0, foot, s.wide, s.tall, s.color);
-        if (k.band) rect(c, -h, top, h, top + 6.2f, BLACK);
+        boolean real = part(c, k, what, 0, foot, 0);
+        if (!real) {
+            nozzles(c, 0, foot, s.wide, k.nose == Rocket.SHIP ? 5 : s.wide > 5 ? 4 : s.wide > 3.4f ? 3 : 2);
+            tube(c, 0, foot, s.wide, s.tall, s.color);
+        }
+        if (k.band && !real) rect(c, -h, top, h, top + 6.2f, BLACK);
         if (k.nose == Rocket.SHIP) {
-            for (int i = 1; i < 9; i++) rect(c, -h, foot - s.tall * i / 9, h, foot - s.tall * i / 9 + 0.3f, 0x30000000);
-            for (int i = 0; i < 4; i++) rect(c, -h + h * (0.15f + 0.5f * i), top, -h + h * (0.35f + 0.5f * i), top + 2.2f, BLACK);  // Vents for the hot staging.
-            for (int side = -1; side <= 1; side += 2) { grid(c, side * h, top + 7, side, 5, 5.5f); rect(c, side > 0 ? h : -h - 0.9f, foot - 24, side > 0 ? h + 0.9f : -h, foot - 2, 0xff8c9298); }
+            if (!real) for (int i = 1; i < 9; i++) rect(c, -h, foot - s.tall * i / 9, h, foot - s.tall * i / 9 + 0.3f, 0x30000000);
+            if (!real) for (int i = 0; i < 4; i++) rect(c, -h + h * (0.15f + 0.5f * i), top, -h + h * (0.35f + 0.5f * i), top + 2.2f, BLACK);  // Vents for the hot staging.
+            for (int side = -1; side <= 1; side += 2) { grid(c, side * h, top + 7, side, 5, 5.5f); if (!real) rect(c, side > 0 ? h : -h - 0.9f, foot - 24, side > 0 ? h + 0.9f : -h, foot - 2, 0xff8c9298); }
             grid(c, -1.8f, top + 7, 1, 3.6f, 5.5f);
         } else if (k.legs || k.first.wide > 6 && k.fuel == Rocket.METHANE) {
-            if (k.fuel == Rocket.METHANE && s.wide > 6) for (int side = -1; side <= 1; side += 2) {  // New Glenn's strakes and fins.
+            if (s.wide > 6 && k.fuel == Rocket.METHANE) { if (!real) for (int side = -1; side <= 1; side += 2) {  // New Glenn's strakes and fins.
                 poly(c, mix(s.color, 0xff000000, 0.2f), side * h, foot - 12, side * (h + 2.4f), foot - 3, side * (h + 2.4f), foot - 1, side * h, foot - 1);
                 poly(c, k.second.color, side * h, top + 9, side * (h + 2.8f), top + 7.5f, side * (h + 2.8f), top + 5.5f, side * h, top + 5);
-            } else for (int side = -1; side <= 1; side += 2) if (fins) grid(c, side * h, top + 5, side, 1.9f, 1.6f); else rect(c, side > 0 ? h : -h - 0.5f, top + 3.4f, side > 0 ? h + 0.5f : -h, top + 5, STEEL);
+            } } else for (int side = -1; side <= 1; side += 2) if (fins) grid(c, side * h, top + 5, side, 1.9f, 1.6f); else rect(c, side > 0 ? h : -h - 0.5f, top + 3.4f, side > 0 ? h + 0.5f : -h, top + 5, STEEL);
             if (legs > 0 || s.wide < 6) { leg(c, h, foot, s, legs, 1); leg(c, h, foot, s, legs, -1); }  // The wide ones keep them inside.
         }
-        if (k.flame) {  // Vulcan's red swoosh.
+        if (k.flame && !real) {  // Vulcan's red swoosh.
             path.rewind();
             path.moveTo(-h, foot - 4); path.cubicTo(-h * 0.2f, foot - s.tall * 0.3f, h * 0.5f, foot - s.tall * 0.35f, h * 0.2f, foot - s.tall * 0.85f);
             path.cubicTo(h * 1.1f, foot - s.tall * 0.45f, h * 0.6f, foot - s.tall * 0.2f, h, foot - 2); path.lineTo(-h, foot - 2); path.close();
             fill.setColor(0xffc4362f); c.drawPath(path, fill);
         }
-        if (k.nose == Rocket.ORION) { rect(c, -h, foot - s.tall * 0.2f, h, foot - s.tall * 0.2f + 0.4f, 0x40000000); rect(c, -h, top + 14, h, top + 18, 0xffbf6b2b); }
+        if (k.nose == Rocket.ORION && !real) { rect(c, -h, foot - s.tall * 0.2f, h, foot - s.tall * 0.2f + 0.4f, 0x40000000); rect(c, -h, top + 14, h, top + 18, 0xffbf6b2b); }
         c.save(); c.translate(0, foot); pieces(c, k, '1', 0); c.restore();
         // A dark stain from its own flames, once it has flown.
-        if (legs > 0 || fins) rect(c, -h, foot - s.tall * 0.55f, h, foot, 0x38101010);
+        if (!real && (legs > 0 || fins)) rect(c, -h, foot - s.tall * 0.55f, h, foot, 0x38101010);
+        return real;
     }
 
     private void leg(Canvas c, float h, float foot, Rocket.Part s, float out, int side) {
@@ -211,6 +230,7 @@ final class RocketArt {
     private void one(Canvas c, Rocket k, float x, float foot, int side) {
         Rocket.Part b = k.booster;
         float h = b.wide * WIDER / 2;
+        if (part(c, k, "booster", x, foot, k.cones ? side : 0)) return;
         nozzles(c, x, foot, b.wide, k.cones ? 3 : k.legs ? 3 : 1);
         if (k.cones) {  // Soyuz: long cones that lean on the core.
             float lean = -side * h * 0.9f;
@@ -221,22 +241,21 @@ final class RocketArt {
         }
         float cone = b.wide * 1.6f;
         tube(c, x, foot, b.wide, b.tall - cone, b.color);
-        fairing(c, x, foot - b.tall + cone, b.wide, b.wide, cone, k.legs ? BLACK : b.color);
+        fairing(c, x, foot - b.tall + cone, b.wide, b.wide, cone, b.color);
     }
 
     /** All of it, as it stands on the pad. */
     void whole(Canvas c, Rocket k, boolean boosters, boolean fairing) {
         if (boosters) sides(c, k, 0, false);
-        first(c, k, 0, 0, false);
         upper(c, k, -k.first.tall, fairing);
+        first(c, k, 0, 0, false);  // After the upper part, whose engine sits inside it.
         if (boosters) sides(c, k, 0, true);
         if (k.wings) { poly(c, 0xffe4e6e8, 0, -k.first.tall * 0.75f, -4.2f, -k.first.tall * 0.35f, 0, -k.first.tall * 0.35f); poly(c, 0xffd0d3d6, 0, -k.first.tall * 0.75f, 4.2f, -k.first.tall * 0.35f, 0, -k.first.tall * 0.35f); }
     }
 
     /** A booster of the side kind that lands on its own. */
     void sideAlone(Canvas c, Rocket k, float foot, float legs, boolean fins) {
-        first(c, k, foot, legs, fins);
-        fairing(c, 0, foot - k.first.tall, k.first.wide, k.first.wide, k.first.wide * 1.6f, BLACK);
+        if (!first(c, k, foot, legs, fins, "booster")) fairing(c, 0, foot - k.first.tall, k.first.wide, k.first.wide, k.first.wide * 1.6f, k.first.color);
     }
 
     // ------------------------------------------------------------ fire and smoke
@@ -491,9 +510,9 @@ final class RocketArt {
         Craft station = Craft.of(String.valueOf(number)), ship = station == null ? Craft.of(name.replaceFirst("[ -]*(MS)?[ -]*\\d+$", "") + " up") : null;
         c.save();
         if (station != null || ship != null) {
-            float k = station != null ? size / station.across : size / ship.across / 1.7f;
+            float k = station != null ? size / station.across : size / Math.max(ship.bounds().width(), ship.bounds().height() * 1.25f);
             c.scale(k, k);
-            if (ship != null) c.translate(0, ship.across * 0.7f);  // Its middle, not its foot.
+            if (ship != null) c.translate(-ship.bounds().centerX(), -ship.bounds().centerY());  // Its middle, not its foot.
             (station != null ? station : ship).draw(c);
             c.restore();
             return;
