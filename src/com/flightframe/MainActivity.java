@@ -76,6 +76,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.addView(map.lamps);
         assistant = new HomeAssistant(this, prefs, tracker, new Commands(prefs, tracker, map, this));
         assistant.start();
+        root.addView(map.scene);
+        map.space.source.folder = getFilesDir();
     }
 
     private void stop() {
@@ -216,7 +218,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         else { root.removeView(clock); clock = null; }
         map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         map.panels.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        if (on) { map.lamps.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
+        if (on) { map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
         else map.awake();
         rest();
     }
@@ -385,6 +387,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public Livery livery() { return tracker.livery; }
     @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void santa() { map.practice(); }
+    @Override public void space(String word) { map.rehearse(word); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
     @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }
     @Override public void unwatch(Trip t) { tracker.remove(t); }

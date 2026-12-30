@@ -49,6 +49,8 @@ final class SettingsPanel extends FrameLayout {
         void startOver(boolean wifiToo);
         /** Shows Santa on his way: the real one on Christmas Eve, else a practice flight. */
         void santa();
+        /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
+        void space(String word);
         void close();
     }
 
@@ -456,6 +458,10 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
 
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
+
+        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, () -> prefs.launches = !prefs.launches);
+
+        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
 
         LinearLayout look = row(g, "Aircraft", new String[] {"In their paint, with altitude around the edge", "In their paint only", "One color each, by altitude"}[prefs.look]);
         LinearLayout looks = new LinearLayout(activity);
@@ -1043,6 +1049,8 @@ final class SettingsPanel extends FrameLayout {
         final Livery livery = host.livery();
         if (livery == null || livery.book() == null) { warn("Still starting up. Try again in a moment."); return; }
         if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
+        final String word = Space.word(s);
+        if (word != null) { host.close(); host.space(word); return; }
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
         final int mine = ++search;

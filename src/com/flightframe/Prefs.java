@@ -19,6 +19,7 @@ final class Prefs {
     long santaGone;              // The one on which he was taken off the list.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
+    boolean launches, orbits;    // Whether rocket launches and crew landings, and space stations, are shown.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
     long zoneAt;                 // When.
@@ -56,6 +57,8 @@ final class Prefs {
         autoFollow = store.getBoolean("autoFollow", true);
         nearOnly = store.getBoolean("nearOnly", false);
         rare = store.getBoolean("rare", true);
+        launches = store.getBoolean("launches", true);
+        orbits = store.getBoolean("orbits", true);
         night = Math.max(USUAL, Math.min(CLOCK, store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL)));
         nightFrom = store.getInt("nightFrom", 22 * 60);
         nightUntil = store.getInt("nightUntil", 7 * 60);
@@ -184,7 +187,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
                 .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }

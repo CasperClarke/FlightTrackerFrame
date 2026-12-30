@@ -648,8 +648,11 @@ like('AC80', 'AC90', 13.1)
 like('U21', 'BE9L', 10.82)
 plane('GA8', 8.95, 12.28, 1.4, (2.3, 0, 1.6, 1.5), (4, 1.1, .9, 4), [('n', 2.13)], 'ulb')
 plane('FA62 PT22 RYST', 8.2, 10.6, 1.0, (2.0, 2, 1.9, 1.3), (3.7, 1.2, .9, 6), [('n', 2.2)], 'lb')
-# The l and a wing far off the picture leave out the cockpit's windows and the wing, neither of which an airship has.
-plane('SHIP', 75, 21, 14.2, (-60, 0, .1, .1), (21, 8, 5, 30, 61), [('r', 27, 4.2, 1.9)], 'l')
+# An airship has no wing and no cockpit's windows, but the app draws both where the wing is, and hangs the colored lights on its tips.
+# So the wing is 3 km behind, off every picture, and its tip's chord, which only the lights read as it is, brings them back to the
+# engines at the sides, 29 m from the nose. The map's landing lights stay behind with the wing; the side view has them.
+_away, _lights = 3000, 29
+plane('SHIP', 75, 17.6, 14.2, (_away, 0, .1, -(_away + .2 * 14.2 - _lights) / .35), (21, 8, 5, 30, 61), [('r', 27, 4.2, 1.9)], 'l')
 plane('DRON', .8, .9, .3, (.3, 0, .1, .1), (.2, .05, .05, 0), [('p', .33, .12, .06, .42), ('x', .33, .12, .06, .42)], 'ul')
 plane('JAS4', 6.4, 11.6, 1.5, (1.9, 0, 1.1, .8), (3.4, 1.0, .7, 20), [('p', 2.3, 1.4, .4, 2.8), ('p', 5.5, 1.4, .4, 2.8), ('x', 1.5, 1.2, .35, 2.6)], 'uv')
 plane('ULAC TRIK', 3.4, 10, .8, (.6, 26, 1.9, .5), (.9, .5, .4, 0), [], 'ul')

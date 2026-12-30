@@ -189,7 +189,7 @@ final class Lights {
             glow(c, -side, at, r, RED, alpha); glow(c, side, at, r, GREEN, alpha);
         } else {
             float tip = (float) (f.wing + f.hull * 0.2f + Math.tan(Math.toRadians(f.sweep)) * (f.span / 2 - f.hull * 0.4f) + f.tip * 0.35f - middle) * k;
-            if (Stage.landing(stage)) for (int s = -1; s <= 1; s += 2) glow(c, s * f.hull * 0.75f * k, (f.wing + f.hull * 0.3f - middle) * k, r * 1.35f, WARM, alpha);
+            if (Stage.landing(stage) && f.wing < f.length) for (int s = -1; s <= 1; s += 2) glow(c, s * f.hull * 0.75f * k, (f.wing + f.hull * 0.3f - middle) * k, r * 1.35f, WARM, alpha);
             if (steady && Stage.strobes(stage)) { glow(c, -half, tip, r * 1.5f, FLASH, alpha * CALM); glow(c, half, tip, r * 1.5f, FLASH, alpha * CALM); }
             else if (Stage.strobes(stage) && lit(STROBE, time, Math.max(since, STROBE_MS))) { glow(c, -half, tip, r * 2.6f, FLASH, alpha); glow(c, half, tip, r * 2.6f, FLASH, alpha); }
             glow(c, -half, tip, r, RED, alpha); glow(c, half, tip, r, GREEN, alpha);
