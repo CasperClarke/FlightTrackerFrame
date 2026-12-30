@@ -1909,13 +1909,19 @@ final class MapView extends View {
         if (t != null && t.line.size() > 1) drawPath(c, t.line, p);
     }
 
-    /** The way since the signal was lost: nobody saw it go there. */
-    private void dashes(Canvas c, float ax, float ay, float bx, float by) {
+    private float[] dashAt = new float[400];
+    private int dashed;
+
+    /** Puts by the dashes of one piece of a line that can be seen. before: how much of the line came before it, so that they go on evenly. */
+    private void dashes(float ax, float ay, float bx, float by, float before) {
         float far = (float) Math.hypot(bx - ax, by - ay), ux = (bx - ax) / far, uy = (by - ay) / far;
-        for (float d = Math.max(0, Math.min(far, -ax * ux - ay * uy) - w - h); d < far; d += 18) {
-            float x = ax + ux * d, y = ay + uy * d, e = Math.min(9, far - d);
+        float first = Math.max(0, Math.min(far, -ax * ux - ay * uy) - w - h);
+        for (float d = first - (before + first) % 18; d < far; d += 18) {
+            float s = Math.max(d, first), x = ax + ux * s, y = ay + uy * s, e = Math.min(d + 9, far) - s;
+            if (e <= 0) continue;
             if (x > w + 20 && ux > 0 || x < -20 && ux < 0 || y > h + 20 && uy > 0 || y < -20 && uy < 0) break;
-            c.drawLine(x, y, x + ux * e, y + uy * e, paint);
+            if (dashed + 4 > dashAt.length) dashAt = java.util.Arrays.copyOf(dashAt, 2 * dashed);
+            dashAt[dashed++] = x; dashAt[dashed++] = y; dashAt[dashed++] = x + ux * e; dashAt[dashed++] = y + uy * e;
         }
     }
 
@@ -1924,15 +1930,18 @@ final class MapView extends View {
 
     /** p: the aircraft the path leads up to, or null when it is over. */
     private void drawPath(Canvas c, List<Track.Fix> line, Plane p) {
-        final boolean guess = tracker.estimated(p);
-        int n = p == null ? line.size() - 1 : line.size();
+        final Onward on = tracker.estimated(p) ? p.onward : null;
+        final int known = line.size(), more = on == null ? 0 : on.passed();
+        int n = p == null ? known - 1 : known + more;
         if (pathAt.length < (n + 1) * 2) { pathAt = new float[(n + 50) * 2]; stretch = new float[(n + 50) * 2]; stretchTints = new int[n + 50]; stretchDark = new int[n + 50]; java.util.Arrays.fill(stretchDark, 0x8c000000); }
         final float[] at = pathAt;
         for (int i = 0; i < line.size(); i++) { Track.Fix f = line.get(i); at[2 * i] = sx(f.x, f.y); at[2 * i + 1] = sy(f.x, f.y); }
+        // On from the last report along the estimated way.
+        for (int i = 0; i < more; i++) { double x = on.passedX(i), y = on.passedY(i); at[2 * (known + i)] = sx(x, y); at[2 * (known + i) + 1] = sy(x, y); }
         if (p != null) { at[2 * n] = sx(p.mapX(), p.mapY()); at[2 * n + 1] = sy(p.mapX(), p.mapY()); }
         // The newest report sits ahead of the eased position for a moment; don't draw the line doubling back.
         int end = p != null && n > 1 && at[2 * n] != GONE && at[2 * n - 2] != GONE && Math.hypot(at[2 * n] - at[2 * n - 2], at[2 * n + 1] - at[2 * n - 1]) < 3 ? n - 1 : n;
-        int solid = guess && end == n ? n - 1 : end;
+        int solid = on == null ? end : Math.min(end, known - 1);
         // In one piece for every stretch that can be seen, on its dark outline: line by line, a long path was most of what was drawn.
         for (int pass = 0; pass < 2; pass++) for (int from = 0, i = 0; i <= solid; i++) {
             if (i < solid && seen(at, i)) continue;
@@ -1952,15 +1961,38 @@ final class MapView extends View {
             }
             from = i + 1;
         }
-        if (solid == end || !seen(at, solid)) return;
+        if (solid < end) drawGuess(c, at, solid, end, Plane.altitudeColor(line.get(known - 1).alt));
+    }
+
+    /** The way since the signal was lost, dashed: nobody saw it go there. All the dashes go in one piece. */
+    private void drawGuess(Canvas c, float[] at, int start, int end, int tint) {
+        dashed = 0;
+        float before = 0;
+        for (int from = start, i = start; i <= end; i++) {
+            if (i < end && seen(at, i)) continue;
+            if (i > from) {
+                int m = 0, left = 0;
+                for (int k = from; k <= i; k++) {
+                    if (k > from && k < i && left < STRAIGHT && straight(stretch, m - 1, at, k)) { left++; continue; }
+                    left = 0;
+                    stretch[2 * m] = at[2 * k]; stretch[2 * m + 1] = at[2 * k + 1];
+                    if (m > 0) {
+                        dashes(stretch[2 * m - 2], stretch[2 * m - 1], stretch[2 * m], stretch[2 * m + 1], before);
+                        before += (float) Math.hypot(stretch[2 * m] - stretch[2 * m - 2], stretch[2 * m + 1] - stretch[2 * m - 1]);
+                    }
+                    m++;
+                }
+                ribbon(c, stretch, stretchDark, m, 7);
+            }
+            if (i < end && at[2 * i] != GONE && at[2 * i + 2] != GONE) before += (float) Math.hypot(at[2 * i + 2] - at[2 * i], at[2 * i + 3] - at[2 * i + 1]);
+            from = i + 1;
+        }
+        if (dashed == 0) return;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        for (int pass = 0; pass < 2; pass++) {
-            paint.setStrokeWidth(pass == 0 ? 7 : 3.6f);
-            paint.setColor(pass == 0 ? 0x8c000000 : Plane.altitudeColor(line.get(solid).alt));
-            if (pass == 0) c.drawLine(at[2 * solid], at[2 * solid + 1], at[2 * end], at[2 * end + 1], paint);
-            else dashes(c, at[2 * solid], at[2 * solid + 1], at[2 * end], at[2 * end + 1]);
-        }
+        paint.setStrokeWidth(3.6f);
+        paint.setColor(tint);
+        c.drawLines(dashAt, 0, dashed, paint);
         paint.setStrokeCap(Paint.Cap.BUTT);
     }
 

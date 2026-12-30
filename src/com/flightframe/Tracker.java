@@ -83,6 +83,7 @@ final class Tracker implements Feed.Listener {
     final Landings landings;
     final FlightLog log = new FlightLog();
     final Reports reports;
+    final Ways ways;
     Rare rare;            // null until it is read.
     private String routeFor = "";
     private long routeAt;
@@ -110,6 +111,7 @@ final class Tracker implements Feed.Listener {
         landings = new Landings(prefs, flights, feed::ask);
         landings.log = log;
         reports = new Reports(flights, feed::askWeather);
+        ways = new Ways(feed::ask);
         tailsChanged();
     }
 
@@ -757,7 +759,29 @@ final class Tracker implements Feed.Listener {
         followSeen = Math.max(followSeen, p.fixAt);  // Not when it was told: the services repeat old positions for a minute.
         if (rushed != null) rushed.heard(p);
         if (p.airborne()) { groundSince = 0; flown = true; }
-        else if (groundSince == 0) groundSince = downSince(p, now);
+        else if (groundSince == 0) {
+            groundSince = downSince(p, now);
+            if (flown && !touring && !p.guessed) remember(p);
+        }
+    }
+
+    /** Keeps the way it took, for the next time. */
+    private void remember(Plane p) {
+        Track path = path(p);
+        Route r = airports == null || path == null ? null : work(p, path);
+        if (r != null) ways.add(r.from, p.downAt > 0 ? p.field : r.to, path.fixes);
+    }
+
+    /** The way this one or another flight took between these two before, or null. */
+    private float[] flown(Plane p, Airports.Airport from, Airports.Airport to) {
+        if (from == null || to == null) return null;
+        float[] w = ways.of(from, to);
+        Watch by = w != null ? null : watchFor(p);
+        if (by == null || by.trip != null) return w;
+        for (FlightLog.Flight f : log.of(by.tail)) {  // Newest first.
+            if (f.start != null && f.end != null && f.start.code.equals(from.code) && f.end.code.equals(to.code) && (w = Ways.thin(from, to, f.line)) != null) return w;
+        }
+        return null;
     }
 
     /** Since when it counts as down. One that only turned out to be down late still shows it for a minute. */
@@ -809,7 +833,7 @@ final class Tracker implements Feed.Listener {
         if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide && !selected.guessed && !estimated(selected)) select(null);
     }
 
-    private static final long CARRY_MS = 60000, SECOND_MS = 45000, OVERDUE_MS = 5 * 60000;
+    private static final long CARRY_MS = 60000, SECOND_MS = 45000, OVERDUE_MS = 5 * 60000, RUNWAY_MS = 90 * 60000;
     private long carriedAt;
 
     /** Whether it is shown where it should be by now, for want of a signal. */
@@ -821,11 +845,14 @@ final class Tracker implements Feed.Listener {
         return p.onward == null ? LOST_MS : Math.max(LOST_MS, p.onward.limitMs + (p.onward.to == null ? 0 : OVERDUE_MS));
     }
 
+    private Airports.Airport cameFrom;  // Of the last one asked about.
+
     /** Where it was going, as far as that is known, or null. */
     private Airports.Airport goal(Plane p) {
+        cameFrom = null;
         Route r = p != followed || airports == null ? null : p == shown() ? route(p) : work(p, path(p));
-        if (r != null && r.to != null) return r.to;
-        for (Watch w : watches) if (w.trip != null && w.plane == p && airports != null) return airports.find(w.trip.end);
+        if (r != null && r.to != null) { cameFrom = r.from; return r.to; }
+        for (Watch w : watches) if (w.trip != null && w.plane == p && airports != null) { cameFrom = airports.find(w.trip.start); return airports.find(w.trip.end); }
         return null;
     }
 
@@ -852,7 +879,13 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) <= patience(p) && !(touring && p == followed) && p.hex.matches("[0-9a-f]{6}")) ask.append(ask.length() == 0 ? "" : ",").append(p.hex);
         if (p.age(now) < CARRY_MS || p.field != null) return;  // About to touch down: that has rules of its own.
         Airports.Airport to = p.valley != null ? p.valley : p.onward != null && p.age(now) > p.onward.limitMs ? null : goal(p);
-        if (p.onward == null || to != null && to != p.onward.to) { p.carryOn(to, p.valley == null ? 0 : p.intoValleyMs(), now); if (p.onward != null) version++; }
+        // The wind matters once it gets near. An answer comes seconds later, and the way is worked out again then.
+        float runway = to == null || p.valley != null || p.onward == null || p.onward.limitMs - p.age(now) > RUNWAY_MS ? Float.NaN : reports.landing(to);
+        boolean turned = !Float.isNaN(runway) && !(Math.abs((runway - p.onward.runway + 540) % 360 - 180) < 30);
+        if (p.onward == null || to != null && to != p.onward.to || turned) {
+            p.carryOn(to, p.valley == null ? 0 : p.intoValleyMs(), runway, p.valley == null ? flown(p, cameFrom, to) : null, now);
+            if (p.onward != null) version++;
+        }
     }
 
     private String named(String code) {

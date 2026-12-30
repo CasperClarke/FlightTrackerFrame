@@ -184,12 +184,12 @@ final class Plane {
         offAt = now;
     }
 
-    /** It has gone quiet: moves it on towards there, or straight on for null. intoMs: how long it takes to there, or 0. */
-    void carryOn(Airports.Airport to, long intoMs, long now) {
+    /** It has gone quiet: moves it on towards there, or straight on for null. The rest as in Onward. */
+    void carryOn(Airports.Airport to, long intoMs, float runway, float[] flown, long now) {
         if (Float.isNaN(wentKt) || Float.isNaN(trackDeg)) return;
         place(now);
         double wasLat = showLat, wasLon = showLon;
-        onward = new Onward(lat, lon, trackDeg, wentKt, altFt, climbFpm, to, intoMs);
+        onward = new Onward(lat, lon, trackDeg, wentKt, altFt, climbFpm, to, intoMs, runway, flown);
         ease(wasLat, wasLon, predicted(now), now, true);
         place(now);
     }

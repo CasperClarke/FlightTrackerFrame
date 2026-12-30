@@ -65,6 +65,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
         tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
+        tracker.ways.open(new java.io.File(getFilesDir(), "ways.txt"));
         try { tracker.rare = new Rare(getAssets().open("rare.txt")); tracker.tour.more = new Rare(getAssets().open("tour.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
@@ -108,6 +109,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         alexa.leave();
         stop();
         tracker.log.forget();
+        tracker.ways.forget();
         tiles.trim(true);  // Makes room for the new ones.
         weather.trim(true);
         clouds.trim(true);
