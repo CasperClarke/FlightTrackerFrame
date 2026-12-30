@@ -23,6 +23,7 @@ final class Route {
     Airport strayed; // Where its flight number usually goes, when it has left the way there.
     double due;      // When it should land, in Unix seconds; 0 when that can't be told.
     double landed;   // When it landed, in Unix seconds; 0 when that isn't known.
+    boolean guess;   // That it landed, and where, is only likely.
     String delays = "";        // What holds up flights to where it is going.
 
     /** An airline style callsign, such as UAL123. Others may use any small field. */
@@ -115,7 +116,7 @@ final class Route {
     String note(Clock clock) {
         if (missed != null) return "This flight usually goes to " + missed.shown();
         if (strayed != null) return "Off the usual way to " + strayed.shown();
-        String when = kind == LANDED && landed > 0 ? "Landed " + clock.at(landed) : due == 0 ? "" : "Expected " + clock.at(Math.round(due / 300) * 300);  // An estimate, and it shouldn't flicker.
+        String when = kind == LANDED && landed > 0 ? (guess ? "Probably landed " : "Landed ") + clock.at(landed) : due == 0 ? "" : "Expected " + clock.at(Math.round(due / 300) * 300);  // An estimate, and it shouldn't flicker.
         return when + (when.isEmpty() || delays.isEmpty() ? "" : " \u00b7 ") + delays;
     }
 

@@ -122,6 +122,11 @@ public final class ShortFinalChecks {
         is("TCN946, 42 km from Eagle and 10,300 feet above it", lost("TCN946", 40.006577, -106.778809, 16875, -512, 41000), "EGE");
         is("still climbing out of Aspen", lost("N1", 39.35, -106.95, 12000, 2000, 12000), "-");
         is("crossing high above Aspen", lost("UAL1", 39.25, -106.9, 34000, 0, 38000), "-");
+        // Private, so nobody tells where it goes. Lost over low country.
+        is("N565AB, 42 km from St Simons Island, no speed or climb with the last report", low(31.462463, -81.208406, 5700, 206.9, Double.NaN, Double.NaN), "SSI");
+        is("the same 68 km out", low(31.673035, -81.083625, 7000, 206.9, 263, -2112), "SSI");
+        is("pointed at nothing", low(31.462463, -81.208406, 5700, 160, 267, 0), "-");
+        is("between two", low(31.462463, -81.208406, 5700, 215, 267, 0), "-");
         is("level all the way", lost("N1", 39.45, -106.9, 13500, 0, 14000), "-");
         for (int km = 10; km <= 40; km += 10) {
             int right = 0, wrong = 0, none = 0;
@@ -148,6 +153,13 @@ public final class ShortFinalChecks {
         Plane p = new Plane();
         p.callsign = callsign; p.category = callsign.startsWith("SKW") ? "A3" : "A2"; p.lat = lat; p.lon = lon; p.altFt = alt; p.climbFpm = climb; p.trackDeg = 101; p.speedKt = 300;
         Airports.Airport a = Stage.valley(p, airports, null, top);
+        return a == null ? "-" : a.shown();
+    }
+
+    private static String low(double lat, double lon, int alt, double course, double speed, double climb) {
+        Plane p = new Plane();
+        p.callsign = p.reg = "N565AB"; p.category = "A2"; p.lat = lat; p.lon = lon; p.altFt = alt; p.climbFpm = (float) climb; p.trackDeg = (float) course; p.speedKt = (float) speed;
+        Airports.Airport a = Stage.valley(p, airports, null, 45000);
         return a == null ? "-" : a.shown();
     }
 

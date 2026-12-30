@@ -193,13 +193,19 @@ final class Plane {
     boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
 
     /** The same for one that was still far out. */
-    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > VALLEY_MS; }
+    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > (late() ? intoValleyMs() : VALLEY_MS); }
 
-    /** It has come down to that field, by the shortest way at a usual speed, as far as anybody knows. */
+    /** Whether it still had so far to go that the map doesn't wait for it to be down. */
+    boolean late() { return valley != null && intoValleyMs() > VALLEY_MS + 30000; }
+
+    /** How long it takes to there by the shortest way at a usual speed. */
+    private long intoValleyMs() { return (long) (Geo.km(lat, lon, valley.lat, valley.lon) * 1.2 / (170 * 1.852) * 3600000); }
+
+    /** It has come down there, as far as anybody knows. */
     void intoValley() {
+        reachMs = late() ? intoValleyMs() : Math.min(VALLEY_MS, intoValleyMs());
         field = valley;
         guessed = true;
-        reachMs = Math.min(VALLEY_MS, (long) (Geo.km(lat, lon, field.lat, field.lon) * 1.2 / (170 * 1.852) * 3600000));
     }
 
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */

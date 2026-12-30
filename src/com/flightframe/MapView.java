@@ -2603,7 +2603,7 @@ final class MapView extends View {
             y += 26;
         }
         String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
-                tracker.taxiing(p) ? "Taxiing" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
+                tracker.taxiing(p) ? "Taxiing" : p.guessed ? "No signal" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {
@@ -2647,7 +2647,7 @@ final class MapView extends View {
         }
         if (r.to != null) {
             text.setTextAlign(Paint.Align.RIGHT);
-            say(c, r.kind == Route.LANDED ? "Landed at" : r.kind == Route.LANDING ? "Landing at" : "To", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
+            say(c, r.kind == Route.LANDED ? r.guess ? "Probably near" : "Landed at" : r.kind == Route.LANDING ? "Landing at" : "To", x + wide, y + 10, 14, r.kind == Route.LIKELY ? SOFT : tint, regular);
             say(c, r.to.shown(), x + wide, y + 42, 32, r.kind == Route.LIKELY ? 0xffe4e8e7 : TEXT, medium);
             right -= text.measureText(r.to.shown()) + 16;
             say(c, fit(r.to.place, 14, regular, half), x + wide, y + 63, 14, SOFT, regular);

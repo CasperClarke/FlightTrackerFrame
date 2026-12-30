@@ -56,7 +56,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. Among mountains
   the signal can be lost thousands of feet above the field. One that had begun to come down, with one airport as the clear choice within 45 km, counts as
-  landed there after five and a half minutes without a word. A flight that was looked up stays on the list for another 15 minutes, in case it is heard again. The list in Settings is in order of
+  **probably landed** near there after five and a half minutes without a word. In lower country it does when one airport within 70 km lies right ahead of it, once it would have got there. A flight that was looked up stays on the list for another 15 minutes, in case it is heard again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
   next when one lands. Change it with the arrows beside each one. Flights that were looked up have an order of their own, ahead of the tails. Tap another in the list on the map to switch by hand; that choice
   stands until one higher up takes off. **Stop following** goes home two minutes later and leaves the
@@ -76,7 +76,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   time; and many flights within Europe use another number on the radio, so only their tail number works.
 - **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
   them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
-  and misses some: then it says when the aircraft was last heard. What is known is kept until the next flight.
+  and misses some: then it says when the aircraft was last heard. **Near KSSI** means that nobody heard the landing: it was on its way down to there when its signal was lost. What is known is kept until the next flight.
 - **Names.** Tap a watched tail or flight in **Settings > Aircraft** to give it a name, like Dad's plane. The list, the card, the map
   and the messages use it, with the tail number beside it on the card.
 - **Flight log.** The last 3 days of the watched tails, up to 7 flights on the card: airports, time and how long. **Flights** on a watched aircraft's

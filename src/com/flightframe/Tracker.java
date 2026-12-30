@@ -22,6 +22,7 @@ final class Tracker implements Feed.Listener {
         boolean aside;         // Already up when somebody started the world tour, which it doesn't interrupt.
         boolean go;            // Just chosen from the search, and not known yet whether it is up: go to it if so.
         long guessedAt = -1;   // elapsedRealtime when it was taken to be down for being quiet since far out, or -1.
+        boolean lost;          // It went quiet in the air, and that is what the list says of it.
         double due;            // When it should land, in Unix seconds, or 0.
         final Trip trip;       // For a flight that was looked up; tail is then its number.
         Watch(String tail) { this(tail, null); }
@@ -675,7 +676,8 @@ final class Tracker implements Feed.Listener {
         w.plane = p;
         w.seenAt = p.fixAt;
         if (w.trip != null && !p.guessed) sighted(w.trip, p);
-        if (w.guessedAt >= 0 && p.airborne() && now - w.guessedAt < 30 * 60000) landings.takeBack(w.tail);  // Later it is the next flight.
+        if (w.guessedAt >= 0 && p.airborne() && now - w.guessedAt < 30 * 60000 && !leaves(w, p, now)) landings.takeBack(w.tail);  // Later it is the next flight.
+        if (p.airborne()) { if (w.lost) landings.takeBack(w.tail); w.lost = false; }
         if (p.airborne()) w.upAt = p.fixAt;
         else if (p.ground && w.upAt >= 0) {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
@@ -685,6 +687,7 @@ final class Tracker implements Feed.Listener {
                 if (w.trip == null || !p.guessed) landings.landed(w.tail, at, System.currentTimeMillis() - (p.downAt > 0 ? now - p.downAt : p.age(now)), p.guessed);
             }
             w.upAt = -1;
+            w.lost = false;
         }
         w.guessedAt = p.guessed ? now : -1;
         if (!p.airborne() && !p.guessed) w.aside = false;
@@ -701,8 +704,17 @@ final class Tracker implements Feed.Listener {
 
     boolean taxiing(Plane p) { return Stage.taxiing(p, airports, SystemClock.elapsedRealtime()); }
 
+    private static String place(Airports.Airport a) { return a.place.isEmpty() ? a.shown() : a.place; }
+
     /** For a message, after the name of a followed one that has landed. */
     private String down(Plane p) { return taxiing(p) ? " is taxiing" : " is on the ground"; }
+
+    /** Whether it is on its way up from where it was taken to have landed: some leave again within half an hour. */
+    private boolean leaves(Watch w, Plane p, long now) {
+        Landings.Landing l = landings.of(w.tail);
+        Airports.Airport a = l == null || airports == null ? null : airports.find(l.code);
+        return a != null && now - w.guessedAt > 5 * 60000 && p.climbFpm > 500 && Geo.km(p.lat, p.lon, a.lat, a.lon) < 30;
+    }
 
     /** Whether one that a search found is in the air. */
     boolean inTheAir(Plane p) {
@@ -743,6 +755,10 @@ final class Tracker implements Feed.Listener {
         for (Watch w : watches) {  // Also when the map has let go of it meanwhile.
             Plane p = w.plane, here = p == null ? null : planes.get(p.hex);
             if (p != null && p != followed && p != selected && (here == null || here == p)) settle(p, now);
+            if (w.trip != null || w.lost || w.upAt < 0 || now - w.upAt <= LOST_MS) continue;
+            w.lost = true;
+            landings.lost(w.tail, System.currentTimeMillis() - (now - w.upAt));
+            version++;
         }
     }
 
@@ -825,6 +841,7 @@ final class Tracker implements Feed.Listener {
             route = work(p, known);
             if (p.downAt > 0) {  // Its path ends short of the field.
                 route.downAt(p.field, (System.currentTimeMillis() - now + p.downAt) / 1000.0);
+                route.guess = p.guessed;
             } else if (p.ground && known != null && route.tookOff > 0) route.landed = known.lastAirborne();
             route.delays = p.ground ? "" : flights.delay(route.to);
         }
@@ -890,13 +907,15 @@ final class Tracker implements Feed.Listener {
             if (tourGoesOn(now)) return;
             Trip over = null;
             for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
-            if (over != null) finish(over); else moveOn(called(followed) + down(followed), "Back to the home view");
+            if (over != null) finish(over);
+            else if (followed.guessed) moveOn(called(followed) + " has probably landed", "Near " + place(followed.field));
+            else moveOn(called(followed) + down(followed), "Back to the home view");
         } else if (followed != null && now - followSeen > (touring ? LOST_MS / 2 : LOST_MS) && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
             distress.drop(followed.hex);
             if (tourGoesOn(now)) return;
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
-            moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
+            moveOn("Lost the signal from " + name, followed.valley != null ? "Probably landing near " + place(followed.valley) : watched ? "It will be followed again when it reappears" : "Back to the home view");
         } else tourOver = 0;  // It was heard again.
     }
 
