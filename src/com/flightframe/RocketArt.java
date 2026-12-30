@@ -95,7 +95,7 @@ final class RocketArt {
         if (k.nose == Rocket.SHIP) { if (!part(c, k, "top", 0, foot, 0)) ship(c, foot, t); c.save(); c.translate(0, foot); pieces(c, k, '2', 0); c.restore(); return; }
         if (!part(c, k, "second", 0, foot, 0)) tube(c, 0, foot, s.wide, s.tall, s.color);
         float at = foot - s.tall, h = t.wide * WIDER / 2;
-        Craft real = k.nose == Rocket.DRAGON ? Craft.of(Craft.of(k.load + " up") != null ? k.load + " up" : "Crew Dragon up") : k.nose == Rocket.STARLINER ? Craft.of("Starliner launch") : k.nose == Rocket.ORION ? Craft.of("Orion launch") : fairing ? null : Craft.of(k.load + " load");
+        Craft real = k.nose == Rocket.DRAGON ? Craft.of(Craft.of(k.load() + " up") != null ? k.load() + " up" : "Crew Dragon up") : k.nose == Rocket.STARLINER ? Craft.of("Starliner launch") : k.nose == Rocket.ORION ? Craft.of("Orion launch") : fairing ? null : Craft.of(k.load() + " load");
         if (real != null) {
             c.save();
             c.translate(0, at);
@@ -507,7 +507,7 @@ final class RocketArt {
     /** Something in orbit, seen from above; about size wide. */
     /** name: of a ship on its own, such as Crew Dragon. */
     void satellite(Canvas c, int number, String name, float size) {
-        Craft station = Craft.of(String.valueOf(number)), ship = station == null ? Craft.of(name.replaceFirst("[ -]*(MS|NG|CRS)?[ -]*\\d+$", "").replaceFirst("^Dream Chaser.*", "Dream Chaser") + " up") : null;
+        Craft station = Craft.of(String.valueOf(number)), ship = station == null ? Craft.of(Craft.named(name, "up", false) + " up") : null;
         c.save();
         if (station != null || ship != null) {
             float k = station != null ? size / station.across : size / Math.max(ship.bounds().width(), ship.bounds().height() * 1.25f);

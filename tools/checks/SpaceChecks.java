@@ -92,7 +92,7 @@ public class SpaceChecks {
         is("a landing right after the parting too", !Double.isNaN(low.lat + low.high) && odd.returns.get(0).lands > odd.burnt + 200 && !Double.isNaN(odd.lean(odd.returns.get(0), 300)), true);
         is("no pad, no place", new Launch().lat, Double.NaN);
 
-        String[][] kinds = {{"Falcon Heavy", "Falcon Heavy"}, {"Long March 3B/E", "Long March 3B"}, {"Long March 10A", "Long March 10"}, {"Long March 12A", "Long March 12"}, {"Atlas V N22", "Atlas V N"}, {"Starship V3", "Starship"}, {"Soyuz 2.1b/Fregat-M", "Soyuz"}, {"Vulcan VC4S", "Vulcan"}, {"Nobody's Rocket", ""}};
+        String[][] kinds = {{"Falcon Heavy", "Falcon Heavy"}, {"Long March 3B/E", "Long March 3B"}, {"Long March 10A", "Long March 10A"}, {"Long March 10", "Long March 10"}, {"Minotaur IV", "Minotaur IV"}, {"Long March 12A", "Long March 12"}, {"Atlas V N22", "Atlas V N"}, {"Starship V3", "Starship"}, {"Soyuz 2.1b/Fregat-M", "Soyuz 2.1b"}, {"Soyuz 2.1a", "Soyuz"}, {"Vulcan VC4S", "Vulcan"}, {"Nobody's Rocket", ""}};
         for (String[] k : kinds) is("drawn as: " + k[0], Rocket.of(k[0], false).kind, k[1]);
         is("boosters from the name", Rocket.of("Vulcan VC4S", false).boosters + " " + Rocket.of("Atlas V 551", false).boosters + " " + Rocket.of("Ariane 62", false).boosters, "4 5 2");
 

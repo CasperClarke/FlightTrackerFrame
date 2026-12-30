@@ -17,6 +17,23 @@ final class Craft {
     /** Null when the file has none by this name: then the app draws its own simple one. */
     static Craft of(String name) { return all.get(name); }
 
+    /** Changes with every livery file. */
+    static Object mark() { return all; }
+
+    /** The spacecraft that text begins with, or with anywhere has in it, of those the file draws this part of: Mengzhou for "Mengzhou 2" when it has a "Mengzhou up". Empty if none. */
+    static String named(String text, String part, boolean anywhere) {
+        String best = "", in = text.toLowerCase(java.util.Locale.US);
+        for (String s : all.keySet()) {
+            int n = s.length() - part.length() - 1;
+            if (n <= best.length() || !s.endsWith(part) || s.charAt(n) != ' ') continue;
+            String name = s.substring(0, n).toLowerCase(java.util.Locale.US);
+            int at = anywhere ? in.indexOf(name) : in.startsWith(name) ? 0 : -1;
+            // Not a Dragon for Dragonfly.
+            if (at >= 0 && (at == 0 || !Character.isLetter(in.charAt(at - 1))) && (at + n == in.length() || !Character.isLetter(in.charAt(at + n)))) best = s.substring(0, n);
+        }
+        return best;
+    }
+
     /** Lines of a livery file. One that is no good is left out. Returns how many were taken. */
     static int take(List<String> lines) {
         Map<String, Craft> found = new HashMap<>();

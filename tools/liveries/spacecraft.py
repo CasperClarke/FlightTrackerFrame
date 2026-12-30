@@ -62,17 +62,18 @@ def dragon(home):
     else: s += [fade('c9d0d6', 'f4f6f7', 'cdd4d9', '8f99a2', x0=-2, x1=2) + ' M-1.99 -.34H1.99C2.02 -.2 1.98 -.08 1.9 0H-1.9C-1.98 -.08 -2.02 -.2 -1.99 -.34Z', 'b0603f~.05 M-1.9 -.02H1.9']
     return s
 
-def shift(step, dy):
-    """The same step this much further down. Only for steps with absolute M L C H V A Z."""
+def shift(step, dy, dx=0):
+    """The same step this much further down, and to the right. Only for steps with absolute M L C H V A Z."""
     paint, path = step.split(' ', 1)
     if '@' in paint:
-        c, at = paint.split('@'); x0, y0, x1, y1 = map(float, at.split(',')); paint = '%s@%s,%s,%s,%s' % (c, n(x0), n(y0 + dy), n(x1), n(y1 + dy))
+        c, at = paint.split('@'); x0, y0, x1, y1 = map(float, at.split(',')); paint = '%s@%s,%s,%s,%s' % (c, n(x0 + dx), n(y0 + dy), n(x1 + dx), n(y1 + dy))
     out = ''
     for cmd, rest in re.findall('([MLCHVAZ])([^MLCHVAZ]*)', path):
         v = [float(x) for x in re.findall(r'-?\d*\.?\d+', rest)]
-        if cmd in 'MLC': v = [x + dy if i % 2 else x for i, x in enumerate(v)]
+        if cmd in 'MLC': v = [x + (dy if i % 2 else dx) for i, x in enumerate(v)]
         elif cmd == 'V': v = [x + dy for x in v]
-        elif cmd == 'A': v[6] += dy
+        elif cmd == 'H': v = [x + dx for x in v]
+        elif cmd == 'A': v[5] += dx; v[6] += dy
         out += cmd + ' '.join(map(n, v))
     return paint + ' ' + out
 
@@ -161,15 +162,16 @@ def iss():
     s += panel(-5, 39.2, -1, 40.6, 4, 1) + panel(1, 39.2, 5, 40.6, 4, 1) + [tube(-1.2, 36, 1.2, 38.4, ('1c1f1e', '4b4f4b', '141615')), tube(-1.3, 38.4, 1.3, 42, ('9a9d9b', 'eceeec', '6f7371'))]
     return s
 
-# ---------------------------------------------------------------- Tiangong: from its published layout and sizes, no photo at hand yet. Three modules like a T, long wings at the ends.
+# ---------------------------------------------------------------- Tiangong: photo of its station page in the launch list (LL), taken by a crew on its way home in 2023. Three modules like a T, long wings at the ends.
 def tiangong():
     s = []
-    blue = ('2a3f78', '4a66ad', '1f2f5c')
+    blue = ('2a3f78', '4a66ad', '1f2f5c'); gold = ('3a3026', '5a4a36', '2a221b')
     for side in (-1, 1):
         x = side * 20.5
         for up in (-1, 1):
-            y0, y1 = sorted((up * 2.6, up * 28)); s += panel(x - 2.2, y0, x + 2.2, y1, 2, 14, blue, '70a9bde6', .13) + ['d9dcdf~.35 M%s %sV%s' % (n(x), n(y0), n(y1)), 'e8eaec~.5 M%s %sH%s' % (n(x - 2.3), n(up * 28), n(x + 2.3))]
-        a, b = sorted((side * 2, side * 14)); s += panel(a, 11.2, b, 14.2, 10, 2, blue, '70a9bde6', .12)
+            y0, y1 = sorted((up * 3.4, up * 28)); s += ['d9dcdf~.5 M%s 0V%s' % (n(x), n(up * 28))]
+            for a in (x - 2.5, x + .3): s += panel(a, y0, a + 2.2, y1, 3, 18, gold, 'a0b99560', .1) + ['d9683a~.2 M%s %sV%sM%s %sV%s' % (n(a), n(y0), n(y1), n(a + 2.2), n(y0), n(y1)), 'd9683a~.55 M%s %sH%sM%s %sH%s' % (n(a - .1), n(y0), n(a + 2.3), n(a - .1), n(y1), n(a + 2.3))]
+        a, b = sorted((side * 2, side * 14)); s += panel(a, 11.2, b, 14.2, 12, 3, gold, 'a0b99560', .1) + ['d9683a~.25 M%s 11.2H%sM%s 14.2H%s' % (n(a), n(b), n(a), n(b)), 'd9683a~.5 M%s 11.1V14.3' % n(b if side > 0 else a)]
         a, b = sorted((side * 2, side * 19)); c, d = sorted((side * 18.6, side * 21.6))
         s += [tube(a, -2.1, b, 2.1, flat=True), tube(c, -1.4, d, 1.4, flat=True), '90808a92~.16 ' + ''.join('M%s -2.1V2.1' % n(side * v) for v in (5, 8.5, 12, 15.5)), 'c8463c ' + box(*sorted((side * 9.4, side * 11.2))[:1], -.5, sorted((side * 9.4, side * 11.2))[1], .5)]
     s += [tube(-1.4, 1.5, 1.4, 8.5), 'e9ecee M-1.4 8.5L-2.1 10H2.1L1.4 8.5Z', tube(-2.1, 10, 2.1, 17.5), '90808a92~.16 M-1.4 5H1.4M-2.1 12.5H2.1M-2.1 15H2.1', 'c8463c ' + box(-.45, 13, .45, 14.6), fade('ffffff', 'dfe4e7', '9aa3ab', x0=-2, x1=2) + ' ' + oval(0, 0, 2.3, 2.3), '5b6670 ' + oval(0, 0, .9, .9)]
@@ -190,7 +192,7 @@ def hubble():
     s += ['80504a42~.06 M-1.55 -5H1.55M-1.55 -3.2H1.55M-1.55 -1.4H1.55M-2.15 1.5H2.15M-2.15 3H2.15M-2.15 5.6H2.15M-.9 1.5V5.6M.35 1.5V5.6M1.4 1.5V5.6', 'd8b04a~.09 M-1.55 -.6H1.55M-2 1H2', '60ffffff ' + box(-1.05, -6.3, -.75, .3), '50ffffff ' + box(-1.5, 1.6, -1.15, 5.5), '8a5d564c ' + box(.45, 3.2, 1.3, 5.3)]
     return s
 
-# ---------------------------------------------------------------- Soyuz: NASA photos iss073e1197951 and iss074e0814100, landed ones NHQ201806030027. Shenzhou has the same build: no photo at hand yet.
+# ---------------------------------------------------------------- Soyuz: NASA photos iss073e1197951 and iss074e0814100, landed ones NHQ201806030027. 
 def soyuz(dark, light, cloth, span, band, cargo=False, folded=False):
     """cargo: a Progress, with a tank section in place of the capsule. folded: as it rides under its nose cone."""
     s = []
@@ -205,8 +207,18 @@ def soyuz(dark, light, cloth, span, band, cargo=False, folded=False):
           *(['80202428~.04 M-1.1 -3.7H1.1'] if cargo else ['11151a ' + oval(.55, -3.75, .17, .19), 'c8cccf~.05 ' + oval(.55, -3.75, .17, .19)])] + band
     if not folded: s += ['c9cccc~.06 M1.0 -6.3L1.6 -6.75', 'e8e9e6 ' + oval(1.75, -6.85, .32, .2, -50), '8f9494 ' + oval(1.78, -6.87, .16, .1, -50)]
     return s
+def shenzhou(folded):
+    """Photo of its page in the launch list (LL): a drum with cone ends in front, both it and the capsule of grey metal, the rear white with a pale green band."""
+    steel, grey = ('7f868a', 'e2e5e6', 'b9bec1', '6b7175'), ('62686c', 'c3c8ca', '989ea1', '54595d'); s = []
+    for x in (-1, 1):
+        if folded: s += [tube(x * 1.5 - .12, -2.4, x * 1.5 + .12, -.4, ('2b2f3a', '4c5262', '3a3f4d', '1d2029'))]
+        else: a, b = sorted((x * 1.4, x * 8.5)); s += panel(a, -2.0, b, -.6, 12, 2, ('4a3a34', '6d574c', '35292a'), '70b09a86', .035) + ['d8d6cc~.07 ' + ''.join('M%s -2.05V-.55' % n(x * (1.4 + 7.1 * i / 4)) for i in range(1, 5))]
+    s += ['3a3d40 M-.45 0H.45L.62 .32H-.62Z', fade(*BLUEISH, x0=-1.4, x1=1.4) + ' M-1.26 -2.95L-1.26 -.5L-1.4 0H1.4L1.26 -.5V-2.95Z', '90a9cdb4 ' + box(-1.26, -2.35, 1.26, -2.1), '60788084~.03 M-1.26 -1.8H1.26M-1.26 -1.5H1.26M-1.26 -1.2H1.26M-1.26 -.9H1.26M-1.28 -.5H1.28', '26292c ' + box(-1.26, -3.05, 1.26, -2.92)]
+    s += [fade(*grey, x0=-1.26, x1=1.26) + ' M-1.26 -3.05C-1.26 -3.9 -1.02 -4.7 -.62 -5.2H.62C1.02 -4.7 1.26 -3.9 1.26 -3.05Z', '3f4448 ' + oval(.3, -4.0, .17, .2), 'dfe3e4 ' + oval(-.45, -4.45, .13, .13), '8a9094 ' + box(-.6, -5.4, .6, -5.2),
+          fade(*steel, x0=-1.13, x1=1.13) + ' M-.62 -5.4L-1.13 -6.0V-7.5L-.75 -8.1H.75L1.13 -7.5V-6.0L.62 -5.4Z', '70505a60~.035 M-1.13 -6H1.13M-1.13 -7.5H1.13', '9aa0a3 ' + box(-.7, -8.35, .7, -8.1), '5f666a ' + box(-.8, -8.6, .8, -8.35), 'c3c8ca ' + box(-.45, -8.8, .45, -8.6)]
+    s += ['c8ccce ' + ''.join(box(x - .09, y - .12, x + .09, y + .12) for x, y in ((-1.2, -6.3), (1.2, -6.9), (-1.32, -2.6), (1.32, -2.6))), 'd23a32 ' + box(-.45, -7.0, .3, -6.5), 'f4d35a ' + oval(-.28, -6.86, .08, .08)]
+    return s
 RUSSIA = ['f2f2f0 ' + box(-.55, -5.98, .25, -5.82), '2f57a6 ' + box(-.55, -5.82, .25, -5.66), 'c93a34 ' + box(-.55, -5.66, .25, -5.5)]
-CHINA = ['d23a32 ' + box(-.5, -6.05, .3, -5.55), 'f4d35a ' + oval(-.33, -5.9, .08, .08)]
 def bell(k):
     """The capsule of a Soyuz, burnt by the heat. k makes it a little larger, or it would be lost under its parachute."""
     b = lambda *v: tuple(x * k for x in v)
@@ -292,13 +304,13 @@ def htvx(folded):
     return s
 
 def tianzhou(folded):
-    """No photo found: from its sizes and order (10.6 m long, 3.35 and 2.8 wide, 14.9 across its wings) as China's news agencies give them."""
+    """Picture of its page in the launch list (LL), sizes as China's news agencies give them: 10.6 m long, 3.35 and 2.8 wide, 14.9 across its wings."""
     c = ('8d9295', 'fafaf8', 'dfe2e1', '7d8386'); s = []
     if folded: s += [tube(x - .12, -2.8, x + .12, -.5, ('2b2f3a', '4c5262', '3a3f4d', '1d2029')) for x in (-1.5, 1.5)]
     else:
-        for x in (-1, 1): a, b = sorted((x * 1.45, x * 7.45)); s += panel(a, -2.5, b, -.9, 12, 2, ('22345a', '3d5a8c', '1a2946'), '708fa8cc', .04) + ['d8dad8~.07 ' + ''.join('M%s -2.55V-.85' % n(x * v) for v in (2.65, 3.85, 5.05, 6.25, 7.45))]
+        for x in (-1, 1): a, b = sorted((x * 1.45, x * 7.45)); s += panel(a, -3.2, b, -.7, 12, 2, ('1b2334', '2c3850', '141a28'), '505f7090', .03) + ['d8dad8~.07 ' + ''.join('M%s -3.25V-.65' % n(x * v) for v in (2.65, 3.85, 5.05, 6.25, 7.45))]
     s += ['33373b M-.95 0H-.25L-.2 .3H-1.0ZM.25 0H.95L1.0 .3H.2Z', tube(-1.4, -3.3, 1.4, 0, c), fade(*c, x0=-1.6, x1=1.6) + ' M-1.4 -3.3L-1.67 -3.8H1.67L1.4 -3.3Z', tube(-1.67, -8.6, 1.67, -3.8, c), fade(*c, x0=-1.67, x1=1.67) + ' M-1.67 -8.6L-.75 -9.9H.75L1.67 -8.6Z', 'a5abae ' + box(-.65, -10.4, .65, -9.9), '5a6064 ' + box(-.4, -10.6, .4, -10.4)]
-    return s + ['60606a70~.05 M-1.4 -1.6H1.4M-1.67 -5.4H1.67M-1.67 -7.0H1.67M-1.67 -8.6H1.67', 'd2312b ' + box(-.6, -6.7, .6, -5.9), 'f6d34c ' + oval(-.38, -6.45, .12, .12)]
+    return s + ['60606a70~.05 M-1.4 -1.6H1.4M-1.67 -5.4H1.67M-1.67 -7.0H1.67M-1.67 -8.6H1.67', 'd9b428 ' + ''.join(box(x - .13, y - .1, x + .13, y + .16) for x, y in ((-1.32, -3.1), (1.32, -3.1), (-1.3, -.5), (1.3, -.5), (-1.5, -8.7), (1.5, -8.7), (-.8, -9.5), (.8, -9.5))), 'e4e6e6 ' + oval(1.75, -3.35, .42, .3, -35), '8f9494 ' + oval(1.78, -3.37, .12, .09, -35), 'd2312b ' + box(-.6, -6.7, .6, -5.9), 'f6d34c ' + oval(-.38, -6.45, .12, .12)]
 
 def dream_chaser(folded):
     """Its belly, with the cargo module Shooting Star behind it: NASA photos GRC-2024-C-00100, GRC-2024-C-00115."""
@@ -317,7 +329,7 @@ def dream_chaser(folded):
 DARK, LIGHT = ('0f1211', '474c47', '2a2e2b', '090b0a'), ('a3a7a6', 'fbfbf9', 'e6e7e4', '868c8c')
 SHIPS = {'Dragon up': (5.6, cargo_dragon(trunk())), 'Cygnus up': (12.2, cygnus(False)), 'Cygnus load': (3.4, cygnus(True)),
     'Progress up': (10.6, soyuz(DARK, LIGHT, '80a5673a', 5.3, RUSSIA, True)), 'Progress load': (3, soyuz(DARK, LIGHT, '80a5673a', 5.3, RUSSIA, True, True)),
-    'Soyuz load': (3, soyuz(DARK, LIGHT, '80a5673a', 5.3, RUSSIA, False, True)), 'Shenzhou load': (3, soyuz(('6d736b', 'd9dcd2', 'b4b8ae', '595f57'), BLUEISH, '806d7268', 6.5, CHINA, False, True)),
+    'Soyuz load': (3, soyuz(DARK, LIGHT, '80a5673a', 5.3, RUSSIA, False, True)), 'Shenzhou load': (3.2, shenzhou(True)),
     'HTV-X up': (18.3, htvx(False)), 'HTV-X load': (4.5, htvx(True)), 'Tianzhou up': (15, tianzhou(False)), 'Tianzhou load': (3.5, tianzhou(True)),
     'Dream Chaser up': (10.4, dream_chaser(False)), 'Dream Chaser load': (4.4, dream_chaser(True)),
     'Crew Dragon': (4.1, dragon(True)), 'Crew Dragon up': (5.6, trunk()), 'Crew Dragon chutes': (46, chutes()),
@@ -325,7 +337,7 @@ SHIPS = {'Dragon up': (5.6, cargo_dragon(trunk())), 'Cygnus up': (12.2, cygnus(F
     'Starliner chutes': (44, chutes(THREE, rings=(('2f57a6', .02, .3), ('c93a34', .55, .86)))),
     'Orion': (5.1, orion(True)), 'Orion up': (18.2, orion_up()), 'Orion launch': (5.2, orion_launch()), 'Orion chutes': (44, chutes(THREE)),
     'Soyuz': (3, bell(1.35)), 'Soyuz up': (10.6, soyuz(('0f1211', '474c47', '2a2e2b', '090b0a'), ('a3a7a6', 'fbfbf9', 'e6e7e4', '868c8c'), '80a5673a', 5.3, RUSSIA)), 'Soyuz chutes': (28, chutes([(0, -31, 12.5, 0)], rings=(('e07b34', .05, .3), ('e07b34', .52, .74)))),
-    'Shenzhou': (3.4, bell(1.5)), 'Shenzhou up': (13, soyuz(('6d736b', 'd9dcd2', 'b4b8ae', '595f57'), BLUEISH, '806d7268', 6.5, CHINA)), 'Shenzhou chutes': (28, chutes([(0, -31, 12.5, 0)], rings=(('d2432f', .05, .26), ('d2432f', .44, .62), ('d2432f', .78, .92)))),
+    'Shenzhou': (3.4, bell(1.5)), 'Shenzhou up': (17, shenzhou(False)), 'Shenzhou chutes': (28, chutes([(0, -31, 12.5, 0)], rings=(('d2432f', .05, .26), ('d2432f', .44, .62), ('d2432f', .78, .92)))),
     '25544': (109, iss()), '48274': (62, tiangong()), '20580': (21, hubble())}
 
 COLOR = '[0-9a-f]{6}(?:[0-9a-f]{2})?'

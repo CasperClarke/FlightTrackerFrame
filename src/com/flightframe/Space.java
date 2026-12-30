@@ -139,15 +139,14 @@ final class Space {
         shipsAt = now;
         List<Orbit> o = new ArrayList<>();
         docked.clear();
-        for (Orbit s : source.orbits) if ((s.number == ISS || s.number == TIANGONG || s.number == HUBBLE) && !Launches.old(s, now) && s.at(now) != null) { o.add(s); docked.put(s.number, new ArrayList<>()); }
+        for (Orbit s : source.orbits) if ((station(s.number) || s.number == HUBBLE) && !Launches.old(s, now) && s.at(now) != null) { o.add(s); docked.put(s.number, new ArrayList<>()); }
         for (Orbit s : source.orbits) {
-            if (!s.name.matches("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*") || Launches.old(s, now)) continue;
+            if (station(s.number) || !s.name.matches("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*") && Craft.named(s.name, "up", false).isEmpty() || Launches.old(s, now)) continue;
             double[] at = s.at(now);
             if (at == null) continue;
             Orbit to = null;
-            for (int home : new int[] {ISS, TIANGONG}) {
-                Orbit h2 = source.orbit(home);
-                double[] b = h2 == null ? null : h2.at(now);
+            for (Orbit h2 : source.orbits) if (station(h2.number)) {
+                double[] b = h2.at(now);
                 if (b != null && Math.hypot(Math.hypot(at[0] - b[0], at[1] - b[1]), at[2] - b[2]) < 50) to = h2;
             }
             if (to != null && docked.containsKey(to.number)) docked.get(to.number).add(Launches.called(s.name));
@@ -228,9 +227,9 @@ final class Space {
         passesAt = SystemClock.elapsedRealtime();
         String key = source.version + " " + m.prefs.homeLat + " " + m.prefs.homeLon;
         if (!key.equals(passesFor)) { passesFor = key; passes.clear(); }
-        for (int n : new int[] {ISS, TIANGONG}) {
-            Orbit o = source.orbit(n);
-            if (o == null || Launches.old(o, now)) continue;
+        for (Orbit o : source.orbits) {
+            final int n = o.number;
+            if (!station(n) || Launches.old(o, now)) continue;
             Orbit.Pass p = passes.get(n);
             if (!passes.containsKey(n) || p != null && p.sets < now) {
                 if (!asked.isEmpty()) continue;
@@ -249,6 +248,9 @@ final class Space {
     private static String direction(String d) {
         return d.replace("N", "north").replace("S", "south").replace("E", "east").replace("W", "west");
     }
+
+    /** Also one that only the livery file knows, by a drawing with its number. */
+    private static boolean station(int number) { return number == ISS || number == TIANGONG || number != HUBBLE && Craft.of(String.valueOf(number)) != null; }
 
     static String name(Orbit o) {
         return o.number == ISS ? "The Space Station" : o.number == TIANGONG ? "Tiangong" : o.number == HUBBLE ? "Hubble" : Launches.called(o.name);
@@ -572,7 +574,7 @@ final class Space {
     static String docks(List<String> there) {
         List<String> crews = new ArrayList<>();
         int cargo = 0;
-        for (String s : there) if (s.matches("(Crew|Soyuz|Shenzhou|Starliner|Orion).*")) crews.add(s); else cargo++;
+        for (String s : there) if (s.matches("(Crew|Soyuz|Shenzhou|Starliner|Orion).*") || !Craft.named(s, "chutes", false).isEmpty()) crews.add(s); else cargo++;
         if (cargo > 0) crews.add(cargo == 1 ? "a cargo ship" : cargo + " cargo ships");
         StringBuilder b = new StringBuilder(crews.isEmpty() ? "" : "Docked: ");
         for (int i = 0; i < crews.size(); i++) b.append(i == 0 ? "" : i == crews.size() - 1 ? " and " : ", ").append(crews.get(i));
@@ -616,7 +618,7 @@ final class Space {
             if (m.measure(ships, 15, m.regular) > inner) for (int i = ships.indexOf(", "); i > 0 && m.measure(ships.substring(0, i + 1), 15, m.regular) <= inner; i = ships.indexOf(", ", i + 1)) cut = i;
             m.say(c, cut < 0 ? m.fit(ships, 15, m.regular, inner) : ships.substring(0, cut + 1), x, y, 15, SOFT, m.regular);
             if (cut > 0) m.say(c, m.fit(ships.substring(cut + 2), 15, m.regular, inner), x, y + 21, 15, SOFT, m.regular);
-            if (o.number == ISS || o.number == TIANGONG) {
+            if (station(o.number)) {
                 Orbit.Pass p = passes.get(o.number);
                 boolean known = passes.containsKey(o.number);
                 m.say(c, "Next seen from home", x, y + 56, 16, SOFT, m.regular);

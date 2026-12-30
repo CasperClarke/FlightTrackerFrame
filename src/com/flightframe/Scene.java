@@ -192,7 +192,7 @@ final class Scene extends View {
         float tilt = (float) l.lean(t);
         char fuel = k.fuel;
         if (t >= l.split) {
-            if (l.rocket.matches("(Atlas|Vulcan|New Glenn|Space Launch|Delta|Ariane|H3|Long March (3|5|7A|8)|Launch Vehicle).*")) fuel = Rocket.HYDROGEN;
+            fuel = k.above;
             float tall = k.second.tall + k.top.tall, z = Math.min(H * 0.42f / tall, (right - left) * 0.42f / tall);
             c.save();
             c.translate(mid - 6, H * 0.46f);
