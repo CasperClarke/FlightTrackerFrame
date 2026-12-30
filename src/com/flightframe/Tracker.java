@@ -557,7 +557,10 @@ final class Tracker implements Feed.Listener {
     private final Set<String> guestSkips = new HashSet<>();  // Sent away by hand.
 
     /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
-    private boolean boat() { return Harbor.mine(guest); }
+    private boolean boat() { return mooring(guest); }
+
+    /** A launch that is still to come is likewise only looked at for a while. */
+    private static boolean mooring(String id) { return Harbor.mine(id) || Space.ahead(id); }
 
     /** Whether a watched aircraft is up that the map would follow, were there no ship. */
     boolean watchedUp() { for (Watch w : watches) if (wanted(w)) return true; return false; }
@@ -580,7 +583,7 @@ final class Tracker implements Feed.Listener {
         touring(false);
         if (followed != null) stopFollowing(false);
         santa = false;
-        if (!guest.isEmpty() && !boat() && Harbor.mine(id)) guestSkips.add(guest);  // A ship picked during a launch: the launch doesn't take the map back.
+        if (!guest.isEmpty() && !boat() && mooring(id)) guestSkips.add(guest);  // A ship picked during a launch: the launch doesn't take the map back.
         guestSkips.remove(id);
         select(null);
         open = null;  // The map leaves for it.

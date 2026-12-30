@@ -414,6 +414,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void santa() { map.practice(); }
     @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }
+    @Override public Space space() { return map.space; }
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public String shipState(Ship s) { return map.harbor.state(s, true); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }

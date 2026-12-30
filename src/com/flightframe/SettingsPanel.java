@@ -57,6 +57,8 @@ final class SettingsPanel extends FrameLayout {
         String shipState(Ship s);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
+        /** The launches that are coming, among others. */
+        Space space();
         void drill();
         void close();
     }
@@ -64,7 +66,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, MAP = 3, FRAME = 4, FIND = 5, WIFI = 6;
+    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -213,7 +215,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; search++; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
+    void closed() { at = OTHER; main.removeCallbacks(count); search++; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -261,11 +263,13 @@ final class SettingsPanel extends FrameLayout {
         mainAt = from;
         shownTab = tab;
         at = TABS;
+        clocks.clear();
+        main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
+        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Space", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -414,6 +418,89 @@ final class SettingsPanel extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = px(6);
             results.addView(b, lp);
+        }
+    }
+
+    // ------------------------------------------------------------ space
+
+    private final java.util.LinkedHashMap<Launch, TextView> clocks = new java.util.LinkedHashMap<>();  // On the page just now: how long until each leaves.
+    private int launchesFor;  // Which list that was.
+    private final Runnable count = this::count;
+    private RocketArt art;
+
+    private void spacePage(LinearLayout page) {
+        LinearLayout g = group(page);
+        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, true, () -> prefs.launches = !prefs.launches);
+        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
+        if (!prefs.launches) return;
+        Launches source = host.space().source;
+        launchesFor = source.version;
+        long now = System.currentTimeMillis();
+        List<Launch> all = source.ahead(now);
+        TextView tip = label(all.isEmpty() ? "The upcoming launches aren't here yet. The frame keeps asking for them" : "Upcoming launches. Tap one to see its pad on the map", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(14));
+        for (Launch l : all) page.addView(launch(l, now), spaced(8));
+        if (!all.isEmpty() && source.listed > Launches.NO_TIME) {
+            TextView from = label("From The Space Devs, " + android.text.format.DateFormat.format("MMM d", source.listed) + ", " + prefs.time(source.listed) + ". Times often change", 14, SOFT, regular);
+            from.setPadding(px(4), 0, 0, 0);
+            page.addView(from, spaced(12));
+        }
+        main.postDelayed(count, 1000 - now % 1000);
+    }
+
+    /** Once a second while the list is on the screen. */
+    private void count() {
+        if (at != TABS || tab != SPACE || !prefs.launches) return;
+        long now = System.currentTimeMillis();
+        boolean stale = host.space().source.version != launchesFor;
+        for (java.util.Map.Entry<Launch, TextView> e : clocks.entrySet()) {
+            stale |= !e.getKey().coming(now);
+            String s = e.getKey().left(now, true);
+            if (!s.contentEquals(e.getValue().getText())) e.getValue().setText(s);
+        }
+        if (stale) showMain(); else main.postDelayed(count, 1000 - now % 1000);
+    }
+
+    private View launch(final Launch l, long now) {
+        LinearLayout t = new LinearLayout(activity);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(px(14), px(8), px(20), px(8));
+        t.addView(new Standing(l.kind), new LinearLayout.LayoutParams(px(56), px(84)));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(px(12), 0, px(12), 0);
+        words.addView(line(l.name(), 20, TEXT, medium));
+        words.addView(line(l.mission.isEmpty() ? l.maker : l.mission, 16, TEXT, regular));
+        words.addView(line(l.from(), 14, SOFT, regular));
+        words.addView(line(l.when(prefs) + (l.exact && l.status == Launch.LIKELY ? ", not confirmed" : ""), 14, SOFT, regular));
+        t.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        boolean set = l.exact && l.status != Launch.HOLD;
+        TextView left = line(l.left(now, true), set ? 22 : 16, l.status == Launch.HOLD ? WARN : set ? TEXT : SOFT, medium);
+        left.setFontFeatureSettings("tnum");
+        t.addView(left);
+        clocks.put(l, left);
+        t.setBackground(l.hop() ? round(0x1fffffff, 22, 0) : touchable(0x1fffffff, 0x40ffffff, 22));
+        if (!l.hop()) t.setOnClickListener(v -> { host.close(); host.space().look(l); });
+        return t;
+    }
+
+    private TextView line(String s, float size, int color, Typeface face) {
+        TextView t = label(s, size, color, face);
+        t.setSingleLine();
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    /** A rocket as it stands on its pad. Kept as a finished picture, so that the list scrolls easily. */
+    private final class Standing extends View {
+        private final Rocket kind;
+        Standing(Rocket kind) { super(activity); this.kind = kind; setLayerType(LAYER_TYPE_HARDWARE, null); if (art == null) art = new RocketArt(); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float wide = kind.first.wide + (kind.boosters > 0 ? 2.4f * kind.booster.wide : 0) + (kind.wings ? 5 : 0), size = Math.min(getHeight() * 0.96f / kind.tall(), getWidth() * 0.9f / wide);
+            c.translate(getWidth() / 2f, getHeight() * 0.98f);
+            c.scale(size, size);
+            art.whole(c, kind, kind.boosters > 0, true);
         }
     }
 
@@ -569,10 +656,6 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
 
         toggle(g, "Emergencies", "US ones take the map, others get a note. To try it, search EMERGENCY", prefs.distress, () -> prefs.distress = !prefs.distress);
-
-        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, () -> prefs.launches = !prefs.launches);
-
-        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
 
         LinearLayout look = row(g, "Aircraft", new String[] {"In their paint, with altitude around the edge", "In their paint only", "One color each, by altitude"}[prefs.look]);
         LinearLayout looks = new LinearLayout(activity);

@@ -39,6 +39,7 @@ final class Launch {
     int status = UNSET, site;
     long net, windowEnd;       // Clock milliseconds. net: liftoff, as planned or as it was.
     boolean exact;             // The time is known to the minute.
+    int known = 1;             // How well, by the list's numbers: 1 to the minute, 2 the hour, 3 to 5 the day, 6 the week, 7 the month, 8 to 11 the quarter.
     boolean american, ship;    // ship: with a capsule on top.
     String reason = "";        // What went wrong.
     double lat = Double.NaN, lon = Double.NaN;
@@ -282,6 +283,41 @@ final class Launch {
     boolean up() { return status == FLYING || status == SUCCESS || status == PARTIAL || status == DEPLOYED; }
 
     double since(long now) { return (now - net) / 1000.0; }
+
+    /** One that only goes up and comes down again. The way to orbit that is worked out here isn't its way, so it is never on the map. */
+    boolean hop() { return orbit.equals("Sub"); }
+
+    /** The day and time as far as they are known: "Sat, Jan 2, 12:38 PM", "Fri, Jan 29" or "January". */
+    String when(Prefs prefs) {
+        if (known <= 1) return day("EEE, MMM d", false) + ", " + prefs.time(net);
+        if (known == 2) return day("EEE, MMM d", false) + ", about " + prefs.time(net);
+        if (known <= 5) return day("EEE, MMM d", true);  // Only a day, which has no time zone.
+        if (known == 6) return "Around " + day("MMM d", true);
+        if (known == 7) return day("MMMM", true);
+        if (known <= 11) return new String[] {"January to March", "April to June", "July to September", "October to December"}[known - 8];
+        return day("yyyy", true);
+    }
+
+    String day(String how, boolean plain) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(how, java.util.Locale.US);
+        if (plain) f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return f.format(new java.util.Date(net));
+    }
+
+    /** How long until it leaves, or how it stands. seconds: also when it is days away. */
+    String left(long now, boolean seconds) {
+        double t = since(now);
+        if (status == FAILURE) return "Failed";
+        if (up()) return hop() ? "Launched" : t < inOrbit ? "Flying" : "In orbit";
+        if (status == HOLD) return "On hold";
+        if (!exact) return "Time not set";
+        if (t >= 0) return "Due now";
+        long s = (long) Math.ceil(-t);
+        return s < 86400 ? Scene.clock(s) : String.format(java.util.Locale.US, seconds ? "%dd %d:%02d:%02d" : "%dd %d:%02d", s / 86400, s / 3600 % 24, s / 60 % 60, s % 60);
+    }
+
+    /** Whether it belongs on the list of coming launches: until some time after it was due, as the list may be old. */
+    boolean coming(long now) { return since(now) < (up() || status == FAILURE ? 1800 : exact ? 3600 : 86400); }
 
     /** When there is nothing more to see: in orbit and all boosters down. */
     double done() {

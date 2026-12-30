@@ -115,10 +115,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   An aircraft picked by hand stays; then a line at the top tells of the launch, and a tap on it or on the rocket's line in the list goes there. Launches abroad are drawn on the map but never move it.
   The rocket only leaves the pad once the launch list says it has, a minute or so after it did; the picture then catches up. Holds and new times show too.
   Way, height and speed are estimates from the planned times: nobody publishes live positions of rockets. Nothing of this wakes the night clock.
+  **Settings > Space** lists the next 15 launches worldwide: rocket, mission, place, date and a running countdown, or a word that the time isn't set or the launch is on hold.
+  A tap on one shows its pad and estimated way on the map and the rocket on its card, until something else takes the map or for 20 minutes. The list is kept for when there is no internet.
   Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them, or BOOSTBACK, FALCON HEAVY, STARSHIP or NEW GLENN for other ways boosters come back.
 - **In orbit.** The Space Station, Tiangong, Hubble and crew and cargo ships on their way are on the map where they are now, worked out on the frame from orbits it gets once a day.
   They never move the map: tap one or type ISS, TIANGONG or HUBBLE in the search to follow it. Its card says when it can next be seen from home, and a line at the top says so a few minutes before.
-  **Settings > Map** has a switch for launches and one for orbits.
+  **Settings > Space** has a switch for launches and one for orbits.
 - **Cruise ships.** Off until **Settings > Ships > Cruise ships** is on; then the ships and their ports are on the map, and nothing about ships is asked for while it is off.
   Every ship of Carnival, MSC, Norwegian, Royal Caribbean and Virgin has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
   Ships in a port are listed beside it with their names; tap one, or *more* for the rest on the port's card. Seen from far away a tap on them opens the port. Close up they lie at their piers in their real size:
@@ -152,7 +154,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
+- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows

@@ -41,7 +41,8 @@ final class Launches {
     Launch practice;
     Homecoming practiceLanding;
     int version;
-    private boolean asking, read;
+    long listed;               // Clock milliseconds: when the list came, 0 for never.
+    private boolean asking, read, opened;
     private long orbitRest;
     private final double shift = random.nextInt(15);  // Not all frames in a house ask in the same second.
     private long tickedAt;     // Clock milliseconds.
@@ -60,6 +61,7 @@ final class Launches {
         long real = SystemClock.elapsedRealtime();
         if (prefs.orbits && !read) { read = true; asking = true; worker.execute(this::open); return; }
         if (prefs.orbits && real >= orbitsAt) { orbitsAt = real + DAY + random.nextInt((int) (2 * HOUR)); fetchOrbits(); return; }
+        if (prefs.launches && !opened) { opened = true; asking = true; worker.execute(this::openList); return; }
         if (!prefs.launches || real < restUntil) return;
         while (!asked.isEmpty() && real - asked.peek() > HOUR) asked.remove();
         if (asked.size() >= MOST) return;
@@ -139,10 +141,54 @@ final class Launches {
 
     private void fetchList() {
         ask("launches", false, () -> {
-            final List<Launch> found = LaunchReader.all(get(LIST + "launches/upcoming/?mode=detailed&hide_recent_previous=true&limit=8"));
+            byte[] all = get(LIST + "launches/upcoming/?mode=detailed&hide_recent_previous=true&limit=" + LISTED);
+            final List<Launch> found = LaunchReader.all(all);
             found.removeAll(Collections.singletonList(null));
-            return () -> take(found);
+            if (!found.isEmpty()) keep(all);
+            return () -> { take(found); listed = System.currentTimeMillis(); };
         });
+    }
+
+    private static final int LISTED = 15;  // About 40 KB each.
+
+    /** For the next start, and for when there is no internet. */
+    private void keep(byte[] all) {
+        if (folder == null) return;
+        File f = new File(folder, "launches.json"), part = new File(folder, "launches.part");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) { out.write(all); } catch (IOException e) { Log.i("FlightFrame", "launches: " + e); part.delete(); return; }
+        if (!part.renameTo(f)) part.delete();
+    }
+
+    /** The list of last time. While it is fresh a restart doesn't ask again, except when a launch is near: its time may have changed. */
+    private void openList() {
+        List<Launch> found = Collections.emptyList();
+        File f = folder == null ? null : new File(folder, "launches.json");
+        final long at = f == null ? 0 : f.lastModified();
+        if (f != null && f.exists() && f.length() < 4000000) try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f))) {
+            byte[] b = new byte[(int) f.length()];
+            in.readFully(b);
+            found = LaunchReader.all(b);
+            found.removeAll(Collections.singletonList(null));
+        } catch (IOException | RuntimeException e) { Log.i("FlightFrame", "launches: " + e); }
+        final List<Launch> old = found;
+        main.post(() -> {
+            asking = false;
+            if (old.isEmpty() || !list.isEmpty()) return;
+            list = old;
+            listed = at;
+            version++;
+            long now = System.currentTimeMillis(), age = now - at;
+            for (Launch l : old) if (l.american && l.exact && Math.abs(l.since(now)) < 8 * 3600) return;
+            if (age >= 0 && age < 6 * HOUR) listAt = SystemClock.elapsedRealtime() + 6 * HOUR - age;
+        });
+    }
+
+    /** Those that are still to come, or have just left, the next one first. */
+    List<Launch> ahead(long now) {
+        List<Launch> out = new ArrayList<>();
+        for (Launch l : list) if (l.kind != null && l.coming(now)) out.add(l);
+        Collections.sort(out, (a, b) -> Long.compare(a.net, b.net));
+        return out;
     }
 
     /** Those under way stay, though the list drops them once they have left. */
