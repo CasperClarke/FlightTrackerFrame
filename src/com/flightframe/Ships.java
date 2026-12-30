@@ -7,6 +7,7 @@ import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
 import org.json.JSONArray;
@@ -19,13 +20,14 @@ import org.json.JSONObject;
  *
  * Positions come from Open Waters, which gathers what volunteers' receivers hear; no key, free for uses like this one,
  * at most 120 questions a minute from one connection. Ten ships fit in one question, so a round of all takes about a dozen, a
- * few seconds apart. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
+ * few seconds apart. The one on the card is asked for every 3 minutes, and those that are watched every 2 while they are in or near a
+ * port, all in one question, so that their leaving is known soon. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
  * fleet. Waves are from Open-Meteo, and the wind in a port where a ship arrives soon. Main thread, but for the asking.
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
-    private static final int MANY = 10;
+    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
     interface Chart { Sea get(); }
@@ -41,10 +43,11 @@ final class Ships {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
-    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
+    private long roundAt, askAt, nearAt, pierAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
+    List<Ship> busy = Collections.emptyList();  // Those that just leave or come in where the map is: asked for with the watched ones, as far as they fit in that question.
 
     Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
 
@@ -56,6 +59,15 @@ final class Ships {
         if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
         if (looked != null && looked.needsWay(now, true)) { work(looked); return; }
         if (real >= restUntil && real >= askAt) {
+            if (real >= pierAt) {
+                pierAt = real + PIER;
+                List<Ship> some = new ArrayList<>();
+                int ids = 0;
+                for (Ship s : Ship.all) if ((s == looked || prefs.sails(s)) && now - s.at > MINUTE && s.calls(now) && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                for (Ship s : busy) if (now - s.at > MINUTE && !some.contains(s) && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                if (some.contains(looked)) { nearFor = looked.id(); nearAt = real + NEAR; }
+                if (!some.isEmpty()) { ask(some, -1); return; }
+            }
             if (looked != null && (!looked.id().equals(nearFor) || real >= nearAt)) {
                 nearFor = looked.id();
                 nearAt = real + NEAR;
@@ -79,9 +91,86 @@ final class Ships {
             Ship.Place p = looked.place(now);
             if (p.in != null && now - p.in.windAt > 3 * Ship.HOUR) for (Ship.Berth b : p.in.berths) if (b.anchor) { wind(p.in, now); return; }
         }
+        if (looked != null && past(looked, now, real)) return;
         if (fresh && next == 0 && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
         for (Ship s : Ship.all) if (s.needsWay(now, false)) { work(s); return; }
         if (real >= windRest && now / 1000 % 10 == 0) for (Ship s : Ship.all) { Ship.Port p = s.wind(now); if (p != null) { wind(p, now); return; } }
+    }
+
+    private long pastRest, pastWait;
+
+    /** Where the ship that is looked at has been. True when there is something to do for it. */
+    private boolean past(final Ship s, final long now, final long real) {
+        final Voyage v = s.past;
+        final long id = s.sends;
+        if (v == null) {
+            asking = true;
+            worker.execute(() -> {
+                final Voyage had = Voyage.open(folder, s.ids[0], now);
+                main.post(() -> {
+                    asking = false;
+                    s.past = had;
+                    had.usedAt = real;
+                    Ship.Radio r = s.radio();
+                    if (r != null) had.hear(r.at, r.lat, r.lon);
+                    int n = 0;
+                    for (Ship o : Ship.all) if (o.past != null) n++;
+                    if (n <= PASTS) return;
+                    Ship old = null;
+                    for (Ship o : Ship.all) if (o.past != null && o != s && (old == null || o.past.usedAt < old.past.usedAt)) old = o;
+                    if (old != null) old.past = null;
+                });
+            });
+            return true;
+        }
+        v.usedAt = real;
+        if (v.asks(now) && real >= pastRest) {
+            asking = true;
+            final long since = v.since(now);
+            final String call = s.call;
+            worker.execute(() -> {
+                List<Voyage.Fix> radio = null;
+                List<Sightings.Fix> weather = null;
+                try { radio = Voyage.read(new String(source.get(Voyage.radio(id, since)), "UTF-8"), now); }
+                catch (Net.HttpError e) { if (e.code == 404) radio = new ArrayList<>(); else Log.i("FlightFrame", "voyage: " + e); }
+                catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "voyage: " + e); }
+                boolean needed = !call.isEmpty() && (radio == null || Voyage.gaps(radio, since, now));
+                if (needed) try { weather = Sightings.read(new String(source.get(Voyage.weather(call, since)), "UTF-8"), now).get(call); if (weather == null) weather = new ArrayList<>(); }
+                catch (Net.HttpError e) { if (e.code == 404) weather = new ArrayList<>(); else Log.i("FlightFrame", "voyage: " + e); }
+                catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "voyage: " + e); }
+                final List<Voyage.Fix> a = radio;
+                final List<Sightings.Fix> b = weather;
+                final boolean done = radio != null && (weather != null || !needed);
+                main.post(() -> {
+                    asking = false;
+                    if (a != null || b != null) v.took(a, b, since, now);
+                    if (done) { v.asked = now; v.due = false; pastWait = 0; }
+                    else { pastWait = Math.min(WAVE, Math.max(5 * MINUTE, pastWait * 2)); pastRest = SystemClock.elapsedRealtime() + pastWait; }
+                });
+            });
+            return true;
+        }
+        if (!v.changed || v.line != null && real - v.builtAt < MINUTE) return false;
+        asking = true;
+        v.changed = false;
+        v.builtAt = real;
+        final List<Voyage.Fix> heard = new ArrayList<>(v.heard);
+        final List<Sightings.Fix> seen = new ArrayList<>(v.seen);
+        final long asked = v.asked;
+        worker.execute(() -> {
+            Voyage.Line l = null;
+            try { l = Voyage.build(heard, seen, s.line, sea.get(), v.ways); } catch (RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "voyage of " + s.name, e); }
+            if (folder != null && asked > 0 && asked != v.keptAt) { v.keptAt = asked; Voyage.keep(folder, s.ids[0], asked, heard, seen); }
+            final Voyage.Line done = l;
+            main.post(() -> {
+                asking = false;
+                if (done == null) return;
+                v.line = done;
+                if (!done.stops.isEmpty()) { Voyage.Stop last = done.stops.get(done.stops.size() - 1); s.left(last.port, last.until); }
+                version++;
+            });
+        });
+        return true;
     }
 
     private void work(final Ship s) {
@@ -168,6 +257,7 @@ final class Ships {
             JSONArray at = f.getJSONObject("geometry").getJSONArray("coordinates");
             Ship s = Ship.of(p.getLong("mmsi"));
             double lon = at.getDouble(0), lat = at.getDouble(1);
+            if (s != null) s.sends = p.getLong("mmsi");
             if (s == null || !(Math.abs(lat) < 85) || !(Math.abs(lon) <= 180)) return null;
             long when = LaunchReader.when(p.getString("position_at"));
             if (when <= 0 || when > System.currentTimeMillis() + 10 * MINUTE) return null;

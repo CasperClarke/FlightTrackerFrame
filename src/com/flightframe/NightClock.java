@@ -55,7 +55,7 @@ final class NightClock extends View {
         paint.setTypeface(regular);
         paint.setTextSize(30);
         paint.setColor(0xff786e62);
-        String day = DateFormat.format("EEEE, MMMM d", now).toString();
+        String day = DateFormat.format("EEEE, MMMM d", now) + " \u00b7 " + prefs.here().name(clock);
         c.drawText(day, (w - paint.measureText(day)) / 2, y + 76, paint);
         c.restore();
         removeCallbacks(again);

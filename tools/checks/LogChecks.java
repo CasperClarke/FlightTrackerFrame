@@ -26,7 +26,7 @@ public final class LogChecks {
     private static String ends(List<FlightLog.Flight> l) { StringBuilder s = new StringBuilder(); for (FlightLog.Flight f : l) s.append(f.from.isEmpty() ? "?" : f.from).append('-').append(f.to.isEmpty() ? "?" : f.to).append(' '); return s.toString().trim(); }
     private static String shown(List<FlightLog.Flight> l) { StringBuilder s = new StringBuilder(); for (FlightLog.Flight f : FlightLog.settled(l, airports)) s.append(f.start == null ? "?" : f.start.shown()).append('-').append(f.end == null ? "?" : f.end.shown()).append(' '); return s.toString().trim(); }
     private static FlightLog.Flight told(double left, double landed, String from, String to) { FlightLog.Flight f = new FlightLog.Flight(); f.left = (long) (left * 1000); f.landed = (long) (landed * 1000); f.from = from; f.to = to; f.sureFrom = !from.isEmpty(); f.sureTo = !to.isEmpty(); return f; }
-    private static List<FlightLog.Flight> legs(List<Track.Fix> l) { return FlightLog.legs(l, new HashSet<Integer>(), true, airports); }
+    private static List<FlightLog.Flight> legs(List<Track.Fix> l) { return FlightLog.legs(l, new HashSet<Integer>(), true, "", airports); }
 
     public static void main(String[] args) throws Exception {
         airports = new Airports(new FileInputStream("assets/airports.txt"));

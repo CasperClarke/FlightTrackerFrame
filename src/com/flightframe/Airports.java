@@ -17,6 +17,9 @@ final class Airports {
         char kind;                 // L large, M with airline service, N medium without it, S small.
         boolean small() { return kind == 'S'; }
         String shown() { return iata.isEmpty() ? code : iata; }
+        private Times.Zone zone;
+        /** Its clock, or null when that isn't known. */
+        Times.Zone zone() { return zone != null ? zone : (zone = Times.at(lat, lon)); }
     }
 
     private static final Charset UTF8 = Charset.forName("UTF-8");

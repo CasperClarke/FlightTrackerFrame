@@ -20,11 +20,15 @@ anywhere in the name; the first line that fits counts.
               high its arms are above that, and how far the ends of the near and the far arm are away from shut. All in meters.
     rare      T, R or A, which, title, sentence   from assets/rare.txt: aircraft the map points out. Edit them there.
     tour      the same from assets/tour.txt: more that the world tour goes to. Edit them there.
-    sea       row, lengths                assets/sea.bin with FIXES: for each row from the north how many squares are water, land, water and so on
+    pace      where, what, km,knots ...   how fast ships leave and arrive (from 1.15.0 on). Edit them in ship_paces.py.
+    lane      name, places                from assets/lanes.txt: a way for ships that the coastline has no room for, such as a canal, from one open end to the other. Edit them there.
+    sea       row, lengths                sea.bin with FIXES, for version 1.14.0 only: for each row from the north how many squares are water, land, water and so on
 
-The sea chart has squares of a quarter of a degree and is only for ways over open sea. The way into a port is the port's own track.
+From 1.15.0 on ships find their way on assets/coast.bin, made by tools/make_coast.py. The way into a port is the port's own track.
 """
 import os
+
+from ship_paces import paces
 
 SITES = [
     (11, 'Vandenberg', 'California', 70, 'yes', 'yes'),
@@ -109,8 +113,18 @@ def listed(name):
     return out
 
 
+def lanes():
+    out = []
+    for l in open(os.path.join(ASSETS, 'lanes.txt'), encoding='utf-8').read().split('\n'):
+        if not l or l[0] == '#': continue
+        name, way = l.split('\t')
+        assert len(way.split()) > 1 and all(-65 <= float(a) <= 80 and -180 <= float(b) <= 180 for a, b in (p.split(',') for p in way.split())), name
+        out.append(('lane', name, way))
+    return out
+
+
 def sea():
-    bits = open(os.path.join(ASSETS, 'sea.bin'), 'rb').read()
+    bits = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sea.bin'), 'rb').read()
     out = []
     for r in range(TALL):
         row = [bits[(r * WIDE + c) >> 3] >> (7 - (r * WIDE + c & 7)) & 1 for c in range(WIDE)]
@@ -129,7 +143,7 @@ def sea():
 
 def lines():
     all = [('site', *s) for s in SITES] + [('tilt', *t) for t in TILTS] + [('starlink', *g) for g in STARLINK.items()] + [('crew', *c) for c in CREWS] + [('place', *p) for p in PLACES]
-    all += [('flame', *f) for f in FLAMES] + [('leg', *l) for l in LEGS] + [('catch', *CATCH)] + listed('rare') + listed('tour') + sea()
+    all += [('flame', *f) for f in FLAMES] + [('leg', *l) for l in LEGS] + [('catch', *CATCH)] + listed('rare') + listed('tour') + lanes() + [('pace', *p) for p in paces()] + sea()
     out = ['Q ' + '\t'.join(map(str, f)) for f in all]
     assert not [l for l in out if '\n' in l or l.endswith('\t') or '\t\t' in l], 'an empty field'
     return out

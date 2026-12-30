@@ -22,6 +22,11 @@ final class Prefs {
     boolean ships;               // Whether cruise ships and their ports are shown.
     static final int MAX_SHIPS = 6;
     final List<String> fleet = new ArrayList<>();  // Those that are watched: number and name.
+    static final int MAX_PORTS = 4;
+    final List<String> ports = new ArrayList<>();  // Codes of the cruise ports that are watched.
+    boolean portAlerts;          // Whether ships that come and go there are pointed out.
+    String held;                 // The watched place where the map rests instead of at home: "AKORD" for an airport, "DUSMIA" for a port, or "".
+    String portTold;             // Which were, lately, as PortNews packs it.
     boolean launches, orbits;    // Whether rocket launches and crew landings, and space stations, are shown.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
@@ -72,6 +77,10 @@ final class Prefs {
         orbits = store.getBoolean("orbits", true);
         ships = store.getBoolean("ships", false);
         for (String s : store.getString("fleet", "").split("\n")) if (!s.isEmpty()) fleet.add(s);
+        for (String s : store.getString("ports", "").split(",")) if (!s.isEmpty()) ports.add(s);
+        portAlerts = store.getBoolean("portAlerts", true);
+        held = store.getString("held", "");
+        portTold = store.getString("portTold", "");
         night = Math.max(USUAL, Math.min(CLOCK, store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL)));
         nightFrom = store.getInt("nightFrom", 22 * 60);
         nightUntil = store.getInt("nightUntil", 7 * 60);
@@ -206,7 +215,7 @@ final class Prefs {
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("distress", distress).putBoolean("tour", tour).putBoolean("sounds", sounds).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
-                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putString("fleet", android.text.TextUtils.join("\n", fleet)).apply();
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
     }
 
     /** Made the first time it is needed. */
@@ -243,14 +252,20 @@ final class Prefs {
         return (h % 12 == 0 ? 12 : h % 12) + (m == 0 ? "" : String.format(Locale.US, ":%02d", m)) + (h < 12 ? " AM" : " PM");
     }
 
-    /** "3:45 PM" or "15:45". */
-    String time(long at) { return android.text.format.DateFormat.format(wholeDay ? "HH:mm" : "h:mm a", at).toString(); }
+    /** The frame's own clock. */
+    Times.Zone here() { return Times.here(this, System.currentTimeMillis()); }
 
-    /** The same on another place's clock. */
-    String time(long at, java.util.TimeZone zone) {
-        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(wholeDay ? "HH:mm" : "h:mm a", Locale.getDefault());
-        f.setTimeZone(zone);
-        return f.format(new java.util.Date(at));
+    /** On the frame's clock: "3:45 PM EST" or "15:45 EST". */
+    String time(long at) { return time(at, null); }
+
+    /** Something at a place, on the clock there: "3:45 PM PST (6:45 PM EST)". Only the frame's time when both clocks agree or place is null. */
+    String time(long at, Times.Zone place) { return Times.both(at, place, here(), wholeDay); }
+
+    /** The same after the day there, unless that is today's date: "Thu 3:45 PM PST (6:45 PM EST)". */
+    String when(long at, Times.Zone place) {
+        Times.Zone here = here(), z = place == null ? here : place;
+        int day = z.day(at);
+        return (day == here.day(System.currentTimeMillis()) ? "" : Times.week(day) + " ") + time(at, place);
     }
 
     /** "n123ab " becomes "N123AB"; null when it can't be a registration. */

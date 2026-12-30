@@ -24,6 +24,14 @@ A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the
 
 `BASINS` in `ship_tracks.py`: `CODE|terminals|lat,lon`, terminals with commas between them or nothing for all, the middle of the widest water near the berths. A ship of 345 m has to fit in all round with 30 m to spare. The first one at Miami clipped the pier, and it was seen at once. A port without such water gets none: its ships leave the way they came.
 
+## Speeds in and out
+
+`ship_paces.py`: how fast ships leave and come in, by the distance from the berth, and how long they take to turn. They belong to the way: **whoever adds or changes a way checks the speeds as well.** The lines for `*` count for every port; a port, or some of its terminals, can have its own: `CODE|terminals|away, open, home or turn|km,knots km,knots ...`. The file's top explains them.
+
+In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. Where is `*`, a code, or a code and the middle of a berth: `USMIA 25.77926,-80.17498`. Apps read them from 1.15.0 on, older ones skip them, and a line that makes no sense is left out. The app keeps the usual ones for a file without.
+
+`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute): it prints the speeds of all calls together. Give a port its own line only from several real calls there, and only when it differs clearly from the usual ones, by a quarter or more. Ports without a receiver nearby have no such tracks; those keep the usual speeds, or get those of a port with a similar way in.
+
 ## 5. Anchorages
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.
@@ -78,7 +86,7 @@ bash tools/look/look.sh port /tmp/p.png USMIA "USMIA=Icon of the Seas" night:USM
 
 ## 7. The sea chart
 
-Between ports ships take the shortest way over water on a chart with squares of a quarter of a degree, `assets/sea.bin`. Where it is wrong, such as a strait that is closed, add a line to `FIXES` in `tables.py`: north, south, west and east edge, and `water` or `land`. Used from version 1.14.0 on. The way into a port is never the chart's job, that is its track.
+Between ports ships take the shortest way over water on `assets/coast.bin`: the real coastlines of OpenStreetMap, to about a mile. It is part of the app, not of the livery file, and `tools/make_coast.py` makes it again. Where a way is wrong, such as a strait or river that is closed, add a line to `assets/lanes.txt`: a name, a tab, and places from one open end to the other. That is in the livery file as lines `Q lane` and works from version 1.15.0 on; the Panama and Suez canals are such lines. The way into a port is never the chart's job, that is its track. Version 1.14.0 has a coarse chart instead, lines `Q sea`, corrected with `FIXES` in `tables.py`.
 
 ## 8. When ships call there
 
@@ -104,4 +112,4 @@ A calendar that fails, or has less than half of what it had, keeps its old lines
 
 **Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Miami, Galveston, New York and Cozumel are the ones most missed.
 
-Most ships have gaps, and the card says "Not listed" for those days. It never says "At sea", because nobody knows. What is heard of a ship goes before the calendar.
+Most ships have gaps. One or two days between ports that far apart are "At sea" on the card. A longer gap, or one between ports close together, usually hides a port without a calendar, such as the home port, and says "At sea or not listed". What is heard of a ship goes before the calendar.

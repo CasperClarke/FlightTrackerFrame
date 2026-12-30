@@ -36,7 +36,7 @@ final class Wireless {
 
     /** Where to connect and for how long, for the settings page. */
     static String detail() {
-        if (!on()) return "Lets an approved computer connect for an hour";
+        if (!on()) return "Let an approved computer connect for one hour";
         String ip = address();
         long until = Props.number(UNTIL), left = until - SystemClock.elapsedRealtime();
         return (ip == null ? "No Wi-Fi" : ip + ":" + Props.number(AT)) + (until > 0 ? ", off in " + Math.max(1, (left + 59999) / 60000) + " min" : ", on until a restart");

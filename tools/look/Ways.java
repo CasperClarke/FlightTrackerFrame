@@ -25,7 +25,7 @@ public class Ways {
     @Test public void ways() throws Exception {
         String repo = System.getProperty("repo");
         Livery.Book book = new Livery.Book(new FileInputStream(repo + "/assets/liveries.txt"));
-        Sea sea = new Sea(new FileInputStream(repo + "/assets/sea.bin"));
+        Sea sea = new Sea(new FileInputStream(repo + "/assets/coast.bin"), new java.util.ArrayList<String[]>());
         int ports = 0;
         try (PrintStream out = new PrintStream(System.getProperty("out"), "UTF-8")) {
             for (Ship.Port p : Ship.readPorts(book.ports)) {
@@ -52,7 +52,7 @@ public class Ways {
         Field f = Sea.Way.class.getDeclaredField(in ? "turns2" : "turns");
         f.setAccessible(true);
         if (f.getDouble(w) >= 0) turns++;
-        double all = w.length(), step = 1 / (w.weight() / 30 * 60) / 4, most = 0;
+        double all = w.length(), step = 1 / (w.hours(Sea.Way.USUAL) * 60) / 4, most = 0;
         double[] was = w.after(in ? Math.max(0, all - NEAR) : 0);
         StringBuilder poses = new StringBuilder();
         for (double k = 0; k <= 1; k += step) {

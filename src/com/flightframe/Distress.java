@@ -17,6 +17,8 @@ final class Distress {
     private static final long APART_MS = 30000, OLD_MS = 90000, FRESH_MS = 8 * 60000, AGAIN_MS = 12 * 3600000L, HOUR_MS = 3600000;
     private static final int AN_HOUR = 3;
 
+    static boolean is(String code) { return code.equals(GENERAL) || code.equals(RADIO) || code.equals(HIJACK); }
+
     static final class Case {
         Plane plane;     // As it was last reported.
         final String code;

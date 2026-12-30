@@ -41,6 +41,7 @@ final class FlightLog {
         String from = "", to = "";     // Airports, or "".
         boolean sureFrom, sureTo;      // As FreeFlightMap has them recorded.
         List<Track.Fix> line = new ArrayList<>();  // Empty when only the times are known.
+        List<GoArounds.One> rounds = new ArrayList<>();  // Where it went around, oldest first.
         Airport start, end;            // For showing: also what follows from the flight before or after.
     }
 
@@ -139,11 +140,11 @@ final class FlightLog {
     }
 
     /** The frame has seen it land. field may be null. */
-    void landed(final String tail, final Track path, final Airport field) {
+    void landed(final String tail, final Track path, final Airport field, final String category) {
         if (path == null || path.fixes.size() < 3) return;
         final List<Track.Fix> fixes = new ArrayList<>(path.fixes);
         run(() -> {
-            List<Flight> legs = legs(fixes, new HashSet<Integer>(), true, airports);
+            List<Flight> legs = legs(fixes, new HashSet<Integer>(), true, category, airports);
             if (legs.isEmpty()) return;
             Flight f = legs.get(legs.size() - 1);
             if (f.to.isEmpty() && field != null) f.to = field.code;
@@ -267,25 +268,26 @@ final class FlightLog {
         List<Track.Fix> fixes = new ArrayList<>(rows.length());
         Set<Integer> cuts = new HashSet<>();
         boolean liner = false;
+        String category = "";
         for (int i = 0; i < rows.length(); i++) {
             JSONArray r = rows.getJSONArray(i);
             if ((r.optInt(6) & 2) != 0) cuts.add(fixes.size());
             fixes.add(new Track.Fix(base + r.getDouble(0), r.getDouble(1), r.getDouble(2), "ground".equals(r.opt(3)) ? 0 : Track.air((float) r.optDouble(3, Double.NaN))));
             JSONObject more = r.optJSONObject(8);
-            if (more != null) liner |= Route.airline(more.optString("flight").trim());
+            if (more != null) { liner |= Route.airline(more.optString("flight").trim()); if (category.isEmpty()) category = more.optString("category"); }
         }
-        return legs(fixes, cuts, !liner, airports);
+        return legs(fixes, cuts, !liner, category, airports);
     }
 
-    /** cuts: where a flight is marked to begin. A stop is at least five minutes on the ground, as in Track. any: it may use small fields. */
-    static List<Flight> legs(List<Track.Fix> all, Set<Integer> cuts, boolean any, Airports airports) {
+    /** cuts: where a flight is marked to begin. A stop is at least five minutes on the ground, as in Track. any: it may use small fields. category: as it sends it, or "". */
+    static List<Flight> legs(List<Track.Fix> all, Set<Integer> cuts, boolean any, String category, Airports airports) {
         List<Flight> out = new ArrayList<>();
         int start = 0;
         double down = 0;  // Since when it has been on the ground.
         for (int i = 0; i <= all.size(); i++) {
             Track.Fix f = i < all.size() ? all.get(i) : null, before = i > 0 ? all.get(i - 1) : null;
             if (before != null && (f == null || cuts.contains(i) || f.t - before.t > 5 * 3600 || f.t - before.t > 1800 && Track.above(before, airports) < 5000 || f.alt > 0 && before.alt == 0 && f.t - down >= 300)) {
-                Flight leg = leg(all.subList(start, i), any, airports);
+                Flight leg = leg(all.subList(start, i), any, category, airports);
                 if (leg != null) out.add(leg);
                 start = f != null && before.alt == 0 && f.t - before.t < 300 ? i - 1 : i;
             }
@@ -294,7 +296,7 @@ final class FlightLog {
         return out;
     }
 
-    private static Flight leg(List<Track.Fix> f, boolean any, Airports airports) {
+    private static Flight leg(List<Track.Fix> f, boolean any, String category, Airports airports) {
         int a = 0, b = f.size() - 1;
         while (a < f.size() && f.get(a).alt == 0) a++;
         while (b >= 0 && f.get(b).alt == 0) b--;
@@ -308,6 +310,10 @@ final class FlightLog {
         out.from = end(f.get(a), any, airports);
         out.to = end(f.get(b), any, airports);
         out.line = Track.simplify(f.subList(a, b + 1), 1.2e-6, POINTS);  // From about 50 m.
+        GoArounds g = new GoArounds();
+        g.sure = GoArounds.sure(category);
+        if (GoArounds.can(category)) g.read(f.subList(a, b + 1), airports);
+        out.rounds = g.all;
         return out;
     }
 
@@ -351,6 +357,7 @@ final class FlightLog {
         Flight from = best.from.isEmpty() || other.sureFrom ? other : best, to = best.to.isEmpty() || other.sureTo ? other : best;
         out.from = from.from; out.sureFrom = from.sureFrom;
         out.to = to.to; out.sureTo = to.sureTo;
+        out.rounds = best.rounds.size() >= other.rounds.size() ? best.rounds : other.rounds;
         return out;
     }
 
@@ -371,6 +378,8 @@ final class FlightLog {
         out.to = b.to; out.sureTo = b.sureTo;
         out.line = new ArrayList<>(a.line);
         out.line.addAll(b.line);
+        out.rounds = new ArrayList<>(a.rounds);
+        out.rounds.addAll(b.rounds);
         return out;
     }
 
@@ -382,7 +391,7 @@ final class FlightLog {
         List<Flight> all = new ArrayList<>();
         for (Flight f : flights) {
             Flight c = new Flight();
-            c.left = f.left; c.landed = f.landed; c.from = f.from; c.to = f.to; c.line = f.line;
+            c.left = f.left; c.landed = f.landed; c.from = f.from; c.to = f.to; c.line = f.line; c.rounds = f.rounds;
             c.start = find(airports, f.from, f, true);
             c.end = find(airports, f.to, f, false);
             all.add(c);
@@ -427,7 +436,9 @@ final class FlightLog {
             for (Flight f : p.flights) {
                 JSONArray line = new JSONArray();
                 for (Track.Fix x : f.line) line.put((long) x.t).put(Math.round(Geo.lat(x.y) * 1e4)).put(Math.round(Geo.lon(x.x) * 1e4)).put(Float.isNaN(x.alt) ? -1 : Math.round(x.alt));
-                flights.put(new JSONObject().put("left", f.left).put("landed", f.landed).put("from", f.from).put("to", f.to).put("sure", (f.sureFrom ? 1 : 0) + (f.sureTo ? 2 : 0)).put("line", line));
+                JSONArray rounds = new JSONArray();
+                for (GoArounds.One o : f.rounds) rounds.put((long) o.t).put(Math.round(Geo.lat(o.y) * 1e4)).put(Math.round(Geo.lon(o.x) * 1e4)).put(o.at);
+                flights.put(new JSONObject().put("left", f.left).put("landed", f.landed).put("from", f.from).put("to", f.to).put("sure", (f.sureFrom ? 1 : 0) + (f.sureTo ? 2 : 0)).put("line", line).put("rounds", rounds));
             }
             out.put(t, new JSONObject().put("hex", p.hex).put("told", p.told).put("days", new JSONArray(p.days)).put("flights", flights));
         }
@@ -452,6 +463,8 @@ final class FlightLog {
                 x.sureFrom = (f.getInt("sure") & 1) != 0; x.sureTo = (f.getInt("sure") & 2) != 0;
                 JSONArray l = f.getJSONArray("line");
                 for (int k = 0; k + 3 < l.length(); k += 4) x.line.add(new Track.Fix(l.getDouble(k), l.getInt(k + 1) / 1e4, l.getInt(k + 2) / 1e4, l.getInt(k + 3) < 0 ? Float.NaN : l.getInt(k + 3)));
+                JSONArray r = f.optJSONArray("rounds");  // Older logs have none.
+                for (int k = 0; r != null && k + 3 < r.length(); k += 4) x.rounds.add(new GoArounds.One(r.getDouble(k), Geo.x(r.getInt(k + 2) / 1e4), Geo.y(r.getInt(k + 1) / 1e4), r.getString(k + 3)));
                 p.flights.add(x);
             }
         }

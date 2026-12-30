@@ -201,8 +201,8 @@ import java.util.concurrent.TimeUnit;
     /** What is wrong with a password before it is even tried, or null. */
     static String problem(int lock, String password) {
         int n = password.length();
-        if (lock == WPA && (n < 8 || n == 64 && !hex(password) || n > 64)) return "Wi-Fi passwords have 8 to 63 characters.";
-        if (lock == WEP && n != 5 && n != 13 && !(hex(password) && (n == 10 || n == 26))) return "This network's password has 5 or 13 characters, or 10 or 26 digits and letters A to F.";
+        if (lock == WPA && (n < 8 || n == 64 && !hex(password) || n > 64)) return "Wi-Fi passwords are 8 to 63 characters long.";
+        if (lock == WEP && n != 5 && n != 13 && !(hex(password) && (n == 10 || n == 26))) return "This network's password is 5 or 13 characters long, or 10 or 26 if it only uses 0 to 9 and A to F.";
         return null;
     }
 

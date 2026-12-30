@@ -79,10 +79,10 @@ final class HomeAssistant {
         if (!wanted()) return "Off";
         if (up) return "Connected";
         switch (why) {
-            case Mqtt.NO_ANSWER: return "No answer from " + prefs.broker;
-            case Mqtt.NOT_MQTT: return "That address answers, but isn't an MQTT broker";
+            case Mqtt.NO_ANSWER: return prefs.broker + " isn't responding";
+            case Mqtt.NOT_MQTT: return "There's no MQTT broker at that address";
             case Mqtt.REFUSED: return "Wrong user name or password";
-            case Mqtt.LOST: return "Connection lost. Trying again";
+            case Mqtt.LOST: return "Connection lost. Reconnecting\u2026";
             default: return "Connecting\u2026";
         }
     }

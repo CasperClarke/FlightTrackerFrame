@@ -13,6 +13,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways, and sharper aerial photos closest in over the United States. Drag, pinch,
   double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch,
   or to what it follows after 45 seconds. Closing a card leaves the map where it is until then; the round button with the crosshair goes back at once.
+  What you center the map on, by tapping, following or searching it or with that button, keeps the zoom you are at. Three minutes after the last touch the map goes back to its own zoom.
+  Ports and launches are always shown whole, and a space station from no closer than about 440 miles across.
 - **Night map.** The map shows day and night where they are right now, with a soft line of dusk between them and city lights on the dark side. On the globe the ground fades out towards the night, the
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
@@ -29,7 +31,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
 - **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
-  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Aircraft** has two other
+  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
 - **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
   5 degrees at most and the faster the more. In level flight it is level.
@@ -51,7 +53,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
-  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph; the world tour stays closer). A zoom set by hand stays. It returns home when the aircraft
+  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph; the world tour stays closer). A zoom set by hand stays until nobody has touched the screen for three minutes. It returns home when the aircraft
   has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low, or slow and quite still; a hovering helicopter doesn't), or its signal has been lost for good (see below). The signal is
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. Among mountains
@@ -93,10 +95,16 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Flight log.** The last 3 days of the watched tails, up to 7 flights on the card: airports, time and how long. **Flights** on a watched aircraft's
   card opens it, or a tap on one in the list that isn't flying. The map shows the paths: the picked one in the colors of its altitude,
   a straight thin line where only the airports are known. The sources go back a day or two and miss some, so the first days can have gaps.
+- **Go-arounds.** When a followed or watched aircraft comes down to a runway and climbs away again without landing, a message says so, about 40 seconds after its lowest point. Its card says where and when, a ring marks the spot on
+  its path, and the flight log keeps it with the time, also when it lands later. It counts further ones on the same flight; after three there are no more messages, as that is training. Worked out from the path alone, with heights above the
+  field. It has to have been lined up, under 1,300 feet, and climb at least 400 feet over or along the runway. Helicopters, and touching down and taking off again, don't count. Small aircraft that don't say when they are on the ground can still be taken wrongly now and then.
 - <a name="emergencies"></a>**Emergencies.** The frame asks for aircraft anywhere in the world that send an emergency code: every 2 minutes for 7700, the general one, and every 6 for
   7600 (radio failure) and 7500 (hijacking). Codes are sometimes set by mistake, so only one named in two answers in a row counts, and none on the ground. A 7700 over the US
   takes the map until the aircraft has landed, or has flown on for 10 minutes with an ordinary code: then it was a mistake or is over. Losing its signal doesn't count as that. It takes it from a cruise ship or a port too, unless that was picked after the emergency was known. An aircraft picked by hand, a launch, Santa and what is on the list go first; then, and for a 7700 elsewhere and the other two codes,
   a line at the top tells of it, and a tap goes there. Those of the other two codes come at most three in an hour. **Stop following** leaves an aircraft alone for 12 hours. With **Follow automatically** off there is only the line, and **Only near home** counts here too.
+  The card says what is known. The red line has what the aircraft reports and for how long: some send a status beside the code, such as medical or low fuel, but nearly all only say "general",
+  and then it says **reason not known**. The line **On the map** is what the frame sees in its path: a fast descent (4,000 ft a minute or more), circling, turning back, a new course, coming in to land, or where it landed and how long after the code.
+  Nothing guesses at a reason, and no news is looked up.
   Nothing of this wakes the night clock. **Settings > Map > Emergencies** turns it off. Type EMERGENCY in the search to try it: the map follows the nearest aircraft for 5 minutes as if it had one, marked as practice. Not during a launch or a real emergency.
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
@@ -129,8 +137,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Every ship of Carnival, MSC, Norwegian, Royal Caribbean, Virgin and some twenty more lines has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
   Seen from far away the ships in a port are over its anchor, and a tap there opens the port. Close up they lie at their piers in their real size:
   where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
-  The map goes closer to a ship the nearer it is to land, so that the coast is in view, and stays wide on the open sea. A zoom set by hand stays.
+  Behind a ship the map is about 430 miles wide on the open sea and closes in bit by bit: so that the nearest land is in view (down to about 45 miles), about 11 miles near a port, and up to 2 in its channel.
+  Near land a slow ship is shown from closer than a fast one. A zoom set by hand stays until nobody has touched the screen for three minutes.
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
+  A light blue line shows where the tapped ship has been in the last 10 days, brighter since its last port. It is dashed where nobody heard the ship for hours, because that part is only estimated. This is asked for once a ship is tapped, one or two short questions, and kept on the frame for the last 12 ships.
+  *From* is the last port the ship was seen lying in, or the last one in the port calendars. When it was silent for so long that it may have called somewhere unseen, the card has no such line.
   Where there is no pier, as at Grand Cayman, ships lie at anchor off the shore, bow into the wind, and small boats go between them and the port.
   Receivers hear ships only near a coast. Far from it many can be placed by the weather reports they send to NOAA, about once an hour and up to 10 km off: many ships of Royal Caribbean, Celebrity, Disney and Holland America,
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
@@ -139,7 +150,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   When a real position comes, the ship glides over to it.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
-  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
+  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port, unless it is a [watched one](#where-the-map-stays).
+  **Watch** on a port's card, or **Settings > Ships > Add a port**, puts up to 4 ports in the list at the top right, with how many ships are in port. The map says when a ship has just come in or left, as far as it was heard,
+  and when one is due by the port's own calendar, each once and at most every 45 seconds, several at one port together. What happened while the frame was off isn't told later. This can be turned off there too.
 - **Sounds.** Off until **Settings > Frame > Sounds** is on. The bing bong heard on board when an aircraft that is watched or followed takes off or lands, and a ship's horn when a
   watched or followed cruise ship leaves port or comes in. They go by what was really heard: an aircraft that only turns up low and climbing has just taken off, but one that is first heard high up, or a ship whose
   report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
@@ -151,6 +164,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped, and wait while another message is up. They can be turned off in Settings.
   The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
+- <a id="where-the-map-stays"></a>**Where the map stays.** A watched airport or port keeps the map until you close its card or stop watching it: tap it in the list, press **Watch** on its card, find it with the search or add it in Settings. With several, the last one chosen has it.
+  What moves goes first: aircraft on the list that take off, launches, Santa, emergencies and whatever is picked by hand. When that is over, the map comes back, also after a restart. An aircraft that was already flying when the place was picked
+  gets the map after 5 minutes without a touch. Messages never move the map, and the world tour doesn't start by itself meanwhile, but its button works, and the map comes back when the tour is ended.
+  Taken off the list, a place stays on the map for another two minutes without a touch.
 - **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
   less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
   before them and out over the half hour after. **Settings > Frame > At night** has *Normal* for no dimming at all, *Dim*, and *Clock*, which shows only
@@ -159,16 +176,18 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
-  wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
+  wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
   that ask for a user name need Android's own settings, and those with only WPA3 don't work with Android 6.
-- **Start over.** **Settings > Frame > Start over** clears the location, everything watched and all settings, and shows the first screen again.
+- **Reset.** **Settings > Frame > Reset frame** clears the location, everything watched and all settings, and shows the first screen again.
   The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
-- **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
-  elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
+- **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame, with 12 hours unless 24 is chosen.
+  Every time names its zone. One of an airport, port or launch pad elsewhere is given by the clock there, with the frame's own beside or below it: *6:40 PM PST (9:40 PM EST)*,
+  and the day where it is another one. When both clocks agree there is only one time. Zones whose letters mean something else to most people, as China's *CST* does, are written *GMT+8*.
+  Far out at sea there is only the frame's time. Which zone a place is in comes with the app (`assets/zones.bin`), so nothing is asked for it. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
 - **Alexa.** Ask an Echo to follow a tail number, change the brightness, or say what's overhead. Off unless it is set up; see [alexa/README.md](alexa/README.md).
 - **Home Assistant.** For homes that have it, the frame can be a device there. Off unless it is set up; see [Home Assistant](#home-assistant).
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
@@ -185,12 +204,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -208,10 +227,13 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Mqt
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TroubleChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MovesChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.AnnouncerChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TimesChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.GoAroundChecks
 ```
 
 ## Install on a frame
@@ -325,7 +347,7 @@ actions:
 ```
 
 The connection isn't encrypted, so use it only within your own network. The broker gets what the table shows, not the location of the home.
-Switching **Connect** off, or **Start over**, takes the device out of Home Assistant. When the frame is only off, it shows there as unavailable.
+Switching **Connect** off, or **Reset frame**, takes the device out of Home Assistant. When the frame is only off, it shows there as unavailable.
 
 ## Data
 
@@ -343,19 +365,21 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Engines and voice of a launch, in the app | [NASA](https://images.nasa.gov): the engines of Artemis I. [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): the voice, which is no real person's | NASA's recordings are free to use, Kokoro has the Apache 2.0 license. `tools/sounds` makes them, and the bing bong and the horn |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
-| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3. A beta service: when it fails, the frame goes on from what it last heard |
+| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
+| Time zones of places | [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), from OpenStreetMap (ODbL), and the [tz database](https://www.iana.org/time-zones) (public domain) | Bundled, with the changes of clocks to 2037. `tools/make_zones.py` makes a new file: do so when a country changes its clocks, or for new airports and ports close to a border |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, closest in, in the United States | [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer) | public domain, credit shown on the map; no key. Only from zoom 13.75; when it doesn't answer it is left alone for a minute |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
-| Country names and borders on the globe, land and sea for the ways of ships | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Coasts and canals for the ways of ships (`assets/coast.bin`, `assets/lanes.txt`), and berths and channels of ports in the livery file | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, by way of [Overture Maps](https://docs.overturemaps.org/attribution/) | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), credit shown on the map: `assets/coast-LICENSE.txt` |
 | Place search | Open-Meteo, freeairportdb | |
 | Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
 | Updates | GitHub releases | asked once a night |
@@ -447,6 +471,7 @@ the listed destination for 191 of 197.
 | `Airports.java`, `Route.java` | the airport list, and where one aircraft came from, is going, and when it should be there |
 | `Flights.java`, `History.java` | where a flight number went lately, and airport delays |
 | `Landings.java`, `FlightLog.java` | where watched tails last landed, and their flights of the last 3 days |
+| `GoArounds.java` | finding go-arounds in a path |
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
@@ -457,8 +482,9 @@ the listed destination for 191 of 197.
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `PortNews.java` | which ships have come into a watched port or left it, and when that is told |
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
-| `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea. The livery file has it too, with corrections |
+| `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
@@ -474,7 +500,8 @@ the listed destination for 191 of 197.
 | `SettingsPanel.java`, `Places.java` | settings, keyboard, place search |
 | `BootReceiver.java` | opens the map at startup |
 | `Networks.java` | the Wi-Fi page: finding, joining and forgetting networks |
-| `Zones.java` | the time zone |
+| `Zones.java` | the time zone of the frame |
+| `Times.java` | the time zones of all other places, and how times are written; new texts get theirs from `Prefs.time` and `Prefs.when` |
 | `Commands.java`, `Spoken.java` | what the frame can be told from elsewhere, and numbers as they are said |
 | `HomeAssistant.java`, `Mqtt.java` | the frame as a device in Home Assistant |
 | `Alexa.java`, `Line.java`, `alexa/` | what Alexa is asked: on the frame, the connection to the relay, and the relay and the skill themselves |
