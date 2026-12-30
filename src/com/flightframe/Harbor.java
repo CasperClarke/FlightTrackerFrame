@@ -549,7 +549,7 @@ final class Harbor {
         return k;
     }
 
-    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors)" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
+    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors), NOAA" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
 
     /** "In Miami", "To Nassau, 7:00 AM". */
     String state(Ship s, boolean time) {
@@ -639,7 +639,7 @@ final class Harbor {
         y += 26;
         String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands) : "");
         line(c, docked ? "Next" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound, x, y, inner);
-        m.say(c, m.fit(p.guess ? "Estimated. Last heard " + ago(s) + (s.said.isEmpty() ? "" : ", bound for " + s.said) : "Heard " + ago(s), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
+        m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Its weather report came " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (p.guess && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);
         float half = (inner - 10) / 2, foot = top + tall - 68;
         m.textButton(c, watched ? "Watching \u2713" : "Watch", new RectF(x, foot, x + half, foot + 48), false, () -> watch(s, !watched));

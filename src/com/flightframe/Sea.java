@@ -50,6 +50,7 @@ final class Sea {
     static final class Way {
         final double[][] at;
         final double[] far;
+        double bend;           // Up to here, in km, it only goes straight on.
 
         Way(List<double[]> places) {
             at = places.toArray(new double[0][]);
@@ -88,6 +89,34 @@ final class Sea {
         }
         out.add(new double[] {lat2, lon2});
         return new Way(out);
+    }
+
+    /** Straight on, as far as there is water. */
+    Way straight(double lat1, double lon1, double lat2, double lon2) {
+        double dx = turn(lon1, lon2), dy = lat2 - lat1, free = 0;
+        int n = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 16)), from = row(lat1) * WIDE + column(lon1);
+        for (int i = 1; i <= n; i++) {
+            int cell = row(lat1 + dy * i / n) * WIDE + column(lon1 + dx * i / n);
+            if (cell != from && land(cell)) break;
+            free = i / (double) n;
+        }
+        List<double[]> out = new ArrayList<>();
+        out.add(new double[] {lat1, lon1});
+        out.add(new double[] {lat1 + dy * free, wrap(lon1 + dx * free)});
+        return new Way(out);
+    }
+
+    /** Straight on to the second place, or as far as there is water, and from there to the third. */
+    Way way(double lat1, double lon1, double lat2, double lon2, double lat3, double lon3) {
+        Way a = straight(lat1, lon1, lat2, lon2);
+        double[] end = a.at[1];
+        Way b = way(end[0], end[1], lat3, lon3);
+        List<double[]> all = new ArrayList<>();
+        all.add(a.at[0]);
+        all.addAll(Arrays.asList(b.at));
+        Way w = new Way(all);
+        w.bend = a.length();
+        return w;
     }
 
     /** Whether a straight line on the grid meets no land between its ends. */

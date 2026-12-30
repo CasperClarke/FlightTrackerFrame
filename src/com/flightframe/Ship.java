@@ -11,7 +11,8 @@ import java.util.TimeZone;
 
 /**
  * A cruise ship: what the livery file says about it, what it last reported, and from that where it is now. Only stations on
- * the shore hear ships, so for much of the time that is worked out from where it said it was going, and when it would be there.
+ * the shore hear ships. Far from it many can be placed by the weather reports they send (Sightings); for the rest of the time that is
+ * worked out from where it said it was going, and when it would be there.
  */
 final class Ship {
     /** A place where cruise ships call. */
@@ -233,7 +234,8 @@ final class Ship {
     // ------------------------------------------------------------ one ship
 
     static final String PLAIN = "plain";
-    static final long HOUR = 3600000, HEARD = HOUR, CALL = 12 * HOUR;  // Heard so lately that nothing is an estimate; how long a call in a port may last at most.
+    static final long HOUR = 3600000, HEARD = HOUR, SEEN = 5 * HOUR / 2, CALL = 12 * HOUR;  // Heard so lately that nothing is an estimate; the same for one in port by its weather reports; how long a call in a port may last at most.
+    private static final long ALONG = 3 * HOUR;  // So long one is thought to keep its course.
     private static final double USUAL = 31, MOST = 45;  // In km/h.
 
     final long[] ids;
@@ -248,6 +250,11 @@ final class Ship {
     Port to, in, from;    // Bound for; lies in; was last seen lying in.
     Sea.Way way;          // From there to the port it goes to, once that is worked out.
     String wayFor = "";
+    String call = "";     // Its call sign, or "".
+    boolean seen, rough;  // Known by a weather report; and only by that, which can be 10 km off.
+    long leftAt;          // When it was last known to lie in "from".
+    private List<Sightings.Fix> track = Collections.emptyList();
+    private Radio radio;
     float wave = -1, period;  // In meters and seconds; -1 when not known.
     long waveAt;
 
@@ -259,45 +266,141 @@ final class Ship {
     String id() { return "B" + ids[0]; }
     boolean guest() { return year == 0; }
 
+    /** What it last said by radio, as it was received. */
+    static final class Radio {
+        double lat, lon;
+        float speed, course, heading;
+        int status;
+        String said;
+        long due, at;
+    }
+
+    Radio radio() { return radio; }
+
     private void keep(Ship o) {
+        if (o.call.length() > 0) call = o.call;
         if (o.at == 0 || o.at < at) return;
-        report(o.lat, o.lon, o.speed, o.course, o.heading, o.status, o.said, o.due, o.at, o.from == null ? null : port(o.from.code));
-        if (o.way != null && to != null && o.to != null && o.wayFor.equals(leg()) && o.to.lat == to.lat && o.to.lon == to.lon) { way = o.way; wayFor = o.wayFor; }
+        radio = o.radio;
+        track = o.track;
+        left(o.from == null ? null : port(o.from.code), o.leftAt);
+        settle();
+        if (o.way != null && o.wayFor.equals(leg()) && (to == null ? o.to == null : o.to != null && o.to.lat == to.lat && o.to.lon == to.lon)) { way = o.way; wayFor = o.wayFor; }
         wave = o.wave; period = o.period; waveAt = o.waveAt;
     }
 
     /** The ports are new ones: finds those of the last report among them. */
     private void again() {
         if (at == 0) return;
-        Port left = from == null ? null : port(from.code);
-        from = null;
-        report(lat, lon, speed, course, heading, status, said, due, at, left);
+        from = from == null ? null : port(from.code);
+        settle();
     }
 
-    /** A report. Older ones than what is known change nothing. */
+    /** Where it lay at that time. */
+    void left(Port p, long at) { if (p != null && at >= leftAt) { from = p; leftAt = at; } }
+
+    /** A report by radio. Older ones than the last change nothing. */
     boolean report(double lat, double lon, float speed, float course, float heading, int status, String said, long due, long at, Port from) {
-        if (at < this.at) return false;
-        this.lat = lat; this.lon = lon; this.speed = speed; this.course = course; this.heading = heading; this.status = status; this.said = said; this.due = due; this.at = at;
-        in = speed < 1.5 && (speed < 0.7 || status == 1 || status == 5) ? near(lat, lon, 14) : null;
-        if (from != null) this.from = from;
-        if (in != null) this.from = in;
-        else if (said.indexOf('>') > 0) { Port left = bound(said.substring(0, said.indexOf('>')), lat, lon); if (left != null) this.from = left; }  // "USMIA>BSCOC"
-        to = bound(said, lat, lon);
-        if (to == in) to = null;
-        if (to != null && in == null && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }
-        if (!wayFor.equals(leg())) way = null;
+        if (radio != null && at < radio.at) return false;
+        Radio r = new Radio();
+        r.lat = lat; r.lon = lon; r.speed = speed; r.course = course; r.heading = heading; r.status = status; r.said = said; r.due = due; r.at = at;
+        radio = r;
+        if (from != null) left(from, Math.max(leftAt, 1));
+        settle();
         return true;
     }
+
+    /** Weather reports, in any order. */
+    void sighted(List<Sightings.Fix> more) {
+        track = Sightings.join(track, more);
+        settle();
+    }
+
+    /** Puts together what the radio and the weather reports say. The later one counts, but a berth stays exact while weather reports only confirm it. */
+    private void settle() {
+        in = to = null;
+        seen = rough = false;
+        Radio r = radio;
+        if (r != null) {
+            lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
+            in = speed < 1.5 && (speed < 0.7 || status == 1 || status == 5) ? near(lat, lon, 14) : null;
+            if (in != null) left(in, at);
+            else if (said.indexOf('>') > 0) left(bound(said.substring(0, said.indexOf('>')), lat, lon), at);  // "USMIA>BSCOC"
+            to = bound(said, lat, lon);
+            if (to == in) to = null;
+            if (to != null && in == null && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }
+        }
+        if (!track.isEmpty()) weigh(r);
+        if (!wayFor.equals(leg())) way = null;
+    }
+
+    private void weigh(Radio r) {
+        Sightings.Fix last = track.get(track.size() - 1), heard = r == null ? null : new Sightings.Fix(r.at, r.lat, r.lon);
+        boolean wrong = false;  // The radio, which can be garbled or made up.
+        if (heard != null) {
+            Sightings.Fix by = null;
+            for (Sightings.Fix f : track) if (by == null || Math.abs(f.at - r.at) < Math.abs(by.at - r.at)) by = f;
+            if (!Sightings.fits(by, heard)) {
+                if (track.size() < 3) return;  // More likely that single report.
+                wrong = Math.abs(by.at - r.at) < 3 * HOUR;
+            }
+            if (!wrong && last.at <= r.at) return;
+        }
+        at = last.at;
+        seen = true;
+        if (!wrong && in != null && last.km(heard) < 12) { left(in, at); return; }  // Still there.
+        rough = true;
+        Port berth = wrong ? null : in, wanted = to;
+        in = null;
+        lat = last.lat; lon = last.lon; status = 15; heading = course = -1; speed = 0;
+        if (Sightings.still(track)) {
+            in = Sightings.port(last, line, wanted);
+            left(in, at);
+        } else {
+            Sightings.Fix e = Sightings.earlier(track);
+            if (e == null && !wrong && heard != null && last.at - r.at < 6 * HOUR && last.at - r.at > HOUR / 2) e = heard;
+            if (e != null && e.km(last) > 5) {
+                speed = (float) Math.min(26, e.km(last) / ((last.at - e.at) / (double) HOUR) / 1.852);
+                course = (float) Geo.bearing(e.lat, e.lon, last.lat, last.lon);
+            }
+        }
+        // Where it said it goes holds until it has been there, or sails away from it.
+        if (to == null && berth != null && in != berth) to = bound(said, lat, lon);
+        boolean been = to != null && (to == in || to == berth || r != null && to == from && leftAt >= r.at);
+        if (been || to != null && in == null && away(to)) { to = null; said = ""; due = 0; }
+        if (due <= at) due = 0;
+    }
+
+    /** Whether it has been sailing away from there for hours. */
+    private boolean away(Port p) {
+        Sightings.Fix last = track.get(track.size() - 1);
+        for (Sightings.Fix f : track) {
+            double gone = f.km(last);
+            if (last.at - f.at >= 3 * HOUR && last.at - f.at <= 7 * HOUR && gone > 60 && Geo.km(last.lat, last.lon, p.lat, p.lon) - Geo.km(f.lat, f.lon, p.lat, p.lon) > 0.7 * gone) return true;
+        }
+        return false;
+    }
+
+    /** Placed by a weather report, and not known where it goes: then it keeps its course for a while. */
+    private boolean astray() { return rough && to == null && in == null && speed >= 1.5 && course >= 0; }
 
     private String leg() { return at + (to == null ? "" : to.code); }
 
     /** Whether the way ahead still has to be worked out. always: also while it isn't needed to say where the ship is. */
-    boolean needsWay(long now, boolean always) { return to != null && at > 0 && !wayFor.equals(leg()) && (always || now - at > 20 * 60000) && now - at < 8 * 24 * HOUR; }
+    boolean needsWay(long now, boolean always) { return (to != null || astray()) && at > 0 && !wayFor.equals(leg()) && (always || rough || now - at > 20 * 60000) && now - at < 8 * 24 * HOUR; }
 
     /** Any thread. */
-    Sea.Way work(Sea sea, double[] ends) { return sea.way(ends[0], ends[1], ends[2], ends[3]); }
-    double[] ends() { return new double[] {lat, lon, to.lat, to.lon}; }
-    void took(Sea.Way w, long at) { if (to != null && at == this.at) { way = w; wayFor = leg(); } }
+    Sea.Way work(Sea sea, double[] e) {
+        return e.length == 4 ? sea.way(e[0], e[1], e[2], e[3]) : e.length == 5 ? sea.straight(e[0], e[1], e[2], e[3]) : sea.way(e[0], e[1], e[2], e[3], e[4], e[5]);
+    }
+
+    /** From where to where; by a weather report first straight on, because its course and speed say more about the next hours than a plan does. */
+    double[] ends() {
+        double km = speed * 1.852 * ALONG / HOUR, a = Math.toRadians(course);
+        if (to != null && (!rough || in != null || speed < 1.5 || course < 0 || Geo.km(lat, lon, to.lat, to.lon) < km * 1.3)) return new double[] {lat, lon, to.lat, to.lon};
+        double lat2 = lat + km * Math.cos(a) / 111.2, lon2 = lon + km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
+        return to == null ? new double[] {lat, lon, lat2, lon2, 1} : new double[] {lat, lon, lat2, lon2, to.lat, to.lon};
+    }
+    void took(Sea.Way w, long at) { if ((to != null || astray()) && at == this.at) { way = w; wayFor = leg(); } }
 
     static final int SAILING = 0, DOCKED = 1, STILL = 2, LATE = 3, LOST = 4;
 
@@ -319,7 +422,7 @@ final class Ship {
         double age = Math.max(0, now - at);
         p.lat = lat; p.lon = lon;
         p.course = heading >= 0 ? heading : course >= 0 ? course : 270;
-        p.guess = age > HEARD;
+        p.guess = age > (seen && in != null ? SEEN : HEARD);
         double hours = 0;                      // Until it gets there, from leaving.
         long leaves = in != null ? Long.MAX_VALUE : at, lands = 0;
         if (to != null) {
@@ -331,16 +434,18 @@ final class Ship {
             if (in != null && planned) leaves = Math.max(at, lands - (long) (km / USUAL * HOUR));
             if (planned || in == null) p.lands = lands;
         }
-        if (in != null && (now < leaves || age <= HEARD)) {  // Tied up, until it should have left or is heard again.
+        if (in != null && (now < leaves || !p.guess)) {  // Tied up, until it should have left or is heard again.
             p.how = age > 4 * 24 * HOUR ? LOST : DOCKED;
             p.in = in;
-            p.tied = true;                     // It was heard there, so that is where it lies, however long ago.
+            p.tied = !rough;                   // It was heard there, so that is where it lies, however long ago. By a weather report only the port is known.
+            if (rough) { p.lat = in.lat; p.lon = in.lon; p.course = 270; }
             return p;
         }
         if (to == null) {
             p.how = age > 24 * HOUR ? LOST : speed < 1.5 ? STILL : SAILING;
-            if (p.how == SAILING && age > HEARD) p.how = STILL;
-            if (p.how == SAILING) ahead(p, age);
+            if (p.how == SAILING && age > (rough ? ALONG : HEARD)) p.how = STILL;
+            if (p.how != SAILING) return p;
+            if (rough && way != null) along(p, Math.min(way.length(), speed * 1.852 * age / HOUR)); else ahead(p, age);
             return p;
         }
         if (now >= lands && age > 20 * 60000) {
@@ -351,11 +456,17 @@ final class Ship {
             return p;
         }
         p.how = SAILING;
-        if (way == null || age <= 20 * 60000 && in == null) { ahead(p, age); return p; }
-        p.gone = way.length() * Math.min(1, (now - leaves) / Math.max(1.0, lands - leaves));
-        double[] w = way.after(p.gone);
-        p.lat = w[0]; p.lon = w[1]; p.course = (float) w[2];
+        if (way == null || age <= 20 * 60000 && in == null && !rough) { ahead(p, age); return p; }
+        if (way.bend > 0) {
+            double most = Math.max(way.bend, way.length() * 0.98);
+            along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.bend + (way.length() - way.bend) * (age - ALONG) / Math.max(1.0, lands - at - ALONG)));
+        } else along(p, way.length() * Math.min(1, (now - leaves) / Math.max(1.0, lands - leaves)));
         return p;
+    }
+
+    private void along(Place p, double km) {
+        double[] w = way.after(p.gone = km);
+        p.lat = w[0]; p.lon = w[1]; p.course = (float) w[2];
     }
 
     /** Straight on, for a short while. */
