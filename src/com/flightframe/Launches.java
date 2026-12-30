@@ -45,6 +45,7 @@ final class Launches {
     private long orbitRest;
     private final double shift = random.nextInt(15);  // Not all frames in a house ask in the same second.
     private long tickedAt;     // Clock milliseconds.
+    private long unsettled;    // Until when the list is asked every hour, because a launch didn't leave as planned and may get a new time.
     private long listAt, landingsAt, orbitsAt, restUntil, rest;  // Running time; when each is due next.
     private final java.util.Map<String, String> checked = new java.util.HashMap<>();  // What was last asked about each launch.
     private final java.util.ArrayDeque<Long> asked = new java.util.ArrayDeque<>();    // When the list was asked in the last hour, in running time.
@@ -66,7 +67,7 @@ final class Launches {
         if (near != null) { check(near); return; }
         // The questions of this hour are for the launch, and the other frames in the house need some too.
         for (Launch l : list) if (l.american && l.exact && l.status != Launch.FAILURE && l.since(now) > -4000 && l.since(now) < 1500) return;
-        if (real >= listAt) { listAt = real + 6 * HOUR + random.nextInt((int) HOUR); fetchList(); return; }
+        if (real >= listAt) { listAt = real < unsettled ? real + HOUR : real + 6 * HOUR + random.nextInt((int) HOUR); fetchList(); return; }
         if (real >= landingsAt) { landingsAt = real + (soon(now) ? 25 * MINUTE : 12 * HOUR + random.nextInt((int) HOUR)); fetchLandings(); }
     }
 
@@ -91,6 +92,14 @@ final class Launches {
         return step;
     }
 
+    private volatile boolean answered;  // Something came back for the question that is under way, readable or not.
+
+    private byte[] get(String url) throws IOException {
+        byte[] b = source.get(url);
+        answered = true;
+        return b;
+    }
+
     private interface Work { Runnable run() throws IOException; }
 
     private void ask(final String what, final boolean orbit, final Work w) {
@@ -98,11 +107,13 @@ final class Launches {
         if (!orbit) asked.add(SystemClock.elapsedRealtime());
         worker.execute(() -> {
             Runnable then = null;
+            answered = false;
             int code = 0;
             long stay = 0;
             try { then = w.run(); } catch (Net.HttpError e) { code = e.code; stay = e.waitMs; Log.i("FlightFrame", what + ": " + e); } catch (IOException | RuntimeException e) { code = -1; Log.i("FlightFrame", what + ": " + e); } catch (OutOfMemoryError e) { code = -1; Log.w("FlightFrame", what + ": out of memory"); }
             final Runnable done = then;
             final int wrong = code;
+            final boolean lost = code < 0 && !answered;
             final long away = stay;
             main.post(() -> {
                 asking = false;
@@ -113,12 +124,12 @@ final class Launches {
                 // Around a launch it tries again soon: another frame may have used up the questions, which come back one by one.
                 boolean near = nearLaunch(System.currentTimeMillis());
                 refused = true;
-                if (wrong < 0) asked.pollLast();  // Never got there, so it doesn't count.
+                if (lost) asked.pollLast();  // Never got there, so it doesn't count.
                 rest = near ? 90000 + random.nextInt(60000) : Math.min(2 * HOUR, Math.max(10 * MINUTE, rest * 2));
                 restUntil = real + Math.max(rest, Math.min(away, HOUR));
-                // A pause of its own ends when a launch comes up.
+                // A pause of its own ends when a launch comes up, one that the list asked for doesn't.
                 long at = tickedAt;
-                if (away == 0) for (Launch l : list) if (l.american && l.exact && l.since(at) < ASK[0]) restUntil = Math.min(restUntil, real + (long) ((ASK[0] - l.since(at)) * 1000));
+                for (Launch l : list) if (l.american && l.exact && l.since(at) < ASK[0]) restUntil = Math.min(restUntil, real + Math.max(Math.min(away, HOUR), (long) ((ASK[0] - l.since(at)) * 1000)));
                 if (what.equals("launches")) listAt = 0; else if (what.equals("landings")) landingsAt = 0; else checked.remove(about);
             });
         });
@@ -128,7 +139,7 @@ final class Launches {
 
     private void fetchList() {
         ask("launches", false, () -> {
-            final List<Launch> found = LaunchReader.all(source.get(LIST + "launches/upcoming/?mode=detailed&hide_recent_previous=true&limit=8"));
+            final List<Launch> found = LaunchReader.all(get(LIST + "launches/upcoming/?mode=detailed&hide_recent_previous=true&limit=8"));
             found.removeAll(Collections.singletonList(null));
             return () -> take(found);
         });
@@ -151,14 +162,24 @@ final class Launches {
     private void check(final Launch old) {
         about = old.id;
         ask("launch", false, () -> {
-            final Launch l = LaunchReader.one(source.get(LIST + "launches/" + old.id + "/?mode=detailed"));
-            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; String step = step(l, tickedAt); if (step != null) checked.put(l.id, step); };
+            final Launch l = LaunchReader.one(get(LIST + "launches/" + old.id + "/?mode=detailed"));
+            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; String step = step(l, tickedAt); if (step != null) checked.put(l.id, step); settled(l); };
         });
+    }
+
+    /** One on hold, without a time or without word of its liftoff may get a new time, also for later the same day. */
+    private void settled(Launch l) {
+        if (!l.american) return;
+        if (l.up() || l.status == Launch.FAILURE) { unsettled = 0; return; }
+        if (l.status == Launch.GO && l.exact && l.since(tickedAt) < 500) return;
+        long real = SystemClock.elapsedRealtime();
+        unsettled = real + 8 * HOUR;
+        listAt = Math.min(listAt, real + 30 * MINUTE + random.nextInt((int) (10 * MINUTE)));
     }
 
     private void fetchLandings() {
         ask("landings", false, () -> {
-            final List<Homecoming> found = LaunchReader.landings(source.get(LIST + "events/upcoming/?mode=list&limit=20&type__ids=9"));
+            final List<Homecoming> found = LaunchReader.landings(get(LIST + "events/upcoming/?mode=list&limit=20&type__ids=9"));
             return () -> { landings = found; arrive(); if (soon(System.currentTimeMillis())) landingsAt = Math.min(landingsAt, SystemClock.elapsedRealtime() + 25 * MINUTE); };
         });
     }

@@ -121,6 +121,8 @@ final class Space {
     }
 
     private void sort(long now) {
+        // One that was sent away and then put off for longer is news again.
+        for (Launch x : source.list) if (x.since(now) < -3600) { hidden.remove("L" + x.id); told.remove("L" + x.id); }
         List<Launch> l = new ArrayList<>();
         if (m.prefs.launches) for (Launch x : source.list) if (x.kind != null && !x.orbit.equals("Sub") && !hidden.contains("L" + x.id) && x.on(now)) l.add(x);
         if (source.practice != null && !hidden.contains("Lpractice")) l.add(source.practice);
