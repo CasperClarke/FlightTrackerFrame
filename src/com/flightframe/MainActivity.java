@@ -16,7 +16,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private Prefs prefs;
     private Tracker tracker;
     private Tiles tiles;
-    private Weather weather;
+    private Weather weather, clouds;
     private World world;
     private MapView map;
     private HomeAssistant assistant;
@@ -67,10 +67,11 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         try { tracker.rare = new Rare(getAssets().open("rare.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
-        weather = new Weather(() -> { if (map != null) map.refresh(); });
+        weather = new Weather(false, () -> { if (map != null) map.refresh(); });
+        clouds = new Weather(true, () -> { if (map != null) map.refresh(); });
         Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
-        map = new MapView(this, prefs, tracker, tiles, weather, world, shapes, this);
+        map = new MapView(this, prefs, tracker, tiles, weather, clouds, world, shapes, this);
         root.addView(map);
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
@@ -91,6 +92,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.log.close();
         tiles.close();
         weather.close();
+        clouds.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
     }
@@ -104,6 +106,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.log.forget();
         tiles.trim(true);  // Makes room for the new ones.
         weather.trim(true);
+        clouds.trim(true);
         world.trim();
         root.removeAllViews();
         prefs.reset();
@@ -215,6 +218,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.setPaused(none);
         tiles.setPaused(none);
         weather.setPaused(none);
+        clouds.setPaused(none);
     }
 
     /** Puts the clock over the map or takes it away. A map that isn't seen isn't drawn, so nothing runs behind the clock. */
@@ -237,6 +241,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Log.i("FlightFrame", "short of memory: " + level);
         tiles.trim(away);
         weather.trim(away);
+        clouds.trim(away);
         map.trim();
         if (away) world.trim();
     }

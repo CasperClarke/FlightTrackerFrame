@@ -42,7 +42,7 @@ final class MapView extends View {
     final Prefs prefs;
     final Tracker tracker;
     private final Tiles tiles;
-    private final Weather weather;
+    private final Weather weather, clouds;
     private final World world;
     private final Shapes shapes;
     private final Actions actions;
@@ -123,9 +123,9 @@ final class MapView extends View {
     private final GestureDetector gestures;
     private final ScaleGestureDetector pinch;
 
-    MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, Weather weather, World world, Shapes shapes, Actions actions) {
+    MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, Weather weather, Weather clouds, World world, Shapes shapes, Actions actions) {
         super(context);
-        this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.weather = weather; this.world = world; this.shapes = shapes; this.actions = actions;
+        this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.weather = weather; this.clouds = clouds; this.world = world; this.shapes = shapes; this.actions = actions;
         regular = Typeface.createFromAsset(context.getAssets(), "Figtree-Regular.ttf");
         medium = Typeface.createFromAsset(context.getAssets(), "Figtree-Medium.ttf");
         light = Typeface.createFromAsset(context.getAssets(), "Figtree-Light.ttf");
@@ -960,7 +960,7 @@ final class MapView extends View {
         k = k * 31 + (tracker.feed.limited && real - tracker.feed.lastOk > LIMITED_MS ? 1 : 0);
         k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > stay() - 400 ? 1 : 0));
         k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
-        k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0);
+        k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0) + (prefs.clouds ? 7 * clouds.credit().hashCode() : 0);
         k = k * 31 + Math.round(centerLat() * 2);
         k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode() + tracker.reports.version);
         Santa s = santa();
@@ -1274,9 +1274,9 @@ final class MapView extends View {
             dayShown = true;
             nightShown = sun.on;
             tiles.want(Collections.<Long>emptyList());
-            weather.want(Collections.<Long>emptyList());
+            boolean fading = drawWeather(c, now, 1);
             drawAir(c, k);
-            return false;
+            return fading;
         }
         float strength = (zoom - FLAT_ZOOM) / (PHOTO_ZOOM - FLAT_ZOOM);
         return drawTiles(c, now, strength) | drawWeather(c, now, strength);
@@ -1414,44 +1414,52 @@ final class MapView extends View {
         return fading;
     }
 
-    private static final float WEATHER = 0.6f;  // How solid it is: the map stays readable underneath.
-    private final android.graphics.Rect piece = new android.graphics.Rect();
+    private static final float RAIN = 0.85f, CLOUDS = 0.7f;  // How solid they are: the map stays readable underneath.
+    private static final int FOLDS = Weather.FOLDS;
+    private final float[] sheetAt = new float[(FOLDS + 1) * (FOLDS + 1) * 2];
+    private final int[] sheetTint = new int[(FOLDS + 1) * (FOLDS + 1)];
 
-    /** Rain and snow over the photos, under names and aircraft. Not on the globe. */
+    /** Clouds, and rain and snow over them; under names and aircraft. */
     private boolean drawWeather(Canvas c, long now, float strength) {
-        if (!prefs.weather || !prefs.hasHome) { weather.want(Collections.<Long>emptyList()); return false; }
-        int z = Math.max(Tiles.MIN_Z, Math.min(Weather.MAX_Z, Math.round(zoom))), n = 1 << z;
-        double size = scale() / n, left = cx * scale() - w / 2, top = cy * scale() - h / 2;
-        int x0 = (int) Math.floor(left / size), x1 = (int) Math.floor((left + w) / size);
-        int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
-        double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
-        List<long[]> want = new ArrayList<>();
-        boolean fading = false;
-        for (int y = y0; y <= y1; y++) {
-            for (int x = x0; x <= x1; x++) {
-                int wx = ((x % n) + n) % n;
-                want.add(new long[] {Weather.key(z, wx, y), (long) (Math.hypot(x - mx, y - my) * 1000)});
-                // Edges exactly shared: where see-through pieces overlap, or leave a gap, there is a line.
-                rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left), (float) ((y + 1) * size - top));
-                Weather.Tile t = weather.peek(z, wx, y);
-                float shown = 1;
-                int up = 0;
-                while (t == null && up < 3 && z - up > Tiles.MIN_Z) { up++; t = weather.peek(z - up, wx >> up, y >> up); }  // Stretched, until the right one is ready.
-                if (t == null || t.bitmap == null) continue;
-                if (up == 0) shown = faded(now, t.shownAt);
-                fading |= shown < 1;
-                int part = t.bitmap.getWidth() >> up, ox = (wx & ((1 << up) - 1)) * part, oy = (y & ((1 << up) - 1)) * part;
-                piece.set(ox, oy, ox + part, oy + part);
-                image.setAlpha((int) (WEATHER * shown * strength * 255));
-                c.drawBitmap(t.bitmap, piece, rect, image);
-            }
+        return drawLayer(c, now, clouds, prefs.clouds, strength * CLOUDS, 0.55f) | drawLayer(c, now, weather, prefs.weather, strength * RAIN, 0);
+    }
+
+    /** dim: how much darker it gets at night, when nothing shines on it. */
+    private boolean drawLayer(Canvas c, long now, Weather layer, boolean on, float strength, float dim) {
+        if (!on || !prefs.hasHome) { layer.off(); return false; }
+        float k = round();
+        layer.view(cx, cy, scale(), w, h, k > 0, zooming);
+        Weather.Sheet s = k > 0 ? null : layer.sheet();
+        Weather.Globe g = layer.globe();
+        // The globe's also does for a wide map, until there is one that covers it.
+        if (k > 0 || g != null && zoom < 5.5f && (s == null || !s.covers(cx, cy, w / scale(), h / scale(), 0))) {
+            if (g == null) return false;
+            if (g.shownAt == 0) g.shownAt = now;
+            float shown = faded(now, g.shownAt);
+            if (k == 0) world.draw(null, cx, cy, scale(), 0, 0, w, h, false, true, sun);
+            world.drape(c, g.parts, cx, cy, scale(), k, w, h, strength * shown, dim);
+            return shown < 1;
         }
-        image.setAlpha(255);
-        Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
-        List<Long> keys = new ArrayList<>();
-        for (long[] k : want) keys.add(k[0]);
-        weather.want(keys);
-        return fading;
+        if (s == null) return false;
+        if (s.shownAt == 0) s.shownAt = now;
+        float shown = faded(now, s.shownAt);
+        Weather.Sheet last = shown < 1 ? layer.before() : null;
+        if (last != null) drawSheet(c, last, strength * (1 - shown), dim); else if (shown == 1) layer.forgetBefore();
+        drawSheet(c, s, strength * shown, dim);
+        return shown < 1;
+    }
+
+    private void drawSheet(Canvas c, Weather.Sheet s, float amount, float dim) {
+        if (s.bitmap == null) return;
+        double middle = s.cx + Math.round(cx - s.cx);
+        for (int j = 0, n = 0; j <= FOLDS; j++) for (int i = 0; i <= FOLDS; i++, n++) {
+            double x = middle + s.wide * ((double) i / FOLDS - 0.5), y = s.cy + s.tall * ((double) j / FOLDS - 0.5);
+            sheetAt[2 * n] = (float) ((x - cx) * scale() + w / 2);
+            sheetAt[2 * n + 1] = (float) ((y - cy) * scale() + h / 2);
+            boolean border = i == 0 || j == 0 || i == FOLDS || j == FOLDS;
+            sheetTint[n] = World.shade(border ? 0 : amount, dim == 0 ? 0 : dim * sun.dark(x, Math.max(0, Math.min(1, y))));
+        }
+        c.drawBitmapMesh(s.bitmap, FOLDS, FOLDS, sheetAt, 0, sheetTint, 0, image);
     }
 
     /** What there is of this place until the right picture is ready: as it was a little earlier or later in the day, or a piece of a wider one, stretched. */
@@ -2703,7 +2711,8 @@ final class MapView extends View {
         text.setTextAlign(Paint.Align.RIGHT);
         int z = Math.round(zoom);
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
-        String radar = prefs.weather && round() == 0 ? weather.credit() : "";
+        String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
+        if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
         String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);

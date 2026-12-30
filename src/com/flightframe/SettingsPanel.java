@@ -457,6 +457,7 @@ final class SettingsPanel extends FrameLayout {
 
         toggle(g, "Night map", "City lights wherever the sun has set", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
         toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
+        toggle(g, "Clouds", "As satellites last saw them, once an hour", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
 

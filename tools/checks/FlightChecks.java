@@ -80,8 +80,8 @@ public final class FlightChecks {
                 + "{\"airport\":\"JFK\",\"kind\":\"departure-delay\",\"label\":\"Departures delayed\",\"detail\":\"31-45 min\",\"minutes\":45}]}");
         is("airport delays", d.toString(), "{SFO=SFO: ground delay, avg 3 h 19 min}");
 
-        Weather.Moment m = Weather.latest("{\"host\":\"https://h\",\"radar\":{\"past\":[{\"time\":1200,\"path\":\"/b\"},{\"time\":600,\"path\":\"/a\"}],\"nowcast\":[{\"time\":1800,\"path\":\"/n\"}]}}");
-        is("newest radar, not the forecast", m.url(5, 8, 11), "https://h/b/256/5/8/11/2/1_1.png");
+        Weather.Moment m = Weather.latest("{\"host\":\"https://h\",\"radar\":{\"past\":[{\"time\":1200,\"path\":\"/b\"},{\"time\":600,\"path\":\"/a\"}],\"nowcast\":[{\"time\":1800,\"path\":\"/n\"}]}}", false);
+        is("newest radar, not the forecast", m.url(256, 5, 8, 11, false), "https://h/b/256/5/8/11/2/1_1.png");
         is("weather goes after half an hour", Weather.old(m, 1200000 + 29 * 60000) + " " + Weather.old(m, 1200000 + 31 * 60000), "false true");
         System.out.println(failed == 0 ? "All good" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
