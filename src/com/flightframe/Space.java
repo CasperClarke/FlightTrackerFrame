@@ -151,7 +151,7 @@ final class Space {
                 if (b != null && Math.hypot(Math.hypot(at[0] - b[0], at[1] - b[1]), at[2] - b[2]) < 50) to = h2;
             }
             if (to != null && docked.containsKey(to.number)) docked.get(to.number).add(Launches.called(s.name));
-            else if (to == null && s.name.matches("(CREW DRAGON|SOYUZ|SHENZHOU|STARLINER|ORION).*")) o.add(s);  // A crew on its own.
+            else if (to == null && !s.name.contains(" DEB") && !s.name.contains(" R/B")) o.add(s);  // One on its own.
         }
         ships = o;
     }

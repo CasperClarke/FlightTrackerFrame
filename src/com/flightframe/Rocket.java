@@ -30,7 +30,7 @@ final class Rocket {
         "Space Launch System|8.4,65,d07a35|5.1,12,f0f0f0|O,5,20,f0f0f0|2,3.7,54,f0f0f0|H|132,485,490|",
         "Electron|1.2,12.1,1c1e22|1.2,2.6,1c1e22|F,1.2,2.6,1c1e22||K|0,146,555|",
         "Neutron|7,28,24272c|6,4,24272c|N,6,11,24272c||M|0,150,520|L",
-        "Firefly Alpha|1.8,18,2a2c30|1.8,6,2a2c30|F,2.2,5.5,2a2c30||K|0,163,480|",
+        "Firefly Alpha|1.8,18,2a2c30|1.8,6,2a2c30|F,2.2,5.5,f2f3f3||K|0,163,480|",
         "Minotaur|2.3,14,e9e9e4|2.3,4,e9e9e4|F,2.3,6,e9e9e4||S|0,60,900|",
         "Minotaur I|1.7,11,e9e9e4|1.3,3,e9e9e4|F,1.3,5,e9e9e4||S|0,61,700|",
         "Minotaur-C|2.3,13,e9e9e4|1.3,9,e9e9e4|F,2.3,7,e9e9e4||S|0,80,800|",
@@ -95,6 +95,14 @@ final class Rocket {
     final String kind;           // As in the table.
     final String pad, pieces;    // What stands beside it, and whose further pieces belong to it.
     final float[] moves;         // Numbers for the way the pad moves, or none for the usual way.
+
+    String load = "";            // The spacecraft it carries, by the name of its drawing in the livery file. Empty for a satellite.
+
+    /** From the name of a mission, such as Dragon CRS-2 SpX-35, Cygnus CRS-2 NG-25 or HTV-X2. */
+    static String load(String mission) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(Dragon CRS|Cygnus|Progress|Soyuz MS|Shenzhou|Tianzhou|HTV-X|Dream Chaser)").matcher(mission);
+        return !m.find() ? "" : m.group(1).replaceFirst(" (CRS|MS)$", "");
+    }
 
     private Rocket(String line, String name, boolean ship) {
         String[] f = line.split("\\|", -1), p = (f.length > 8 ? f[8] : "").split("\\+", 2), m = p[0].split(":", 2);

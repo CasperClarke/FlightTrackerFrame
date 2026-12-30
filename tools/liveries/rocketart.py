@@ -99,10 +99,12 @@ LOOKS = {
     # KSC-20240525-PH-RKL01_0003, KSC-20230507-PH-RLS01_0006
     'Electron': dict(bells=(3, .32, .3), first=seams(1.2, (-11.5, -4.2, -7.8), '60808890', .03) + pipe(-.2, -11.2, -.4, '4a4e55', .06) + stack('ELECTRON', .26, -3.9, .24, 'd8dbde', 1.6), bell=(.8, .9), second=seams(1.2, (-1.2,), '60808890', .03), sharp=.12, top=['d9dcdf ' + box(-.6, -.3, .6, 0)]),
     'Neutron': dict(bells=(4, 1.2, 1), first=['1b1e22 M-3.5 -10L-5.4 -3V-1H-3.5ZM3.5 -10L5.4 -3V-1H3.5ZM-3.5 -22L-5.7 -23.4V-24.8L-3.5 -25ZM3.5 -22L5.7 -23.4V-24.8L3.5 -25Z'] + seams(7, (-6, -20), '50808890')),
-    'Firefly Alpha': dict(bells=(2, .6, .55), first=seams(1.8, (-5, -11), '50808890')),
+    # KSC-20240701-PH-FRF01_0005 and _0014
+    'Firefly Alpha': dict(bells=(2, .6, .55), first=seams(1.8, (-5, -11), '50808890') + stack('FIREFLY', 0, -17.2, .95, 'eceeef', 1.4) + ['f2d024~.2 M.1 %sL.36 %s' % (n(-8.8), n(-9.2))], second=band(1.8, -6, -4.7, 'f0f1f1') + band(1.9, -4.75, -4.5, '6a4a40')),
     # 201309060003HQ
     'Minotaur': dict(bells=(1, 1.3, .8), first=seams(2.3, (-5, -9.6), t=.07) + word('MINOTAUR', 0, -12.6, .3, '30353b', False), second=seams(2.3, (-1.4, -3))),
-    'Pegasus': dict(bells=(1, .8, .6)), 'Terran R': dict(bells=(4, 1.1, 1)), 'Nova': dict(bells=(3, .9, .8)),
+    # KSC-07PD-0974, VAFB-20181014-PH_TNV01_0037: three fins at its tail
+    'Pegasus': dict(bells=(1, .8, .6), first=['d3d6d8 M-.6 -1.7L-1.5 -.5V-.15L-.6 -.3Z', 'e6e8ea M.6 -1.7L1.5 -.5V-.15L.6 -.3Z', 'c2c6c9 M-.07 -1.8L.07 -1.8V-.2H-.07Z'] + seams(1.3, (-3, -8.8), t=.05)), 'Terran R': dict(bells=(4, 1.1, 1)), 'Nova': dict(bells=(3, .9, .8)),
     'Ariane 6': dict(bells=(1, 2.1, 2.4), first=band(5.4, -2.5, 0, 'd8d5cc') + seams(5.4, (-9, -27)), bell=(1.9, 2.2), second=seams(5.4, (-3, -8)), top=word('ARIANE', 0, -9.6, .95, '24407c', False), booster=seams(3.4, (-3, -11), t=.12)),
     'Vega': dict(bells=(1, 1.7, 1), first=seams(3.4, (-3, -10)) + word('VEGA', 0, -8.4, 1.1, '24407c')),
     # NHQ202511260004

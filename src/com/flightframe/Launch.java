@@ -76,6 +76,7 @@ final class Launch {
     /** Works out the rest once all has been read. */
     void settle() {
         kind = Rocket.of(rocket, ship);
+        kind.load = Rocket.load(mission);
         burnt = time(kind.burnt, "MECO", "Stage 2 Separation");
         apart = kind.boosters == 0 ? 0 : Math.min(burnt, time(kind.apart, "Boosters Separation", "Booster Separation", "SRB Separation", "SBECO", "BECO"));
         inOrbit = Math.max(burnt + 10, time(Math.max(kind.orbit, (int) burnt + 10), "SECO-1", "SECO"));
