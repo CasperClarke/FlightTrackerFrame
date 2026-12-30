@@ -125,10 +125,13 @@ final class Trip {
     }
 
     /** What there is to say while it isn't in sight and hasn't landed. brief: for the narrow list on the map. */
-    String state(long now, boolean brief, Route.Clock clock) {
+    String state(long now, boolean brief, Route.Clock clock) { return state(now, brief, clock, null); }
+
+    /** place: the clock where it leaves from, which is the one that clock writes; null for the frame's. */
+    String state(long now, boolean brief, Route.Clock clock, Times.Zone place) {
         if (first > 0) return "Last seen " + clock.at(seen / 1000.0);
         if (now > until) return "Not seen";
-        long today = midnight(now), due = leaves(), day = due > 0 ? midnight(due) : this.day;  // Midnight may be between that airport and here.
+        long today = midnight(now), due = leaves(), day = due == 0 ? this.day : place == null ? midnight(due) : plus(now, place.day(due) - Times.today(now));  // Midnight may be between that airport and here.
         String at = due == 0 || now > due + LATE ? "" : clock.at(Math.round(due / 300000.0) * 300);
         if (day <= today) return at.isEmpty() ? brief ? "Not up yet" : "Today, not in the air yet" : (usual() ? brief ? "Usually " : "Usually takes off " : brief ? "Last left " : "Last took off at ") + at;
         return on(now, today, day, brief) + (at.isEmpty() ? "" : brief ? " ~" + at : (usual() ? ", usually " : ", last left ") + at);

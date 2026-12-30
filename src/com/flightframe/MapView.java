@@ -37,7 +37,7 @@ final class MapView extends View {
     private static final float BALL_ZOOM = 2.9f, FLAT_ZOOM = 3.5f, PHOTO_ZOOM = 3.6f;
     private static final float CIRCLE_ZOOM = 4.6f;  // Wider than this, single circles would take too long to fill the view.
     static final float GONE = -9999;  // Screen position of anything on the far side of the globe.
-    private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000;
+    private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000, KEEP_ZOOM_MS = 180000;
     static final int LINE = 0x33ffffff, TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410;
 
     final Prefs prefs;
@@ -82,7 +82,9 @@ final class MapView extends View {
     private double cx, cy;
     private float zoom, targetZoom;
     private boolean moved;           // Dragged away from where the map would sit by itself.
-    private boolean zoomedByHand;    // While following: keep the zoom the user picked.
+    private boolean zoomedByHand;    // The zoom stays as somebody left it, until the screen hasn't been touched for a while.
+    private long keptAt;             // Since when, as not every choice is a touch on the map.
+    private boolean arrived;         // The map has been at its own zoom for the followed one: from now on that only changes gently.
     private long touchedAt = -HOME_AFTER_MS, lastFrame, lookedAt;
     private double lookLat, lookLon, lookRadius;
     private boolean fingers;
@@ -95,6 +97,7 @@ final class MapView extends View {
     private String messageGuest = "";          // Of a launch or station, for a tap.
 
     private Airports.Airport messageAirport;   // Where a tap on the message leads, or null.
+    private String messagePort = "";  // The code of the cruise port it is about, or "".
     private Plane messagePlane;                // Likewise.
 
     private String log;              // The tail whose last flights are on the card and the map, or null.
@@ -282,23 +285,56 @@ final class MapView extends View {
         markZoomed();
     }
 
+    /** Quick taps add up. But while the map finds its own way somewhere, they count from what is seen: its goal can lie on the other side of that. */
     private void step(float by) {
-        targetZoom = Math.max(MIN_ZOOM, Math.min(most(), Math.round((targetZoom + by) * 2) / 2f));
+        targetZoom = Math.max(MIN_ZOOM, Math.min(most(), Math.round(((zoomedByHand ? targetZoom : zoom) + by) * 2) / 2f));
         markZoomed();
     }
 
     private void markZoomed() {
         logGo = false;
-        if (tracker.followed != null || tracker.santa || !tracker.guest.isEmpty()) zoomedByHand = true; else moved = true;
+        zoomedByHand = true;
+        keptAt = SystemClock.uptimeMillis();
+        if (!leader() && !visiting) moved = true;
+    }
+
+    /** Whether there is something that the map goes along with. */
+    private boolean leader() { return tracker.followed != null || tracker.santa || !tracker.guest.isEmpty(); }
+
+    /** Somebody centers the map on something: it goes there as close as it is now. */
+    private void keepZoom() {
+        if (!zoomedByHand) targetZoom = zoom;  // Else a step of the buttons may still be on its way.
+        zoomedByHand = true;
+        keptAt = SystemClock.uptimeMillis();
+    }
+
+    /** The button that centers: back to what is followed, as close as the map is now, or home. */
+    private void center() {
+        tracker.select(null);
+        if (!tracker.resting()) visit(null, false);
+        if (!leader() && !tracker.resting()) { goHome(false); return; }
+        log = null;
+        moved = false;
+        flingX = flingY = 0;
+        keepZoom();
     }
 
     /** Opens an airport's card. With go, the map moves there and stays. */
     void visit(Airports.Airport a, boolean go) {
+        if (a != null && go) tracker.hold("A" + a.code);
         tracker.openAirport(a);
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
         peek = null;
-        if (go || a == null) { moved = false; zoomedByHand = false; flingX = flingY = 0; }
+        if (go || a == null) { moved = false; flingX = flingY = 0; }
+        if (go) keepZoom();
+    }
+
+    /** The map goes back to where it rests, unless somebody has moved it or reads something. a: the airport, or null when it is a port, which the tracker opens. */
+    boolean rest(Airports.Airport a) {
+        if (still || fingers || moved || log != null) return false;
+        if (a != null) { visit(a, true); zoomedByHand = false; panels.invalidate(); }
+        return true;
     }
 
     private void look(Plane p) {
@@ -307,13 +343,14 @@ final class MapView extends View {
         peek = p;
         visiting = true;  // Closing the aircraft's card leads back to the airport.
         moved = false;
+        keepZoom();
         flingX = flingY = 0;
     }
 
     void goHome(boolean now) {
         log = null;
         moved = false;
-        zoomedByHand = false;
+        zoomedByHand = arrived = false;
         flingX = flingY = 0;
         if (now) {
             cx = Geo.x(prefs.hasHome ? prefs.homeLon : -80);
@@ -330,13 +367,17 @@ final class MapView extends View {
 
     private void closeHere(Runnable close) { close.run(); linger(); }
     private void stopFollowing() { closeHere(() -> tracker.stopFollowing(true)); }
-    private void closeAirport() { closeHere(() -> visit(null, false)); }
+    private void closeAirport() {
+        if (tracker.open != null) tracker.letGo("A" + tracker.open.airport.code);
+        closeHere(() -> visit(null, false));
+    }
 
     /** One that the map went to from an airport's card leads back to that card. */
     private void closePlane() { if (peek != null && tracker.open == null) closeHere(() -> tracker.select(null)); else tracker.select(null); }
 
     /** Lets go of everything and goes home. */
     void leave() {
+        tracker.letGo(prefs.held);
         if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
         tracker.hush();
@@ -362,9 +403,16 @@ final class MapView extends View {
         log = null;
         cruising = false;
         moved = false;
-        zoomedByHand = false;
+        arrived = false;
         flingX = flingY = 0;
+        String guest = tracker.guest;
+        // Launches and ports are seen whole only at a zoom of their own.
+        if (!tracker.picking || !guest.isEmpty() && !(Harbor.mine(guest) ? harbor.sails(guest) : Space.orbits(guest))) { zoomedByHand = false; return; }
+        keepZoom();
+        if (tracker.santa || Space.orbits(guest)) targetZoom = Math.min(targetZoom, FAST_ZOOM);
     }
+
+    private static final float FAST_ZOOM = 7;  // Closer, the ground would rush by under a space station.
 
     double centerLat() { return Geo.lat(cy); }
     double centerLon() { return Geo.lon(cx); }
@@ -373,6 +421,7 @@ final class MapView extends View {
         messageTitle = title; messageDetail = detail; messageImportant = important;
         messageAt = SystemClock.uptimeMillis();
         messageAirport = null;
+        messagePort = "";
         messagePlane = null;
         messageSanta = false;
         messageGuest = "";
@@ -384,6 +433,12 @@ final class MapView extends View {
         if (messageAirport == null && reading()) return;
         message(title, detail, true);
         messageAirport = a;
+    }
+
+    /** A ship came into a watched port or left it. A tap goes to the port. */
+    void portNews(String port, String title, String detail) {
+        message(title, detail, true);
+        messagePort = port;
     }
 
     /** Points out a rare aircraft, unless there is something else to read. It stays a little longer, for people to come and look. */
@@ -406,7 +461,7 @@ final class MapView extends View {
     boolean busyNow() { return still || fingers || SystemClock.uptimeMillis() - touchedAt < 20000 && (tracker.selected != null || tracker.open != null || log != null); }
 
     /** Goes to a launch or station that was picked. */
-    void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest) || tracker.touring) tracker.followGuest(guest); }
+    void pick(String guest) { tracker.hold(guest); tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest) || tracker.touring) tracker.followGuest(guest); }
 
     /** Tries out what happens in an emergency, with an aircraft that has none. */
     void drill() {
@@ -509,15 +564,26 @@ final class MapView extends View {
                 c.drawRoundRect(area, 18, 18, paint);
             }
             long mins = Math.max(1, (f.landed - f.left) / 60000);
-            String when = Landings.when(f.left, System.currentTimeMillis(), this::clockTime), took = mins < 60 ? mins + " min" : mins / 60 + "h " + mins % 60 + "m";
+            String when = Landings.when(f.left, System.currentTimeMillis(), t -> clockTime(t, f.start), f.start == null ? null : f.start.zone()), took = mins < 60 ? mins + " min" : mins / 60 + "h " + mins % 60 + "m";
+            String[] two = Times.halves(when);
+            when = two[0];
+            if (two[1] != null) took = two[1] + " \u00b7 " + took;
             text.setTextAlign(Paint.Align.RIGHT);
             say(c, when, x + inner, y + 24, 15, TEXT, regular);
             say(c, took, x + inner, y + 43, 13, SOFT, regular);
             text.setTextAlign(Paint.Align.LEFT);
-            float room = inner - Math.max(measure(when, 15, regular), measure(took, 13, regular)) - 14;
+            float room = inner - measure(took, 13, regular) - 14;
             Airports.Airport a = f.start, b = f.end;
-            say(c, fit(a == null && b == null ? "Airports not known" : a == null ? "To " + b.shown() : b == null ? "From " + a.shown() : a.shown() + " to " + b.shown(), 18, medium, room), x, y + 24, 18, TEXT, medium);
-            say(c, fit(a == null ? b == null ? "" : b.place : b == null ? a.place : a == b ? a.place : a.place + " to " + b.place, 13, regular, room), x, y + 43, 13, SOFT, regular);
+            say(c, fit(a == null && b == null ? "Airports not known" : a == null ? "To " + b.shown() : b == null ? "From " + a.shown() : a.shown() + " to " + b.shown(), 18, medium, inner - measure(when, 15, regular) - 14), x, y + 24, 18, TEXT, medium);
+            float in = 0;
+            if (!f.rounds.isEmpty()) {
+                String around = "Went around" + (f.rounds.size() == 1 ? "" : f.rounds.size() == 2 ? " twice" : " " + f.rounds.size() + " times");
+                if (b == null || !b.shown().equals(f.rounds.get(f.rounds.size() - 1).at)) around += " at " + f.rounds.get(f.rounds.size() - 1).at;
+                say(c, around, x, y + 43, 13, ROUND, medium);
+                in = text.measureText(around) + 10;
+            }
+            String places = a == null ? b == null ? "" : b.place : b == null ? a.place : a == b ? a.place : a.place + " to " + b.place;
+            if (room - in > 60) say(c, fit(places, 13, regular, room - in), x + in, y + 43, 13, SOFT, regular);
             buttons.add(new Button(area, () -> { logOf = f.left; showFlight(); }));
         }
     }
@@ -529,6 +595,7 @@ final class MapView extends View {
         for (int i = Math.min(12, all.size()) - 1; i >= 0; i--) if (all.get(i) != picked) drawFlight(c, all.get(i), false);
         if (picked == null) return;
         drawFlight(c, picked, true);
+        drawRounds(c, picked.rounds, true);
         for (Airports.Airport a : new Airports.Airport[] {picked.start, picked.end}) {
             if (a == null) continue;
             float x = sx(Geo.x(a.lon), Geo.y(a.lat)), y = sy(Geo.x(a.lon), Geo.y(a.lat));
@@ -756,14 +823,19 @@ final class MapView extends View {
         return 8.2f;
     }
 
+    private static final float GENTLE = 0.25f;  // Zoom levels in a second.
+
     /** Moves the view by itself. Returns true while something is moving fast enough to need every frame. */
     private boolean drive(float dt, float gone, long now) {
         if (still) return false;
         Plane f = tracker.followed;
-        boolean fast = false, leader = f != null || tracker.santa || !tracker.guest.isEmpty();
+        boolean fast = false, leader = leader();
         double[] guest = tracker.guest.isEmpty() ? null : Harbor.mine(tracker.guest) ? harbor.aim() : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
-                && (leader || tracker.selected == null && (tracker.open == null || visiting))) goHome(false);
+                && (leader || tracker.selected == null && (tracker.open == null || visiting))) {
+            if (leader || tracker.resting()) { moved = false; log = null; flingX = flingY = 0; } else goHome(false);
+        }
+        if (zoomedByHand && !moved && !fingers && now - Math.max(touchedAt, keptAt) > KEEP_ZOOM_MS) { zoomedByHand = false; arrived = true; }
         if (peek != tracker.selected) peek = null;
         visiting &= tracker.open != null;
         if (Math.hypot(flingX, flingY) > 15) {
@@ -788,29 +860,34 @@ final class MapView extends View {
                 ty = (peek != null ? Geo.y(peek.showLat) : Geo.y(tracker.open.airport.lat)) + (w > h ? 10 : 200) / scale();
             } else if (guest != null) {
                 if (!zoomedByHand) targetZoom = (float) guest[2];
-                tx = guest[0];
-                ty = guest[1];
+                // Room for the card takes as many pixels at every zoom.
+                double off = zoomedByHand ? 1 / scale() - Math.pow(2, -guest[2]) / Geo.TILE : 0;
+                tx = guest[0] + guest[3] * off;
+                ty = guest[1] + guest[4] * off;
             } else if (tracker.santa && santa() != null) {
                 if (!zoomedByHand) targetZoom = SANTA_ZOOM;
                 double[] at = santa.at(santaTime());
                 tx = at[0] - (w > h ? 90 : 0) / scale();
                 ty = at[1] + (w > h ? 10 : 90) / scale();
             } else if (f != null) {
-                if (!zoomedByHand) targetZoom = followZoom(f);
+                float usual = followZoom(f);  // Also tells whether it is in cruise.
+                if (!zoomedByHand) targetZoom = usual;
                 boolean wide = w > h;
                 // Leave room for the card in the bottom left.
                 tx = Geo.x(f.showLon) - (wide ? 90 : 0) / scale();
                 ty = Geo.y(f.showLat) + (wide ? 10 : 90) / scale();
             } else {
                 targetZoom = prefs.homeZoom;
+                zoomedByHand = false;
                 tx = Geo.x(prefs.homeLon);
                 ty = Geo.y(prefs.homeLat);
             }
+            if (zoomedByHand && targetZoom > MAX_ZOOM && !harbor.near(tx, ty)) targetZoom = MAX_ZOOM;
             double dx = tx - cx, dy = ty - cy;
             if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
             double px = Math.hypot(dx, dy) * scale();
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
-                cx = tx; cy = ty; zoom = targetZoom - 1.5f;
+                cx = tx; cy = ty; zoom = zoomedByHand ? targetZoom : targetZoom - 1.5f;
             } else {
                 double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
@@ -824,10 +901,13 @@ final class MapView extends View {
         float dz = targetZoom - zoom;
         if (Math.abs(dz) > 0.002f) {
             // By hand it answers at once. By the time that has really passed, or a slow frame would also zoom slowly.
-            zoom += dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
+            float by = dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
+            // As a ship nears the coast, or an aircraft leaves its cruise, the map closes in slowly.
+            boolean gentle = arrived && !zoomedByHand && !moved && log == null && peek == null && !visiting && (f != null || tracker.guest.startsWith("B"));
+            zoom += gentle ? Math.max(-GENTLE * gone, Math.min(GENTLE * gone, by)) : by;
             pan(0, 0);  // Keeps the flat map's edges out of view on the way in from the globe.
             fast |= Math.abs(dz) > 0.01f;
-        } else zoom = targetZoom;
+        } else { zoom = targetZoom; arrived |= !zoomedByHand && !moved && leader; }
         return fast;
     }
 
@@ -937,7 +1017,7 @@ final class MapView extends View {
         }
         if (field != null) { visit(field.airport, false); return; }
         if (best == null && log != null) { closeLog(); return; }
-        if (best == null && tracker.selected == null && tracker.open != null) { closeAirport(); return; }
+        if (best == null && tracker.selected == null && tracker.open != null) { if (!tracker.resting()) closeAirport(); return; }  // The one where the map rests has a button for that.
         if (peek != null && best != peek) closePlane();  // It isn't what led the map here any more.
         tracker.select(best == tracker.followed ? null : best);
     }
@@ -1102,7 +1182,7 @@ final class MapView extends View {
         Route r = tracker.route(p);
         k = k * 31 + (r == null ? 0 : r.showing());
         if (!tinting) k = k * 31 + tint;
-        return k * 31 + System.identityHashCode(tracker.path(p));
+        return k * 31 + System.identityHashCode(tracker.path(p)) + tracker.goArounds(p).size() * 7;
     }
 
     boolean dim;             // The screen is very dim, in the night hours.
@@ -1110,7 +1190,7 @@ final class MapView extends View {
     private static final long DROWSY_MS = 5 * 60000, DROWSY_REST_MS = 1000;
 
     private boolean drowsy(long now) {
-        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && tracker.open == null && !tracker.santa && tracker.guest.isEmpty() && log == null;
+        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && (tracker.open == null && tracker.guest.isEmpty() || tracker.resting()) && !tracker.santa && log == null;
     }
 
     private boolean easing;   // A country's name is fading, or an aircraft turning that somebody follows, watches or has opened.
@@ -2020,6 +2100,26 @@ final class MapView extends View {
     private void drawTrack(Canvas c, Plane p) {
         Track t = tracker.path(p);
         if (t != null && t.line.size() > 1) drawPath(c, t.line, p);
+        if (p != null) drawRounds(c, tracker.goArounds(p), false);
+    }
+
+    private static final int ROUND = 0xffffb84d;
+
+    /** A ring on the path where it went around. In words too, once the map is close enough. times: and when, for flights whose card doesn't say it. */
+    private void drawRounds(Canvas c, List<GoArounds.One> all, boolean times) {
+        for (int i = 0; i < all.size(); i++) {
+            GoArounds.One o = all.get(i);
+            float x = sx(o.x, o.y), y = sy(o.x, o.y);
+            if (x == GONE || x < -60 || x > w + 60 || y < -30 || y > h + 30) continue;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(6);
+            paint.setColor(0x8c000000);
+            c.drawCircle(x, y, 8, paint);
+            paint.setStrokeWidth(3);
+            paint.setColor(ROUND);
+            c.drawCircle(x, y, 8, paint);
+            if ((times || zoom >= 9) && i == all.size() - 1) word(c, times ? "Went around at " + roundTime(o) : "Went around", x + 17, y + 5, 14, medium, ROUND, 0, 1, false);
+        }
     }
 
     private float[] dashAt = new float[400];
@@ -2107,6 +2207,47 @@ final class MapView extends View {
         paint.setColor(tint);
         c.drawLines(dashAt, 0, dashed, paint);
         paint.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    /** Where a ship has been. x and y as in Geo; guess: which pieces nobody saw, those are dashed; from place "leg" on it is the way since its last port; free: so many pixels around the end stay free, where the ship is drawn. */
+    void drawVoyage(Canvas c, double[] x, double[] y, boolean[] guess, int n, int leg, float free) {
+        if (n < 2) return;
+        if (pathAt.length < n * 2 + 2) { pathAt = new float[(n + 50) * 2]; stretch = new float[(n + 50) * 2]; stretchTints = new int[n + 50]; stretchDark = new int[n + 50]; java.util.Arrays.fill(stretchDark, 0x8c000000); }
+        float[] at = pathAt;
+        for (int i = 0; i < n; i++) { place(x[i], y[i]); at[2 * i] = px; at[2 * i + 1] = py; }
+        float ex = at[2 * n - 2], ey = at[2 * n - 1];
+        if (ex != GONE) for (; n > 1; n--) {
+            float ax = at[2 * n - 4], ay = at[2 * n - 3], off = ax == GONE ? free : (float) Math.hypot(ax - ex, ay - ey);
+            if (off <= free && ax != GONE) continue;
+            if (ax == GONE) break;
+            float bx = at[2 * n - 2], by = at[2 * n - 1], low = 0, high = 1;  // Where this piece comes that near.
+            for (int i = 0; i < 12; i++) { float k = (low + high) / 2; if (Math.hypot(ax + (bx - ax) * k - ex, ay + (by - ay) * k - ey) > free) low = k; else high = k; }
+            at[2 * n - 2] = ax + (bx - ax) * low; at[2 * n - 1] = ay + (by - ay) * low;
+            break;
+        }
+        leg = Math.min(leg, n - 1);
+        for (int part = 0; part < 2; part++) {                 // What was before the last port first, and fainter.
+            int start = part == 0 ? 0 : leg, end = part == 0 ? leg : n - 1, tint = part == 0 ? 0x8c8fd3e8 : 0xff8fd3e8;
+            for (int from = start, i = start; i <= end; i++) {
+                if (i < end && seen(at, i) && guess[i] == guess[from]) continue;
+                if (i > from) piece(c, at, from, i, guess[from], tint, part == 0);
+                from = i < end && seen(at, i) ? i : i + 1;
+                if (from == i && i + 1 == end) { piece(c, at, i, end, guess[i], tint, part == 0); break; }
+            }
+        }
+    }
+
+    private void piece(Canvas c, float[] at, int from, int to, boolean guess, int tint, boolean faint) {
+        if (guess) { drawGuess(c, at, from, to, tint); return; }
+        int m = 0, left = 0;
+        for (int k = from; k <= to; k++) {
+            if (k > from && k < to && left < STRAIGHT && straight(stretch, m - 1, at, k)) { left++; continue; }
+            left = 0;
+            stretch[2 * m] = at[2 * k]; stretch[2 * m + 1] = at[2 * k + 1];
+            stretchTints[m++] = tint;
+        }
+        if (!faint) ribbon(c, stretch, stretchDark, m, 6);
+        ribbon(c, stretch, stretchTints, m, faint ? 2.6f : 3.6f);
     }
 
     /** Whether point k is within a third of a pixel of the way from the last one that was kept to the next. */
@@ -2579,7 +2720,7 @@ final class MapView extends View {
         if (!at.equals(clockAt)) {
             clockAt = at;
             clockTime = DateFormat.format(day ? "HH:mm" : "h:mm", now).toString();
-            clockHalf = day ? "" : DateFormat.format("a", now).toString();
+            clockHalf = (day ? "" : DateFormat.format("a", now) + " ") + prefs.here().name(now.getTime());
             clockLine = DateFormat.format("EEEE, MMMM d", now).toString();
         }
         String time = clockTime, half = clockHalf, line = clockLine;
@@ -2593,7 +2734,7 @@ final class MapView extends View {
         text.setFontFeatureSettings(null);  // Even spacing looks gappy this large.
         float x = 46, hours = measure(time, 60, light);
         text.setFontFeatureSettings("tnum");
-        float wide = Math.max(hours + (day ? 0 : 8 + measure(half, 20, medium)), Math.max(measure(line, 16, regular), measure(state, 14, regular))) + 48;
+        float wide = Math.max(hours + 8 + measure(half, 20, medium), Math.max(measure(line, 16, regular), measure(state, 14, regular))) + 48;
         RectF box = new RectF(22, 22, 22 + wide, 154);
         taken.add(new RectF(box));
         if (!draw) return;
@@ -2601,7 +2742,7 @@ final class MapView extends View {
         text.setFontFeatureSettings(null);
         say(c, time, x - 3, 85, 60, TEXT, light);
         text.setFontFeatureSettings("tnum");
-        if (!day) say(c, half, x + hours + 5, 85, 20, TEXT, medium);
+        say(c, half, x + hours + 5, 85, 20, TEXT, medium);
         say(c, line, x, 112, 16, TEXT, regular);
         say(c, state, x, 135, 14, lost ? 0xffffc070 : SOFT, regular);
     }
@@ -2628,7 +2769,7 @@ final class MapView extends View {
         buttons.add(new Button(new RectF(x - 32, y - 32, x + 32, y + 32), action));
     }
 
-    private boolean away() { return moved || zoomedByHand || visiting; }
+    private boolean away() { return moved || visiting && !tracker.resting() || zoomedByHand && log != null; }
 
     private void corner(Canvas c) {
         float x = w - 50, y = 50;
@@ -2663,7 +2804,7 @@ final class MapView extends View {
         c.drawLine(x - 12, y, x + 12, y, paint);
         if (away()) {
             x -= 68;
-            roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });
+            roundButton(c, x, y, this::center);
             paint.setStrokeCap(Paint.Cap.ROUND);
             c.drawCircle(x, y, 7, paint);
             for (int i = 0; i < 4; i++) {
@@ -2674,6 +2815,26 @@ final class MapView extends View {
     }
 
     String clockTime(double unixSeconds) { return prefs.time((long) (unixSeconds * 1000)); }
+    /** Of something at an airport. */
+    private String clockTime(double unixSeconds, Airports.Airport a) { return prefs.time((long) (unixSeconds * 1000), a == null ? null : a.zone()); }
+
+    /** On the clock there. */
+    private String roundTime(GoArounds.One o) { return prefs.time((long) (o.t * 1000), Times.at(Geo.lat(o.y), Geo.lon(o.x))); }
+
+    /** How wide aside() gets. */
+    float asideWide(String s, float size, Typeface face) {
+        String[] two = Times.halves(s);
+        return Math.max(measure(two[0], size, face), two[1] == null ? 0 : measure(two[1], size - 1.5f, face));
+    }
+
+    /** At the right end of a row. The time there and the frame's own go below each other, around where one line would be. */
+    void aside(Canvas c, String s, float right, float y, float size, int color, Typeface face) {
+        String[] two = Times.halves(s);
+        text.setTextAlign(Paint.Align.RIGHT);
+        say(c, two[0], right, two[1] == null ? y : y - 7.5f, size, color, face);
+        if (two[1] != null) say(c, two[1], right, y + 8.5f, size - 1.5f, color, face);
+        text.setTextAlign(Paint.Align.LEFT);
+    }
 
     /** First the aircraft that can be followed now, then where up to four parked ones last landed; the rest are counted. */
     private float watchList(Canvas c, float top, boolean draw) {
@@ -2681,7 +2842,7 @@ final class MapView extends View {
         List<Tracker.Watch> live = new ArrayList<>();
         for (Tracker.Watch t : tracker.watches) if (t.shows()) live.add(t);
         List<Tracker.Watch> parked = new ArrayList<>();
-        for (Tracker.Watch t : tracker.watches) if (!t.shows() && parked.size() < 4 && tracker.parked(t, true, this::clockTime) != null) parked.add(t);
+        for (Tracker.Watch t : tracker.watches) if (!t.shows() && parked.size() < 4 && tracker.parked(t, true) != null) parked.add(t);
         boolean pill = live.isEmpty() && parked.isEmpty();
         int quiet = tracker.watches.size() - live.size() - parked.size();
         String rest = pill ? quiet == 1 ? "Watching for " + prefs.called(tracker.watches.get(0).tail) : "Watching for " + quiet + " tails"
@@ -2706,14 +2867,12 @@ final class MapView extends View {
                 paint.setColor(on ? tint : 0x33ffffff);
                 c.drawRoundRect(area, 22, 22, paint);
             }
-            String flight = t.shows() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = Tracker.lands(t, this::clockTime), state = !lands.isEmpty() ? lands : on && !t.carried ? "Following" : t.state(tracker.followed, tracker.airports);
-            String called = fit(prefs.called(t.tail), 18, medium, box.right - (on ? 22 : 38) - x - measure(state, 14, regular) - 12);
+            String flight = t.shows() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = tracker.lands(t), state = !lands.isEmpty() ? lands : on && !t.carried ? "Following" : t.state(tracker.followed, tracker.airports);
+            String called = fit(prefs.called(t.tail), 18, medium, box.right - (on ? 22 : 38) - x - asideWide(state, 14, regular) - 12);
             say(c, called, x, y + 30, 18, on ? INK : TEXT, medium);
             float number = x + text.measureText(called) + 10;
-            if (!flight.isEmpty() && number + measure(flight, 15, regular) + measure(state, 14, regular) + 14 < box.right - (on ? 22 : 38)) say(c, flight, number, y + 29.5f, 15, on ? INK : SOFT, regular);
-            text.setTextAlign(Paint.Align.RIGHT);
-            say(c, state, box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
-            text.setTextAlign(Paint.Align.LEFT);
+            if (!flight.isEmpty() && number + measure(flight, 15, regular) + asideWide(state, 14, regular) + 14 < box.right - (on ? 22 : 38)) say(c, flight, number, y + 29.5f, 15, on ? INK : SOFT, regular);
+            aside(c, state, box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
             if (!on) {
                 chevron(c, box.right - 24, y + row / 2);
                 buttons.add(new Button(area, () -> { t.skip = false; tracker.follow(t.plane); }));
@@ -2728,11 +2887,9 @@ final class MapView extends View {
                 paint.setColor(0x33ffffff);
                 c.drawRoundRect(area, 18, 18, paint);
             }
-            String where = tracker.parked(t, true, this::clockTime);
-            say(c, fit(prefs.called(t.tail), 16, medium, box.right - 22 - x - measure(where, 14, regular) - 12), x, y + 26, 16, TEXT, medium);
-            text.setTextAlign(Paint.Align.RIGHT);
-            say(c, where, box.right - 22, y + 25.5f, 14, SOFT, regular);
-            text.setTextAlign(Paint.Align.LEFT);
+            String where = tracker.parked(t, true);
+            say(c, fit(prefs.called(t.tail), 16, medium, box.right - 22 - x - asideWide(where, 14, regular) - 12), x, y + 26, 16, TEXT, medium);
+            aside(c, where, box.right - 22, y + 25.5f, 14, SOFT, regular);
             buttons.add(new Button(area, t.trip != null ? actions::openWatching : () -> { if (on) closeLog(); else openLog(t.tail); }));
             y += low;
         }
@@ -2815,16 +2972,14 @@ final class MapView extends View {
         cross(c, left + wide - 40, top + 40, this::closeAirport);
         String[] sky = tracker.reports.of(a, prefs.miles);
         long measured = tracker.reports.at(a);
-        String told = measured == 0 ? "" : prefs.time(measured);
-        text.setTextAlign(Paint.Align.RIGHT);
-        say(c, told, x + inner, y + 9, 14, SOFT, regular);
-        text.setTextAlign(Paint.Align.LEFT);
-        say(c, fit(sky[0], measured == 0 ? 15 : 17, measured == 0 ? regular : medium, inner - measure(told, 14, regular) - 12), x, y + 9, measured == 0 ? 15 : 17, measured == 0 ? SOFT : TEXT, measured == 0 ? regular : medium);
+        String told = measured == 0 ? "" : prefs.time(measured, a.zone());
+        aside(c, told, x + inner, y + 9, 14, SOFT, regular);
+        say(c, fit(sky[0], measured == 0 ? 15 : 17, measured == 0 ? regular : medium, inner - asideWide(told, 14, regular) - 12), x, y + 9, measured == 0 ? 15 : 17, measured == 0 ? SOFT : TEXT, measured == 0 ? regular : medium);
         say(c, fit(sky[1], 14, regular, inner), x, y + 31, 14, SOFT, regular);
         y += 56;
         int coming = b.count(Board.COMING) + b.count(Board.LANDING);
-        y = moves(c, "Arriving", coming == 0 ? "" : coming + " on the way", b.routes == null ? "Looking for flights\u2026" : "Nothing on the way in", in, ins, x, y, inner, row) + 14;
-        moves(c, "Just left", out.isEmpty() ? "" : out.size() + " in 20 minutes", "Nothing in the last 20 minutes", out, outs, x, y, inner, row);
+        y = moves(c, "Arriving", coming == 0 ? "" : coming + " on the way", b.routes == null ? "Looking for flights\u2026" : "Nothing on the way in", in, a.zone(), ins, x, y, inner, row) + 14;
+        moves(c, "Just left", out.isEmpty() ? "" : out.size() + " in 20 minutes", "Nothing in the last 20 minutes", out, a.zone(), outs, x, y, inner, row);
 
         float by = top + tall - 72;
         final boolean watched = tracker.watchesAirport(a.code);
@@ -2837,13 +2992,14 @@ final class MapView extends View {
             if (watched) prefs.airports.remove(a.code); else prefs.airports.add(a.code);
             prefs.save();
             tracker.airportsChanged();
+            if (watched) tracker.unwatched("A" + a.code); else visit(a, true);
             message(watched ? "No longer watching " + a.shown() : "Watching " + a.shown(),
                     watched ? "It is off the list" : prefs.airportAlerts ? "Landings and departures will show up here" : "Notifications are off in settings", false);
         });
         if (!visiting) textButton(c, "Go there", new RectF(x + inner / 2 + 5, by, x + inner, by + 50), false, () -> visit(a, true));
     }
 
-    private float moves(Canvas c, String title, String count, String none, List<Board.Move> list, int n, float x, float y, float wide, float row) {
+    private float moves(Canvas c, String title, String count, String none, List<Board.Move> list, Times.Zone zone, int n, float x, float y, float wide, float row) {
         say(c, title, x, y + 14, 16, TEXT, medium);
         text.setTextAlign(Paint.Align.RIGHT);
         say(c, count, x + wide, y + 14, 14, SOFT, regular);
@@ -2866,12 +3022,11 @@ final class MapView extends View {
             dot(c, x + 5, y + 19, over || p.ground ? 0xffb4bcc8 : Plane.altitudeColor(p.altFt));
             say(c, m.name, x + 20, y + 25, 16, TEXT, medium);
             float from = x + 20 + text.measureText(m.name) + 10;
-            String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : prefs.time(m.clock);
+            String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : prefs.time(m.clock, zone);
             if (over) when = "Landed " + when;
-            text.setTextAlign(Paint.Align.RIGHT);
-            say(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, m.state == Board.LANDING ? medium : regular);
-            float room = x + wide - text.measureText(when) - 12 - from;
-            text.setTextAlign(Paint.Align.LEFT);
+            Typeface face = m.state == Board.LANDING ? medium : regular;
+            aside(c, when, x + wide, y + 25, 15, m.state == Board.LANDING ? TEXT : SOFT, face);
+            float room = x + wide - asideWide(when, 15, face) - 12 - from;
             String far = !m.place.isEmpty() ? (m.state == Board.LEFT ? "to " : "from ") + m.place : calm(p.desc.isEmpty() ? p.type : p.desc);
             say(c, fit(far, 14, regular, room), from, y + 25, 14, SOFT, regular);
             if (tracker.planes.get(m.hex) == p) buttons.add(new Button(area, () -> look(p)));
@@ -2885,10 +3040,15 @@ final class MapView extends View {
         c.drawCircle(x, y, 5, paint);
     }
 
-    /** Appear with a touch and leave again, so the resting map stays clean. */
+    /**
+     * Appear with a touch and leave again, so the resting map stays clean. Beside the lists on the right when those reach down
+     * here. Nothing to press at w - 50, h - 146: minus was there until 1.14.0, and on one real frame no touch at that spot
+     * reached the map. Something else took it.
+     */
     private void zoomButtons(Canvas c) {
         if (SystemClock.uptimeMillis() - touchedAt > 8000) return;
-        float x = w - 50, y = h - 214;
+        float x = w - 50, y = h - 308;
+        for (RectF r : hud) if (r.left > w / 2 - 60 && r.top < y && r.bottom > y - 40) x = w - 334;
         for (int i = 0; i < 2; i++) {
             final int by = i == 0 ? 1 : -1;
             roundButton(c, x, y + i * 68, () -> step(by));
@@ -2939,14 +3099,35 @@ final class MapView extends View {
 
     private Route noted;  // Which one the note is for.
     private String note = "";
+    private Track troubled;  // Whose emergency the line below is about.
+    private double troubledAt;
+    private Route troubledOn;
+    private String trouble = "";
+
+    /** What the path of one with an emergency shows, or "". */
+    private String trouble(Plane p, Track track, Route route) {
+        if (track == null || !p.urgent() || tracker.estimated(p)) return "";
+        if (track != troubled || track.lastT != troubledAt || route != troubledOn) {
+            troubled = track; troubledAt = track.lastT; troubledOn = route;
+            trouble = Trouble.seen(track.fixes, route, track.alarmAt);
+        }
+        return trouble;
+    }
 
     private void card(Canvas c, final Plane p, boolean draw) {
         final Track track = tracker.path(p);
         boolean chart = track != null && track.fixes.size() > 4;
-        Route route = tracker.route(p);
+        final Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
-        if (route != noted) { noted = route; note = !ways ? "" : route.note(this::clockTime); }
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
+        if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> clockTime(t, route.to)); }
+        // When it is due where it was going says little in an emergency, so what it does now takes that line.
+        String trouble = trouble(p, track, route), note = !trouble.isEmpty() && (route == null || !route.odd()) ? "" : this.note;
+        int cut = note.lastIndexOf(" \u00b7 ");  // With two times in it, how late it usually is goes on a line of its own.
+        String below = cut > 0 && measure(note, 15, medium) > Math.min(404, w - 44) - 48 ? note.substring(cut + 3) : null;
+        final List<GoArounds.One> rounds = tracker.goArounds(p);
+        final String around = GoArounds.note(rounds, t -> roundTime(rounds.get(rounds.size() - 1)));
+        final String[] twice = measure(around, 15, medium) > Math.min(404, w - 44) - 48 ? Times.halves(around) : new String[] {around, null};
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : below == null ? 26 : 46) + (around.isEmpty() ? 0 : twice[1] == null ? 26 : 46) + (trouble.isEmpty() ? 0 : 26) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         int stage = Stage.of(p, tracker.airports);
         Livery.Side view = tracker.livery.picture(p, Stage.down(stage), Stage.running(stage), Math.round((wide - 36) * unit));
@@ -2978,7 +3159,10 @@ final class MapView extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xffd63a3a);
             c.drawRoundRect(rect, 24, 24, paint);
-            say(c, p.drill ? "Practice. It has no emergency" : p.squawk.equals("7600") ? "Radio failure reported" : p.squawk.equals("7500") ? "Hijacking code reported" : "Emergency reported", x, y + 37, 16, 0xffffffff, medium);
+            say(c, p.drill ? "Practice. It has no emergency" : Trouble.reported(p.squawk, p.emergency), x, y + 37, 16, 0xffffffff, medium);
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, track == null ? "" : Trouble.lasted(track.alarmAt, p.ground ? track.lastAirborne() : System.currentTimeMillis() / 1000.0), x + inner, y + 37, 16, 0xffffffff, medium);
+            text.setTextAlign(Paint.Align.LEFT);
             y += 46;
         }
         String title = p.reg.isEmpty() ? p.label() : p.reg, nick = tracker.nickname(p);
@@ -3019,9 +3203,19 @@ final class MapView extends View {
         if (!who.isEmpty()) say(c, fit(who, 15, regular, room), x, y + 102, 15, SOFT, regular);
 
         if (ways) { route(c, route, x, y + 122, inner); y += 92; }
-        if (!note.isEmpty()) {
-            say(c, fit(note, 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
+        if (!trouble.isEmpty()) {
+            say(c, fit("On the map: " + trouble, 15, medium, inner), x, y + 119, 15, TEXT, medium);
             y += 26;
+        }
+        if (!note.isEmpty()) {
+            say(c, fit(below == null ? note : note.substring(0, cut), 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
+            if (below != null) { say(c, fit(Character.toUpperCase(below.charAt(0)) + below.substring(1), 15, medium, inner), x, y + 139, 15, TEXT, medium); y += 20; }
+            y += 26;
+        }
+        if (!around.isEmpty()) {
+            say(c, fit(twice[0], 15, medium, inner), x, y + 119, 15, ROUND, medium);
+            if (twice[1] != null) say(c, fit(twice[1], 15, medium, inner), x, y + 139, 15, ROUND, medium);
+            y += twice[1] == null ? 26 : 46;
         }
         final boolean estimated = tracker.estimated(p);
         if (estimated) {
@@ -3065,7 +3259,7 @@ final class MapView extends View {
     private void route(Canvas c, Route r, float x, float y, float wide) {
         float left = x, right = x + wide, half = wide / 2 - 14;
         if (r.from != null) {
-            String when = r.tookOff > 0 ? clockTime(r.tookOff) : "";
+            String when = r.tookOff > 0 ? clockTime(r.tookOff, r.from) : "";
             say(c, when.isEmpty() ? "From" : "Left " + when, x, y + 10, 14, SOFT, regular);
             say(c, r.from.shown(), x, y + 42, 32, TEXT, medium);
             left += text.measureText(r.from.shown()) + 16;
@@ -3220,7 +3414,7 @@ final class MapView extends View {
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
         String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + harbor.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
-                + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
+                + (round() > 0 ? "  \u00b7  Natural Earth" + (harbor.on() ? ", \u00a9 OpenStreetMap contributors" : "") : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         text.setTypeface(regular);
         text.setTextSize(10.5f);
         int cut = text.measureText(credit) > w - 52 ? credit.indexOf("  \u00b7  ") : -1;  // Upright, one line is too short.
@@ -3252,7 +3446,9 @@ final class MapView extends View {
         final Airports.Airport to = messageAirport;
         if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
-        if (to == null && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
+        final String port = messagePort;
+        if (!port.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; if (harbor.port("D" + port) != null) pick("D" + port); }));
+        if (to == null && port.isEmpty() && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
         final String guest = messageGuest;
         if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;

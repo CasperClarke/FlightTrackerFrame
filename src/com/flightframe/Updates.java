@@ -57,7 +57,7 @@ final class Updates {
         if (status != null) return status;
         if (readyName != null) return "Version " + readyName + " is ready";
         String skipped = store(c).getString("skip", null);
-        if (skipped != null) return "Version " + skipped + " kept crashing, so this one came back";
+        if (skipped != null) return "Version " + skipped + " kept crashing, so this one was restored";
         long at = store(c).getLong("checked", 0), ago = System.currentTimeMillis() - at;
         return at == 0 || ago < 0 ? "Not checked yet" : ago < HOUR ? "Up to date, checked just now" : ago < DAY ? "Up to date, checked today" : "Checked " + ago / DAY + (ago / DAY == 1 ? " day ago" : " days ago");
     }
@@ -100,14 +100,14 @@ final class Updates {
             try {
                 work.run();
             } catch (Net.HttpError e) {
-                say(e.code == 404 ? "No versions published yet" : "GitHub answered with error " + e.code);
+                say(e.code == 404 ? "No updates published yet" : "Couldn't check for updates (GitHub error " + e.code + ")");
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w(TAG, "update: " + e);
                 if (e instanceof Refused) readyName = null;  // So the button looks again instead of offering the same file.
                 say(e instanceof Refused ? e.getMessage() : "Couldn't reach GitHub");
             } catch (OutOfMemoryError e) {
                 Log.w(TAG, "update: " + e);
-                say("Short of memory just now. Try again later");
+                say("Not enough memory right now. Try again later");
             }
             MAIN.post(() -> { busy = false; changed(); });
         }, "update").start();
@@ -129,7 +129,7 @@ final class Updates {
         say("Checking\u2026");
         JSONObject o = new JSONObject(Net.text(MANIFEST));
         String name = o.getString("version"), url = o.getString("url");
-        if (!url.startsWith(SECURE)) throw new Refused("Refused: not a secure address");
+        if (!url.startsWith(SECURE)) throw new Refused("Update blocked: the address isn't secure");
         SharedPreferences.Editor e = store(c).edit().putLong("checked", System.currentTimeMillis());
         if (byHand) e.remove("skip");
         boolean wanted = newer(name, version(c)) && (byHand || !name.equals(store(c).getString("skip", null)));
@@ -161,8 +161,8 @@ final class Updates {
         try { us = pm.getPackageInfo(c.getPackageName(), PackageManager.GET_SIGNATURES); } catch (PackageManager.NameNotFoundException e) { throw new IOException(e); }
         if (it == null) throw new Refused("The download was damaged");
         Signature[] a = it.signatures, b = us.signatures;
-        if (!c.getPackageName().equals(it.packageName) || a == null || a.length == 0 || !Arrays.equals(a, b)) throw new Refused("Refused: not signed with this app's key");
-        if (!name.equals(it.versionName)) throw new Refused("Refused: the file is version " + it.versionName);
+        if (!c.getPackageName().equals(it.packageName) || a == null || a.length == 0 || !Arrays.equals(a, b)) throw new Refused("Update blocked: not signed with this app's key");
+        if (!name.equals(it.versionName)) throw new Refused("Update blocked: the file is version " + it.versionName);
     }
 
     private static void install(Context c, File apk) throws IOException {
@@ -205,10 +205,10 @@ final class Updates {
             if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (ask != null) c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                say("Waiting for a yes on the screen");
+                say("Waiting for you to approve it on the screen");
             } else if (code != PackageInstaller.STATUS_SUCCESS) {
                 installing = 0;
-                say(code == PackageInstaller.STATUS_FAILURE_ABORTED ? "Not installed" : "The frame refused the update");
+                say(code == PackageInstaller.STATUS_FAILURE_ABORTED ? "Not installed" : "The frame rejected the update");
             }
         }
     }

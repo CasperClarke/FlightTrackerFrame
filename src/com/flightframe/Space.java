@@ -85,7 +85,7 @@ final class Space {
         } else if (word.startsWith("R")) open(word);
         else if (orbit(word) == null) {
             if (m.prefs.orbits) { sought = word; soughtAt = SystemClock.elapsedRealtime(); }
-            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The map goes there if it comes soon" : "Switch them on in Settings, under Space", false);
+            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are turned off", m.prefs.orbits ? "The map goes there if it comes soon" : "Turn them on in Settings, under Space", false);
         } else m.pick(word);
     }
 
@@ -112,7 +112,7 @@ final class Space {
             Orbit to = source.orbit(d.getKey());
             if (to != null) out.add(new Named.Thing("S" + to.number, s, "Docked at " + name(to).replaceFirst("^The ", "the "), CRAFT, brief(s)));
         }
-        for (Homecoming h : coming) if (!h.practice) out.add(new Named.Thing("R" + h.id, h.title.isEmpty() ? h.ship : h.title, "Coming home, lands at " + m.prefs.time(h.lands), CRAFT, h.ship));
+        for (Homecoming h : coming) if (!h.practice) out.add(new Named.Thing("R" + h.id, h.title.isEmpty() ? h.ship : h.title, "Coming home, lands at " + m.prefs.when(h.lands, h.zone()), CRAFT, h.ship));
         List<Launch> all = m.prefs.launches ? source.ahead(now) : new ArrayList<>();
         int n = all.size();
         out.add(m.prefs.launches ? new Named.Thing(Named.Thing.LIST, "Upcoming launches", n == 0 ? "The list isn't here yet" : n == 1 ? "1 rocket launch" : n + " rocket launches", "Rockets", "Launches", "Rocket launches")
@@ -140,6 +140,7 @@ final class Space {
     /** From a message. */
     void open(String id) { if (launch(id) != null || landing(id) != null || orbit(id) != null) m.pick(id); }
 
+    static boolean orbits(String id) { return id.startsWith("S"); }
     static boolean ahead(String id) { return id.startsWith("U"); }
 
     /** Goes to one from the list in the settings: to its pad, or along with it when it is on. */
@@ -251,13 +252,13 @@ final class Space {
             if (h != null) lastLanding = h;
             else { t.guestOver(landed(now)); return; }
         } else if (t.guest.startsWith("S")) {
-            if (orbit(t.guest) == null) { t.guestOver("Space stations are switched off"); return; }
+            if (orbit(t.guest) == null) { t.guestOver("Space stations are turned off"); return; }
             if (SystemClock.elapsedRealtime() - guestAt > STATION_MS) { t.guestOver(name(orbit(t.guest)) + " has gone round the Earth once"); return; }
         }
         if (ahead(t.guest)) {
             Launch l = launch(t.guest);
             long since = SystemClock.elapsedRealtime() - guestAt;
-            if (l == null) { t.guestOver(m.prefs.launches ? "That launch isn't on the list any more" : "Rocket launches are switched off"); return; }
+            if (l == null) { t.guestOver(m.prefs.launches ? "That launch isn't on the list any more" : "Rocket launches are turned off"); return; }
             if (going.contains(l) && !l.american) { m.pick("L" + l.id); return; }  // One in the US comes by itself.
             boolean soon = l.exact && l.since(now) > -3600;
             if (since > PAD_MS && !soon || since > LOOK_MS && SystemClock.elapsedRealtime() - t.touchedAt > LOOK_MS && t.watchedUp()) { t.guestOver("Enough of the launch pad"); return; }
@@ -281,13 +282,13 @@ final class Space {
             return m.tell(due, l.name() + when, "From " + l.from(), first);
         }
         Homecoming h = landing(due);
-        return h != null && m.tell(due, h.ship + " is coming home", "It should land " + h.where + " at " + m.prefs.time(h.lands), first);
+        return h != null && m.tell(due, h.ship + " is coming home", "It should land " + h.where + " at " + m.prefs.time(h.lands, h.zone()), first);
     }
 
     /** What became of the followed crew. */
     private String landed(long now) {
         Homecoming h = lastLanding;
-        if (!m.prefs.launches && !(h != null && h.practice)) return "Rocket launches are switched off";
+        if (!m.prefs.launches && !(h != null && h.practice)) return "Rocket launches are turned off";
         if (h == null) return "The crew should be back on Earth";
         for (Homecoming x : source.landings) if (x.id.equals(h.id)) h = x;
         return h.lands > now ? "The landing of " + h.ship + " is put off" : "The crew should be back on Earth";
@@ -296,13 +297,13 @@ final class Space {
     /** What became of the followed launch. */
     private String ending(long now) {
         Launch l = last;
-        if (!m.prefs.launches && !(l != null && l.practice)) return "Rocket launches are switched off";
+        if (!m.prefs.launches && !(l != null && l.practice)) return "Rocket launches are turned off";
         if (l == null) return "The launch is over";
         for (Launch x : source.list) if (x.id.equals(l.id)) l = x;
         if (l.status == Launch.FAILURE) return l.name() + " didn't make it to orbit";
         if (l.up()) return l.name() + (l.status == Launch.SUCCESS || l.status == Launch.DEPLOYED ? " is in orbit" : " should be in orbit");
         double t = l.since(now);
-        if (l.exact && t < -Launch.LEAD) return l.name() + " is put off until " + (t > -12 * 3600 ? "" : android.text.format.DateFormat.format("EEEE", l.net) + ", ") + m.prefs.time(l.net);
+        if (l.exact && t < -Launch.LEAD) return l.name() + " is put off until " + (t > -12 * 3600 ? "" : l.day("EEEE", false) + ", ") + m.prefs.time(l.net, l.zone());
         return t >= Launch.WAIT && l.status == Launch.GO ? "No word yet from " + l.name() : l.name() + " is put off";
     }
 
@@ -397,7 +398,7 @@ final class Space {
         float zoom = (float) Math.max(3.6, Math.min(most, Math.log(Math.min(across, down) / Geo.TILE) / Math.log(2)));
         zoom = Math.round(zoom * 5) / 5f;
         double scale = Geo.TILE * Math.pow(2, zoom);
-        return new double[] {(x0 + x1) / 2 - (wide ? 70 : 0) / scale, (y0 + y1) / 2 + (wide ? -45 : 150) / scale, zoom};
+        return new double[] {(x0 + x1) / 2 - (wide ? 70 : 0) / scale, (y0 + y1) / 2 + (wide ? -45 : 150) / scale, zoom, wide ? -70 : 0, wide ? -45 : 150};
     }
 
     private static final class Way { String key = ""; double[][] at; double[] when; }
@@ -631,11 +632,9 @@ final class Space {
             paint.setColor(on ? 0xffffffff : 0x33ffffff);
             c.drawRoundRect(area, 22, 22, paint);
         }
-        float wide = m.measure(state, 14, m.regular);
+        float wide = m.asideWide(state, 14, m.regular);
         m.say(c, m.fit(title, 18, m.medium, 270 - 22 - 60 - 10 - wide), box.left + 22, top + 36, 18, on ? INK : TEXT, m.medium);
-        m.text.setTextAlign(Paint.Align.RIGHT);
-        m.say(c, state, right - 60, top + 35, 14, on ? INK : SOFT, m.regular);
-        m.text.setTextAlign(Paint.Align.LEFT);
+        m.aside(c, state, right - 60, top + 35, 14, on ? INK : SOFT, m.regular);
         if (!on) m.buttons.add(new MapView.Button(area, () -> m.pick(id)));
         m.cross(c, right - 32, top + 30, on, () -> dismiss(id));
     }
@@ -657,7 +656,7 @@ final class Space {
         List<String[]> all = new ArrayList<>();
         for (Launch l : shown) {
             double t = time(l, now);
-            if (!going.contains(l)) all.add(new String[] {l.name(), l.status == Launch.HOLD ? "On hold" : !l.exact || l.up() ? "" : l.since(now) < -86400 ? l.day("MMM d", false) : m.prefs.time(l.net), "U" + l.id});
+            if (!going.contains(l)) all.add(new String[] {l.name(), l.status == Launch.HOLD ? "On hold" : !l.exact || l.up() ? "" : l.since(now) < -86400 ? l.day("MMM d", false) : m.prefs.time(l.net, l.zone()), "U" + l.id});
             else all.add(new String[] {l.name(), t >= l.inOrbit ? "In orbit" : t >= 0 ? "Flying" : l.status == Launch.HOLD ? "On hold" : l.since(now) >= 0 ? "Waiting" : "In " + Math.max(1, (int) Math.ceil(-l.since(now) / 60)) + " min", "L" + l.id});
         }
         for (Homecoming h : coming) all.add(new String[] {h.ship, h.left(now) <= 0 ? "Landed" : "In " + Math.max(1, (int) Math.ceil(h.left(now) / 60)) + " min", "R" + h.id});
@@ -691,7 +690,7 @@ final class Space {
         Homecoming h = landing(id);
         Orbit o = orbit(id);
         if (l == null && h == null && o == null) return;
-        float wide = Math.min(404, m.w - 44), left = 22, tall = 18 + Scene.TALL + (o != null ? 210 : h != null ? 240 : 270), top = m.h - tall - 40;
+        float wide = Math.min(404, m.w - 44), left = 22, step = h != null && !Times.same(h.lands, h.zone(), m.prefs.here()) ? 36 : 25, tall = 18 + Scene.TALL + (o != null ? 210 : h != null ? 240 + (step - 25) * Math.min(4, h.steps().length) : 270), top = m.h - tall - 40;
         RectF box = new RectF(left, top, left + wide, top + tall);
         m.taken.add(new RectF(box));
         if (!draw) return;
@@ -737,11 +736,15 @@ final class Space {
                 double at = (Double) steps.get(i)[1];
                 paint.setColor(done ? 0xff7fd8a0 : i == next ? 0xffffffff : 0x66ffffff);
                 c.drawCircle(x + 5, y - 5, i == next ? 4.5f : 3.5f, paint);
-                m.say(c, m.fit((String) steps.get(i)[0], 16, m.regular, inner - 90), x + 20, y, 16, done ? SOFT : TEXT, i == next ? m.medium : m.regular);
-                m.text.setTextAlign(Paint.Align.RIGHT);
-                m.say(c, l != null ? at == 0 ? l.exact ? m.prefs.time(l.net) : "Not set yet" : "+" + Scene.clock(at) : m.prefs.time(h.lands + (long) (at * 1000)), x + inner, y, 15, SOFT, m.regular);
-                m.text.setTextAlign(Paint.Align.LEFT);
-                y += 25;
+                String when = l != null ? at == 0 ? l.exact ? m.prefs.time(l.net, l.zone()) : "Not set yet" : "+" + Scene.clock(at) : m.prefs.time(h.lands + (long) (at * 1000), h.zone());
+                m.say(c, m.fit((String) steps.get(i)[0], 16, m.regular, inner - 32 - (step > 25 ? m.asideWide(when, 15, m.regular) : m.measure(when, 15, m.regular))), x + 20, y, 16, done ? SOFT : TEXT, i == next ? m.medium : m.regular);
+                if (step > 25) m.aside(c, when, x + inner, y - 1, 15, SOFT, m.regular);
+                else {
+                    m.text.setTextAlign(Paint.Align.RIGHT);
+                    m.say(c, when, x + inner, y, 15, SOFT, m.regular);
+                    m.text.setTextAlign(Paint.Align.LEFT);
+                }
+                y += step;
             }
             m.say(c, l != null ? "Times and path are estimates" : "The path is an estimate", x, top + tall - 82, 12.5f, 0xffaeb7b5, m.regular);
         }

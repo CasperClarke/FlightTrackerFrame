@@ -23,7 +23,11 @@ final class Calls {
 
         Call(Ship.Port port, boolean likely, int day, long arrives, long leaves, int zone) { this.port = port; this.likely = likely; this.day = day; this.arrives = arrives; this.leaves = leaves; this.zone = zone; }
 
-        java.util.TimeZone clock() { return new java.util.SimpleTimeZone(zone, "port"); }
+        /** The port's clock. The calendar goes before the map, should they disagree. */
+        Times.Zone clock() {
+            Times.Zone z = Times.at(port.lat, port.lon);
+            return z != null && z.offset(begins()) == zone ? z : new Times.Zone(new long[] {0}, new int[] {zone / 60000}, new String[] {Times.plain(zone / 60000)});
+        }
         /** The latest it can still be there, for one without times the end of that day. */
         long over() { return leaves > 0 ? leaves : (day + 1) * DAY - zone; }
         long begins() { return arrives > 0 ? arrives : day * DAY - zone; }
@@ -94,6 +98,16 @@ final class Calls {
             return c;
         }
         return null;
+    }
+
+    /** The port it left last by its calendar, not long before it was last heard, or null. */
+    static Call last(Ship s) {
+        Call best = null;
+        for (Call c : of(s)) {
+            if (c.likely || c.leaves == 0 || c.port == s.in || c.leaves > s.at || s.at - c.leaves > DAY * 3 / 2) continue;
+            if (Geo.km(s.lat, s.lon, c.port.lat, c.port.lon) / FAST * Ship.HOUR <= s.at - c.leaves + Ship.HOUR) best = c;
+        }
+        return best;
     }
 
     /** The call it is on, lying in that port, or null. */

@@ -2,7 +2,7 @@
 from geo import *
 from skimage.graph import MCP_Geometric
 from scipy.ndimage import binary_dilation
-S=np.unpackbits(np.fromfile(R+'/assets/sea.bin','uint8')).reshape(580,1440)   # 1 is land
+S=np.unpackbits(np.fromfile(R+'/tools/liveries/sea.bin','uint8')).reshape(580,1440)   # 1 is land
 _l,_n=label(1-np.pad(S,((0,0),(1,1)),mode='wrap'),np.ones((3,3))); _c=np.bincount(_l.ravel()); _c[0]=0; OPEN=(_l==_c.argmax())[:,1:-1]
 def seaopen(la,lo): return OPEN[int((80-la)*4),int((lo+180)*4)%1440]
 BATHY=None; RN=None   # RN: how far from the berth the fine map begins

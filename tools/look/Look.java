@@ -257,10 +257,10 @@ public class Look {
         for (String l : lines.keySet()) (l.startsWith("W") ? classes : shores).add(l);
         each("rockets", kinds, s -> { if (!s.equals(Rocket.of(s, false).kind)) throw new IOException("its line can't be read, or another one takes its name"); c.save(); rocket(c, s, 1); c.restoreToCount(1); });
         each("spacecraft and parts of rockets", crafts, s -> { c.save(); craft(c, s); c.restoreToCount(1); });
-        for (String l : book.tables) if (Tables.take(Collections.singletonList(l)) != 1) { wrong++; System.out.println("WRONG list line " + l.replace('\t', ' ')); }
+        for (String l : book.tables) if (!l.startsWith("sea\t") && Tables.take(Collections.singletonList(l)) != 1) { wrong++; System.out.println("WRONG list line " + l.replace('\t', ' ')); }
         Tables.take(book.tables);
         System.out.println("say " + book.tables.size() + " list lines");
-        if (Sea.drawn() == null) { wrong++; System.out.println("WRONG the sea chart isn't whole"); }
+        try { new Sea(new FileInputStream(System.getProperty("repo") + "/assets/coast.bin"), Tables.of("lane")); } catch (Exception e) { wrong++; System.out.println("WRONG the sea chart or a canal: " + e); }
         if (Rocket.more.size() != book.pieces.size()) { wrong++; System.out.println("WRONG a piece of a pad can't be read"); }
         each("ship classes", classes, s -> { ShipArt.side(lines.get(s), null, 300, font).recycle(); ShipArt.top(lines.get(s), 100, 1).recycle(); });
         each("ships", ships.keySet(), s -> ShipArt.side(there(lines.get("W" + ships.get(s).split("\t")[3]), "class of it"), ships.get(s), 300, font).recycle());

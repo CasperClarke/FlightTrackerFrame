@@ -48,6 +48,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         Net.init(getApplicationContext());
         Wifi.steady(this);
+        Times.load(getAssets());
         prefs = new Prefs(this);
         if (saved == null) applyExtras(getIntent());  // Else Android is bringing the map back, and they were used long ago.
         root = new FrameLayout(this);
@@ -117,8 +118,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.removeAllViews();
         prefs.reset();
         if (wifiToo) {  // The map would show where it has been.
-            Tiles.forget(this, () -> tell("Some map pictures are still there. Clear this app's cache in Android's settings"));
-            Networks.forgetAll(this, kept -> { if (kept > 0) tell("Android kept the Wi-Fi. Forget it in Android's settings"); });
+            Tiles.forget(this, () -> tell("Some saved maps couldn't be deleted. Clear this app's cache in Android settings"));
+            Networks.forgetAll(this, kept -> { if (kept > 0) tell("The Wi-Fi couldn't be forgotten. Remove it in Android settings"); });
         }
         prefs = new Prefs(this);
         build();
@@ -351,6 +352,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     // Tracker
     @Override public void onFollowChanged() { if (map != null) map.followChanged(); }
+    @Override public boolean onRest(Airports.Airport a) { return map != null && map.rest(a); }
+    @Override public void onMakeRoom() { if (map != null) map.visit(null, false); }
     @Override public void onClosed() { if (map != null) map.linger(); }
     @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
@@ -404,13 +407,12 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
         for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
-            String lands = Tracker.lands(w, map::clockTime);
-            return w.shows() ? w.state(tracker.followed, tracker.airports) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false, map::clockTime);
+            String lands = tracker.lands(w);
+            return w.shows() ? w.state(tracker.followed, tracker.airports) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false);
         }
         return "";
     }
     @Override public Livery livery() { return tracker.livery; }
-    @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void santa() { map.practice(); }
     @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }
@@ -418,6 +420,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public void port(Ship.Port p) { map.pick(p.id); map.panels.invalidate(); }
     @Override public String portState(Ship.Port p) { return map.harbor.state(p); }
+    @Override public String watchedPort(Ship.Port p) { String s = map.harbor.state(p); return s.isEmpty() ? map.harbor.busy(p) : s; }
     @Override public String shipState(Ship s) { return map.harbor.state(s, true); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
     @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }

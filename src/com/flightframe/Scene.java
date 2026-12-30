@@ -84,10 +84,14 @@ final class Scene extends View {
 
     private String speed(double kmPerSecond) { return String.format(Locale.US, "%,d %s", Math.round(kmPerSecond * 3600 / (m.prefs.miles ? 1.609344 : 1) / 10) * 10, m.prefs.miles ? "mph" : "km/h"); }
 
+    /** Of a time with the frame's own beside it only the first is written: there is no room, and the list on the card has both. */
     private void words(Canvas c, String big, String one, String two) {
+        one = Times.halves(one)[0];
+        float room = W - 6 - 4 - 12 - Math.max(m.measure(one, 16, m.medium), m.measure(two, 14, m.regular));
         text.setTextAlign(Paint.Align.LEFT);
         text.setTypeface(m.light);
         text.setTextSize(46);
+        text.setTextSize(Math.max(30, Math.min(46, 46 * room / text.measureText(big))));
         text.setColor(0xffffffff);
         c.drawText(big, 4, H + 48, text);
         text.setTextAlign(Paint.Align.RIGHT);
@@ -128,11 +132,11 @@ final class Scene extends View {
             if (t >= 0 || launch.practice && t >= -0.001) {
                 Launch.Spot s = launch.first(t);
                 words(c, "T+" + clock(t), "About " + m.prefs.distance(s.high) + " up", speed(s.fast));
-            } else if (launch.status == Launch.HOLD) words(c, "On hold", "Planned for " + (real < -72000 ? launch.day("MMM d", false) : m.prefs.time(launch.net)), launch.practice ? "Practice" : "Waiting for a new time");
+            } else if (launch.status == Launch.HOLD) words(c, "On hold", "Planned for " + (real < -72000 ? launch.day("MMM d", false) : m.prefs.time(launch.net, launch.zone())), launch.practice ? "Practice" : "Waiting for a new time");
             else if (real >= 0 && launch.exact) words(c, "T\u22120:00", "Liftoff due now", m.space.source.refused ? "Can't ask just now" : "Waiting for word");
             else if (!launch.exact) words(c, "Not yet", launch.when(m.prefs), "Time not set");
-            else if (real <= -86400) words(c, launch.left(now, false), launch.day("MMM d", false) + ", " + m.prefs.time(launch.net), launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
-            else words(c, "T\u2212" + clock(Math.ceil(-real)), "Liftoff " + m.prefs.time(launch.net), launch.practice ? "Practice" : launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
+            else if (real <= -86400) words(c, launch.left(now, false), launch.day("MMM d", false) + ", " + m.prefs.time(launch.net, launch.zone()), launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
+            else words(c, "T\u2212" + clock(Math.ceil(-real)), "Liftoff " + m.prefs.time(launch.net, launch.zone()), launch.practice ? "Practice" : launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
             wait = lively ? 0 : 1000 - ((now - launch.net) % 1000 + 1000) % 1000;
         } else if (home != null) {
             double left = home.left(now);

@@ -21,9 +21,11 @@ public final class MovesChecks {
         is(what, m.plane("a1", up, high == -1, high == -1 ? 0 : (float) high, (float) climb, looked, at), want);
     }
 
-    private static void ship(String what, int minutes, boolean in, double km, double speed, int old, int want) {
+    private static void ship(String what, int minutes, boolean in, double km, double speed, int old, int want) { ship(what, minutes, in, in, km, speed, old, want); }
+
+    private static void ship(String what, int minutes, boolean in, boolean tied, double km, double speed, int old, int want) {
         at += minutes * MINUTE;
-        is(what, m.ship(7, in, 25.77 + km / 111.2, -80.16, (float) speed, NOON + at - old * MINUTE, NOON + at), want);
+        is(what, m.ship(7, in, tied, 25.77 + km / 111.2, -80.16, (float) speed, NOON + at - old * MINUTE, NOON + at), want);
     }
 
     public static void main(String[] args) {
@@ -78,6 +80,18 @@ public final class MovesChecks {
         fresh();
         ship("in port", 0, true, 0, 0, 1, no);
         ship("left, but that report is an hour old", 90, false, 10, 15, 60, no);
+        fresh();  // Margaritaville at Sea Paradise in Nassau, December 30, 2026: its next report came 5 minutes later.
+        ship("tied up", 0, true, true, 0, 0, 1, no);
+        ship("the first report under way", 13, false, false, 0.17, 2.5, 1, left);
+        ship("turns in the basin", 5, false, false, 0.57, 2.1, 1, no);
+        fresh();
+        ship("tied up", 0, true, true, 0, 0, 1, no);
+        ship("moved along the pier", 10, false, true, 0.1, 1.6, 1, no);
+        ship("tied up again", 10, true, true, 0.15, 0, 1, no);
+        fresh();
+        ship("never says that it is tied up", 0, true, false, 0, 0, 1, no);
+        ship("drifts at its anchor", 10, false, false, 0.12, 1.6, 1, no);
+        ship("sails", 10, false, false, 0.4, 3, 1, left);
         System.out.println(failed == 0 ? "All right." : failed + " wrong.");
         System.exit(failed == 0 ? 0 : 1);
     }

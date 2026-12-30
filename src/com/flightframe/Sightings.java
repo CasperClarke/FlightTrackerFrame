@@ -54,14 +54,16 @@ final class Sightings {
     private static double middle(double v) { return Math.abs(v * 10 - Math.rint(v * 10)) > 1e-6 ? v : v + Math.copySign(CELL / 2, v); }
 
     /** Old and new ones together, by time, without those no ship could have reached. */
-    static List<Fix> join(List<Fix> had, List<Fix> more) {
+    static List<Fix> join(List<Fix> had, List<Fix> more) { return join(had, more, KEEP); }
+
+    static List<Fix> join(List<Fix> had, List<Fix> more, long keep) {
         List<Fix> all = new ArrayList<>(had);
         all.addAll(more);
         Collections.sort(all, (a, b) -> Long.compare(a.at, b.at));
         List<Fix> out = new ArrayList<>();
         long last = all.isEmpty() ? 0 : all.get(all.size() - 1).at;
         for (Fix f : all) {
-            if (last - f.at >= KEEP) continue;
+            if (last - f.at >= keep) continue;
             Fix o = out.isEmpty() ? null : out.get(out.size() - 1);
             if (o == null || f.at - o.at >= 10 * 60000 || f.km(o) > 25) out.add(f);  // A few ships report every minute.
         }

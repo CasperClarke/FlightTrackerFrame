@@ -177,14 +177,6 @@ final class FlightSearch {
         return o;
     }
 
-    /** The clock at an airport, or null when that can't be had. The wave forecast knows it for every place, inland too. */
-    static java.util.TimeZone clockAt(double lat, double lon) {
-        try {
-            JSONObject o = new JSONObject(Net.text(String.format(Locale.US, "%s?latitude=%.2f&longitude=%.2f&current=wave_height&forecast_days=1&timezone=auto", Ships.WAVES, lat, lon)));
-            return java.util.TimeZone.getTimeZone(Zones.right(o.getString("timezone"), o.getInt("utc_offset_seconds"), System.currentTimeMillis()));
-        } catch (IOException | JSONException | RuntimeException e) { missing(e); return null; }
-    }
-
     private static final int AT_ONCE = 100, REQUESTS = 4;  // Callsigns in one request: both services took 200. The longest list, Air France's from Nice to Orly, has 320.
 
     /**

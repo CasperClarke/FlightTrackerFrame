@@ -287,10 +287,10 @@ final class Launch {
     /** One that only goes up and comes down again. The way to orbit that is worked out here isn't its way, so it is never on the map. */
     boolean hop() { return orbit.equals("Sub"); }
 
-    /** The day and time as far as they are known: "Sat, Jan 2, 12:38 PM", "Fri, Jan 29" or "January". */
+    /** The day and time as far as they are known: "Sat, Jan 2, 12:38 PM EST", "Fri, Jan 29" or "January". */
     String when(Prefs prefs) {
-        if (known <= 1) return day("EEE, MMM d", false) + ", " + prefs.time(net);
-        if (known == 2) return day("EEE, MMM d", false) + ", about " + prefs.time(net);
+        if (known <= 1) return day("EEE, MMM d", false) + ", " + prefs.time(net, zone());
+        if (known == 2) return day("EEE, MMM d", false) + ", about " + prefs.time(net, zone());
         if (known <= 5) return day("EEE, MMM d", true);  // Only a day, which has no time zone.
         if (known == 6) return "Around " + day("MMM d", true);
         if (known == 7) return day("MMMM", true);
@@ -298,10 +298,15 @@ final class Launch {
         return day("yyyy", true);
     }
 
+    /** The clock at the pad, or null. */
+    Times.Zone zone() { return Times.at(lat, lon); }
+
+    /** plain: only a day is known, which has no time zone. Else the date at the pad. */
     String day(String how, boolean plain) {
         java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(how, java.util.Locale.US);
-        if (plain) f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-        return f.format(new java.util.Date(net));
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        Times.Zone z = plain ? null : zone();
+        return f.format(new java.util.Date(net + (plain ? 0 : z == null ? java.util.TimeZone.getDefault().getOffset(net) : z.offset(net))));
     }
 
     /** How long until it leaves, or how it stands. seconds: also when it is days away. */

@@ -37,7 +37,6 @@ final class SettingsPanel extends FrameLayout {
         /** What a watched tail is doing, in a few words. */
         String tailState(String tail);
         Livery livery();
-        String clockTime(double unixSeconds);
         /** Adds a flight. p: its aircraft when it is in the air, or null. */
         void watch(Trip t, Plane p);
         /** Moves the map to this aircraft if it is in the air. p: what the search found, or null. */
@@ -59,6 +58,8 @@ final class SettingsPanel extends FrameLayout {
         void port(Ship.Port p);
         /** Which ships are there, in a few words, or "". */
         String portState(Ship.Port p);
+        /** The same for a watched one, where it also counts who is on the way. */
+        String watchedPort(Ship.Port p);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
         /** The launches that are coming, among others. */
@@ -283,13 +284,13 @@ final class SettingsPanel extends FrameLayout {
             LinearLayout empty = group(page);
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPadding(px(24), px(34), px(24), px(34));
-            empty.addView(label("No tail numbers yet", 22, TEXT, medium));
-            TextView t = label("Add an aircraft, and the map will follow it whenever it flies.", 17, SOFT, regular);
+            empty.addView(label("No planes yet", 22, TEXT, medium));
+            TextView t = label("Add a tail number and the map will follow that plane whenever it flies.", 17, SOFT, regular);
             t.setPadding(0, px(6), 0, px(20));
             empty.addView(t);
             empty.addView(button("Add a tail number", true, v -> showTail()));
         } else {
-            TextView tip = label(all == 1 ? "Tap it to give it a name" : "The top one in the air is followed first. Move them with the arrows, or tap one to name it", 15, SOFT, regular);
+            TextView tip = label(all == 1 ? "Tap to add a nickname" : "The map follows the first one on this list that's flying. Tap one to add a nickname", 15, SOFT, regular);
             tip.setPadding(px(4), 0, 0, 0);
             page.addView(tip, spaced(0));
             for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
@@ -305,8 +306,8 @@ final class SettingsPanel extends FrameLayout {
             });
         }
         LinearLayout g = group(page);
-        toggle(g, "Follow automatically", !prefs.trips.isEmpty() ? "Flights you looked up come first, then tails in order" : n > 1 ? "With several in the air, the top one comes first" : "Move the map when a watched aircraft is flying", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
-        if (prefs.autoFollow) toggle(g, "Only near home", "Within " + prefs.distance(Tracker.NEAR_KM), prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
+        toggle(g, "Follow automatically", prefs.trips.isEmpty() ? "Move the map to planes on your list when they fly" : "Move the map to flights and planes on your list when they fly", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
+        if (prefs.autoFollow) toggle(g, "Only near home", "Only follow planes within " + prefs.distance(Tracker.NEAR_KM) + " of home", prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
     }
 
     private void undo(LinearLayout page, String name, final Runnable bring) {
@@ -324,7 +325,7 @@ final class SettingsPanel extends FrameLayout {
             empty.setGravity(Gravity.CENTER_HORIZONTAL);
             empty.setPadding(px(24), px(34), px(24), px(34));
             empty.addView(label("No airports yet", 22, TEXT, medium));
-            TextView t = label("Add one, or tap any airport on the map, to see what is landing and leaving.", 17, SOFT, regular);
+            TextView t = label("Add one here, or tap any airport on the map to see arrivals and departures.", 17, SOFT, regular);
             t.setPadding(0, px(6), 0, px(20));
             empty.addView(t);
             empty.addView(button("Add an airport", true, v -> showAirport()));
@@ -345,14 +346,14 @@ final class SettingsPanel extends FrameLayout {
                 host.airportsChanged();
             });
         }
-        if (n > 0) toggle(group(page), "Notify on the map", "When a plane is landing or has just left", prefs.airportAlerts, () -> prefs.airportAlerts = !prefs.airportAlerts);
+        if (n > 0) toggle(group(page), "Landing and takeoff alerts", "Show a message on the map for the airports on your list", prefs.airportAlerts, () -> prefs.airportAlerts = !prefs.airportAlerts);
     }
 
     private void shipsPage(LinearLayout page) {
-        toggle(group(page), "Cruise ships", "Ships and their ports on the map. Tap one to see where it is going", prefs.ships, true, () -> prefs.ships = !prefs.ships);
+        toggle(group(page), "Cruise ships", "Show cruise ships and ports on the map", prefs.ships, true, () -> prefs.ships = !prefs.ships);
         if (!prefs.ships) return;
         int n = prefs.fleet.size();
-        TextView tip = label(n == 0 ? "Watch a ship to always see on the map where it is" : "Tap a ship to go to it", 15, SOFT, regular);
+        TextView tip = label(n == 0 ? "Add a ship to keep track of it on the map" : "Tap a ship to find it on the map", 15, SOFT, regular);
         tip.setPadding(px(4), 0, 0, 0);
         page.addView(tip, spaced(14));
         for (int i = 0; i < n || (i == n && n < Prefs.MAX_SHIPS); i += 2) {
@@ -360,16 +361,87 @@ final class SettingsPanel extends FrameLayout {
             for (int j = i; j < i + 2; j++) line.addView(j < n ? ship(prefs.fleet.get(j)) : j == n && n < Prefs.MAX_SHIPS ? add("+  Add a ship", this::showShip) : new View(activity), cell(j > i));
             page.addView(line, spaced(10));
         }
-        if (removed != null) {
+        if (removed != null && removed.indexOf(' ') > 0) {
             final String[] r = removed.split(" ", 2);
             undo(page, r[1], () -> prefs.sail(Ship.add(Long.parseLong(r[0]), r[1]), true));
         }
+        portsPart(page);
+    }
+
+    /** The watched ports, on the same page as the ships. */
+    private void portsPart(LinearLayout page) {
+        int n = prefs.ports.size();
+        TextView tip = label(n == 0 ? "Watch a port to see which ships come and go" : "Tap a port to go to it", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(22));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_PORTS); i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? port(prefs.ports.get(j)) : j == n && n < Prefs.MAX_PORTS ? add("+  Add a port", this::showPort) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
+        }
+        if (removed != null && removed.indexOf(' ') < 0) {
+            final String code = removed;
+            Ship.Port p = Ship.port(code);
+            undo(page, p == null ? code : p.name, () -> {
+                if (!prefs.ports.contains(code) && prefs.ports.size() < Prefs.MAX_PORTS) prefs.ports.add(code);
+                prefs.save();
+                host.settingsChanged();
+            });
+        }
+        if (n > 0) toggle(group(page), "Notify on the map", "Show a message when a ship arrives at a watched port or leaves it", prefs.portAlerts, () -> prefs.portAlerts = !prefs.portAlerts);
+    }
+
+    private View port(final String code) {
+        final Ship.Port p = Ship.port(code);
+        String name = p == null ? code : p.name, there = p == null ? "" : host.watchedPort(p);
+        LinearLayout t = chip(name, there.isEmpty() ? "Quiet" : there, "Remove " + name, () -> {
+            prefs.ports.remove(code);
+            prefs.save();
+            removed = code;
+            host.settingsChanged();
+        });
+        t.setBackground(touchable(0x1fffffff, 0x40ffffff, 22));
+        if (p != null) t.setOnClickListener(v -> { host.close(); host.port(p); });
+        return t;
+    }
+
+    private void showPort() {
+        at = OTHER;
+        keyboard("Add a port", "Enter the port name, like Miami or Cozumel", true, "Search", this::findPort);
+    }
+
+    private void findPort(String s) {
+        results.removeAllViews();
+        List<Named.Hit> found = new ArrayList<>();
+        for (Named.Hit h : Named.find(s, true)) if (h.port != null) found.add(h);
+        if (found.isEmpty()) { warn(s.trim().length() < 2 ? "Enter a name first." : "No cruise port with that name. Check the spelling."); return; }
+        Named.Hit sure = Named.meant(found, false);
+        if (sure != null) { addPort(sure.port); return; }
+        note.setTextColor(SOFT);
+        note.setText(found.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : "Choose the port");
+        for (final Named.Hit h : found.subList(0, Math.min(4, found.size()))) {
+            TextView b = button(h.port.name + (h.also.isEmpty() ? "" : ", " + h.also), false, v -> addPort(h.port));
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = px(6);
+            results.addView(b, lp);
+        }
+    }
+
+    private void addPort(Ship.Port p) {
+        if (prefs.ports.contains(p.code)) { warn(p.name + " is already on your list."); return; }
+        if (prefs.ports.size() < Prefs.MAX_PORTS) { prefs.ports.add(p.code); prefs.held = p.id; }  // The map goes there, as after Watch on its card.
+        prefs.save();
+        removed = null;
+        host.settingsChanged();
+        showMain();
     }
 
     private View ship(final String kept) {
         final Ship s = Ship.of(Long.parseLong(kept.substring(0, kept.indexOf(' '))));
         final String name = kept.substring(kept.indexOf(' ') + 1);
-        LinearLayout t = chip(name, s == null ? "" : host.shipState(s), "Remove " + name, () -> {
+        String[] state = Times.halves(s == null ? "" : host.shipState(s));  // Half as wide as a plane's, so two times go below each other.
+        LinearLayout t = chip(name, state[1] == null ? state[0] : state[0] + "\n" + state[1], "Remove " + name, () -> {
             if (s != null) prefs.sail(s, false); else { prefs.fleet.remove(kept); prefs.save(); }
             removed = kept;
             host.settingsChanged();
@@ -381,14 +453,14 @@ final class SettingsPanel extends FrameLayout {
 
     private void showShip() {
         at = OTHER;
-        keyboard("Add a ship", "The ship's name, like Icon of the Seas or Mardi Gras", true, "Search", this::findShip);
+        keyboard("Add a ship", "Enter the ship's name, like Icon of the Seas", true, "Search", this::findShip);
     }
 
     private void findShip(final String s) {
         results.removeAllViews();
         List<Ship> known = Ship.like(s);
         if (!known.isEmpty()) { offer(known, null); return; }
-        if (s.trim().length() < 3) { warn("Type a name first."); return; }
+        if (s.trim().length() < 3) { warn("Enter a name first."); return; }
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Searching\u2026");
@@ -398,7 +470,7 @@ final class SettingsPanel extends FrameLayout {
             final List<String[]> list = found;
             main.post(() -> {
                 if (mine != search) return;
-                if (list == null) warn("Couldn't search just now. Try again in a minute."); else if (list.isEmpty()) warn("No passenger ship with that name was heard."); else offer(null, list);
+                if (list == null) warn("Search isn't working right now. Try again in a minute."); else if (list.isEmpty()) warn("No passenger ship found with that name."); else offer(null, list);
             });
         }).start();
     }
@@ -406,7 +478,7 @@ final class SettingsPanel extends FrameLayout {
     /** Ships to choose from: known ones, or others as number, name and length. */
     private void offer(List<Ship> known, List<String[]> others) {
         note.setTextColor(SOFT);
-        note.setText("Choose the ship");
+        note.setText("Choose a ship");
         int n = Math.min(4, known != null ? known.size() : others.size());
         for (int i = 0; i < n; i++) {
             final Ship s = known == null ? null : known.get(i);
@@ -434,19 +506,19 @@ final class SettingsPanel extends FrameLayout {
 
     private void spacePage(LinearLayout page) {
         LinearLayout g = group(page);
-        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, true, () -> prefs.launches = !prefs.launches);
-        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
+        toggle(g, "Rocket launches", "Follow US launches on the map. Search LAUNCH for a demo", prefs.launches, true, () -> prefs.launches = !prefs.launches);
+        toggle(g, "Space stations", "Show them on the map, with an alert before one passes over", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
         if (!prefs.launches) return;
         Launches source = host.space().source;
         launchesFor = source.version;
         long now = System.currentTimeMillis();
         List<Launch> all = source.ahead(now);
-        TextView tip = label(all.isEmpty() ? "The upcoming launches aren't here yet. The frame keeps asking for them" : "Upcoming launches. Tap one to see its pad on the map", 15, SOFT, regular);
+        TextView tip = label(all.isEmpty() ? "The launch schedule hasn't loaded yet. The frame will keep trying" : "Upcoming launches. Tap one to see its launch pad", 15, SOFT, regular);
         tip.setPadding(px(4), 0, 0, 0);
         page.addView(tip, spaced(14));
         for (Launch l : all) page.addView(launch(l, now), spaced(8));
         if (!all.isEmpty() && source.listed > Launches.NO_TIME) {
-            TextView from = label("From The Space Devs, " + android.text.format.DateFormat.format("MMM d", source.listed) + ", " + prefs.time(source.listed) + ". Times often change", 14, SOFT, regular);
+            TextView from = label("Source: The Space Devs, " + android.text.format.DateFormat.format("MMM d", source.listed) + ", " + prefs.time(source.listed) + ". Times often change", 14, SOFT, regular);
             from.setPadding(px(4), 0, 0, 0);
             page.addView(from, spaced(12));
         }
@@ -590,8 +662,8 @@ final class SettingsPanel extends FrameLayout {
     private void showName(final String tail) {
         at = NAMING;
         removed = null;
-        keyboard("Name for " + tail, "Like Dad's plane. Leave it empty to show the number", true, "Save", s -> {
-            if (s.trim().length() > Prefs.MAX_NAME) { warn("Names have " + Prefs.MAX_NAME + " characters at most."); return; }
+        keyboard("Nickname for " + tail, "For example, Dad's plane. Leave blank to show the number", true, "Save", s -> {
+            if (s.trim().length() > Prefs.MAX_NAME) { warn("Names can be up to " + Prefs.MAX_NAME + " characters long."); return; }
             prefs.name(tail, s);
             host.settingsChanged();
             showMain();
@@ -614,10 +686,14 @@ final class SettingsPanel extends FrameLayout {
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
         words.addView(n);
-        TextView d = label(detail, 14, SOFT, regular);
-        d.setSingleLine();
-        d.setEllipsize(TextUtils.TruncateAt.END);
-        words.addView(d);
+        String[] lines = detail.split("\n");
+        for (String l : lines) {
+            TextView d = label(l, lines.length > 1 ? 13 : 14, SOFT, regular);
+            d.setSingleLine();
+            d.setIncludeFontPadding(lines.length == 1);
+            d.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(d);
+        }
         t.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         t.addView(small("\u2715", says, remove), new LinearLayout.LayoutParams(px(50), px(50)));
         return t;
@@ -646,27 +722,27 @@ final class SettingsPanel extends FrameLayout {
 
         final TextView size = label(across(), 17, TEXT, medium);
         size.setGravity(Gravity.CENTER);
-        LinearLayout step = row(g, "Home view", "How much of the map shows at rest");
+        LinearLayout step = row(g, "Home view", "How far out the map zooms at home");
         step.addView(round("\u2212", v -> zoomHome(-0.5f, size)));
         step.addView(size, new LinearLayout.LayoutParams(px(130), ViewGroup.LayoutParams.WRAP_CONTENT));
         step.addView(round("+", v -> zoomHome(0.5f, size)));
 
-        toggle(g, "Night map", "City lights wherever the sun has set", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
-        toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
-        toggle(g, "Clouds", "As satellites last saw them, once an hour", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
+        toggle(g, "Night map", "Show city lights where it's dark", prefs.nightMap, () -> prefs.nightMap = !prefs.nightMap);
+        toggle(g, "Weather", "Show rain, snow and storms where radar is available", prefs.weather, () -> prefs.weather = !prefs.weather);
+        toggle(g, "Clouds", "Show clouds from satellite images, updated hourly", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
-        toggle(g, "World tour", "While nothing is followed: cool airplanes" + (prefs.ships ? " and ships" : "") + ", 15 minutes each", prefs.tour, () -> prefs.tour = !prefs.tour);
+        toggle(g, "World tour", "Visit cool planes" + (prefs.ships ? " and ships" : "") + " around the world when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
 
-        toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
+        toggle(g, "Rare aircraft", "Show an alert when a rare plane is nearby", prefs.rare, () -> prefs.rare = !prefs.rare);
 
-        toggle(g, "Emergencies", "US ones take the map, others get a note. To try it, search EMERGENCY", prefs.distress, () -> prefs.distress = !prefs.distress);
+        toggle(g, "Emergencies", "Follow in the US, alert elsewhere. Search EMERGENCY for a demo", prefs.distress, () -> prefs.distress = !prefs.distress);
 
-        LinearLayout look = row(g, "Aircraft", new String[] {"In their paint, with altitude around the edge", "In their paint only", "One color each, by altitude"}[prefs.look]);
+        LinearLayout look = row(g, "Plane colors", new String[] {"Real colors, outlined by altitude", "Real colors", "One color, based on altitude"}[prefs.look]);
         LinearLayout looks = new LinearLayout(activity);
         segments(looks, new String[] {"Edge", "Paint", "Classic"}, prefs.look, 0, i -> { prefs.look = i; changed(); });
         look.addView(looks, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        toggle(g, "Blinking lights", "On the airplane you follow or tapped. All others stay lit", prefs.blink, () -> prefs.blink = !prefs.blink);
+        toggle(g, "Blinking lights", "Only on the plane you're following or have tapped", prefs.blink, () -> prefs.blink = !prefs.blink);
 
         LinearLayout units = row(g, "Units", null);
         LinearLayout pick = new LinearLayout(activity);
@@ -700,17 +776,17 @@ final class SettingsPanel extends FrameLayout {
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
         row(g, "Brightness", null).addView(new Slider(false), new LinearLayout.LayoutParams(px(330), px(60)));
-        LinearLayout night = row(g, "At night", new String[] {"The same as by day", "Softer after sunset, very dim in these hours", "Softer after sunset, a clock in these hours"}[prefs.night]), kinds = new LinearLayout(activity);
+        LinearLayout night = row(g, "At night", new String[] {"Same brightness as daytime", "Dim after sunset, dimmer overnight", "Dim after sunset, clock overnight"}[prefs.night]), kinds = new LinearLayout(activity);
         segments(kinds, new String[] {"Normal", "Dim", "Clock"}, prefs.night, 0, i -> { prefs.night = i; changed(); });
         night.addView(kinds, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
         if (prefs.night != Prefs.USUAL) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
         row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
 
         LinearLayout s = group(page);
-        toggle(s, "Sounds", "When aircraft, ships and rockets you track leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
+        toggle(s, "Sounds", "Play when planes, ships or rockets you follow leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
         if (prefs.sounds) {
-            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Silent from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil)).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
-            LinearLayout listen = row(s, "Listen", null);
+            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
+            LinearLayout listen = row(s, "Test sounds", null);
             String[][] all = {{"Plane", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
             for (final String[] one : all) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -726,24 +802,24 @@ final class SettingsPanel extends FrameLayout {
         row(t, "Time zone", prefs.zone.isEmpty() ? "Automatic" + (prefs.zoneFor.isEmpty() ? "" : ": " + Zones.name(prefs.zoneName)) : Zones.name(prefs.zone)).addView(button("Change", false, v -> showZones()));
 
         LinearLayout from = group(page);
-        row(from, "Alexa", !prefs.alexa && prefs.relay.isEmpty() ? "Control it by voice with an Echo" : host.alexa().status()).addView(button(!prefs.alexa && prefs.relay.isEmpty() ? "Set up" : "Change", false, v -> showAlexa()));
+        row(from, "Alexa", !prefs.alexa && prefs.relay.isEmpty() ? "Control the frame with your voice" : host.alexa().status()).addView(button(!prefs.alexa && prefs.relay.isEmpty() ? "Set up" : "Change", false, v -> showAlexa()));
         host.alexa().watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
-        row(from, "Home Assistant", prefs.broker.isEmpty() ? "For smart homes that have it" : host.assistant().status()).addView(button(prefs.broker.isEmpty() ? "Set up" : "Change", false, v -> showAssistant()));
+        row(from, "Home Assistant", prefs.broker.isEmpty() ? "Connect to your smart home" : host.assistant().status()).addView(button(prefs.broker.isEmpty() ? "Set up" : "Change", false, v -> showAssistant()));
         host.assistant().watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
 
         LinearLayout u = group(page);
         LinearLayout version = row(u, "Version " + Updates.version(activity), Updates.detail(activity));
         if (!Updates.busy()) version.addView(button(Updates.ready() != null ? "Install" : "Check", Updates.ready() != null, v -> Updates.press(activity)));
         Updates.watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
-        if (Admin.owner(activity)) toggle(u, "Update by itself", "Overnight, while nobody is using it", prefs.autoUpdate, () -> prefs.autoUpdate = !prefs.autoUpdate);
+        if (Admin.owner(activity)) toggle(u, "Automatic updates", "Install new versions overnight", prefs.autoUpdate, () -> prefs.autoUpdate = !prefs.autoUpdate);
         final boolean on = Wireless.on();
         toggle(u, "Wireless debugging", Wireless.detail(), on, true, () -> {
-            if (!Wireless.set(!on)) android.widget.Toast.makeText(activity, "This frame doesn't allow it", android.widget.Toast.LENGTH_LONG).show();
+            if (!Wireless.set(!on)) android.widget.Toast.makeText(activity, "Couldn't change wireless debugging on this frame", android.widget.Toast.LENGTH_LONG).show();
         });
 
         LinearLayout r = group(page);
-        row(r, "Android's settings", "The frame's own").addView(button("Open", false, v -> android()));
-        row(r, "Start over", "Clears all settings, to set the frame up again").addView(button("Reset", false, v -> showReset()));
+        row(r, "Android settings", null).addView(button("Open", false, v -> android()));
+        row(r, "Reset frame", "Erase all settings and set up the frame again").addView(button("Reset", false, v -> showReset()));
     }
 
     /** One end of the night hours, half an hour at a time. */
@@ -759,21 +835,23 @@ final class SettingsPanel extends FrameLayout {
                 next = (next + 1440) % 1440;
                 if (from) prefs.nightFrom = next; else prefs.nightUntil = next;
                 prefs.save();
-                shown.setText(prefs.hour(next));
+                shown.setText(prefs.hour(next) + " " + zoneNow());
                 host.settingsChanged();
             });
             b.setContentDescription(title + (by < 0 ? ", earlier" : ", later"));
             if (by > 0) row.addView(shown, new LinearLayout.LayoutParams(px(130), ViewGroup.LayoutParams.WRAP_CONTENT));
             row.addView(b);
         }
-        shown.setText(prefs.hour(from ? prefs.nightFrom : prefs.nightUntil));
+        shown.setText(prefs.hour(from ? prefs.nightFrom : prefs.nightUntil) + " " + zoneNow());
     }
+
+    private String zoneNow() { return prefs.here().name(System.currentTimeMillis()); }
 
     private void android() {
         try {
             activity.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
         } catch (RuntimeException e) {
-            android.widget.Toast.makeText(activity, "This frame has no settings app", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(activity, "Android settings aren't available on this frame", android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
@@ -786,14 +864,14 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showReset() {
-        page(RESET, "Start over?", "Cancel", v -> showMain());
+        page(RESET, "Reset this frame?", "Cancel", v -> showMain());
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
         box.addView(body);
-        say(body, "This clears the location, the aircraft, flights and airports you watch, and all settings, and shows the first screen again. It can't be undone.");
-        say(body, "The app's version and the liveries stay.");
+        say(body, "This erases your location, all settings, and every plane, flight, airport and ship on your lists. You'll start again from the welcome screen. This can't be undone.");
+        say(body, "The installed app version and the plane artwork are kept.");
         final boolean[] wifi = {false};
-        if (Admin.owner(activity)) toggle(group(body), "Forget Wi-Fi too", "And the saved map pictures, for giving the frame away", false, () -> wifi[0] = !wifi[0]);
+        if (Admin.owner(activity)) toggle(group(body), "Also forget Wi-Fi", "And delete saved maps. Use this before giving the frame away", false, () -> wifi[0] = !wifi[0]);
         body.addView(button("Reset this frame", true, v -> host.startOver(wifi[0])), spaced(20));
     }
 
@@ -801,14 +879,16 @@ final class SettingsPanel extends FrameLayout {
         page(ZONES, "Time zone", "Back", v -> showMain());
         LinearLayout list = scroller(18, 0);
         LinearLayout g = group(list);
-        zone(g, "", "Automatic", prefs.hasHome ? "From the location, " + prefs.homeName : "From the location");
+        zone(g, "", "Automatic", prefs.hasHome ? "Based on your location, " + prefs.homeName : "Based on your location");
         g = group(list);
         for (int i = 0; i < Zones.ALL.length; i++) {
             if (i == 8) g = group(list);  // Below those of the US.
             java.util.TimeZone z = java.util.TimeZone.getTimeZone(Zones.ALL[i][0]);
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(prefs.wholeDay ? "EEE HH:mm" : "EEE h:mm a", java.util.Locale.getDefault());
             f.setTimeZone(z);
-            zone(g, Zones.ALL[i][0], Zones.ALL[i][1], f.format(new java.util.Date()));
+            Times.Zone known = Times.named(Zones.ALL[i][0]);
+            long now = System.currentTimeMillis();
+            zone(g, Zones.ALL[i][0], Zones.ALL[i][1], known == null ? f.format(new java.util.Date()) : Times.week(known.day(now)) + " " + Times.bare(now, known, prefs.wholeDay) + " " + known.name(now));
         }
     }
 
@@ -844,9 +924,9 @@ final class SettingsPanel extends FrameLayout {
         a.watch(() -> { if (at == ASSISTANT) showAssistant(); });
         LinearLayout page = scroller(18, from);
         if (prefs.broker.isEmpty()) {
-            say(page, "Shows this frame as a device in Home Assistant, to change its brightness, turn the weather on and off, or follow an aircraft from there.");
-            say(page, "Home Assistant needs its MQTT integration and a broker, such as Mosquitto. Have the broker's address, user name and password ready.");
-            page.addView(button("Start", true, v -> askBroker(true)), spaced(20));
+            say(page, "Add this frame to Home Assistant to change its brightness, turn the weather on or off, or follow a plane from there.");
+            say(page, "You'll need the MQTT integration in Home Assistant and a broker, such as Mosquitto. Have the broker's address, user name and password ready.");
+            page.addView(button("Set up", true, v -> askBroker(true)), spaced(20));
             return;
         }
         LinearLayout g = group(page);
@@ -861,31 +941,31 @@ final class SettingsPanel extends FrameLayout {
         row(g, "Broker address", prefs.broker).addView(button("Change", false, v -> askBroker(false)));
         row(g, "User name", prefs.brokerUser.isEmpty() ? "None" : prefs.brokerUser).addView(button("Change", false, v -> askUser(false)));
         row(g, "Password", prefs.brokerPassword.isEmpty() ? "None" : "Saved").addView(button("Change", false, v -> askPassword()));
-        say(page, "What is sent to the broker isn't encrypted, so use it only within your own network.");
+        say(page, "The connection to the broker isn't encrypted, so only use it on your home network.");
         page.getChildAt(page.getChildCount() - 1).setPadding(px(4), px(14), px(4), 0);
     }
 
     private void askBroker(final boolean first) {
-        asking("Broker address", "Numbers like 192.168.1.20. Names that end in .local may not work", "Next", SIGNS, prefs.broker, s -> {
+        asking("Broker address", "Enter an IP address, like 192.168.1.20. Names ending in .local may not work", "Next", SIGNS, prefs.broker, s -> {
             String address = HomeAssistant.address(s);
-            if (address == null) { warn("That doesn't look like an address."); return; }
+            if (address == null) { warn("That doesn't look like a valid address."); return; }
             relink(() -> prefs.broker = address, first ? () -> askUser(true) : this::showAssistant);
         });
     }
 
     private void askUser(final boolean first) {
-        asking("User name", "The broker's. Leave it empty if there is none", first ? "Next" : "Save", SMALL, prefs.brokerUser, s ->
+        asking("User name", "Enter the broker's user name. Leave blank if there isn't one", first ? "Next" : "Save", SMALL, prefs.brokerUser, s ->
                 relink(() -> { prefs.brokerUser = s.trim(); if (s.trim().isEmpty()) prefs.brokerPassword = ""; else if (first) prefs.assistant = false; }, first && !s.trim().isEmpty() ? this::askPassword : this::begin));
     }
 
     private void askPassword() {
-        asking("Password", "The broker's password for " + (prefs.brokerUser.isEmpty() ? "no user" : prefs.brokerUser), "Save", SMALL, "", s -> relink(() -> prefs.brokerPassword = s, this::begin));
+        asking("Password", "Enter the broker's password" + (prefs.brokerUser.isEmpty() ? "" : " for " + prefs.brokerUser), "Save", SMALL, "", s -> relink(() -> prefs.brokerPassword = s, this::begin));
     }
 
     private void askFrameName() {
-        asking("Frame name", "Like Kitchen Frame. Each frame needs its own", "Save", CAPITAL, prefs.frameName, s -> {
+        asking("Frame name", "For example, Kitchen Frame. Give each frame a different name", "Save", CAPITAL, prefs.frameName, s -> {
             String name = s.trim().replaceAll("\\s+", " ");
-            if (name.length() > Prefs.MAX_NAME) { warn("Names have " + Prefs.MAX_NAME + " characters at most."); return; }
+            if (name.length() > Prefs.MAX_NAME) { warn("Names can be up to " + Prefs.MAX_NAME + " characters long."); return; }
             prefs.frameName = name.isEmpty() ? Prefs.FRAME : name;
             prefs.save();
             host.alexa().renamed();
@@ -930,10 +1010,10 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout page = scroller(18, from);
         final boolean known = !Alexa.RELAY.isEmpty();
         if (prefs.relay.isEmpty() && !(known && prefs.alexa)) {
-            say(page, "Ask an Echo to change the brightness, turn the weather on and off, or follow an aircraft.");
-            say(page, known ? "Your Alexa account needs the Flight Frame skill. The frame then shows four digits to say to an Echo, once."
-                    : "This needs a Flight Frame skill in your Amazon account, and the address of its relay. The steps are with the app's source, under alexa.");
-            page.addView(button(known ? "Turn on" : "Start", true, v -> { if (known) useRelay(""); else askRelay(); }), spaced(20));
+            say(page, "Use an Echo to change the brightness, turn the weather on or off, or follow a plane.");
+            say(page, known ? "You'll need the Flight Frame skill in your Alexa account. The frame will then show a four-digit code to say to your Echo. You only do this once."
+                    : "You'll need a Flight Frame skill in your Amazon account and the address of its relay. The setup steps are in the alexa folder of the app's source code.");
+            page.addView(button(known ? "Turn on" : "Set up", true, v -> { if (known) useRelay(""); else askRelay(); }), spaced(20));
             return;
         }
         LinearLayout g = group(page);
@@ -947,17 +1027,17 @@ final class SettingsPanel extends FrameLayout {
         if (!prefs.relay.isEmpty()) row(g, "Relay address", prefs.relay).addView(button("Change", false, v -> askRelay()));
         if (!a.code().isEmpty()) {
             LinearLayout c = group(page);
-            row(c, "Say to an Echo", "\u201cAlexa, ask Flight Frame to pair " + a.code().replaceAll("(?<=.)(?=.)", " ") + "\u201d").addView(label(a.code(), 40, accent, medium));
+            row(c, "Say this to your Echo", "\u201cAlexa, ask Flight Frame to pair " + a.code().replaceAll("(?<=.)(?=.)", " ") + "\u201d").addView(label(a.code(), 40, accent, medium));
         } else if (prefs.alexa && a.status().equals("Linked")) {
-            say(page, "Say \u201cAlexa, ask Flight Frame\u2026\u201d and then:");
+            say(page, "Try saying \u201cAlexa, ask Flight Frame\u2026\u201d followed by:");
             say(page, "\u2026to follow November five six five Alpha Bravo\n\u2026to set the brightness to forty percent\n\u2026to turn the weather off\n\u2026what\u2019s overhead\n\u2026to go home");
         }
     }
 
     private void askRelay() {
-        asking("Relay address", "Like flight-frame.yourname.workers.dev", "Save", SMALL, prefs.relay, s -> {
+        asking("Relay address", "For example, flight-frame.yourname.workers.dev", "Save", SMALL, prefs.relay, s -> {
             String address = Alexa.address(s);
-            if (address == null) { warn("That doesn't look like an address."); return; }
+            if (address == null) { warn("That doesn't look like a valid address."); return; }
             useRelay(address);
         });
     }
@@ -983,8 +1063,8 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout buttons = new LinearLayout(activity);
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1), other = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         other.leftMargin = px(10);
-        buttons.addView(button("Another network", false, v -> showName()), half);
-        buttons.addView(button("Android's settings", false, v -> android()), other);
+        buttons.addView(button("Other network", false, v -> showName()), half);
+        buttons.addView(button("Android settings", false, v -> android()), other);
         box.addView(buttons, spaced(18));
         status = label("Looking for networks\u2026", 17, SOFT, regular);
         status.setPadding(px(4), 0, px(4), 0);
@@ -1007,8 +1087,8 @@ final class SettingsPanel extends FrameLayout {
         listShown = now;
         boolean heard = false;
         for (Networks.Spot s : spots) heard |= s.bars >= 0;
-        status.setText(!listed ? "Android doesn't show this app the networks around. Type the name under Another network, or use Android's settings."
-                : heard ? "Choose your network" : "Looking for networks\u2026");
+        status.setText(!listed ? "This app can't see nearby networks. Tap Other network and enter the name, or use Android settings."
+                : heard ? "Choose a network" : "Looking for networks\u2026");
         around.removeAllViews();
         if (spots.isEmpty()) return;
         LinearLayout g = group(around);
@@ -1021,8 +1101,8 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private static String about(Networks.Spot s) {
-        return s.connected ? s.online ? "Connected" : "Connected, no internet" : s.saved ? s.bars < 0 ? "Saved, not heard now" : "Saved"
-                : s.lock == Networks.OPEN ? "No password" : s.lock == Networks.COMPANY ? "Needs a user name" : s.lock == Networks.TOO_NEW ? "Too new for this frame (WPA3)" : "Needs a password";
+        return s.connected ? s.online ? "Connected" : "Connected, no internet" : s.saved ? s.bars < 0 ? "Saved, out of range" : "Saved"
+                : s.lock == Networks.OPEN ? "No password" : s.lock == Networks.COMPANY ? "Needs a user name and password" : s.lock == Networks.TOO_NEW ? "Not supported on this frame (WPA3)" : "Needs a password";
     }
 
     private void pick(final Networks.Spot s) {
@@ -1031,9 +1111,9 @@ final class SettingsPanel extends FrameLayout {
         if (s.lock == Networks.WPA || s.lock == Networks.WEP) { showPassword(s, "", null); return; }
         page(NETWORK, s.name, "Back", v -> showWifi());
         LinearLayout body = body();
-        say(body, s.lock == Networks.COMPANY ? "This network asks for a user name as well as a password, as in offices and schools. That can only be set up in Android's settings."
-                : "This network only takes devices with WPA3, which this frame doesn't have. If it is yours, switch the router to \"WPA2 and WPA3\", or use its guest network.");
-        if (s.lock == Networks.COMPANY) body.addView(button("Android's settings", true, v -> android()), spaced(18));
+        say(body, s.lock == Networks.COMPANY ? "This network needs a user name as well as a password, like many office and school networks. You can connect to it in Android settings."
+                : "This network only allows WPA3, which this frame doesn't support. If it's your network, set the router to allow both WPA2 and WPA3, or use its guest network.");
+        if (s.lock == Networks.COMPANY) body.addView(button("Android settings", true, v -> android()), spaced(18));
     }
 
     private LinearLayout body() {
@@ -1053,22 +1133,22 @@ final class SettingsPanel extends FrameLayout {
         body.addView(button("Forget this network", false, v -> {
             if (!sure[0]) {
                 sure[0] = true;
-                ((TextView) v).setText("Tap again to forget it");
-                if (s.connected) said.setText("The frame is using this network now. Without it, it goes offline until you join one again.");
+                ((TextView) v).setText("Tap again to confirm");
+                if (s.connected) said.setText("The frame is using this network now. If you forget it, the frame will be offline until you join another one.");
                 return;
             }
             networks.forget(s, gone -> {
                 if (at != NETWORK || !body.isAttachedToWindow()) return;
-                if (gone) showWifi(); else { said.setTextColor(WARN); said.setText("Android doesn't let this app forget it. Use Android's settings."); }
+                if (gone) showWifi(); else { said.setTextColor(WARN); said.setText("This app can't forget this network. Use Android settings instead."); }
             });
         }), spaced(s.connected ? 18 : 10));
     }
 
     private void showName() {
         at = NETWORK;
-        keyboard("Another network", "The network's name, exactly as it is written", true, "Next", s -> {
-            if (s.isEmpty()) { warn("Type the name first."); return; }
-            if (s.length() > 32) { warn("Names have 32 characters at most."); return; }
+        keyboard("Other network", "Enter the network name exactly as it's written, including capital letters", true, "Next", s -> {
+            if (s.isEmpty()) { warn("Enter the name first."); return; }
+            if (s.length() > 32) { warn("Network names can be up to 32 characters long."); return; }
             Networks.Spot typed = new Networks.Spot(s, Networks.WPA);
             for (Networks.Spot k : spots) if (k.saved && k.lock == Networks.WPA && k.name.equals(s)) typed = k;  // Its password would be replaced.
             showPassword(typed, "", null);
@@ -1079,7 +1159,7 @@ final class SettingsPanel extends FrameLayout {
     private void showPassword(final Networks.Spot s, String text, String problem) {
         at = NETWORK;
         final boolean hidden = s.bars < 0 && !s.saved;
-        keyboard(s.name, hidden ? "The password. Leave it empty if there is none" : s.saved ? "The new password. It replaces the saved one" : "The password", true, "Join", p -> {
+        keyboard(s.name, hidden ? "Enter the password. Leave blank if there isn't one" : s.saved ? "Enter the new password. It will replace the saved one" : "Enter the password", true, "Join", p -> {
             if (hidden && p.isEmpty()) { join(new Networks.Spot(s.name, Networks.OPEN), null); return; }
             String wrong = Networks.problem(s.lock, p);
             if (wrong != null) { warn(wrong); return; }
@@ -1098,28 +1178,28 @@ final class SettingsPanel extends FrameLayout {
         joining = s;
         tried = password;
         page(NETWORK, s.name, "Back", v -> showWifi());
-        say(body(), "Connecting\u2026 This can take half a minute.");
+        say(body(), "Connecting\u2026 This can take about 30 seconds.");
         networks.join(s, password);
     }
 
     private void showJoined(final Networks.Spot s, int how) {
-        if (how == Networks.WRONG && tried != null) { showPassword(s, tried, "Wrong password. Capitals count too."); return; }
+        if (how == Networks.WRONG && tried != null) { showPassword(s, tried, "Wrong password. Check for capital letters and try again."); return; }
         page(NETWORK, s.name, "Back", v -> showWifi());
         LinearLayout body = body();
         if (how == Networks.WRONG) {  // Android 6 keeps one password for a network, so the saved one is only given up when asked.
-            say(body, "The saved password didn't work. A weak signal can cause that too, so try once more before you type a new one.");
+            say(body, "The saved password didn't work. A weak signal can also cause this, so try again before you enter a new password.");
             body.addView(button("Try again", true, v -> join(s, null)), spaced(18));
-            body.addView(button("Type a new password", false, v -> showPassword(s, "", null)), spaced(10));
+            body.addView(button("Enter a new password", false, v -> showPassword(s, "", null)), spaced(10));
             return;
         }
         boolean on = how == Networks.ONLINE || how == Networks.NO_INTERNET;
-        say(body, how == Networks.ONLINE ? "Connected." : how == Networks.NO_INTERNET ? "Connected, but there is no internet. If this network has a page to sign in on, open Android's settings. Otherwise check the router."
-                : how == Networks.REFUSED ? "This network was saved outside this app, and Android doesn't let the app change its password. Use Android's settings."
-                : "Couldn't connect. Check the " + (s.bars < 0 ? "name, the password" : "password") + " and that the router isn't too far away.");
+        say(body, how == Networks.ONLINE ? "Connected." : how == Networks.NO_INTERNET ? "Connected, but there's no internet. If this network has a sign-in page, open Android settings. Otherwise, check the router."
+                : how == Networks.REFUSED ? "This network was saved outside this app, so its password can't be changed here. Use Android settings instead."
+                : "Couldn't connect. Check the " + (s.bars < 0 ? "name and password" : "password") + ", and make sure the router isn't too far away.");
         if (on && !prefs.hasHome) body.addView(button("Set your location", true, v -> showHome()), spaced(18));
         else if (on) body.addView(button("Done", true, v -> { if (direct) host.close(); else showMain(); }), spaced(18));
         else if (how == Networks.FAILED) body.addView(button("Try again", true, v -> { if (tried == null) join(s, null); else showPassword(s, tried, null); }), spaced(18));
-        if (how != Networks.ONLINE) body.addView(button("Android's settings", false, v -> android()), spaced(10));
+        if (how != Networks.ONLINE) body.addView(button("Android settings", false, v -> android()), spaced(10));
     }
 
     /** How strong a network is. */
@@ -1300,10 +1380,10 @@ final class SettingsPanel extends FrameLayout {
 
     private void showTail() {
         at = OTHER;
-        keyboard("Add a tail number", "The registration painted on the aircraft, like N14544", false, "Add", s -> {
+        keyboard("Add a tail number", "Enter the number painted on the plane, like N14544", false, "Add", s -> {
             String tail = Prefs.cleanTail(s);
             if (tail == null) { warn("That doesn't look like a tail number."); return; }
-            if (prefs.watches(tail)) { warn(tail + " is already on the list."); return; }
+            if (prefs.watches(tail)) { warn(tail + " is already on your list."); return; }
             prefs.tails.add(tail);
             prefs.save();
             removed = null;
@@ -1317,7 +1397,7 @@ final class SettingsPanel extends FrameLayout {
     private void showFind(String before) {
         finding = true;
         operated = null;
-        keyboard("Search", "A flight, like AA123 or Delta 456, a tail number, a cruise ship, a port or a spacecraft", true, "Search", this::find);
+        keyboard("Search", "Search for a flight, tail number, cruise ship, port or spacecraft", true, "Search", this::find);
         spots();
         Named.space(host.space().things(System.currentTimeMillis()));
         type(before);
@@ -1449,7 +1529,7 @@ final class SettingsPanel extends FrameLayout {
         if (after) flight(n++, a);
         while (n < OFFERS) offers[n++].hide();
         note.setTextColor(SOFT);
-        note.setText(hits.size() > room ? hits.size() + " fit. Choose one, or type more of the name" : !hits.isEmpty() && hits.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : entered ? "Choose one of these" : hint);
+        note.setText(hits.size() > room ? hits.size() + " matches. Choose one or keep typing" : !hits.isEmpty() && hits.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : entered ? "Choose one of these" : hint);
     }
 
     private void flight(int i, final FlightSearch.Asked a) {
@@ -1481,10 +1561,10 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(LinearLayout.VERTICAL);
         box.addView(page, spaced(20));
-        row(group(page), orbits ? "Space stations are switched off" : launches ? "Rocket launches are switched off" : "Cruise ships are switched off",
-            orbits ? "They and other spacecraft are only on the map while they are on" : launches ? "The frame only asks for the list while they are on" : "Ships and ports are only on the map while they are on");
-        say(page, "Settings, under " + (h.thing != null ? "Space" : "Ships") + ", turns them off again.");
-        page.addView(button(launches ? "Switch on" : "Switch on and go there", true, v -> {
+        row(group(page), orbits ? "Space stations are turned off" : launches ? "Rocket launches are turned off" : "Cruise ships are turned off",
+            orbits ? "Turn them on to see spacecraft on the map" : launches ? "Turn them on to see upcoming launches" : "Turn them on to see ships and ports on the map");
+        say(page, "You can turn them off again in Settings, under " + (h.thing != null ? "Space" : "Ships") + ".");
+        page.addView(button(launches ? "Turn on" : "Turn on and show on map", true, v -> {
             if (orbits) prefs.orbits = true; else if (launches) prefs.launches = true; else prefs.ships = true;
             prefs.save();
             host.settingsChanged();
@@ -1516,7 +1596,7 @@ final class SettingsPanel extends FrameLayout {
         if (meant != null) { go(meant); return; }
         if (asked != null && !named(hits)) { lookUp(asked); return; }
         if (!hits.isEmpty()) { offer(true); return; }
-        warn("Nothing fits. Flights need a number, like AA123, and tail numbers have to be whole.");
+        warn("No matches. Try a flight number, like AA123, or a full tail number.");
     }
 
     private void lookUp(final FlightSearch.Asked asked) {
@@ -1564,13 +1644,15 @@ final class SettingsPanel extends FrameLayout {
         String about = "";
         if (f.plane != null) {
             about = f.plane.reg.isEmpty() || !flight ? "" : "Aircraft " + f.plane.reg;
-            if (!f.sure) about = "Probably this one: it flies as " + f.plane.callsign;
-        } else if (!f.looked) about = "The flight service didn't answer. You can still add it";
+            if (!f.sure) about = "Probably this plane, flying as " + f.plane.callsign;
+        } else if (!f.looked) about = "Flight lookup isn't responding. You can still add it";
         else if (f.left > 0) {
-            String when = f.left >= Trip.midnight(System.currentTimeMillis()) ? "today" : f.left >= Trip.plus(System.currentTimeMillis(), -1) ? "yesterday" : new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(new java.util.Date(f.left));
-            about = "It last took off " + when + " at " + host.clockTime(f.left / 1000.0) + ", this frame's time";
-        } else if (flight && !f.known()) about = "Nothing is known about this number. Is it right?";
-        row(g, up ? "In the air now" : f.plane != null ? Stage.taxiing(f.plane) ? "Taxiing now" : "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
+            Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);
+            Times.Zone there = from == null ? null : from.zone();
+            String when = Landings.when(f.left, System.currentTimeMillis(), t -> "at " + prefs.time((long) (t * 1000), there), there);
+            about = "Last took off " + (when.startsWith("Today") || when.startsWith("Yesterday") ? when.toLowerCase(java.util.Locale.US).charAt(0) + when.substring(1) : when);
+        } else if (flight && !f.known()) about = "No information found. Check that the number is right";
+        row(g, up ? "In the air now" : f.plane != null ? Stage.taxiing(f.plane) ? "Taxiing now" : "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it's in the air", about);
 
         if (!flight) {
             boolean have = prefs.watches(a.tail);
@@ -1579,7 +1661,7 @@ final class SettingsPanel extends FrameLayout {
                 if (up) page.addView(button("Go to it now", true, v -> { host.goTo(a.tail, f.plane); host.close(); }), spaced(18));
                 return;
             }
-            say(page, up ? "The map goes to it now, and follows it every time it flies, until you remove it." : "The map will follow this aircraft every time it flies, until you remove it.");
+            say(page, up ? "The map will go to it now, and follow it every time it flies until you remove it." : "The map will follow this plane every time it flies until you remove it.");
             page.addView(button("Watch this tail", true, v -> {
                 if (!prefs.watches(a.tail)) prefs.tails.add(a.tail);
                 prefs.save();
@@ -1589,11 +1671,11 @@ final class SettingsPanel extends FrameLayout {
             }), spaced(18));
             return;
         }
-        String radio = "Some flights, mostly in Europe, use another number on the radio and can't be found this way. The aircraft's tail number always works.";
-        if (f.calls.isEmpty()) { say(page, "This airline isn't known here, so its flights can't be watched by number. The aircraft's tail number always works."); return; }
+        String radio = "Some flights, mostly in Europe, use a different number on the radio and can't be found this way. The plane's tail number always works.";
+        if (f.calls.isEmpty()) { say(page, "This airline's flights can't be added by flight number. Use the plane's tail number instead."); return; }
         boolean full = prefs.trips.size() >= Prefs.MAX_TRIPS;
         for (Trip t : prefs.trips) if (t.number.equals(a.number())) full = false;  // It takes that one's place.
-        if (full) { say(page, "You are watching " + Prefs.MAX_TRIPS + " flights already. Remove one in Settings first."); return; }
+        if (full) { say(page, "You're already watching " + Prefs.MAX_TRIPS + " flights. Remove one in Settings first."); return; }
 
         // The days, four at a time.
         final long now = System.currentTimeMillis();
@@ -1611,8 +1693,8 @@ final class SettingsPanel extends FrameLayout {
             else showFound(f, first + i - back, first);
         });
         final boolean live = up && day == 0;
-        say(page, live ? "The map goes to it now, and shows where it lands. Then it leaves your list."
-                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list when it has landed."
+        say(page, live ? "The map will go to it now and show where it lands. The flight is then removed from your list."
+                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it after takeoff. The flight is removed from your list after it lands."
                 : "The map will look for it that day. " + radio);
         page.addView(button("Watch this flight", true, v -> {
             Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);
@@ -1628,17 +1710,17 @@ final class SettingsPanel extends FrameLayout {
     /** For a number like AA6780 on a plane of British Airways, which flies under a number of its own. */
     private void showOperated(final String number) {
         operated = number;
-        keyboard("Who operates " + number + "?", "The airline and the two airport codes, like British Airways JFK LHR", true, "Search", s -> findOperated(number, s));
+        keyboard("Who operates " + number + "?", "Enter the airline and both airport codes, like British Airways JFK LHR", true, "Search", s -> findOperated(number, s));
     }
 
     private void findOperated(final String number, String s) {
         final Livery livery = host.livery();
         if (livery == null || livery.book() == null || !host.airportsReady()) { warn("Still starting up. Try again in a moment."); return; }
         final FlightSearch.Operated o = FlightSearch.operated(s, livery.book());
-        if (o == null) { warn("Type the airline, then both airport codes, like British Airways JFK LHR."); return; }
+        if (o == null) { warn("Enter the airline, then both airport codes, like British Airways JFK LHR."); return; }
         final Airports.Airport from = host.airport(o.from), to = host.airport(o.to);
         if (from == null || to == null) { warn("No airport with the code " + (from == null ? o.from : o.to) + "."); return; }
-        if (o.callers.isEmpty()) { warn("That airline isn't known here. The aircraft's tail number always works."); return; }
+        if (o.callers.isEmpty()) { warn("That airline isn't supported. Use the plane's tail number instead."); return; }
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Looking it up\u2026");
@@ -1656,20 +1738,19 @@ final class SettingsPanel extends FrameLayout {
             if (mine != search) return;
             final boolean none = calls != null && calls.isEmpty();  // Then waiting for it to take off is no use.
             final FlightSearch.Flying found = all == null || all.planes.isEmpty() && all.missed ? null : all;
-            final java.util.TimeZone there = found == null || found.planes.isEmpty() ? null : FlightSearch.clockAt(to.lat, to.lon);
             main.post(() -> {
                 if (mine != search || !isAttachedToWindow()) return;
-                if (none) warn("No " + o.name + " flights are listed on that route. The aircraft's tail number always works.");
-                else if (found == null) warn("The flight service didn't answer. Try again in a moment.");
-                else showBetween(number, o.name, from, to, found, there, 0);
+                if (none) warn("No " + o.name + " flights are listed on that route. Use the plane's tail number instead.");
+                else if (found == null) warn("Flight lookup isn't responding. Try again in a moment.");
+                else showBetween(number, o.name, from, to, found, 0);
             });
         }).start();
     }
 
     private static final int MOST = 5;  // Rows that fit.
 
-    /** The flights to choose from. The landing time tells them apart, as the ticket has that too. there: the clock where they land, or null. skip: how many went before on the last page. */
-    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final FlightSearch.Flying found, final java.util.TimeZone there, final int skip) {
+    /** The flights to choose from. The landing time tells them apart, as the ticket has that too. skip: how many went before on the last page. */
+    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final FlightSearch.Flying found, final int skip) {
         typing = false;
         box.removeAllViews();
         header(number, "Search again", v -> showOperated(number));
@@ -1693,8 +1774,8 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout g = group(page);
         row(g, name, from.place + " (" + from.shown() + ") to " + to.place + " (" + to.shown() + ")");
         if (up.isEmpty()) {
-            row(g, "None in the air now", "Look again once the flight has taken off");
-            say(page, "A flight like this can only be found while it is in the air. The aircraft's tail number always works.");
+            row(g, "None in the air now", "Try again after the flight takes off");
+            say(page, "This kind of flight can only be found while it's in the air. The plane's tail number always works.");
             return;
         }
         boolean full = prefs.trips.size() >= Prefs.MAX_TRIPS;
@@ -1702,8 +1783,8 @@ final class SettingsPanel extends FrameLayout {
         for (final Plane p : up.subList(skip, Math.min(skip + MOST, up.size()))) {
             double at = lands.get(p);
             boolean far = round.contains(p);
-            String time = at == 0 ? "" : there == null ? host.clockTime(at) : prefs.time((long) (at * 1000), there);
-            LinearLayout r = row(g, at == 0 ? "In the air now" : far ? "Lands " + time + " or later" : "Lands about " + time, (far ? "Far off the straight way. " : "") + "Flies as " + p.callsign + (p.reg.isEmpty() ? "" : ", aircraft " + p.reg));
+            String time = at == 0 ? "" : prefs.time((long) (at * 1000), to.zone());
+            LinearLayout r = row(g, at == 0 ? "In the air now" : far ? "Lands " + time + " or later" : "Lands about " + time, (far ? "Not on a direct route. " : "") + "Flying as " + p.callsign + (p.reg.isEmpty() ? "" : ", aircraft " + p.reg));
             if (!full) r.addView(button("Watch", true, v -> {
                 Trip t = Trip.now(number, p, System.currentTimeMillis());
                 t.start = from.code;
@@ -1712,13 +1793,14 @@ final class SettingsPanel extends FrameLayout {
                 host.close();
             }));
         }
-        String whose = there == null ? "this frame's" : "local there, as on the ticket";
-        say(page, full ? "You are watching " + Prefs.MAX_TRIPS + " flights already. Remove one in Settings first."
-                : up.size() == 1 && !found.missed ? "This is the only one in the air on that route now. The time is " + whose + "."
-                : "Pick the one that lands when the ticket says. The time is " + whose + ".");
-        if (found.missed) say(page, "Not all could be checked. If yours isn't here, search again in a moment.");
+        boolean one = Times.same((long) (now * 1000), to.zone(), prefs.here());
+        String whose = to.zone() == null ? "The time is this frame's." : (one ? "The time is" : "The first time is") + " local there, as on the ticket.";
+        say(page, full ? "You're already watching " + Prefs.MAX_TRIPS + " flights. Remove one in Settings first."
+                : up.size() == 1 && !found.missed ? "This is the only flight on that route right now. " + whose
+                : "Choose the one that matches the landing time on the ticket. " + whose);
+        if (found.missed) say(page, "Some flights couldn't be checked. If yours isn't here, search again in a moment.");
         final int next = skip + MOST < up.size() ? skip + MOST : 0;
-        if (up.size() > MOST) page.addView(button(next > 0 ? "Later ones" : "Back to the first", false, v -> showBetween(number, name, from, to, found, there, next)), spaced(10));
+        if (up.size() > MOST) page.addView(button(next > 0 ? "Show more" : "Back to the first ones", false, v -> showBetween(number, name, from, to, found, next)), spaced(10));
     }
 
     private void say(LinearLayout page, String s) {
@@ -1729,12 +1811,13 @@ final class SettingsPanel extends FrameLayout {
 
     private void showAirport() {
         at = OTHER;
-        keyboard("Add an airport", "The airport's code, like ORD or KFCI", false, "Add", s -> {
-            if (!host.airportsReady()) { warn("Still reading the airport list. Try again in a moment."); return; }
+        keyboard("Add an airport", "Enter the airport code, like ORD or KFCI", false, "Add", s -> {
+            if (!host.airportsReady()) { warn("The airport list is still loading. Try again in a moment."); return; }
             Airports.Airport a = host.airport(s);
             if (a == null) { warn("No airport with that code."); return; }
-            if (prefs.airports.contains(a.code)) { warn(a.shown() + " is already on the list."); return; }
+            if (prefs.airports.contains(a.code)) { warn(a.shown() + " is already on your list."); return; }
             prefs.airports.add(a.code);
+            prefs.held = "A" + a.code;  // The map goes there, as after Watch on its card.
             prefs.save();
             removed = null;
             host.airportsChanged();
@@ -1745,11 +1828,11 @@ final class SettingsPanel extends FrameLayout {
     private void showHome() {
         wifiOff();
         at = OTHER;
-        keyboard("Your location", "Town and state, ZIP code, airport code, or coordinates", true, "Search", this::findPlace);
+        keyboard("Your location", "Enter a city and state, ZIP code, airport code or coordinates", true, "Search", this::findPlace);
     }
 
     private void findPlace(final String s) {
-        if (s.trim().length() < 2) { warn("Type a place first."); return; }
+        if (s.trim().length() < 2) { warn("Enter a place first."); return; }
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Searching\u2026");
@@ -1759,7 +1842,7 @@ final class SettingsPanel extends FrameLayout {
             String problem = null;
             try {
                 found = Places.search(s);
-                if (found.isEmpty()) problem = "Nothing found. Try the nearest larger town.";
+                if (found.isEmpty()) problem = "No results. Try the nearest larger town.";
             } catch (IOException e) {
                 problem = "Couldn't search. Check the frame's Wi-Fi.";
             }

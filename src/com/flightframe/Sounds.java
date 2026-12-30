@@ -51,9 +51,8 @@ final class Sounds {
         if (moves.plane(p.hex, p.airborne(), p.ground, p.above, p.climbFpm, looked, now) != Moves.NOTHING) play(CHIME);
     }
 
-    void ship(Ship s, long now) {
-        if (moves.ship(s.ids[0], s.in != null, s.lat, s.lon, s.speed, s.at, now) != Moves.NOTHING) play(HORN);
-    }
+    /** A ship has just left port or come in. */
+    void ship() { play(HORN); }
 
     /** About once a second: the launch the map follows, or null. drawn: seconds since its liftoff as the map shows them. real: by the planned time. */
     void launch(Launch l, double drawn, double real) {
