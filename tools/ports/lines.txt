@@ -1,0 +1,17 @@
+VISTT|0,1,2|Carnival,Princess,Holland America,Disney,*
+VISTT|3,4|Royal Caribbean,Celebrity,Norwegian,*
+MXCZM|0,1|Royal Caribbean,Celebrity,*
+MXCZM|2,3,4|Carnival,Princess,Holland America,Norwegian,*
+MXCZM|5,6|MSC,Norwegian,Disney,*
+HNRTB|0,1|Royal Caribbean,Celebrity,Norwegian,MSC,*
+HNRTB|2|Carnival,Princess,Holland America,*
+DOPOP|0,1,2|Norwegian,Royal Caribbean,MSC,*
+DOPOP|3,4|Carnival,Princess,Holland America,*
+USKTN|3,4|Norwegian,*
+BSFPO|3,4,5,6|dock
+ESCAD|2,3|dock
+ITPMO|2|dock
+MTMLA|2|dock
+DEHAM|3|dock
+FRMRS|2|dock
+FRBES|2|dock

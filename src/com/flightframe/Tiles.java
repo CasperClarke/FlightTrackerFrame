@@ -70,9 +70,11 @@ final class Tiles {
     static final class Tile {
         Bitmap bitmap;
         List<Label> labels = Collections.emptyList();
-        long shownAt;  // When it first appeared, for the fade-in.
+        long shownAt;  // When it first appeared, for the fade-in. 0: not yet.
         boolean partial, unsaved;
         boolean passing;  // Only read to be mixed: nothing else uses it.
+        private int held;  // Threads that are reading it. Under the lock of used.
+        private boolean taken;  // Its room holds another picture now.
         int[] shades;  // At dusk: how much of the night is mixed in, as Sun.shades.
         long mixedAt;
     }
@@ -152,9 +154,10 @@ final class Tiles {
         folder = folder(context);
         folder.mkdirs();
         sweep(context.getCacheDir(), null);  // What was left when the frame was switched off meanwhile.
-        budget = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3);
+        budget = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3) - SPARE * SIZE * SIZE * 4 / 1024;
         memory = new LruCache<Long, Tile>(budget) {
             @Override protected int sizeOf(Long key, Tile t) { return t.bitmap.getByteCount() / 1024 + 8; }
+            @Override protected void entryRemoved(boolean evicted, Long key, Tile old, Tile now) { if (old != now) retire(old); }
         };
         for (int i = 0; i < 3; i++) {
             Thread t = new Thread(this::work, "tiles-" + i);
@@ -163,6 +166,54 @@ final class Tiles {
             t.start();
         }
     }
+
+    // ---------------------------------------------------------------- room for pictures
+
+    /*
+     * A picture takes a megabyte. Making room for each one that comes in had Android 6 clear its memory again and again just while
+     * the map moved, and everything waits for that. So the room of pictures that are no longer needed is used again.
+     */
+    private static final int SPARE = 4;
+    private static final int GONE_MS = 1000, GONE_DRAWINGS = 6;  // By then it can't be in a drawing that is still on its way to the screen.
+    private static final class Retired { Tile tile; long at; int drawing; }
+    private final java.util.ArrayDeque<Retired> retired = new java.util.ArrayDeque<>();  // Were on the map, oldest first.
+    private final java.util.ArrayDeque<Bitmap> unused = new java.util.ArrayDeque<>();    // Never were.
+    private volatile int drawings;
+
+    private static boolean fits(Bitmap b) { return b.isMutable() && !b.isRecycled() && b.getWidth() == SIZE && b.getHeight() == SIZE && b.getConfig() == Bitmap.Config.ARGB_8888; }
+
+    private void retire(Tile t) {
+        if (!fits(t.bitmap)) return;
+        Retired r = new Retired();
+        r.tile = t; r.at = SystemClock.elapsedRealtime(); r.drawing = drawings;
+        synchronized (retired) {
+            retired.add(r);
+            while (retired.size() + unused.size() > SPARE) if (unused.isEmpty()) retired.poll(); else unused.poll();
+        }
+    }
+
+    /** One that has been read and won't be shown. */
+    private void unused(Bitmap b) {
+        if (fits(b)) synchronized (retired) { if (retired.size() + unused.size() < SPARE) { unused.add(b); return; } }
+        b.recycle();  // Not left to Java's cleaning up, which doesn't see how large they are.
+    }
+
+    /** Room for a picture: that of one no longer needed, with what was in it, or null. */
+    private Bitmap room() {
+        synchronized (retired) {
+            Bitmap b = unused.poll();
+            if (b != null) return b;
+            Retired r = retired.peek();
+            if (r == null || r.tile.held > 0 || SystemClock.elapsedRealtime() - r.at < GONE_MS || drawings - r.drawing < GONE_DRAWINGS) return null;
+            retired.poll();
+            r.tile.taken = true;
+            return r.tile.bitmap;
+        }
+    }
+
+    /** Keeps a picture from being written over while it is read. False: too late. */
+    private boolean hold(Tile t) { synchronized (retired) { if (t.taken) return false; t.held++; return true; } }
+    private void release(Tile t) { synchronized (retired) { t.held--; } }
 
     /** Each place has a picture by day and one at night. */
     static long key(int z, int x, int y, boolean dark) { return (dark ? 1L << 50 : 0) | ((long) z << 40) | ((long) x << 20) | y; }
@@ -229,12 +280,14 @@ final class Tiles {
             if (tile != null && tile != memory.get(key)) {
                 tile.bitmap.setHasAlpha(true);  // Or Android 6 won't let the day show through at dusk, and there are black squares.
                 Tile old = memory.get(key);
-                tile.shownAt = old != null ? old.shownAt : SystemClock.uptimeMillis();
+                tile.shownAt = old != null ? old.shownAt : 0;
+                boolean saving = tile.unsaved && hold(tile);
                 memory.put(key, tile);
                 if (old == null || old.partial) version++;  // The names stay the same as it gets darker.
                 changed.run();
-                if (tile.unsaved) {  // Shown first: saving takes a while.
+                if (saving) {  // Shown first: saving takes a while.
                     save(tile, key);
+                    release(tile);
                 }
             }
         }
@@ -250,19 +303,21 @@ final class Tiles {
      */
     void trim(boolean all) {
         low = true;
-        memory.resize(room());
+        memory.resize(most());
         if (all) memory.evictAll();
+        synchronized (retired) { retired.clear(); unused.clear(); }
     }
 
     private boolean low;
     private int shown;
 
-    private int room() { return Math.min(budget, Math.max(LOW_KB, (shown + 3) * (SIZE * SIZE * 4 / 1024 + 8))); }
+    private int most() { return Math.min(budget, Math.max(LOW_KB, (shown + 3) * (SIZE * SIZE * 4 / 1024 + 8))); }
 
     /** How many pictures the map is made of now. There always has to be room for all, or they would be loaded over and over. */
     void shown(int count) {
+        drawings++;
         shown = count;
-        if (low && room() > memory.maxSize()) memory.resize(room());
+        if (low && most() > memory.maxSize()) memory.resize(most());
     }
 
     private int sharpBusy() {
@@ -288,7 +343,13 @@ final class Tiles {
 
     /** The night over the day, as dark as it is at each point. Its two parts aren't kept in memory: mostly they are on disk. */
     private Tile mixed(int z, int x, int y, long wantedAs) throws IOException {
-        Tile day = part(z, x, y, false, wantedAs), night = part(z, x, y, true, wantedAs);
+        Tile day = part(z, x, y, false, wantedAs), night;
+        try {
+            night = part(z, x, y, true, wantedAs);
+        } catch (Later e) {
+            done(day);
+            throw e;
+        }
         if (day == null && night == null) throw new IOException("no pictures for dusk");
         Tile t = new Tile();
         t.partial = day == null || night == null || day.partial || night.partial;
@@ -298,7 +359,8 @@ final class Tiles {
         sun.shade(1 << z, x, y, 1);
         t.shades = sun.shades;
         t.mixedAt = SystemClock.elapsedRealtime();
-        t.bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        t.bitmap = room();
+        if (t.bitmap == null) t.bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888); else t.bitmap.eraseColor(0);
         Canvas c = new Canvas(t.bitmap);
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         c.drawBitmap((day == null ? night : day).bitmap, 0, 0, p);
@@ -313,17 +375,18 @@ final class Tiles {
                 c.drawBitmapMesh(night.bitmap, Sun.CELLS, Sun.CELLS, corners, 0, sun.shades, 0, p);
             }
         }
-        // Not left to Java's cleaning up, which doesn't see how large they are.
-        if (day != null && day.passing) day.bitmap.recycle();
-        if (night != null && night.passing) night.bitmap.recycle();
+        done(day);
+        done(night);
         return t;
     }
 
-    /** One half of a picture at dusk, or null when it can't be had now. */
+    private void done(Tile part) { if (part != null) if (part.passing) unused(part.bitmap); else release(part); }
+
+    /** One half of a picture at dusk, or null when it can't be had now. Call done with it afterwards. */
     private Tile part(int z, int x, int y, boolean dark, long wantedAs) throws Later {
         long key = key(z, x, y, dark);
         Tile t = memory.get(key);
-        if (t != null && !t.partial) return t;
+        if (t != null && !t.partial && hold(t)) return t;
         try {
             t = load(z, x, y, dark, wantedAs);
         } catch (Later e) {
@@ -333,7 +396,7 @@ final class Tiles {
             return null;
         }
         t.bitmap.setHasAlpha(true);
-        if (t.partial) memory.put(key, t);  // So that only its names are asked for again.
+        if (t.partial) { hold(t); memory.put(key, t); }  // So that only its names are asked for again.
         else {
             memory.remove(key);
             if (t.unsaved) save(t, key);
@@ -396,7 +459,10 @@ final class Tiles {
     private Tile named(Tile have, int z, int x, int y) {
         try {
             byte[] vector = Net.get(source().replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y));
-            Tile t = draw(have.bitmap.copy(Bitmap.Config.ARGB_8888, true), vector, z, x, y);  // A copy: the other is on the screen.
+            if (!hold(have)) throw new IOException("its picture is gone");
+            Bitmap copy;
+            try { copy = have.bitmap.copy(Bitmap.Config.ARGB_8888, true); } finally { release(have); }  // A copy: the other is on the screen.
+            Tile t = draw(copy, vector, z, x, y);
             if (t.partial) return have;
             t.unsaved = true;
             return t;
@@ -485,7 +551,7 @@ final class Tiles {
         if (!picture.exists() || !names.exists()) return null;
         try {
             Tile t = new Tile();
-            t.bitmap = BitmapFactory.decodeFile(picture.getPath());
+            t.bitmap = read(picture);
             if (t.bitmap == null) return null;
             byte[] raw = new byte[(int) names.length()];
             try (InputStream in = new FileInputStream(names)) {
@@ -505,6 +571,19 @@ final class Tiles {
             return t;
         } catch (IOException | org.json.JSONException e) {
             return null;
+        }
+    }
+
+    private Bitmap read(File picture) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inMutable = true;  // Or its room couldn't be used again.
+        o.inSampleSize = 1;
+        o.inBitmap = room();
+        try {
+            return BitmapFactory.decodeFile(picture.getPath(), o);
+        } catch (IllegalArgumentException e) {  // It doesn't fit there.
+            o.inBitmap = null;
+            return BitmapFactory.decodeFile(picture.getPath(), o);
         }
     }
 

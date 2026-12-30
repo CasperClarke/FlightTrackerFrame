@@ -55,8 +55,14 @@ final class SettingsPanel extends FrameLayout {
         void ship(Ship s);
         /** Where it is, in a few words. */
         String shipState(Ship s);
+        /** Moves the map to a cruise port. */
+        void port(Ship.Port p);
+        /** Which ships are there, in a few words, or "". */
+        String portState(Ship.Port p);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
+        /** The launches that are coming, among others. */
+        Space space();
         void drill();
         void close();
     }
@@ -64,7 +70,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, MAP = 3, FRAME = 4, FIND = 5, WIFI = 6;
+    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -213,7 +219,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; search++; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
+    void closed() { at = OTHER; main.removeCallbacks(count); search++; Named.forget(); wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -261,11 +267,13 @@ final class SettingsPanel extends FrameLayout {
         mainAt = from;
         shownTab = tab;
         at = TABS;
+        clocks.clear();
+        main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
+        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Space", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -414,6 +422,89 @@ final class SettingsPanel extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = px(6);
             results.addView(b, lp);
+        }
+    }
+
+    // ------------------------------------------------------------ space
+
+    private final java.util.LinkedHashMap<Launch, TextView> clocks = new java.util.LinkedHashMap<>();  // On the page just now: how long until each leaves.
+    private int launchesFor;  // Which list that was.
+    private final Runnable count = this::count;
+    private RocketArt art;
+
+    private void spacePage(LinearLayout page) {
+        LinearLayout g = group(page);
+        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, true, () -> prefs.launches = !prefs.launches);
+        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
+        if (!prefs.launches) return;
+        Launches source = host.space().source;
+        launchesFor = source.version;
+        long now = System.currentTimeMillis();
+        List<Launch> all = source.ahead(now);
+        TextView tip = label(all.isEmpty() ? "The upcoming launches aren't here yet. The frame keeps asking for them" : "Upcoming launches. Tap one to see its pad on the map", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(14));
+        for (Launch l : all) page.addView(launch(l, now), spaced(8));
+        if (!all.isEmpty() && source.listed > Launches.NO_TIME) {
+            TextView from = label("From The Space Devs, " + android.text.format.DateFormat.format("MMM d", source.listed) + ", " + prefs.time(source.listed) + ". Times often change", 14, SOFT, regular);
+            from.setPadding(px(4), 0, 0, 0);
+            page.addView(from, spaced(12));
+        }
+        main.postDelayed(count, 1000 - now % 1000);
+    }
+
+    /** Once a second while the list is on the screen. */
+    private void count() {
+        if (at != TABS || tab != SPACE || !prefs.launches) return;
+        long now = System.currentTimeMillis();
+        boolean stale = host.space().source.version != launchesFor;
+        for (java.util.Map.Entry<Launch, TextView> e : clocks.entrySet()) {
+            stale |= !e.getKey().coming(now);
+            String s = e.getKey().left(now, true);
+            if (!s.contentEquals(e.getValue().getText())) e.getValue().setText(s);
+        }
+        if (stale) showMain(); else main.postDelayed(count, 1000 - now % 1000);
+    }
+
+    private View launch(final Launch l, long now) {
+        LinearLayout t = new LinearLayout(activity);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(px(14), px(8), px(20), px(8));
+        t.addView(new Standing(l.kind), new LinearLayout.LayoutParams(px(56), px(84)));
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(px(12), 0, px(12), 0);
+        words.addView(line(l.name(), 20, TEXT, medium));
+        words.addView(line(l.mission.isEmpty() ? l.maker : l.mission, 16, TEXT, regular));
+        words.addView(line(l.from(), 14, SOFT, regular));
+        words.addView(line(l.when(prefs) + (l.exact && l.status == Launch.LIKELY ? ", not confirmed" : ""), 14, SOFT, regular));
+        t.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        boolean set = l.exact && l.status != Launch.HOLD;
+        TextView left = line(l.left(now, true), set ? 22 : 16, l.status == Launch.HOLD ? WARN : set ? TEXT : SOFT, medium);
+        left.setFontFeatureSettings("tnum");
+        t.addView(left);
+        clocks.put(l, left);
+        t.setBackground(l.hop() ? round(0x1fffffff, 22, 0) : touchable(0x1fffffff, 0x40ffffff, 22));
+        if (!l.hop()) t.setOnClickListener(v -> { host.close(); host.space().look(l); });
+        return t;
+    }
+
+    private TextView line(String s, float size, int color, Typeface face) {
+        TextView t = label(s, size, color, face);
+        t.setSingleLine();
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    /** A rocket as it stands on its pad. Kept as a finished picture, so that the list scrolls easily. */
+    private final class Standing extends View {
+        private final Rocket kind;
+        Standing(Rocket kind) { super(activity); this.kind = kind; setLayerType(LAYER_TYPE_HARDWARE, null); if (art == null) art = new RocketArt(); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            float wide = kind.first.wide + (kind.boosters > 0 ? 2.4f * kind.booster.wide : 0) + (kind.wings ? 5 : 0), size = Math.min(getHeight() * 0.96f / kind.tall(), getWidth() * 0.9f / wide);
+            c.translate(getWidth() / 2f, getHeight() * 0.98f);
+            c.scale(size, size);
+            art.whole(c, kind, kind.boosters > 0, true);
         }
     }
 
@@ -569,10 +660,6 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
 
         toggle(g, "Emergencies", "US ones take the map, others get a note. To try it, search EMERGENCY", prefs.distress, () -> prefs.distress = !prefs.distress);
-
-        toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, () -> prefs.launches = !prefs.launches);
-
-        toggle(g, "Space stations", "With a note before you can see one. To follow it, search ISS", prefs.orbits, () -> prefs.orbits = !prefs.orbits);
 
         LinearLayout look = row(g, "Aircraft", new String[] {"In their paint, with altitude around the edge", "In their paint only", "One color each, by altitude"}[prefs.look]);
         LinearLayout looks = new LinearLayout(activity);
@@ -1230,8 +1317,180 @@ final class SettingsPanel extends FrameLayout {
     private void showFind(String before) {
         finding = true;
         operated = null;
-        keyboard("Find a flight", "A flight number, like AA123 or Delta 456, or a tail number", true, "Search", this::find);
+        keyboard("Search", "A flight, like AA123 or Delta 456, a tail number, a cruise ship, a port or a spacecraft", true, "Search", this::find);
+        spots();
+        Named.space(host.space().things(System.currentTimeMillis()));
         type(before);
+    }
+
+    // What is offered while somebody types: always as much room, so that the keys stay where they are.
+
+    private static final int OFFERS = 4;
+    private Offer[] offers;  // Only while flights, ships and ports are searched for.
+
+    private static final int PLANE = 0, SHIP = 1, PORT = 2, CRAFT = 3, ROCKET = 4;
+
+    private final class Offer extends LinearLayout {
+        private final TextView name = label("", 19, TEXT, medium), detail = label("", 14, SOFT, regular);
+        private final Sign sign = new Sign();
+        Offer() {
+            super(activity);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(px(12), 0, px(14), 0);
+            setBackground(touchable(0x1fffffff, 0x59ffffff, 22));
+            addView(sign, new LayoutParams(px(40), px(40)));
+            LinearLayout words = new LinearLayout(activity);
+            words.setOrientation(VERTICAL);
+            words.setPadding(px(12), 0, 0, 0);
+            for (TextView t : new TextView[] {name, detail}) { t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); words.addView(t); }
+            addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        }
+        void show(int what, String title, String about, OnClickListener action) {
+            if (!title.contentEquals(name.getText())) name.setText(title);
+            if (!about.contentEquals(detail.getText())) detail.setText(about);
+            sign.show(what);
+            setOnClickListener(action);
+            setVisibility(VISIBLE);
+        }
+        void hide() { setVisibility(INVISIBLE); }
+    }
+
+    /** What an offer is: an aircraft, a ship, a port with the anchor it has on the map, something in orbit, or a launch. */
+    private final class Sign extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private int what = -1;
+        Sign() { super(activity); }
+        void show(int what) { if (this.what != what) { this.what = what; invalidate(); } }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            c.scale(getWidth() / 40f, getHeight() / 40f);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0xd910303c);
+            c.drawCircle(20, 20, 20, paint);
+            paint.setColor(0xffffffff);
+            if (what == PORT) {
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                paint.setStrokeWidth(2.4f);
+                c.drawCircle(20, 11.5f, 2.6f, paint);
+                c.drawLine(20, 14.5f, 20, 30, paint);
+                c.drawLine(15, 18.5f, 25, 18.5f, paint);
+                c.drawArc(new android.graphics.RectF(11, 11, 29, 30), 20, 140, false, paint);
+                return;
+            }
+            android.graphics.Path p = new android.graphics.Path();
+            if (what == SHIP) {
+                p.moveTo(6, 22); p.lineTo(34, 22); p.lineTo(30.5f, 29); p.lineTo(9, 29); p.close();
+                p.addRect(10, 17, 29, 20.6f, android.graphics.Path.Direction.CW);
+                p.addRect(13, 12.8f, 25, 15.8f, android.graphics.Path.Direction.CW);
+                p.addRect(20, 8.5f, 23.5f, 11.8f, android.graphics.Path.Direction.CW);
+            } else if (what == CRAFT) {
+                c.rotate(-35, 20, 20);
+                p.addRoundRect(new android.graphics.RectF(16, 13.5f, 24, 26.5f), 2.5f, 2.5f, android.graphics.Path.Direction.CW);
+                for (float x : new float[] {5, 10, 25.6f, 30.6f}) p.addRect(x, 16, x + 4.4f, 24, android.graphics.Path.Direction.CW);
+            } else if (what == ROCKET) {
+                p.moveTo(20, 5.5f); p.quadTo(24.5f, 10, 24.5f, 16); p.lineTo(24.5f, 22); p.lineTo(28.5f, 27); p.lineTo(28.5f, 30); p.lineTo(24, 28);
+                p.lineTo(16, 28); p.lineTo(11.5f, 30); p.lineTo(11.5f, 27); p.lineTo(15.5f, 22); p.lineTo(15.5f, 16); p.quadTo(15.5f, 10, 20, 5.5f); p.close();
+                p.moveTo(17.5f, 29.5f); p.lineTo(22.5f, 29.5f); p.lineTo(20, 35); p.close();
+            } else {
+                p.moveTo(20, 6.5f); p.lineTo(22, 11); p.lineTo(22, 16.5f); p.lineTo(33.5f, 23); p.lineTo(33.5f, 25.6f); p.lineTo(22, 22.4f); p.lineTo(21.4f, 28.6f); p.lineTo(25, 31.4f); p.lineTo(25, 33.2f); p.lineTo(20, 32);
+                p.lineTo(15, 33.2f); p.lineTo(15, 31.4f); p.lineTo(18.6f, 28.6f); p.lineTo(18, 22.4f); p.lineTo(6.5f, 25.6f); p.lineTo(6.5f, 23); p.lineTo(18, 16.5f); p.lineTo(18, 11); p.close();
+            }
+            c.drawPath(p, paint);
+        }
+    }
+
+    private void spots() {
+        offers = new Offer[OFFERS];
+        for (int i = 0; i < OFFERS; i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(offers[j] = new Offer(), cell(j > i));
+            results.addView(line, spaced(i == 0 ? 14 : 8));
+        }
+    }
+
+    /** Offers what fits so far, and says what the text would mean. entered: Search was pressed, and it wasn't clear which is meant. */
+    private void offer(boolean entered) {
+        String t = typed.trim();
+        if (t.isEmpty()) {
+            example(0, PLANE, "AA123", "Flight number");
+            example(1, SHIP, "Icon of the Seas", "Cruise ship");
+            example(2, PORT, "Nassau", "Cruise port");
+            example(3, CRAFT, "Space Station", "Spacecraft");
+            note.setText(hint);
+            return;
+        }
+        FlightSearch.Asked a = asked(t);
+        boolean flight = a != null && (a.tail.isEmpty() || t.length() > 3);
+        List<Named.Hit> hits = Named.find(t, !flight && !airline(t));
+        int n = 0;
+        boolean after = flight && named(hits);  // FALCON 9 could be a tail number, but hardly is.
+        if (flight && !after) flight(n++, a);
+        final String word = Space.word(t);
+        if (word != null && !word.matches("S\\d+")) {
+            boolean home = word.equals("LANDING"), any = word.startsWith("LAUNCH") || word.equals("BOOSTBACK");
+            offers[n++].show(ROCKET, home ? "Practice landing" : "Practice launch", home ? "A crew comes home" : any ? "Lifts off in a minute" : Named.title(word) + " \u00b7 Lifts off in a minute", v -> { host.close(); host.space(word); });
+        }
+        int room = OFFERS - n - (after ? 1 : 0);
+        for (int i = 0; i < Math.min(room, hits.size()); i++) {
+            final Named.Hit h = hits.get(i);
+            String state, about;
+            if (h.thing != null) {
+                state = "";
+                about = h.thing.about;
+            } else if (h.ship != null) {
+                state = prefs.ships ? host.shipState(h.ship) : "";
+                about = h.ship.guest() ? "Cruise ship" : state.isEmpty() || !h.ship.name.startsWith(h.ship.line) ? h.ship.line : "";
+            } else {
+                state = prefs.ships ? host.portState(h.port) : "";
+                about = h.also.isEmpty() ? "Cruise port" : "Port \u00b7 " + h.also;
+            }
+            offers[n++].show(h.ship != null ? SHIP : h.port != null ? PORT : h.thing.orbits() || h.thing.id.startsWith("R") ? CRAFT : ROCKET, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
+        }
+        if (after) flight(n++, a);
+        while (n < OFFERS) offers[n++].hide();
+        note.setTextColor(SOFT);
+        note.setText(hits.size() > room ? hits.size() + " fit. Choose one, or type more of the name" : !hits.isEmpty() && hits.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : entered ? "Choose one of these" : hint);
+    }
+
+    private void flight(int i, final FlightSearch.Asked a) {
+        offers[i].show(PLANE, a.tail.isEmpty() ? "Flight " + a.number() : a.tail, a.tail.isEmpty() ? a.name.isEmpty() ? "Look it up" : a.name : "Tail number", v -> lookUp(a));
+    }
+
+    /** Whether a name begins like that. */
+    private static boolean named(List<Named.Hit> hits) { return !hits.isEmpty() && hits.get(0).rank <= Named.OTHER; }
+
+    private void example(int i, int what, final String text, String about) { offers[i].show(what, text, about, v -> { typed = ""; caret = 0; type(text); }); }
+
+    private FlightSearch.Asked asked(String s) { return host.livery() == null || host.livery().book() == null ? null : FlightSearch.read(s, host.livery().book()); }
+
+    /** Whether this begins a flight's number: "Delta". */
+    private boolean airline(String s) { return host.livery() != null && host.livery().book() != null && host.livery().book().airlineCalled(s.toUpperCase(java.util.Locale.US)) != null; }
+
+    /** Goes to a ship, a port or something in space. */
+    private void go(final Named.Hit h) {
+        final boolean orbits = h.thing != null && h.thing.orbits(), launches = h.thing != null && !orbits;
+        if (orbits ? prefs.orbits : launches ? prefs.launches : prefs.ships) {
+            if (launches && h.thing.id.equals(Named.Thing.LIST)) { finding = false; Named.forget(); tab = SPACE; showMain(); return; }
+            host.close();
+            if (h.thing != null) host.space(h.thing.id); else if (h.ship != null) host.ship(h.ship); else host.port(h.port);
+            return;
+        }
+        typing = false;
+        box.removeAllViews();
+        header(h.name(), "Search again", v -> showFind(""));
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        box.addView(page, spaced(20));
+        row(group(page), orbits ? "Space stations are switched off" : launches ? "Rocket launches are switched off" : "Cruise ships are switched off",
+            orbits ? "They and other spacecraft are only on the map while they are on" : launches ? "The frame only asks for the list while they are on" : "Ships and ports are only on the map while they are on");
+        say(page, "Settings, under " + (h.thing != null ? "Space" : "Ships") + ", turns them off again.");
+        page.addView(button(launches ? "Switch on" : "Switch on and go there", true, v -> {
+            if (orbits) prefs.orbits = true; else if (launches) prefs.launches = true; else prefs.ships = true;
+            prefs.save();
+            host.settingsChanged();
+            go(h);
+        }), spaced(18));
+        page.addView(button("Not now", false, v -> host.close()), spaced(10));
     }
 
     /** What has been typed so far, as the search will take it. */
@@ -1240,9 +1499,7 @@ final class SettingsPanel extends FrameLayout {
             FlightSearch.Operated o = host.livery() == null || host.livery().book() == null ? null : FlightSearch.operated(typed, host.livery().book());
             return o == null || o.callers.isEmpty() ? hint : o.name + ", " + place("", o.from) + " to " + place("", o.to);
         }
-        FlightSearch.Asked a = host.livery() == null || host.livery().book() == null || typed.isEmpty() ? null : FlightSearch.read(typed, host.livery().book());
-        if (a == null) return hint;
-        return !a.tail.isEmpty() ? typed.trim().length() < 4 ? hint : "Tail number " + a.tail : a.name.isEmpty() ? "Flight " + a.number() : a.name + ", flight " + a.number();
+        return hint;
     }
 
     private void find(String s) {
@@ -1251,11 +1508,19 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
         if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
-        if (word != null) { host.close(); host.space(word); return; }
-        final Ship sails = prefs.ships ? Ship.called(s) : null;
-        if (sails != null) { host.close(); host.ship(sails); return; }
+        if (word != null && !word.matches("S\\d+")) { host.close(); host.space(word); return; }
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
-        if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
+        List<Named.Hit> hits = Named.find(s, asked == null && !airline(s.trim()));
+        Named.Hit meant = Named.meant(hits, asked != null);
+        if (word != null) for (Named.Hit h : hits) if (h.id().equals(word)) { meant = h; break; }  // A station.
+        if (meant != null) { go(meant); return; }
+        if (asked != null && !named(hits)) { lookUp(asked); return; }
+        if (!hits.isEmpty()) { offer(true); return; }
+        warn("Nothing fits. Flights need a number, like AA123, and tail numbers have to be whole.");
+    }
+
+    private void lookUp(final FlightSearch.Asked asked) {
+        final Livery livery = host.livery();
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Looking it up\u2026");
@@ -1524,6 +1789,7 @@ final class SettingsPanel extends FrameLayout {
         typed = "";
         caret = 0;
         search++;
+        offers = null;
         box.removeAllViews();
         header(title, "Cancel", v -> { if (at == NETWORK) showWifi(); else if (at == ASSISTING) showAssistant(); else if (prefs.hasHome && !finding) showMain(); else host.close(); });
         this.hint = hint;
@@ -1629,7 +1895,7 @@ final class SettingsPanel extends FrameLayout {
         if (typed.length() < 64) { typed = typed.substring(0, caret) + s + typed.substring(caret); caret += s.length(); }
         showTyped();
         note.setTextColor(SOFT);
-        if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.
+        if (offers != null) offer(false); else if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.
     }
 
     private void key(LinearLayout line, String s, float weight, boolean strong, OnClickListener action) {

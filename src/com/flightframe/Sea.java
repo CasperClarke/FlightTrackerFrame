@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Where there is water, and from that the way a ship is thought to take. assets/sea.bin, made by tools/make_sea.py, has
- * one bit for each quarter of a degree. Land isn't quite closed: a way over it counts as very long, which leads through the
+ * one bit for each quarter of a degree; the livery file has the same with corrections. Land isn't quite closed: a way over it counts as very long, which leads through the
  * canals of Panama and Suez, up rivers and into fjords. Any thread but the main one.
  */
 final class Sea {
@@ -21,6 +21,31 @@ final class Sea {
             int n = 0;
             for (int k; n < bits.length && (k = in.read(bits, n, bits.length - n)) > 0; ) n += k;
             if (n < bits.length) throw new IOException("sea");
+        }
+    }
+
+    /** The one in the livery file, or null when it hasn't got all of it: a line for each row, how many squares are water, land, water and so on. */
+    static Sea drawn() {
+        List<String[]> rows = Tables.of("sea");
+        if (rows.size() != TALL) return null;
+        try { return new Sea(rows); } catch (RuntimeException e) { android.util.Log.w("FlightFrame", "sea", e); return null; }
+    }
+
+    private Sea(List<String[]> rows) {
+        boolean[] had = new boolean[TALL];
+        for (String[] f : rows) {
+            int row = Integer.parseInt(f[0]), at = 0;
+            boolean land = false;
+            if (had[row]) throw new IllegalArgumentException("twice: " + row);
+            had[row] = true;
+            for (String n : f[1].split(" ")) {
+                int many = Integer.parseInt(n);
+                if (many < 0 || at + many > WIDE) throw new IllegalArgumentException("row " + row);
+                if (land) for (int i = row * WIDE + at; i < row * WIDE + at + many; i++) bits[i >> 3] |= (byte) (0x80 >> (i & 7));
+                at += many;
+                land = !land;
+            }
+            if (at != WIDE) throw new IllegalArgumentException("row " + row);
         }
     }
 

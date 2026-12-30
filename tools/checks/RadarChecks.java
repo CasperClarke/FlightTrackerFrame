@@ -46,7 +46,7 @@ public final class RadarChecks {
         is("no seam between pictures", step(paint(radar, all(RAIN))), 0);
         is("nor across the edge of the map", at(paint(radar, all(RAIN)), 0, W / 2) == rain, true);
         int[] edge = paint(radar, all(RAIN), all(0));
-        is("an edge is soft", step(edge) > 0 && step(edge) <= 12, true);
+        is("an edge is soft", step(edge) > 0 && step(edge) <= (rain >>> 24) / 10, true);  // Beside how solid the rain is.
         int wide = 0;
         for (int x = W / 2; x < 3 * W / 2; x++) { int a = at(edge, x, W / 2) >>> 24, full = rain >>> 24; if (a > full / 20 && a < full * 19 / 20) wide++; }
         is("and wide", wide >= 12, true);

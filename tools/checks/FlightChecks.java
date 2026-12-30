@@ -64,9 +64,9 @@ public final class FlightChecks {
 
         // It is halfway at 14:10. About 51 minutes of flying and 18 of lining up are left.
         Route r = fly(path("KORD", "KDEN", .5), h, list, "KORD", "KDEN", .5);
-        is("expected landing", r.odd() + " " + r.note(clock), "false Expected 15:20");
+        is("expected landing", r.odd() + " " + r.note(clock), "false Expected 15:15");
         r.delays = "DEN: ground delay";
-        is("with a held up airport", r.note(clock), "Expected 15:20 \u00b7 DEN: ground delay");
+        is("with a held up airport", r.note(clock), "Expected 15:15 \u00b7 DEN: ground delay");
 
         Airports.Airport oma = airports.find("KOMA");
         List<Track.Fix> down = path("KORD", "KOMA", 1);

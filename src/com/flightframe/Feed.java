@@ -41,14 +41,14 @@ final class Feed {
     private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService paths = Executors.newFixedThreadPool(2);  // These can take long, and the followed and the tapped aircraft may both need one.
+    private final ExecutorService paths = Executors.newFixedThreadPool(2, Easel.beside("asking"));  // These can take long, and the followed and the tapped aircraft may both need one.
     private final java.util.Set<String> loading = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
     volatile String chosen = "";  // Addresses of the aircraft whose paths are of use.
-    private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
-    private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
-    private final ExecutorService tables = Executors.newSingleThreadExecutor(), reports = Executors.newSingleThreadExecutor();  // Each asks another service: one that hangs holds up only its own.
-    private final ExecutorService ships = Executors.newSingleThreadExecutor();  // Also works out their ways.
-    private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
+    private final ExecutorService extras = Executors.newSingleThreadExecutor(Easel.beside("asking")), lists = Executors.newSingleThreadExecutor(Easel.beside("asking"));
+    private final ExecutorService quick = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Small questions, which shouldn't wait for a long path to load.
+    private final ExecutorService tables = Executors.newSingleThreadExecutor(Easel.beside("asking")), reports = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Each asks another service: one that hangs holds up only its own.
+    private final ExecutorService ships = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Also works out their ways.
+    private final ExecutorService sweeps = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
     private static final long VIEW_SPARE_MS = 50000, FOLLOW_SPARE_MS = 60000, WATCH_SPARE_MS = 100000;
@@ -66,6 +66,13 @@ final class Feed {
     private boolean followInView;  // The last answer about the view had the followed aircraft in it.
     private long movedAt, nearbyAt = -1;  // When the view last moved, and when and where aircraft were last asked for.
     private double askedLat, askedLon, askedNm;
+    // The map is wide behind a followed aircraft in cruise. What is close to it is asked for as often as ever, all the
+    // rest only now and then: over Atlanta the whole view is 1,100 aircraft and 150 KB, those close by 10 KB.
+    volatile boolean lean;
+    private static final double CLOSE_NM = 50;
+    private static final long REST_MS = 30000;  // Aircraft stay for 75 seconds without news, so one answer may fail.
+    private long wholeAt = -1;  // When the whole view was last answered, and where that was.
+    private double wholeLat, wholeLon, wholeNm;
     volatile long lastOk;
     volatile boolean limited;  // The services have had enough requests for now.
     volatile boolean touring;  // The map only visits, all day long: then adsb.lol isn't asked for more around it.
@@ -98,7 +105,7 @@ final class Feed {
 
     Feed(Listener listener) {
         this.listener = listener;
-        Thread t = new Thread(this::run, "feed");
+        Thread t = Easel.beside("feed").newThread(this::run);
         t.setDaemon(true);
         t.start();
     }
@@ -300,7 +307,7 @@ final class Feed {
         if (ready) all.add(view);
         if (follow != null) if (followInView) follow.answered(now); else all.add(follow);
         for (Question q : watch) if (follow == null || !q.batch.only(follow.id)) all.add(q);
-        for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > radiusNm) all.add(q);
+        for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > (lean ? CLOSE_NM : radiusNm)) all.add(q);
         if (!Net.onBackup()) all.addAll(codes);
         return all;
     }
@@ -347,7 +354,7 @@ final class Feed {
         while (true) {
             Question q = null;
             double[] circle = null;
-            boolean more = false, spare = false;
+            boolean more = false, spare = false, close = false;
             String second = null;
             double qLat, qLon, qRadius;
             synchronized (lock) {
@@ -385,7 +392,8 @@ final class Feed {
                 }
                 qLat = q != null && q.station != null ? q.station[0] : lat;
                 qLon = q != null && q.station != null ? q.station[1] : lon;
-                qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : radiusNm;
+                close = q == view && lean && wholeAt >= 0 && SystemClock.elapsedRealtime() - wholeAt < REST_MS && !far(lat, lon, radiusNm, wholeLat, wholeLon, wholeNm, 0.3);
+                qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : close ? Math.min(CLOSE_NM, radiusNm) : radiusNm;
             }
             if (second != null) {
                 final String hexes = second;
@@ -425,8 +433,11 @@ final class Feed {
                 } else {
                     final List<Plane> found = parse(said, keep, Keep.NEW);
                     if (q == view) {
-                        near = Net.onBackup() ? null : addresses(found);
-                        synchronized (lock) { followInView = follow != null && has(found, follow.id); }
+                        if (!close) near = Net.onBackup() ? null : addresses(found);
+                        synchronized (lock) {
+                            if (!close) { wholeAt = SystemClock.elapsedRealtime(); wholeLat = qLat; wholeLon = qLon; wholeNm = qRadius; }
+                            followInView = follow != null && has(found, follow.id);
+                        }
                     }
                     tell(() -> listener.onNearby(found));
                 }

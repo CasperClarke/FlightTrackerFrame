@@ -9,7 +9,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
-/** A cruise ship on the water, on its card: the waves are as high and as long as they are out there, and in port it is tied to a pier. */
+/** A cruise ship on the water, on its card: the waves are as high and as long as they are out there, and in port it is tied to a pier, or lies at anchor off the shore. */
 final class SeaArt {
     private static final float WATER = 158, BERTH = 180.5f, FAR = 142;  // The height of the waterline in the picture, at sea and at the quay, and of the shore behind the ship there.
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -18,47 +18,89 @@ final class SeaArt {
     private Bitmap side;
     private Bitmap lit;  // The windows that shine at night.
     private Bitmap shore, lamps;  // What stands behind a ship in port, and its lights.
+    private Bitmap tender, pontoon;  // At anchor: the boats that take people ashore, and where they step into them.
+    static final float BOAT = 34;
+    private static final float ROADS = 168, SMALLER = 0.76f;  // The waterline at anchor, and how large the ship is there for one at the quay.
 
     SeaArt() { line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); }
 
     void side(Bitmap b, Bitmap windows, Bitmap land, Bitmap lights) { side = b; lit = windows; shore = land; lamps = lights; }
+
+    void boats(Bitmap t, Bitmap p) { tender = t; pontoon = p; }
 
     /** What sailors call waves this high. */
     static String called(float metres) {
         return metres < 0.1f ? "Like glass" : metres < 0.5f ? "Smooth sea" : metres < 1.25f ? "Slight sea" : metres < 2.5f ? "Moderate sea" : metres < 4 ? "Rough sea" : metres < 6 ? "Very rough sea" : "High sea";
     }
 
-    /** high: of the waves in meters, -1 when not known. period: in seconds. dark: from 0 by day to 1 at night. */
-    void draw(Canvas c, int w, int h, boolean tied, float high, float period, float knots, float dark, long now) {
+    /** tied: to the pier. off: at anchor off the shore. high: of the waves in meters, -1 when not known. period: in seconds. dark: from 0 by day to 1 at night. */
+    void draw(Canvas c, int w, int h, boolean tied, boolean off, float high, float period, float knots, float dark, long now) {
         float t = now % 3600000 / 1000f, waves = tied ? 0.15f : high < 0 ? 0.6f : high;
         float swell = Math.min(13, 0.9f + waves * 2.3f), wide = tied ? 46 : Math.max(44, Math.min(170, 1.4f * (period > 0 ? period * period : 30)));
         int far = RocketArt.mix(0xff5f9dbb, 0xff0c1c2c, dark), deep = RocketArt.mix(0xff17618c, 0xff061220, dark), front = RocketArt.mix(0xff1f76a3, 0xff0a1b2b, dark);
         fill.setColor(0xff000000);
-        float sea = tied ? FAR - 4 : 118, water = tied ? BERTH : WATER;
+        float sea = tied || off ? FAR - 4 : 118, water = tied ? BERTH : off ? ROADS : WATER, size = off ? SMALLER : 1;
         fill.setShader(new LinearGradient(0, sea, 0, h, far, deep, Shader.TileMode.CLAMP));
         c.drawRect(0, sea, w, h, fill);
         fill.setShader(null);
-        if (tied && shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, dark); }
-        float run = tied ? 5 : 12 + knots * 2.2f;  // The water goes by to the right, as the bow points to the left.
-        wave(c, w, tied ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, RocketArt.mix(0xff3f86aa, 0xff0b1a29, dark));
+        if ((tied || off) && shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, dark); }
+        float run = tied || off ? 5 : 12 + knots * 2.2f;  // The water goes by to the right, as the bow points to the left.
+        wave(c, w, tied || off ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, RocketArt.mix(0xff3f86aa, 0xff0b1a29, dark));
         float slow = Math.max(3.2f, period), beat = (float) Math.sin(t * 2 * Math.PI / slow), heave = tied ? beat * 0.3f : beat * swell * 0.2f;
         c.save();
         c.translate(w / 2f, water + heave);
         if (!tied) c.rotate((float) Math.sin(t * 2 * Math.PI / slow + 1.2) * Math.min(1.7f, waves * 0.33f));
+        c.scale(size, size);
+        if (off) chain(c, dark);
         if (side != null) {
             float k = 336f / ShipArt.LONG;
             at.set(-168, -ShipArt.DEEP * k, 168, (ShipArt.HIGH - ShipArt.DEEP) * k);
             picture(c, side, lit, dark);
         }
+        if (off && pontoon != null) { at.set(STEP - BOAT / 2 / size, 3 - BOAT * ShipArt.DEEP / 1000 / size, STEP + BOAT / 2 / size, 3 + BOAT * (ShipArt.HIGH - ShipArt.DEEP) / 1000 / size); picture(c, pontoon, null, dark); }
         c.restore();
         if (tied) { pier(c, w, h, water + heave, dark); return; }  // It hides the water in front.
-        wave(c, w, WATER + 4, swell * 0.55f, wide * 0.85f, t * run, h, front);
-        if (waves > 1.2f) caps(c, w, WATER + 4, swell * 0.55f, wide * 0.85f, t * run, dark);
+        wave(c, w, water + 4, swell * 0.55f, wide * 0.85f, t * run, h, front);
+        if (off && tender != null) { boat(c, w, t / 56 + 0.5f, dark); boat(c, w, t / 56, dark); }
+        if (waves > 1.2f) caps(c, w, water + 4, swell * 0.55f, wide * 0.85f, t * run, dark);
         if (knots > 2) bow(c, w / 2f - 166, WATER + 3 + heave, knots, t, dark);
-        wave(c, w, WATER + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, h, RocketArt.mix(0xff175d86, 0xff081624, dark));
+        wave(c, w, water + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, h, RocketArt.mix(0xff175d86, 0xff081624, dark));
         if (waves > 1.8f) caps(c, w, WATER + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, dark);
-        wave(c, w, WATER + 40, swell, wide * 1.5f, t * run * 1.8f, h, RocketArt.mix(0xff114a6d, 0xff050f1a, dark));
+        wave(c, w, water + 40, swell, wide * 1.5f, t * run * 1.8f, h, RocketArt.mix(0xff114a6d, 0xff050f1a, dark));
     }
+
+    private static final float STEP = 42;  // Where the pontoon is, from the middle of the ship.
+
+    private void chain(Canvas c, float dark) {
+        line.setColor(RocketArt.mix(0xff59636c, 0xff2a323a, dark));
+        line.setStrokeWidth(1.5f);
+        c.drawLine(-152, -15, -166, 6, line);
+    }
+
+    /** One boat on its way between the ship and the shore. go: how many times it has been there and back. */
+    private void boat(Canvas c, int w, float go, float dark) {
+        go -= (float) Math.floor(go);
+        float ship = w / 2f + STEP * SMALLER + BOAT * 0.86f, land = w - 13, k;  // k: from 0 at the ship to 1 at the shore.
+        boolean out = go >= 0.2f && go < 0.72f;
+        if (go < 0.2f) k = 0; else if (go < 0.5f) k = ease((go - 0.2f) / 0.3f); else if (go < 0.7f) k = 1; else k = 1 - ease((go - 0.7f) / 0.3f);
+        float near = ease(Math.max(0, (k - 0.55f) / 0.45f)), x = ship + (land - ship) * k, y = ROADS + 8 + (FAR + 9 - ROADS - 8) * near, size = 1 - 0.42f * near;
+        boolean moves = k > 0 && k < 1;
+        c.save();
+        c.translate(x, y + (float) Math.sin(go * 56 * 1.9) * 0.5f);
+        c.scale(out ? -size : size, size);
+        if (moves) {
+            line.setColor((int) (170 - 90 * dark) << 24 | 0xffffff);
+            line.setStrokeWidth(1.2f);
+            c.drawLine(BOAT * 0.4f, 0, BOAT * 0.72f, 0.6f, line);
+            c.drawLine(-BOAT * 0.42f, 0.3f, -BOAT * 0.3f, -0.8f, line);
+        }
+        at.set(-BOAT / 2, -BOAT * ShipArt.DEEP / 1000, BOAT / 2, BOAT * (ShipArt.HIGH - ShipArt.DEEP) / 1000);
+        picture(c, tender, null, dark);
+        if (dark > 0.4f) { fill.setColor(0xb0ffd98a); c.drawRect(-BOAT * 0.17f, -BOAT * 0.142f, BOAT * 0.25f, -BOAT * 0.112f, fill); }
+        c.restore();
+    }
+
+    private static float ease(float k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
 
     /** Darker at night, with its lights on. */
     private void picture(Canvas c, Bitmap b, Bitmap lights, float dark) {

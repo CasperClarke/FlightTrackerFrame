@@ -17,19 +17,20 @@ import java.util.Set;
  * Rocket launches, crews on their way home and space stations on the map: when they are shown, what the map follows,
  * and their lines in the list and card. Part of MapView, in the same units. Main thread only.
  *
- * What is followed has a name: L and the launch's number, R and the landing's, or S and the number in the catalog of
- * things in orbit.
+ * What is followed has a name: L and the launch's number, U and the number of one that is still to come and was picked from
+ * the list in the settings, R and the landing's, or S and the number in the catalog of things in orbit.
  */
 final class Space {
     private static final int ISS = 25544, TIANGONG = 48274, HUBBLE = 20580;
     private static final int FLOWN = 0xffffc27a, HOME = 0xff9fe0b4, TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK;
     private static final float GONE = MapView.GONE;
-    private static final long STATION_MS = 95 * 60000, NOTE_MS = 5 * 60000, LATE_MS = 400000;
+    private static final long STATION_MS = 95 * 60000, NOTE_MS = 5 * 60000, LATE_MS = 400000, PAD_MS = 20 * 60000, LOOK_MS = 5 * 60000;
 
     private final MapView m;
     private final RocketArt art = new RocketArt();
     final Launches source;
     private List<Launch> going = Collections.emptyList();        // On the map just now.
+    private List<Launch> shown = Collections.emptyList();        // Those and the one that is looked at ahead of its time.
     private List<Homecoming> coming = Collections.emptyList();
     private List<Orbit> ships = Collections.emptyList();
     private final Map<Integer, List<String>> docked = new HashMap<>();
@@ -78,14 +79,86 @@ final class Space {
             hidden.remove("Rpractice");
             sort(now);
             m.pick("Rpractice");
-        } else if (orbit(word) == null) m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The frame keeps asking for it" : "Switch them on in Settings, under Map", false);
-        else m.pick(word);
+        } else if (ahead(word)) {
+            Launch l = launch(word);
+            if (l == null) m.message("That launch isn't on the list any more", "", false); else look(l);
+        } else if (word.startsWith("R")) open(word);
+        else if (orbit(word) == null) {
+            if (m.prefs.orbits) { sought = word; soughtAt = SystemClock.elapsedRealtime(); }
+            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The map goes there if it comes soon" : "Switch them on in Settings, under Space", false);
+        } else m.pick(word);
     }
+
+    private static final long SEEK_MS = 2 * 60000;
+    private String sought;                                       // Searched for before its orbit was here.
+    private long soughtAt;
+
+    /** Goes to it once its orbit has come, unless somebody has touched the map since. */
+    private void seek() {
+        if (sought == null) return;
+        String id = sought;
+        if (!m.prefs.orbits || m.tracker.touchedAt > soughtAt || SystemClock.elapsedRealtime() - soughtAt > SEEK_MS) sought = null;
+        else if (orbit(id) != null) { sought = null; m.pick(id); }
+    }
+
+    /** All that the search can find here. The stations and Hubble also while they are switched off or their orbits aren't here yet. */
+    List<Named.Thing> things(long now) {
+        List<Named.Thing> out = new ArrayList<>();
+        out.add(station(ISS, "Space Station", "In orbit", "ISS", "International Space Station", "Crew Dragon", "Soyuz", "Progress", "Cygnus"));
+        out.add(station(TIANGONG, "Tiangong", "Chinese space station", "CSS", "Chinese Space Station", "Shenzhou", "Tianzhou"));
+        out.add(station(HUBBLE, "Hubble", "Space telescope", "Hubble Space Telescope", "HST"));
+        for (Orbit o : ships) if (o.number != ISS && o.number != TIANGONG && o.number != HUBBLE) out.add(new Named.Thing("S" + o.number, name(o), station(o.number) ? "Space station" : "In orbit", CRAFT, brief(name(o))));
+        if (m.prefs.orbits) for (Map.Entry<Integer, List<String>> d : docked.entrySet()) for (String s : d.getValue()) {
+            Orbit to = source.orbit(d.getKey());
+            if (to != null) out.add(new Named.Thing("S" + to.number, s, "Docked at " + name(to).replaceFirst("^The ", "the "), CRAFT, brief(s)));
+        }
+        for (Homecoming h : coming) if (!h.practice) out.add(new Named.Thing("R" + h.id, h.title.isEmpty() ? h.ship : h.title, "Coming home, lands at " + m.prefs.time(h.lands), CRAFT, h.ship));
+        List<Launch> all = m.prefs.launches ? source.ahead(now) : new ArrayList<>();
+        int n = all.size();
+        out.add(m.prefs.launches ? new Named.Thing(Named.Thing.LIST, "Upcoming launches", n == 0 ? "The list isn't here yet" : n == 1 ? "1 rocket launch" : n + " rocket launches", "Rockets", "Launches", "Rocket launches")
+            : new Named.Thing(Named.Thing.LIST, "Upcoming launches", "Switched off", "Rockets", "Launches", "Rocket launches", "SpaceX", "Falcon 9", "Falcon Heavy", "Starlink", "Starship"));
+        for (Launch l : all) if (!l.hop()) {
+            String when = l.up() || l.status == Launch.FAILURE || l.status == Launch.HOLD ? l.left(now, false) : l.when(m.prefs);
+            out.add(new Named.Thing("U" + l.id, l.mission.isEmpty() ? l.name() : l.mission, (l.mission.isEmpty() ? "" : l.name() + " \u00b7 ") + when, "Rockets " + l.maker + (l.maker.equals("SpaceX") ? " X" : ""), l.name()));
+        }
+        return out;
+    }
+
+    private static final String CRAFT = "Spacecraft Spaceships Satellites";
+
+    /** names: the last ones are of craft that fly there, for as long as nothing is known of any. */
+    private Named.Thing station(int number, String name, String what, String... names) {
+        List<String> there = m.prefs.orbits ? docked.get(number) : null;
+        if (there != null) names = java.util.Arrays.copyOf(names, 2);
+        if (!m.prefs.orbits) what += " \u00b7 Switched off";
+        return new Named.Thing("S" + number, name, what + (there == null || there.isEmpty() ? "" : " \u00b7 " + there.size() + " docked"), CRAFT, names);
+    }
+
+    /** As the flights are called for short: Crew-13, SZ-24. */
+    private static String brief(String name) { return name.replace("Crew Dragon ", "Crew-").replace("Shenzhou-", "SZ-").replace("Tianzhou-", "TZ-"); }
 
     /** From a message. */
     void open(String id) { if (launch(id) != null || landing(id) != null || orbit(id) != null) m.pick(id); }
 
-    Launch launch(String id) { for (Launch l : going) if (id.equals("L" + l.id)) return l; return null; }
+    static boolean ahead(String id) { return id.startsWith("U"); }
+
+    /** Goes to one from the list in the settings: to its pad, or along with it when it is on. */
+    void look(Launch l) {
+        hidden.remove("L" + l.id);
+        sort(System.currentTimeMillis());
+        m.pick((going.contains(l) ? "L" : "U") + l.id);
+        sort(System.currentTimeMillis());
+        m.refresh();
+        m.panels.invalidate();
+    }
+
+    private String id(Launch l) { return (going.contains(l) ? "L" : "U") + l.id; }
+
+    Launch launch(String id) {
+        if (ahead(id)) { if (m.prefs.launches) for (Launch l : source.list) if (id.equals("U" + l.id) && l.kind != null && !l.hop() && l.coming(System.currentTimeMillis())) return l; return null; }
+        for (Launch l : going) if (id.equals("L" + l.id)) return l;
+        return null;
+    }
     Homecoming landing(String id) { for (Homecoming h : coming) if (id.equals("R" + h.id)) return h; return null; }
     Orbit orbit(String id) { return id.startsWith("S") && m.prefs.orbits ? source.orbit(Integer.parseInt(id.substring(1))) : null; }
 
@@ -109,6 +182,7 @@ final class Space {
         if (now / 1000 == tickAt) return;
         tickAt = now / 1000;
         source.tick(now);
+        seek();
         Launch p = source.practice;
         if (p != null && trouble.equals("HOLD")) {  // For a quarter of a minute, 15 seconds before the liftoff.
             if (p.status == Launch.GO && p.since(now) >= -15) p.status = Launch.HOLD;
@@ -125,7 +199,7 @@ final class Space {
         }
         for (Homecoming h : coming) if (due.isEmpty() && h.american) due = "R" + h.id;
         follow(due, now);
-        if (m.tracker.sounds != null) { Launch l = launch(m.tracker.guest); m.tracker.sounds.launch(l, l == null ? 0 : time(l, now), l == null ? 0 : l.since(now)); }
+        if (m.tracker.sounds != null) { Launch l = ahead(m.tracker.guest) ? null : launch(m.tracker.guest); m.tracker.sounds.launch(l, l == null ? 0 : time(l, now), l == null ? 0 : l.since(now)); }
         notes(now);
     }
 
@@ -133,12 +207,15 @@ final class Space {
         // One that was sent away and then put off for longer is news again.
         for (Launch x : source.list) if (x.since(now) < -3600) { hidden.remove("L" + x.id); told.remove("L" + x.id); }
         List<Launch> l = new ArrayList<>();
-        if (m.prefs.launches) for (Launch x : source.list) if (x.kind != null && !x.orbit.equals("Sub") && !hidden.contains("L" + x.id) && x.on(now)) l.add(x);
+        if (m.prefs.launches) for (Launch x : source.list) if (x.kind != null && !x.hop() && !hidden.contains("L" + x.id) && x.on(now)) l.add(x);
         if (source.practice != null && !hidden.contains("Lpractice")) l.add(source.practice);
         List<Homecoming> h = new ArrayList<>();
         if (m.prefs.launches) for (Homecoming x : source.landings) if (!hidden.contains("R" + x.id) && x.on(now)) h.add(x);
         if (source.practiceLanding != null && !hidden.contains("Rpractice")) h.add(source.practiceLanding);
         going = l;
+        Launch look = ahead(m.tracker.guest) ? launch(m.tracker.guest) : null;
+        if (look != null && !l.contains(look)) { l = new ArrayList<>(l); l.add(look); }
+        shown = l;
         coming = h;
         if (!m.prefs.orbits) { ships = Collections.emptyList(); return; }
         if (shipsFor == source.version && now - shipsAt < 10 * 60000) return;
@@ -176,6 +253,14 @@ final class Space {
         } else if (t.guest.startsWith("S")) {
             if (orbit(t.guest) == null) { t.guestOver("Space stations are switched off"); return; }
             if (SystemClock.elapsedRealtime() - guestAt > STATION_MS) { t.guestOver(name(orbit(t.guest)) + " has gone round the Earth once"); return; }
+        }
+        if (ahead(t.guest)) {
+            Launch l = launch(t.guest);
+            long since = SystemClock.elapsedRealtime() - guestAt;
+            if (l == null) { t.guestOver(m.prefs.launches ? "That launch isn't on the list any more" : "Rocket launches are switched off"); return; }
+            if (going.contains(l) && !l.american) { m.pick("L" + l.id); return; }  // One in the US comes by itself.
+            boolean soon = l.exact && l.since(now) > -3600;
+            if (since > PAD_MS && !soon || since > LOOK_MS && SystemClock.elapsedRealtime() - t.touchedAt > LOOK_MS && t.watchedUp()) { t.guestOver("Enough of the launch pad"); return; }
         }
         if (t.guests(due, m.busyNow())) {
             told.add(due);
@@ -368,7 +453,7 @@ final class Space {
 
     void drawWays(Canvas c) {
         long now = System.currentTimeMillis();
-        for (Launch l : going) {
+        for (Launch l : shown) {
             double t = time(l, now);
             Launch.Spot s = l.first(Math.max(0, Math.min(t, l.inOrbit)));
             Way w = way(l, -1);
@@ -462,7 +547,7 @@ final class Space {
             m.word(c, name(o), x, y + (on ? 46 : 32), 15, m.medium, TEXT, 0, 1, true);
             quick = Math.max(quick, 0.0072 * perKm);
         }
-        for (Launch l : going) {
+        for (Launch l : shown) {
             double t = time(l, now);
             for (Launch.Return r : l.returns) if (put(l.target(r)[0], l.target(r)[1])) mark(c, r.kind == Launch.PAD ? near(l, r) ? "" : "Landing pad" : r.kind == Launch.SHIP ? "Drone ship, about here" : "Splashdown, about here", HOME);
             if (put(l.lat, l.lon)) mark(c, l.near(), FLOWN);
@@ -518,7 +603,7 @@ final class Space {
     /** What is at this place on the screen, or null. */
     String at(float tx, float ty) {
         long now = System.currentTimeMillis();
-        for (Launch l : going) { Launch.Spot s = l.first(Math.max(0, time(l, now))); if (put(s.lat, s.lon) && Math.hypot(x - tx, y - ty) < 40) return "L" + l.id; }
+        for (Launch l : shown) { Launch.Spot s = l.first(Math.max(0, time(l, now))); if (put(s.lat, s.lon) && Math.hypot(x - tx, y - ty) < 40) return id(l); }
         for (Homecoming h : coming) { Launch.Spot s = h.at(h.left(now)); if (put(s.lat, s.lon) && Math.hypot(x - tx, y - ty) < 40) return "R" + h.id; }
         for (Orbit o : ships) { double[] p = o.over(now); if (p != null && put(p[0], p[1]) && Math.hypot(x - tx, y - ty) < 36) return "S" + o.number; }
         return null;
@@ -529,7 +614,7 @@ final class Space {
     /** Stands for what the list and the card show. The scene counts the seconds by itself. */
     long showing() {
         long now = System.currentTimeMillis(), k = m.tracker.guest.hashCode() + source.version * 7L;
-        for (Launch l : going) k = k * 31 + l.id.hashCode() + l.status * 3 + l.net + (long) Math.floor(l.since(now) / 60) + next(l.steps(), time(l, now)) * 5 + (time(l, now) >= 0 ? 1 : 0);
+        for (Launch l : shown) k = k * 31 + l.id.hashCode() + l.status * 3 + l.net + (long) Math.floor(l.since(now) / 60) + next(l.steps(), time(l, now)) * 5 + (time(l, now) >= 0 ? 1 : 0);
         for (Homecoming h : coming) k = k * 31 + h.id.hashCode() + (long) Math.floor(h.left(now) / 60);
         for (Orbit.Pass p : passes.values()) k = k * 31 + (p == null ? 1 : p.rises);
         return k;
@@ -557,7 +642,7 @@ final class Space {
 
     /** Off the list and the map. */
     private void dismiss(String id) {
-        if (!id.startsWith("S")) hidden.add(id);
+        if (!id.startsWith("S") && !ahead(id)) hidden.add(id);
         if (id.equals("Lpractice")) source.practice = null;
         if (id.equals("Rpractice")) source.practiceLanding = null;
         if (m.tracker.guest.equals(id)) m.tracker.stopGuest();
@@ -570,9 +655,10 @@ final class Space {
     float rows(Canvas c, float top, boolean draw) {
         long now = System.currentTimeMillis();
         List<String[]> all = new ArrayList<>();
-        for (Launch l : going) {
+        for (Launch l : shown) {
             double t = time(l, now);
-            all.add(new String[] {l.name(), t >= l.inOrbit ? "In orbit" : t >= 0 ? "Flying" : l.status == Launch.HOLD ? "On hold" : l.since(now) >= 0 ? "Waiting" : "In " + Math.max(1, (int) Math.ceil(-l.since(now) / 60)) + " min", "L" + l.id});
+            if (!going.contains(l)) all.add(new String[] {l.name(), l.status == Launch.HOLD ? "On hold" : !l.exact || l.up() ? "" : l.since(now) < -86400 ? l.day("MMM d", false) : m.prefs.time(l.net), "U" + l.id});
+            else all.add(new String[] {l.name(), t >= l.inOrbit ? "In orbit" : t >= 0 ? "Flying" : l.status == Launch.HOLD ? "On hold" : l.since(now) >= 0 ? "Waiting" : "In " + Math.max(1, (int) Math.ceil(-l.since(now) / 60)) + " min", "L" + l.id});
         }
         for (Homecoming h : coming) all.add(new String[] {h.ship, h.left(now) <= 0 ? "Landed" : "In " + Math.max(1, (int) Math.ceil(h.left(now) / 60)) + " min", "R" + h.id});
         Orbit o = orbit(m.tracker.guest);
@@ -653,13 +739,13 @@ final class Space {
                 c.drawCircle(x + 5, y - 5, i == next ? 4.5f : 3.5f, paint);
                 m.say(c, m.fit((String) steps.get(i)[0], 16, m.regular, inner - 90), x + 20, y, 16, done ? SOFT : TEXT, i == next ? m.medium : m.regular);
                 m.text.setTextAlign(Paint.Align.RIGHT);
-                m.say(c, l != null ? at == 0 ? m.prefs.time(l.net) : "+" + Scene.clock(at) : m.prefs.time(h.lands + (long) (at * 1000)), x + inner, y, 15, SOFT, m.regular);
+                m.say(c, l != null ? at == 0 ? l.exact ? m.prefs.time(l.net) : "Not set yet" : "+" + Scene.clock(at) : m.prefs.time(h.lands + (long) (at * 1000)), x + inner, y, 15, SOFT, m.regular);
                 m.text.setTextAlign(Paint.Align.LEFT);
                 y += 25;
             }
             m.say(c, l != null ? "Times and path are estimates" : "The path is an estimate", x, top + tall - 82, 12.5f, 0xffaeb7b5, m.regular);
         }
-        m.textButton(c, "Stop following", new RectF(x, top + tall - 68, x + inner, top + tall - 20), true, m.tracker::stopGuest);
+        m.textButton(c, ahead(id) ? "Close" : "Stop following", new RectF(x, top + tall - 68, x + inner, top + tall - 20), true, m.tracker::stopGuest);
     }
 
     private void title(Canvas c, String s, String beside, float x, float y, float inner) {

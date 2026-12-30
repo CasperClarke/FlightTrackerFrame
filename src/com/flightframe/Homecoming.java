@@ -24,8 +24,10 @@ final class Homecoming {
 
     /** False when it isn't a crew, or nobody knows where they land. */
     boolean settle() {
+        for (String[] f : Tables.of("crew")) if (ship.isEmpty() && fits(f[0], title)) { ship = f[1]; tilt = Double.parseDouble(f[2]); american = Tables.yes(f[3]); }
         for (Object[] s : SHIPS) if (ship.isEmpty() && fits(s[0], title)) { ship = (String) s[1]; tilt = (Double) s[2]; american = (Boolean) s[3]; }
         if (ship.isEmpty()) { ship = Craft.named(title, "chutes", true); tilt = 51.6; }  // One that the livery file brought.
+        for (String[] f : Tables.of("place")) if (where.isEmpty() && fits(f[0], place)) { where = f[1]; lat = Double.parseDouble(f[2]); lon = Double.parseDouble(f[3]); water = Tables.yes(f[4]); }
         for (Object[] p : PLACES) if (where.isEmpty() && fits(p[0], place)) { where = (String) p[1]; lat = (Double) p[2]; lon = (Double) p[3]; water = (Boolean) p[4]; }
         arrive(null);
         return !ship.isEmpty() && !where.isEmpty() && lands > 0;

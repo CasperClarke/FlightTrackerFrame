@@ -54,6 +54,8 @@ final class Tracker implements Feed.Listener {
         void onMessage(String title, String detail, boolean important);
         /** Points out a rare aircraft. False when there is something else to read just now. */
         boolean onRare(Plane p, String title, String detail);
+        /** Whether there is a message that airport news should wait for. */
+        default boolean onReading() { return false; }
         /** Whether somebody is reading a card or has just touched the map. */
         boolean onBusy();
         /** Whether these are the night hours in which the screen is nearly dark. */
@@ -81,6 +83,7 @@ final class Tracker implements Feed.Listener {
     final Landings landings;
     final FlightLog log = new FlightLog();
     final Reports reports;
+    final Ways ways;
     Rare rare;            // null until it is read.
     private String routeFor = "";
     private long routeAt;
@@ -108,6 +111,7 @@ final class Tracker implements Feed.Listener {
         landings = new Landings(prefs, flights, feed::ask);
         landings.log = log;
         reports = new Reports(flights, feed::askWeather);
+        ways = new Ways(feed::ask);
         tailsChanged();
     }
 
@@ -420,7 +424,7 @@ final class Tracker implements Feed.Listener {
     /** One announcement at a time, with a rest in between: what comes in meanwhile is told together. */
     private void announce(long now) {
         for (Iterator<News> it = news.iterator(); it.hasNext(); ) if (now - it.next().at > NEWS_OLD_MS) it.remove();
-        if (news.isEmpty() || now - newsAt < NEWS_GAP_MS) return;
+        if (news.isEmpty() || now - newsAt < NEWS_GAP_MS || host.onReading()) return;
         newsAt = now;
         Board b = news.get(0).board;
         List<Board.Move> landing = new ArrayList<>(), left = new ArrayList<>();
@@ -553,7 +557,10 @@ final class Tracker implements Feed.Listener {
     private final Set<String> guestSkips = new HashSet<>();  // Sent away by hand.
 
     /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
-    private boolean boat() { return Harbor.mine(guest); }
+    private boolean boat() { return mooring(guest); }
+
+    /** A launch that is still to come is likewise only looked at for a while. */
+    private static boolean mooring(String id) { return Harbor.mine(id) || Space.ahead(id); }
 
     /** Whether a watched aircraft is up that the map would follow, were there no ship. */
     boolean watchedUp() { for (Watch w : watches) if (wanted(w)) return true; return false; }
@@ -576,7 +583,7 @@ final class Tracker implements Feed.Listener {
         touring(false);
         if (followed != null) stopFollowing(false);
         santa = false;
-        if (!guest.isEmpty() && !boat() && Harbor.mine(id)) guestSkips.add(guest);  // A ship picked during a launch: the launch doesn't take the map back.
+        if (!guest.isEmpty() && !boat() && mooring(id)) guestSkips.add(guest);  // A ship picked during a launch: the launch doesn't take the map back.
         guestSkips.remove(id);
         select(null);
         open = null;  // The map leaves for it.
@@ -755,7 +762,29 @@ final class Tracker implements Feed.Listener {
         followSeen = Math.max(followSeen, p.fixAt);  // Not when it was told: the services repeat old positions for a minute.
         if (rushed != null) rushed.heard(p);
         if (p.airborne()) { groundSince = 0; flown = true; }
-        else if (groundSince == 0) groundSince = downSince(p, now);
+        else if (groundSince == 0) {
+            groundSince = downSince(p, now);
+            if (flown && !touring && !p.guessed) remember(p);
+        }
+    }
+
+    /** Keeps the way it took, for the next time. */
+    private void remember(Plane p) {
+        Track path = path(p);
+        Route r = airports == null || path == null ? null : work(p, path);
+        if (r != null) ways.add(r.from, p.downAt > 0 ? p.field : r.to, path.fixes);
+    }
+
+    /** The way this one or another flight took between these two before, or null. */
+    private float[] flown(Plane p, Airports.Airport from, Airports.Airport to) {
+        if (from == null || to == null) return null;
+        float[] w = ways.of(from, to);
+        Watch by = w != null ? null : watchFor(p);
+        if (by == null || by.trip != null) return w;
+        for (FlightLog.Flight f : log.of(by.tail)) {  // Newest first.
+            if (f.start != null && f.end != null && f.start.code.equals(from.code) && f.end.code.equals(to.code) && (w = Ways.thin(from, to, f.line)) != null) return w;
+        }
+        return null;
     }
 
     /** Since when it counts as down. One that only turned out to be down late still shows it for a minute. */
@@ -807,7 +836,7 @@ final class Tracker implements Feed.Listener {
         if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide && !selected.guessed && !estimated(selected)) select(null);
     }
 
-    private static final long CARRY_MS = 60000, SECOND_MS = 45000, OVERDUE_MS = 5 * 60000;
+    private static final long CARRY_MS = 60000, SECOND_MS = 45000, OVERDUE_MS = 5 * 60000, RUNWAY_MS = 90 * 60000;
     private long carriedAt;
 
     /** Whether it is shown where it should be by now, for want of a signal. */
@@ -819,11 +848,14 @@ final class Tracker implements Feed.Listener {
         return p.onward == null ? LOST_MS : Math.max(LOST_MS, p.onward.limitMs + (p.onward.to == null ? 0 : OVERDUE_MS));
     }
 
+    private Airports.Airport cameFrom;  // Of the last one asked about.
+
     /** Where it was going, as far as that is known, or null. */
     private Airports.Airport goal(Plane p) {
+        cameFrom = null;
         Route r = p != followed || airports == null ? null : p == shown() ? route(p) : work(p, path(p));
-        if (r != null && r.to != null) return r.to;
-        for (Watch w : watches) if (w.trip != null && w.plane == p && airports != null) return airports.find(w.trip.end);
+        if (r != null && r.to != null) { cameFrom = r.from; return r.to; }
+        for (Watch w : watches) if (w.trip != null && w.plane == p && airports != null) { cameFrom = airports.find(w.trip.start); return airports.find(w.trip.end); }
         return null;
     }
 
@@ -850,7 +882,13 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) <= patience(p) && !(touring && p == followed) && p.hex.matches("[0-9a-f]{6}")) ask.append(ask.length() == 0 ? "" : ",").append(p.hex);
         if (p.age(now) < CARRY_MS || p.field != null) return;  // About to touch down: that has rules of its own.
         Airports.Airport to = p.valley != null ? p.valley : p.onward != null && p.age(now) > p.onward.limitMs ? null : goal(p);
-        if (p.onward == null || to != null && to != p.onward.to) { p.carryOn(to, p.valley == null ? 0 : p.intoValleyMs(), now); if (p.onward != null) version++; }
+        // The wind matters once it gets near. An answer comes seconds later, and the way is worked out again then.
+        float runway = to == null || p.valley != null || p.onward == null || p.onward.limitMs - p.age(now) > RUNWAY_MS ? Float.NaN : reports.landing(to);
+        boolean turned = !Float.isNaN(runway) && !(Math.abs((runway - p.onward.runway + 540) % 360 - 180) < 30);
+        if (p.onward == null || to != null && to != p.onward.to || turned) {
+            p.carryOn(to, p.valley == null ? 0 : p.intoValleyMs(), runway, p.valley == null ? flown(p, cameFrom, to) : null, now);
+            if (p.onward != null) version++;
+        }
     }
 
     private String named(String code) {
@@ -1005,7 +1043,7 @@ final class Tracker implements Feed.Listener {
 
     // ------------------------------------------------------------ emergencies
 
-    private static final long DRILL_MS = 5 * 60000, POINTED_MS = 40000;
+    private static final long DRILL_MS = 5 * 60000, POINTED_MS = MapView.NOTE_MS + 15000;
     final Distress distress = new Distress();
     private Plane pointed;      // The one a note is about, kept on the map until the note has gone.
     private Distress.Watch rushed;  // Of the followed one, when the map went to it by itself for its code. Else null.

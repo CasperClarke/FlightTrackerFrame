@@ -65,7 +65,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
         tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
-        try { tracker.rare = new Rare(getAssets().open("rare.txt")); tracker.tour.more = new Rare(getAssets().open("tour.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
+        tracker.ways.open(new java.io.File(getFilesDir(), "ways.txt"));
+        try { tracker.rare = new Rare(getAssets().open("rare.txt"), "rare"); tracker.tour.more = new Rare(getAssets().open("tour.txt"), "tour"); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(false, () -> { if (map != null) map.refresh(); });
@@ -98,7 +99,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         clouds.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
-        if (map != null) map.harbor.art.close();
+        if (map != null) { map.harbor.art.close(); map.painter.close(); }
     }
 
     /** Back to the welcome, as on the first day. The version and the liveries stay, and without wifiToo the saved pictures of the map. */
@@ -108,6 +109,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         alexa.leave();
         stop();
         tracker.log.forget();
+        tracker.ways.forget();
         tiles.trim(true);  // Makes room for the new ones.
         weather.trim(true);
         clouds.trim(true);
@@ -352,6 +354,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void onClosed() { if (map != null) map.linger(); }
     @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
+    @Override public boolean onReading() { return map != null && map.reading(); }
     @Override public boolean onRare(Plane p, String title, String detail) { return map != null && map.rare(p, title, detail); }
 
     @Override public boolean onDim() { return map != null && map.dim; }
@@ -411,7 +414,10 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void santa() { map.practice(); }
     @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }
+    @Override public Space space() { return map.space; }
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
+    @Override public void port(Ship.Port p) { map.pick(p.id); map.panels.invalidate(); }
+    @Override public String portState(Ship.Port p) { return map.harbor.state(p); }
     @Override public String shipState(Ship s) { return map.harbor.state(s, true); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
     @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }

@@ -90,6 +90,7 @@ final class MapView extends View {
 
     private String messageTitle, messageDetail;
     private long messageAt = -100000;
+    static final long NOTE_MS = 40000, NEWS_MS = 15000;
     private boolean messageImportant;
     private String messageGuest = "";          // Of a launch or station, for a tap.
 
@@ -128,6 +129,8 @@ final class MapView extends View {
     MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, Weather weather, Weather clouds, World world, Shapes shapes, Actions actions) {
         super(context);
         this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.weather = weather; this.clouds = clouds; this.world = world; this.shapes = shapes; this.actions = actions;
+        shapes.painter = painter;
+        pen.setFontFeatureSettings("tnum");
         regular = Typeface.createFromAsset(context.getAssets(), "Figtree-Regular.ttf");
         medium = Typeface.createFromAsset(context.getAssets(), "Figtree-Medium.ttf");
         light = Typeface.createFromAsset(context.getAssets(), "Figtree-Light.ttf");
@@ -162,7 +165,7 @@ final class MapView extends View {
             // Buttons act at once. Only taps on the map wait to see whether a second tap follows.
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 Button b = buttonAt(e.getX() / unit, e.getY() / unit);
-                if (b != null) { tapUsed = true; b.action.run(); }
+                if (b != null) { tapUsed = true; b.action.run(); } else harbor.touched(e.getX() / unit, e.getY() / unit);
                 return true;
             }
             @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
@@ -357,6 +360,7 @@ final class MapView extends View {
     void followChanged() {
         visiting &= tracker.open != null;
         log = null;
+        cruising = false;
         moved = false;
         zoomedByHand = false;
         flingX = flingY = 0;
@@ -377,7 +381,7 @@ final class MapView extends View {
     }
 
     void news(Airports.Airport a, String title, String detail) {
-        if (messageImportant && messageAirport == null && SystemClock.uptimeMillis() - messageAt < 9000) return;
+        if (messageAirport == null && reading()) return;
         message(title, detail, true);
         messageAirport = a;
     }
@@ -415,7 +419,11 @@ final class MapView extends View {
     /** What a search word asked for. */
     void rehearse(String word) { space.rehearse(word); refresh(); panels.invalidate(); }
 
-    private long stay() { return messagePlane != null || messageSanta || !messageGuest.isEmpty() ? 25000 : messageImportant ? 9000 : 4000; }
+    /** How long the message stays: longest where a tap leads somewhere people have to come and look at. */
+    private long stay() { return messagePlane != null || messageSanta || !messageGuest.isEmpty() ? NOTE_MS : messageImportant ? NEWS_MS : 7000; }
+
+    /** Whether something is up that mustn't be cut short by what can wait. */
+    boolean reading() { return messageTitle != null && messageImportant && SystemClock.uptimeMillis() - messageAt < stay(); }
 
     /** Seen again after the night. */
     void awake() {
@@ -725,7 +733,21 @@ final class MapView extends View {
         ribbon(c, at, color, way.size(), strong ? 3.6f : 2.4f);
     }
 
-    private static float followZoom(Plane p) {
+    private static final double CRUISE_KM = 900;  // Across the longer side of the screen, everywhere on earth: about 560 miles. Up to this, one request reaches all but the corners.
+    private boolean cruising;  // The followed aircraft is high and fast.
+
+    /** Starts at a greater height and speed than it ends at, so that the map doesn't go back and forth near the limits. What isn't known changes nothing. */
+    private boolean cruises(Plane p) {
+        if (p.ground || p.altFt < 26000 || p.speedKt < 300) cruising = false;
+        else if (p.altFt > 28000 && p.speedKt > 350) cruising = true;
+        return cruising;
+    }
+
+    /** In steps, or each move north would be a new zoom. */
+    private float cruiseZoom(Plane p) { return Math.round(10 * Math.log(Geo.kmPerPx(p.showLat, 0) * Math.max(w, h) / CRUISE_KM) / Math.log(2)) / 10f; }
+
+    private float followZoom(Plane p) {
+        if (!tracker.touring && cruises(p)) return cruiseZoom(p);  // The world tour is there to look at the aircraft itself.
         float alt = Float.isNaN(p.altFt) ? 20000 : p.ground || !(p.above < 10000) ? p.altFt : Math.max(0, p.above);
         // Close in for takeoff and landing, wide for the cruise.
         if (alt < 2500) return 11.2f;
@@ -801,7 +823,8 @@ final class MapView extends View {
         if (!prefs.hasHome && f == null && !moved && !fingers) cx = (cx + 1 - dt * 0.004) % 1;  // Turns slowly behind the welcome.
         float dz = targetZoom - zoom;
         if (Math.abs(dz) > 0.002f) {
-            zoom += dz * (1 - (float) Math.exp(-dt * 4));
+            // By hand it answers at once. By the time that has really passed, or a slow frame would also zoom slowly.
+            zoom += dz * (1 - (float) Math.exp(zoomedByHand || moved ? -gone * 7 : -dt * 4));
             pan(0, 0);  // Keeps the flat map's edges out of view on the way in from the globe.
             fast |= Math.abs(dz) > 0.01f;
         } else zoom = targetZoom;
@@ -815,12 +838,72 @@ final class MapView extends View {
         tracker.touchedAt = SystemClock.elapsedRealtime();
         int action = e.getActionMasked();
         fingers = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
-        pinch.onTouchEvent(e);
-        gestures.onTouchEvent(e);
-        if (!fingers) pressed = null;
+        if (!tapped(e, action)) {
+            pinch.onTouchEvent(e);
+            gestures.onTouchEvent(e);
+            if (!fingers) pressed = null;
+        }
         invalidate();
         if (action != MotionEvent.ACTION_MOVE) panels.invalidate();
         return true;
+    }
+
+    private static final int SLIDE = 24, BESIDE = 14, LIT_MS = 160;
+    private Button tapping;  // The finger is on this button, and nothing has shown yet that it means the map.
+    private float downX, downY;
+    private long litUntil;
+
+    /**
+     * Buttons have taps of their own. Android's would leave out every second one of quick taps, as part of a double tap, and
+     * those of a finger that slides a little or rests a while. While a drawing holds things up, a quick tap looks like that too.
+     * False when the touch is meant for the map.
+     */
+    private boolean tapped(MotionEvent e, int action) {
+        float x = e.getX() / unit, y = e.getY() / unit;
+        if (action == MotionEvent.ACTION_DOWN) {
+            tapping = buttonAt(x, y);
+            if (tapping == null) tapping = beside(x, y);
+            if (tapping != null && !tapping.shows) tapping = null;
+            if (tapping == null) return false;
+            downX = x; downY = y;
+            flingX = flingY = 0;
+            pressed = tapping.area;
+            litUntil = 0;
+            return true;
+        }
+        if (tapping == null) return false;
+        if (action == MotionEvent.ACTION_UP) {
+            Button b = tapping;
+            tapping = null;
+            litUntil = SystemClock.uptimeMillis() + LIT_MS;  // Or a quick one would never be seen to light up.
+            panels.postInvalidateDelayed(LIT_MS + 10);
+            b.action.run();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) { tapping = null; pressed = null; return true; }
+        if (action == MotionEvent.ACTION_MOVE && Math.hypot(x - downX, y - downY) <= SLIDE) return true;
+        // It moves the map after all, or a second finger has come.
+        tapping = null;
+        pressed = null;
+        panels.invalidate();
+        MotionEvent start = MotionEvent.obtain(e.getDownTime(), e.getEventTime(), MotionEvent.ACTION_DOWN, e.getX(), e.getY(), 0);
+        pinch.onTouchEvent(start);
+        gestures.onTouchEvent(start);
+        start.recycle();
+        pressed = null;
+        return false;
+    }
+
+    /** A finger is wider than it seems to whoever aims with it. */
+    private Button beside(float x, float y) {
+        Button best = null;
+        double near = BESIDE;
+        for (Button b : buttons) {
+            if (!b.shows) continue;
+            double d = Math.hypot(Math.max(0, Math.max(b.area.left - x, x - b.area.right)), Math.max(0, Math.max(b.area.top - y, y - b.area.bottom)));
+            if (d < near) { near = d; best = b; }
+        }
+        return best;
     }
 
     private Button buttonAt(float x, float y) {
@@ -1073,7 +1156,7 @@ final class MapView extends View {
         scene.wanted = false;
         layoutHud(c, true);
         if (!lamps.wanted) lamps.setVisibility(INVISIBLE);
-        if (!scene.wanted) scene.setVisibility(INVISIBLE);
+        if (!scene.wanted) scene.rest();
         boolean sliding = drawMessage(c, panelsAt);
         taken.clear();
         taken.addAll(aircraft);
@@ -1138,7 +1221,9 @@ final class MapView extends View {
         double lat = centerLat(), lon = centerLon();
         double radius = Math.hypot(w, h) / 2 * Geo.kmPerPx(lat, zoom) / 1.852 * 1.1;
         tracker.feed.look(lat, lon, radius);
-        tracker.wideView = radius > 250;
+        // Behind a followed aircraft in cruise one request does, and most of them only ask about what is close to it. Zoomed out further by hand it is a wide view.
+        tracker.feed.lean = radius > 250 && cruising && tracker.followed != null && zoom > cruiseZoom(tracker.followed) - 0.06f;
+        tracker.wideView = radius > 250 && !tracker.feed.lean;
         tracker.view(round() > 0, cx, cy, w / 2 / scale(), h / 2 / scale());
         // Behind Santa or a rocket the view is wide for a day, and nobody looks for aircraft in it: they aren't asked for until the screen is touched.
         boolean wide = tracker.wideView && !((tracker.santa || !tracker.guest.isEmpty()) && now - touchedAt > HOME_AFTER_MS);
@@ -1365,7 +1450,7 @@ final class MapView extends View {
                 int wx = ((x % n) + n) % n;
                 sun.shade(n, wx, y, 1);
                 Tiles.Tile t = sun.least < 1 && sun.most > 0 ? tiles.peek(Tiles.dusk(z, wx, y)) : tiles.peek(z, wx, y, sun.most > 0);
-                if (t == null || faded(now, t.shownAt) < 1) return false;
+                if (t == null || t.shownAt == 0 || faded(now, t.shownAt) < 1) return false;
             }
         }
         return true;
@@ -1470,7 +1555,7 @@ final class MapView extends View {
                 if (!zooming && (both ? tiles.due(t, sun.shades) : tiles.due(t))) sharpWant.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000)});
                 sharpCount++;
             }
-            float shown = t == null ? 0 : faded(now, t.shownAt);
+            float shown = t == null || !admit(t, now) ? 0 : faded(now, t.shownAt);
             fading |= t != null && shown < 1;
             sharpShown[sharpTiles.size()] = shown;
             sharpTiles.add(t);
@@ -1494,13 +1579,26 @@ final class MapView extends View {
         double size = scale() / (1 << sharpZ), left = cx * scale() - w / 2, top = cy * scale() - h / 2;
         for (int k = 0; k < sharpTiles.size(); k++) {
             Tiles.Tile t = sharpTiles.get(k);
-            if (t == null) continue;
+            if (t == null || t.shownAt == 0) continue;
             int x = sharpX + k % sharpWide, y = sharpY + k / sharpWide;
             rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
             image.setAlpha((int) (sharpShown[k] * 255));
             c.drawBitmap(t.bitmap, null, rect, image);
         }
         image.setAlpha(255);
+    }
+
+    private long admittedAt;
+
+    /**
+     * Whether a picture may be on the map yet. The first time, Android sends it to the graphics chip, a megabyte, and the
+     * drawing waits for that. So only one is new at each drawing, however many have come in.
+     */
+    private boolean admit(Tiles.Tile t, long now) {
+        if (t.shownAt != 0) return true;
+        if (!still && admittedAt == now) return false;
+        admittedAt = t.shownAt = now;
+        return true;
     }
 
     private boolean drawTiles(Canvas c, long now, float strength) {
@@ -1525,13 +1623,13 @@ final class MapView extends View {
                 count++;
                 long key = both ? Tiles.dusk(z, wx, y) : Tiles.key(z, wx, y, dark);
                 Tiles.Tile t = tiles.peek(key);
-                float shown = t == null ? 0 : faded(now, t.shownAt);
+                float shown = t == null || !admit(t, now) ? 0 : faded(now, t.shownAt);
                 boolean under = hidden(x, y, z);  // The graphics chip needn't have both.
                 if (shown < 1) {
                     if (strength >= 1 && !under) drawStandIn(c, z, wx, y, dark);
                     fading |= t != null;
                 }
-                if (t != null && !under) {
+                if (t != null && t.shownAt != 0 && !under) {
                     image.setAlpha((int) (shown * strength * 255));
                     c.drawBitmap(t.bitmap, null, rect, image);
                     image.setAlpha(255);
@@ -1558,7 +1656,7 @@ final class MapView extends View {
         return fading;
     }
 
-    private static final float RAIN = 0.85f, CLOUDS = 0.7f;  // How solid they are: the map stays readable underneath.
+    private static final float RAIN = 0.92f, CLOUDS = 0.78f;  // How solid they are: the map stays readable underneath.
     private static final int FOLDS = Weather.FOLDS;
     private final float[] sheetAt = new float[(FOLDS + 1) * (FOLDS + 1) * 2];
     private final int[] sheetTint = new int[(FOLDS + 1) * (FOLDS + 1)];
@@ -1628,7 +1726,7 @@ final class MapView extends View {
         String key = z + "/" + Math.round(zoom * 12) + "/" + x0 + "/" + x1 + "/" + y0 + "/" + y1 + "/" + tiles.version;
         if (key.equals(placedFor)) return;
         long now = SystemClock.uptimeMillis();
-        if (zooming && now - placedAt < 300) return;
+        if (!still && !placed.isEmpty() && now - placedAt < 300) return;  // Each picture that comes in brings names.
         placedAt = now;
         placedFor = key;
         placed.clear();
@@ -1637,12 +1735,11 @@ final class MapView extends View {
             Tiles.Tile t = tiles.peek(z, ((x % n) + n) % n, y, false);
             if (t == null) t = tiles.peek(z, ((x % n) + n) % n, y, true);  // The names are the same.
             if (t == null) t = tiles.peek(Tiles.dusk(z, ((x % n) + n) % n, y));
-            if (t != null) all.addAll(t.labels);
+            if (t != null) for (Tiles.Label l : t.labels) if (wanted(l)) all.add(l);
         }
         Collections.sort(all, (a, b) -> order(a) - order(b));
         List<RectF> used = new ArrayList<>();
         for (Tiles.Label l : all) {
-            if (!wanted(l)) continue;
             Placed p = new Placed();
             p.label = l;
             p.name = shownName(l);
@@ -1706,10 +1803,14 @@ final class MapView extends View {
 
     private void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
         if (keep.made == null || keep.color != color || keep.unit != unit || !s.equals(keep.s)) {
-            Bitmap b = lettering(s, size, face, color, spacing, true);
-            if (b == null) return;
-            keep.made = b;
-            keep.s = s; keep.color = color; keep.unit = unit;
+            Bitmap b = words.get(lettered(s, size, face, color, spacing, true));
+            if (b != null) {
+                keep.made = b;
+                keep.s = s; keep.color = color; keep.unit = unit;
+            } else {
+                paintWord(s, size, face, color, spacing);
+                if (keep.made == null) return;  // Else what it said before stays until then.
+            }
         }
         stamp(c, keep.made, x, y, size, shown, centered);
     }
@@ -1719,24 +1820,41 @@ final class MapView extends View {
         if (b != null) stamp(c, b, x, y, size, shown, centered);
     }
 
+    private String lettered(String s, float size, Typeface face, int color, float spacing, boolean glow) {
+        return s + (char) ((int) size * 8 + (glow ? 4 : 0) + (face == medium ? 2 : 0) + (spacing > 0 ? 1 : 0)) + color;
+    }
+
+    final Easel painter = new Easel(this::refresh);
+    private final TextPaint pen = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);  // The painter's own.
+
+    private void paintWord(final String s, final float size, final Typeface face, final int color, final float spacing) {
+        final float unit = this.unit;
+        final String key = lettered(s, size, face, color, spacing, true);
+        painter.ask("\n" + key, () -> new Bitmap[] {lettering(pen, unit, s, size, face, color, spacing, true)}, made -> { if (unit == this.unit) words.put(key, made[0]); });
+    }
+
+    private static Bitmap lettering(Paint text, float unit, String s, float size, Typeface face, int color, float spacing, boolean glow) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setLetterSpacing(spacing);
+        text.setTextAlign(Paint.Align.LEFT);
+        Bitmap b = Bitmap.createBitmap((int) Math.ceil((text.measureText(s) + 2 * WORD_EDGE) * unit), (int) Math.ceil((size * 1.5f + 2 * WORD_EDGE) * unit), Bitmap.Config.ARGB_8888);
+        Canvas into = new Canvas(b);
+        into.scale(unit, unit);
+        if (glow) text.setShadowLayer(4, 0, 0, 0xf2000000);
+        text.setColor(color);
+        into.drawText(s, WORD_EDGE, WORD_EDGE + size * 1.1f, text);
+        text.clearShadowLayer();
+        text.setLetterSpacing(0);
+        return b;
+    }
+
     private Bitmap lettering(String s, float size, Typeface face, int color, float spacing, boolean glow) {
-        String key = s + (char) ((int) size * 8 + (glow ? 4 : 0) + (face == medium ? 2 : 0) + (spacing > 0 ? 1 : 0)) + color;
+        String key = lettered(s, size, face, color, spacing, glow);
         Bitmap b = words.get(key);
         if (b == null) {
             if (!time.begin()) return null;
-            text.setTypeface(face);
-            text.setTextSize(size);
-            text.setLetterSpacing(spacing);
-            text.setTextAlign(Paint.Align.LEFT);
-            b = Bitmap.createBitmap((int) Math.ceil((text.measureText(s) + 2 * WORD_EDGE) * unit), (int) Math.ceil((size * 1.5f + 2 * WORD_EDGE) * unit), Bitmap.Config.ARGB_8888);
-            Canvas into = new Canvas(b);
-            into.scale(unit, unit);
-            if (glow) text.setShadowLayer(4, 0, 0, 0xf2000000);
-            text.setColor(color);
-            into.drawText(s, WORD_EDGE, WORD_EDGE + size * 1.1f, text);
-            text.clearShadowLayer();
-            text.setLetterSpacing(0);
-            words.put(key, b);
+            words.put(key, b = lettering(text, unit, s, size, face, color, spacing, glow));
             time.end();
         }
         return b;
@@ -1904,13 +2022,19 @@ final class MapView extends View {
         if (t != null && t.line.size() > 1) drawPath(c, t.line, p);
     }
 
-    /** The way since the signal was lost: nobody saw it go there. */
-    private void dashes(Canvas c, float ax, float ay, float bx, float by) {
+    private float[] dashAt = new float[400];
+    private int dashed;
+
+    /** Puts by the dashes of one piece of a line that can be seen. before: how much of the line came before it, so that they go on evenly. */
+    private void dashes(float ax, float ay, float bx, float by, float before) {
         float far = (float) Math.hypot(bx - ax, by - ay), ux = (bx - ax) / far, uy = (by - ay) / far;
-        for (float d = Math.max(0, Math.min(far, -ax * ux - ay * uy) - w - h); d < far; d += 18) {
-            float x = ax + ux * d, y = ay + uy * d, e = Math.min(9, far - d);
+        float first = Math.max(0, Math.min(far, -ax * ux - ay * uy) - w - h);
+        for (float d = first - (before + first) % 18; d < far; d += 18) {
+            float s = Math.max(d, first), x = ax + ux * s, y = ay + uy * s, e = Math.min(d + 9, far) - s;
+            if (e <= 0) continue;
             if (x > w + 20 && ux > 0 || x < -20 && ux < 0 || y > h + 20 && uy > 0 || y < -20 && uy < 0) break;
-            c.drawLine(x, y, x + ux * e, y + uy * e, paint);
+            if (dashed + 4 > dashAt.length) dashAt = java.util.Arrays.copyOf(dashAt, 2 * dashed);
+            dashAt[dashed++] = x; dashAt[dashed++] = y; dashAt[dashed++] = x + ux * e; dashAt[dashed++] = y + uy * e;
         }
     }
 
@@ -1919,15 +2043,18 @@ final class MapView extends View {
 
     /** p: the aircraft the path leads up to, or null when it is over. */
     private void drawPath(Canvas c, List<Track.Fix> line, Plane p) {
-        final boolean guess = tracker.estimated(p);
-        int n = p == null ? line.size() - 1 : line.size();
+        final Onward on = tracker.estimated(p) ? p.onward : null;
+        final int known = line.size(), more = on == null ? 0 : on.passed();
+        int n = p == null ? known - 1 : known + more;
         if (pathAt.length < (n + 1) * 2) { pathAt = new float[(n + 50) * 2]; stretch = new float[(n + 50) * 2]; stretchTints = new int[n + 50]; stretchDark = new int[n + 50]; java.util.Arrays.fill(stretchDark, 0x8c000000); }
         final float[] at = pathAt;
         for (int i = 0; i < line.size(); i++) { Track.Fix f = line.get(i); at[2 * i] = sx(f.x, f.y); at[2 * i + 1] = sy(f.x, f.y); }
+        // On from the last report along the estimated way.
+        for (int i = 0; i < more; i++) { double x = on.passedX(i), y = on.passedY(i); at[2 * (known + i)] = sx(x, y); at[2 * (known + i) + 1] = sy(x, y); }
         if (p != null) { at[2 * n] = sx(p.mapX(), p.mapY()); at[2 * n + 1] = sy(p.mapX(), p.mapY()); }
         // The newest report sits ahead of the eased position for a moment; don't draw the line doubling back.
         int end = p != null && n > 1 && at[2 * n] != GONE && at[2 * n - 2] != GONE && Math.hypot(at[2 * n] - at[2 * n - 2], at[2 * n + 1] - at[2 * n - 1]) < 3 ? n - 1 : n;
-        int solid = guess && end == n ? n - 1 : end;
+        int solid = on == null ? end : Math.min(end, known - 1);
         // In one piece for every stretch that can be seen, on its dark outline: line by line, a long path was most of what was drawn.
         for (int pass = 0; pass < 2; pass++) for (int from = 0, i = 0; i <= solid; i++) {
             if (i < solid && seen(at, i)) continue;
@@ -1947,15 +2074,38 @@ final class MapView extends View {
             }
             from = i + 1;
         }
-        if (solid == end || !seen(at, solid)) return;
+        if (solid < end) drawGuess(c, at, solid, end, Plane.altitudeColor(line.get(known - 1).alt));
+    }
+
+    /** The way since the signal was lost, dashed: nobody saw it go there. All the dashes go in one piece. */
+    private void drawGuess(Canvas c, float[] at, int start, int end, int tint) {
+        dashed = 0;
+        float before = 0;
+        for (int from = start, i = start; i <= end; i++) {
+            if (i < end && seen(at, i)) continue;
+            if (i > from) {
+                int m = 0, left = 0;
+                for (int k = from; k <= i; k++) {
+                    if (k > from && k < i && left < STRAIGHT && straight(stretch, m - 1, at, k)) { left++; continue; }
+                    left = 0;
+                    stretch[2 * m] = at[2 * k]; stretch[2 * m + 1] = at[2 * k + 1];
+                    if (m > 0) {
+                        dashes(stretch[2 * m - 2], stretch[2 * m - 1], stretch[2 * m], stretch[2 * m + 1], before);
+                        before += (float) Math.hypot(stretch[2 * m] - stretch[2 * m - 2], stretch[2 * m + 1] - stretch[2 * m - 1]);
+                    }
+                    m++;
+                }
+                ribbon(c, stretch, stretchDark, m, 7);
+            }
+            if (i < end && at[2 * i] != GONE && at[2 * i + 2] != GONE) before += (float) Math.hypot(at[2 * i + 2] - at[2 * i], at[2 * i + 3] - at[2 * i + 1]);
+            from = i + 1;
+        }
+        if (dashed == 0) return;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        for (int pass = 0; pass < 2; pass++) {
-            paint.setStrokeWidth(pass == 0 ? 7 : 3.6f);
-            paint.setColor(pass == 0 ? 0x8c000000 : Plane.altitudeColor(line.get(solid).alt));
-            if (pass == 0) c.drawLine(at[2 * solid], at[2 * solid + 1], at[2 * end], at[2 * end + 1], paint);
-            else dashes(c, at[2 * solid], at[2 * solid + 1], at[2 * end], at[2 * end + 1]);
-        }
+        paint.setStrokeWidth(3.6f);
+        paint.setColor(tint);
+        c.drawLines(dashAt, 0, dashed, paint);
         paint.setStrokeCap(Paint.Cap.BUTT);
     }
 
@@ -2463,7 +2613,7 @@ final class MapView extends View {
     }
 
     /** True while a finger is on this button, so it can light up. */
-    boolean held(float x, float y) { return fingers && pressed != null && pressed.contains(x, y); }
+    boolean held(float x, float y) { return (fingers || SystemClock.uptimeMillis() < litUntil) && pressed != null && pressed.contains(x, y); }
 
     private void roundButton(Canvas c, float x, float y, Runnable action) {
         glass.panel(c, new RectF(x - 28, y - 28, x + 28, y + 28), 28, 0, 0, 1);
@@ -3102,6 +3252,7 @@ final class MapView extends View {
         final Airports.Airport to = messageAirport;
         if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
+        if (to == null && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
         final String guest = messageGuest;
         if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;

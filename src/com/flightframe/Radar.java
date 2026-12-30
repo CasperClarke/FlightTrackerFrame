@@ -25,9 +25,9 @@ final class Radar extends Look {
     private static final float FEATHER = 2.2f;
     // Strength, then the color there, as on the usual weather map: green, yellow, orange, red. Snow is icy blue.
     // Drizzle that hardly reaches the ground isn't shown.
-    private static final long[][] RAIN_LOOK = {{12, 0x7cc4a000L}, {20, 0x70bf9458L}, {27, 0x55ad7a90L}, {34, 0x4a9a5fb0L}, {39, 0xb9c059c6L}, {43, 0xeec04cd8L},
-            {48, 0xec9140e4L}, {53, 0xdc5340ecL}, {59, 0xb83a5cf2L}, {66, 0xa65ab4f4L}};
-    private static final long[][] SNOW_LOOK = {{5, 0xb4d4ff00L}, {13, 0xb4d4ff70L}, {21, 0x98bffaa0L}, {30, 0x7ea2f2c0L}, {40, 0x8a86e8d8L}};
+    private static final long[][] RAIN_LOOK = {{12, 0x84d6aa00L}, {20, 0x7ad4a26cL}, {27, 0x5cc287a4L}, {34, 0x4eb068c4L}, {39, 0xc8d05ed6L}, {43, 0xffd04ce4L},
+            {48, 0xfe9a40eeL}, {53, 0xf05640f4L}, {59, 0xcc3c64f8L}, {66, 0xba64c8faL}};
+    private static final long[][] SNOW_LOOK = {{5, 0xc0dcff00L}, {13, 0xc0dcff84L}, {21, 0xa4caffb2L}, {30, 0x88aefed0L}, {40, 0x9690f8e2L}};
 
     private static final int FINE = 4, LEVELS = (75 - DRY) * FINE + 1;  // The new colors are worked out for each quarter dBZ.
     private static final float[][] rainPaint = ramp(RAIN_LOOK), snowPaint = ramp(SNOW_LOOK);

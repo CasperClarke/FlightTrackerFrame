@@ -4,6 +4,7 @@ Usage: python tools/make_liveries.py [preview.png]      (needs Pillow and fontto
 The drawings are in tools/liveries/shapes.py (airliners) and private.py, and the paint in airlines.py, houses.py (makers,
 fleets and single private aircraft), nasa.py (NASA's shapes and paint) and special.py (special liveries by tail number).
 The same aircraft from above are in above.py, and the side views' landing gear and lights in gear.py.
+Rockets, spacecraft, landing places, lists such as launch sites, ships and ports: docs/drawings/README.md says which file has what.
 """
 import datetime, json, os, re, sys
 here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(here, 'liveries'))
@@ -110,8 +111,8 @@ assert not set(NAMES.values()) - set(A), 'a name for a paint that is not there: 
 seen = set()
 for l in L:
     if l[0] == 'C': c = l.split()[1]; assert c not in seen, 'twice: ' + c; seen.add(c)
-import above, rockets, spacecraft, ship_fleet
-L += rockets.lines() + spacecraft.lines(rockets.ROCKETS) + ship_fleet.lines()
+import above, rockets, spacecraft, places, tables, ship_fleet, ship_calls
+L += rockets.lines() + spacecraft.lines(rockets.ROCKETS) + places.lines(rockets.ROCKETS) + tables.lines() + ship_calls.lines() + ship_fleet.lines()
 L = above.LINES + L  # First, so that the app can read its own without reading the rest.
 bare = sorted({t for v in types.values() for t in v} - set(above.seen))
 print('No view from above, so drawn as a plain silhouette in its paint:', ' '.join(bare))

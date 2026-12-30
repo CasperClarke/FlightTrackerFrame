@@ -1,0 +1,119 @@
+package com.flightframe;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * When a ship is due where, from the calendars that ports publish: lines Q calls of the livery file, which tools/liveries/ship_calls.py
+ * explains. Few ports have a calendar, so a week can have holes. What is heard of a ship always goes before what is written here.
+ */
+final class Calls {
+    static final long DAY = 24 * Ship.HOUR;
+    private static final double FAST = 50, NEAR = 30;  // In km/h, more than a cruise ship makes from port to port; and in km.
+
+    static final class Call {
+        final Ship.Port port;
+        final boolean likely;        // Only from the calendar of the port before or after.
+        final int day;               // Since 1970, on the port's clock.
+        final long arrives, leaves;  // 0 when not known.
+        final int zone;              // How far that clock is from UTC, in milliseconds.
+
+        Call(Ship.Port port, boolean likely, int day, long arrives, long leaves, int zone) { this.port = port; this.likely = likely; this.day = day; this.arrives = arrives; this.leaves = leaves; this.zone = zone; }
+
+        java.util.TimeZone clock() { return new java.util.SimpleTimeZone(zone, "port"); }
+        /** The latest it can still be there, for one without times the end of that day. */
+        long over() { return leaves > 0 ? leaves : (day + 1) * DAY - zone; }
+        long begins() { return arrives > 0 ? arrives : day * DAY - zone; }
+        int lastDay() { return leaves > 0 ? Math.max(day, (int) Math.floor((leaves + zone) / (double) DAY)) : day; }
+    }
+
+    private static final Map<Long, List<Call>> read = new HashMap<>();
+    private static Object from, harbors;
+
+    /** All of a ship's, in their order. Main thread. */
+    static List<Call> of(Ship s) {
+        if (from != Tables.mark() || harbors != Ship.ports) { read.clear(); from = Tables.mark(); harbors = Ship.ports; }
+        List<Call> l = read.get(s.ids[0]);
+        if (l == null) {
+            l = Collections.emptyList();
+            for (String[] f : Tables.of("calls")) if (f[0].equals(String.valueOf(s.ids[0]))) l = read(f[1], f[2]);
+            read.put(s.ids[0], l);
+        }
+        return l;
+    }
+
+    /** "20261230", "BSNAS 4 0830 1800 -5;~KNBAS 7 - - -4;...". A call that makes no sense, or in a port the file doesn't have, is left out. */
+    static List<Call> read(String first, String all) {
+        List<Call> out = new ArrayList<>();
+        int start = first(first);
+        for (String c : all.split(";")) try {
+            String[] f = c.split(" ");
+            boolean likely = f[0].startsWith("~");
+            Ship.Port p = Ship.port(likely ? f[0].substring(1) : f[0]);
+            int day = start + Integer.parseInt(f[1]), zone = (int) (Tables.number(f[4], -12, 14) * Ship.HOUR);
+            if (p != null) out.add(new Call(p, likely, day, time(f[2], day, zone), time(f[3], day, zone), zone));
+        } catch (RuntimeException e) { }
+        return out;
+    }
+
+    /** That day since 1970. Throws when it is none. */
+    static int first(String s) {
+        if (!s.matches("20\\d{6}")) throw new IllegalArgumentException(s);
+        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.US);
+        c.clear();
+        c.set(Integer.parseInt(s.substring(0, 4)), Integer.parseInt(s.substring(4, 6)) - 1, Integer.parseInt(s.substring(6)));
+        return (int) (c.getTimeInMillis() / DAY);
+    }
+
+    private static long time(String s, int day, int zone) {
+        if (s.equals("-")) return 0;
+        long t = (Integer.parseInt(s.substring(0, 2)) * 60 + Integer.parseInt(s.substring(2, 4))) * 60000L;
+        return (day + (s.length() > 5 ? Integer.parseInt(s.substring(5)) : 0)) * DAY + t - zone;
+    }
+
+    /** Whether what was last heard of the ship leaves room for this call. */
+    static boolean fits(Ship s, Call c) {
+        if (s.at == 0) return true;
+        double km = Geo.km(s.lat, s.lon, c.port.lat, c.port.lon);
+        if (km < NEAR) return true;
+        if (c.over() <= s.at) return true;  // Over by then: nothing says that it wasn't there.
+        return km / FAST * Ship.HOUR <= c.over() - s.at && !(c.arrives > 0 && s.at > c.arrives + 2 * Ship.HOUR);
+    }
+
+    /** The next port that the ship can be on its way to, or null. Only a day and a half ahead: there may be a stop between that no calendar has. */
+    static Call next(Ship s) {
+        Call here = here(s);
+        for (Call c : of(s)) {
+            if (c.over() <= s.at || c.arrives > 0 && c.arrives <= s.at || c == here || c.port == s.in) continue;
+            if (!fits(s, c) || c.begins() - (here != null && here.leaves > 0 ? here.leaves : s.at) > DAY * 3 / 2) return null;
+            if (s.in == null && s.speed >= 1.5 && s.course >= 0 && Geo.km(s.lat, s.lon, c.port.lat, c.port.lon) > 100
+                    && Math.abs(Sea.turn(s.course, (float) Geo.bearing(s.lat, s.lon, c.port.lat, c.port.lon))) > 100) return null;  // Going somewhere else.
+            return c;
+        }
+        return null;
+    }
+
+    /** The call it is on, lying in that port, or null. */
+    static Call here(Ship s) {
+        if (s.in != null) for (Call c : of(s)) if (c.port == s.in && c.begins() - 6 * Ship.HOUR <= s.at && s.at < c.over() + 6 * Ship.HOUR) return c;
+        return null;
+    }
+
+    /** When the calendar has it reach that port, soon after its last report, or 0. */
+    static long due(Ship s, Ship.Port p) {
+        for (Call c : of(s)) if (c.port == p && c.arrives > s.at && c.arrives - s.at < 5 * DAY) return fits(s, c) ? c.arrives : 0;
+        return 0;
+    }
+
+    /** From the first of these days on, so many: those that can still be true. */
+    static List<Call> between(Ship s, int first, int days) {
+        List<Call> out = new ArrayList<>();
+        for (Call c : of(s)) if (c.lastDay() >= first && c.day < first + days && fits(s, c)) out.add(c);
+        return out;
+    }
+
+    private Calls() {}
+}

@@ -20,10 +20,11 @@ final class Ship {
         final String code, name, shore;  // shore: which drawing stands behind the ships there, or "".
         final String id;             // On the map.
         final double lat, lon, x, y;  // x and y: as in Geo.
+        final String[] also;           // Other names for it, and codes.
         private final String[] words;  // What crews type for it, without spaces.
         float wind, windFrom = -1;     // In knots, and where it comes from; -1 when not known.
         long windAt;
-        List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first. Few ports have them.
+        List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first, and after those where ships anchor.
 
         Port(String code, String name, double lat, double lon, String more, String shore) {
             this.shore = shore;
@@ -32,7 +33,8 @@ final class Ship {
             List<String> w = new ArrayList<>();
             w.add(code);
             w.add(plain(name));
-            for (String s : more.split(",")) if (!s.isEmpty()) w.add(plain(s));
+            also = more.split(",");
+            for (String s : also) if (!s.isEmpty()) w.add(plain(s));
             words = w.toArray(new String[0]);
         }
     }
@@ -42,6 +44,7 @@ final class Ship {
         final List<String> lines;  // "*" is any line.
         final double lat, lon;
         final float course;
+        final boolean anchor;      // Not at a pier but off the shore, where it swings with the wind and small boats go ashore.
         double[] basin;            // Where ships turn that lie there, or null.
         final double[][] track;    // How ships come in to it: places from the open sea to beside it. Empty when that isn't known.
 
@@ -49,16 +52,23 @@ final class Ship {
             int cut = s.indexOf(':');
             String[] at = s.substring(cut + 1).split(",");
             lines = java.util.Arrays.asList(s.substring(0, cut).split(","));
-            lat = Double.parseDouble(at[0]); lon = Double.parseDouble(at[1]); course = Float.parseFloat(at[2]);
+            lat = Double.parseDouble(at[0]); lon = Double.parseDouble(at[1]);
             track = new double[(at.length - 3) / 2][];
             for (int i = 0; i < track.length; i++) track[i] = new double[] {Double.parseDouble(at[3 + 2 * i]), Double.parseDouble(at[4 + 2 * i])};
+            float points = Float.parseFloat(at[2]);
+            anchor = points < 0;
+            double[] before = track.length < 2 ? null : track[track.length - 2];
+            course = !anchor ? points : before == null ? 90 : (float) ((Geo.bearing(before[0], before[1], lat, lon) + 360) % 360);  // As it comes in.
         }
+
+        /** Where the bow points at anchor: into the wind. When that isn't known, east where the trade winds blow, else out to sea. */
+        float swings(Port p) { return p.windFrom >= 0 ? p.windFrom : Math.abs(lat) < 25 ? 80 : (course + 180) % 360; }
 
         /** The way round that comes closer to this heading. */
         float like(float heading) { return Math.abs(Sea.turn(course, heading)) > 90 ? (course + 180) % 360 : course; }
 
         /** Where the bow points there in this wind: as usual, but not with a strong one from behind. */
-        float lies(Port p) { return p.windFrom >= 0 && p.wind >= STRONG && Math.abs(Sea.turn(course, p.windFrom)) > 120 ? (course + 180) % 360 : course; }
+        float lies(Port p) { return !anchor && p.windFrom >= 0 && p.wind >= STRONG && Math.abs(Sea.turn(course, p.windFrom)) > 120 ? (course + 180) % 360 : course; }
 
         /** "Carnival:25.77926,-80.17498,115;*:...", maybe with a track: "...,115,25.7681,-80.0701,25.7611,-80.1270". What makes no sense is left out. */
         static List<Berth> read(String all) {
@@ -70,30 +80,60 @@ final class Ship {
 
     /**
      * Gives those of a port's ships that nobody heard there a berth: one their line uses, or any that is free. Those that
-     * reported from their pier stay where they are. One that finds none stays at the port's own place.
+     * reported from their pier stay where they are, unless another was heard at that very place later: then the first must have
+     * moved, to a dry dock if the port has one. Where ships anchor there is room for one more; else one that finds no berth
+     * stays at the port's own place.
      */
     static void tie(Port port, List<Ship> in, Map<Ship, Place> places) {
-        if (port.berths.isEmpty()) return;
         List<Berth> free = new ArrayList<>(port.berths);
-        for (Ship s : in) {
+        List<Ship> heard = new ArrayList<>(), moved = new ArrayList<>();
+        for (Ship s : in) if (places.get(s).tied) heard.add(s);
+        Collections.sort(heard, (a, b) -> Long.compare(b.at, a.at));
+        for (int i = 0; i < heard.size(); i++) {
+            Ship s = heard.get(i);
             Place p = places.get(s);
-            if (!p.tied) continue;
+            for (int j = 0; j < i && p.tied; j++) {
+                Ship o = heard.get(j);
+                Place q = places.get(o);
+                if (q.tied && o.at - s.at > HOUR && same(q.lat, q.lon, q.course, p.lat, p.lon)) p.tied = false;
+            }
+            if (!p.tied) { moved.add(s); p.guess = true; p.lat = port.lat; p.lon = port.lon; p.course = 270; continue; }
             Berth near = null;
-            double to = 0.2;
-            for (Berth b : free) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < to) { to = km; near = b; } }
-            if (near == null) continue;
-            free.remove(near);
-            if (s.heading < 0) p.course = near.course;
+            double to = 0.2, pier = 0.5;
+            for (Berth b : free) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < (b.anchor ? Math.max(to, 0.5) : to)) { to = km; near = b; } }
+            Berth off = null;
+            for (Berth b : port.berths) if (b.anchor) off = b; else pier = Math.min(pier, Geo.km(p.lat, p.lon, b.lat, b.lon));
+            p.anchored = near != null ? near.anchor : pier >= 0.5 && (s.status == 1 || off != null && s.status != 5);
+            if (near != null) free.remove(near);
+            for (int j = free.size() - 1; j >= 0; j--) { Berth b = free.get(j); if (!b.anchor && same(b.lat, b.lon, b.course, p.lat, p.lon)) free.remove(j); }
+            if (s.heading < 0 && (near != null || p.anchored)) p.course = near == null ? off == null ? p.course : off.swings(port) : near.anchor ? near.swings(port) : near.course;
         }
-        for (int pass = 0; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
+        for (int pass = -1; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
             Place p = places.get(s);
-            if (p.tied) continue;
-            for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass == 1 ? s.line : "*")) {
-                p.lat = b.lat; p.lon = b.lon; p.course = pass == 0 ? s.lies : b.course; p.tied = true;
+            if (p.tied || pass < 0 && !moved.contains(s)) continue;
+            for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass < 0 ? "dock" : pass == 1 ? s.line : "*")) {
+                p.lat = b.lat; p.lon = b.lon; p.course = b.anchor ? b.swings(port) : pass == 0 ? s.lies : b.course; p.tied = true; p.anchored = b.anchor;
                 free.remove(b);
                 break;
             }
         }
+        List<Berth> off = new ArrayList<>();
+        for (Berth b : port.berths) if (b.anchor && b.track.length > 1) off.add(b);
+        int more = 0;
+        if (!off.isEmpty()) for (Ship s : in) {  // Farther out, behind those that found one.
+            Place p = places.get(s);
+            if (p.tied) continue;
+            Berth b = off.get(more % off.size());
+            double[] sea = b.track[b.track.length - 2];
+            double k = Math.min(1, 0.7 * (1 + more++ / off.size()) / Math.max(0.1, Geo.km(b.lat, b.lon, sea[0], sea[1])));
+            p.lat = b.lat + (sea[0] - b.lat) * k; p.lon = b.lon + (sea[1] - b.lon) * k; p.course = b.swings(port); p.tied = p.anchored = true;
+        }
+    }
+
+    /** Whether a ship here would lie in the place of one that lies there. Ships side by side at one pier, or behind each other, don't. */
+    private static boolean same(double lat, double lon, float course, double otherLat, double otherLon) {
+        double north = (otherLat - lat) * 111.2, east = (otherLon - lon) * 111.2 * Math.cos(Math.toRadians(lat)), a = Math.toRadians(course);
+        return Math.abs(east * Math.cos(a) - north * Math.sin(a)) < 0.03 && Math.abs(north * Math.cos(a) + east * Math.sin(a)) < 0.17;
     }
 
     // ------------------------------------------------------------ the fleet. Main thread.
@@ -128,6 +168,7 @@ final class Ship {
                 Port x = new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "");
                 if (f.length > 6) x.berths = Berth.read(f[6]);
                 if (f.length > 7) basins(x.berths, f[7]);
+                if (f.length > 8 && !f[8].isEmpty()) { x.berths = new ArrayList<>(x.berths); x.berths.addAll(Berth.read(f[8])); }
                 p.add(x);
             } catch (RuntimeException e) { }
         }
@@ -277,6 +318,8 @@ final class Ship {
     String call = "";     // Its call sign, or "".
     boolean seen, rough;  // Known by a weather report; and only by that, which can be 10 km off.
     long leftAt;          // When it was last known to lie in "from".
+    long sails;           // When it leaves "in" by the port's calendar, 0 when that isn't known.
+    boolean listed;       // "to" comes from a port's calendar, not from the ship.
     private List<Sightings.Fix> track = Collections.emptyList();
     private Radio radio;
     float wave = -1, period;  // In meters and seconds; -1 when not known.
@@ -343,7 +386,8 @@ final class Ship {
     /** Puts together what the radio and the weather reports say. The later one counts, but a berth stays exact while weather reports only confirm it. */
     private void settle() {
         in = to = null;
-        seen = rough = false;
+        sails = 0;
+        seen = rough = listed = false;
         Radio r = radio;
         if (r != null) {
             lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
@@ -355,7 +399,19 @@ final class Ship {
             if (to != null && in == null && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }
         }
         if (!track.isEmpty()) weigh(r);
+        if (at > 0) plan();
         if (!wayFor.equals(leg())) way = null;
+    }
+
+    /** What the ship itself doesn't say, the calendars of the ports may know. */
+    private void plan() {
+        Calls.Call here = Calls.here(this);
+        if (here != null) sails = here.leaves;
+        if (to == null) {
+            Calls.Call next = Calls.next(this);
+            if (next == null || in == null && Geo.km(lat, lon, next.port.lat, next.port.lon) < 1) return;
+            to = next.port; due = next.arrives; listed = true;  // 0 for one without a time.
+        } else if (due <= at) due = Calls.due(this, to);
     }
 
     private void weigh(Radio r) {
@@ -510,6 +566,7 @@ final class Ship {
         long lands;           // When it should reach the port ahead, 0 when not known.
         boolean guess;        // Not heard for a while: an estimate.
         boolean tied;         // In port, and lat and lon are those of its berth, not of the port.
+        boolean anchored;     // The same, and it lies off the shore there.
         boolean inside;       // In the channel of a port, close to its berth.
         float knots = -1;     // Its speed there when that is an estimate, or -1.
         private double x, y, xFor = Double.NaN, yFor = Double.NaN;
@@ -535,6 +592,7 @@ final class Ship {
             hours = km / usual;
             lands = planned ? Math.max(due, at + (long) (km / MOST * HOUR)) : at + (long) (hours * HOUR);
             if (in != null && planned) leaves = Math.max(at, lands - (long) (km / USUAL * HOUR));
+            if (in != null && sails > at && sails < lands) leaves = sails;
             if (planned || in == null) p.lands = lands;
         }
         if (in != null && (now < leaves || !p.guess)) {  // Tied up, until it should have left or is heard again.

@@ -16,12 +16,14 @@ import android.os.Looper;
 import android.util.Log;
 import android.util.LruCache;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,7 +37,7 @@ import org.json.JSONException;
 /**
  * Pictures of cruise ships, from the side with the bow to the left and from above. Lines W of the livery file hold the
  * steps of each class, lines B the paint of each ship, lines I what stands behind the ships in a port; tools/liveries/ship_kit.py explains them. They are long, so they aren't kept
- * in memory: the file is gone through once for all the pictures that are wanted at that moment. Main thread, but for the painting.
+ * in memory, only where each of them begins in the file. Main thread, but for the painting.
  */
 final class ShipArt {
     static final int DEEP = 230, HIGH = 246;                         // The waterline of a side view, and its lower edge.
@@ -48,10 +50,10 @@ final class ShipArt {
     private final Typeface font;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService painter = Executors.newSingleThreadExecutor();
-    private final LruCache<String, Bitmap> sides = new LruCache<>(8);
+    private final ExecutorService painter = Executors.newSingleThreadExecutor(Easel.beside("painting"));
+    private final LruCache<String, Bitmap> sides = new LruCache<>(12);
     private final Map<String, Bitmap> tops = new HashMap<>();        // By class. Small.
-    static final float SMALL = 100;                                   // Up to about this long on the map a ship is drawn broader than it is, with a pale edge.
+    static final float SMALL = 100;                                   // Up to about this long on the map a ship is drawn with a pale edge. Its shape is the same at any size.
     private final Set<String> wanted = new HashSet<>(), failed = new HashSet<>();
     private boolean painting, closed;
     private int version = -1;
@@ -97,6 +99,15 @@ final class ShipArt {
         return b;
     }
 
+    /** From the side, what belongs to a ship at anchor: "tender", the boat to the shore, or "pontoon", where people step into it. Null while it isn't painted, or when the file has none. */
+    Bitmap boat(String name, int wide) {
+        fresh();
+        String key = name + "\tside\t" + wide;
+        Bitmap b = tops.get(key);
+        if (b == null) want("W" + key);
+        return b;
+    }
+
     /** What stands behind the ships in a port, its lower edge on the water, or null when it isn't painted yet or has no drawing. */
     Bitmap shore(Ship.Port p, int wide, boolean lit) {
         if (p == null || p.shore.isEmpty()) return null;
@@ -107,8 +118,13 @@ final class ShipArt {
         return b;
     }
 
+    /** Counts what was asked for and is still being painted. Whoever sees it stand still while asking has all there is. */
+    int missing;
+
     private void want(String key) {
-        if (closed || failed.contains(key) || !wanted.add(key) || painting) return;
+        if (closed || failed.contains(key)) return;
+        missing++;
+        if (!wanted.add(key) || painting) return;
         painting = true;
         main.post(this::paint);  // After the others of this drawing.
     }
@@ -127,7 +143,7 @@ final class ShipArt {
                     if (k.startsWith("B")) lines.add("W" + f[1]);
                 }
                 lines.add("W" + Ship.PLAIN);
-                Map<String, String> found = find(context, lines);
+                Map<String, String> found = find(lines);
                 for (String k : now) try {
                     done.put(k, paint(k, found));
                 } catch (JSONException | RuntimeException | OutOfMemoryError e) {
@@ -149,40 +165,92 @@ final class ShipArt {
         });
     }
 
+    private String placesOf = "";                                     // Which file these are places in. The painter's alone, as places.
+    private final Map<String, Long> places = new HashMap<>();
+
     /** The lines that begin so, from the newest livery file that has ships. */
-    static Map<String, String> find(Context context, Set<String> starts) throws IOException {
+    Map<String, String> find(Set<String> starts) throws IOException {
         File newer = LiveryFile.newer(context);
         if (newer != null) try {
-            Map<String, String> m = find(new FileInputStream(newer), starts);
+            Map<String, String> m = find(newer, newer.length() + " " + newer.lastModified(), starts);
             if (m.containsKey("W" + Ship.PLAIN)) return m;
         } catch (IOException e) {
             Log.i("FlightFrame", "ships: " + e);
         }
-        return find(context.getAssets().open("liveries.txt"), starts);
+        return find(null, "own", starts);
     }
 
-    private static Map<String, String> find(InputStream from, Set<String> starts) throws IOException {
+    private InputStream open(File f) throws IOException { return f == null ? context.getAssets().open("liveries.txt") : new FileInputStream(f); }
+
+    /** The file has megabytes, and reading them as text takes a frame a second. So it is gone through once, and after that only the lines themselves are read. */
+    private Map<String, String> find(File f, String name, Set<String> starts) throws IOException {
+        if (!name.equals(placesOf)) {
+            placesOf = "";
+            places.clear();
+            try (InputStream in = open(f)) { places(in, places); }
+            placesOf = name;
+        }
+        List<String> order = new ArrayList<>();
+        for (String k : starts) if (places.containsKey(k)) order.add(k);
+        Collections.sort(order, (a, b) -> Long.compare(places.get(a), places.get(b)));
         Map<String, String> out = new HashMap<>();
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "ISO-8859-1"), 65536)) {  // Nothing but ASCII in these lines, and this is quicker.
-            for (String l; out.size() < starts.size() && (l = in.readLine()) != null; ) {
-                if (l.length() < 2 || l.charAt(0) != 'W' && l.charAt(0) != 'B' && l.charAt(0) != 'I') continue;
-                int tab = l.indexOf('\t');
-                if (tab < 0) continue;
-                String start = l.substring(0, tab);
-                int more = start.indexOf(',');
-                if (more > 0) start = start.substring(0, more);
-                if (starts.contains(start)) out.put(start, l);
+        try (InputStream in = open(f)) {
+            long at = 0;
+            byte[] part = new byte[16384];
+            ByteArrayOutputStream line = new ByteArrayOutputStream(32768);
+            int have = 0, from = 0;  // What of part is still to be read.
+            for (String k : order) {
+                for (long far = places.get(k) - at; far > 0; ) {
+                    if (from < have) { int n = (int) Math.min(far, have - from); from += n; at += n; far -= n; continue; }
+                    long n = in.skip(far);
+                    if (n <= 0) { if (in.read() < 0) throw new IOException("shorter than it was"); n = 1; }
+                    at += n; far -= n;
+                }
+                line.reset();
+                for (boolean end = false; !end; ) {
+                    if (from == have) { from = 0; have = in.read(part); if (have <= 0) { have = 0; break; } }
+                    int i = from;
+                    while (i < have && part[i] != '\n') i++;
+                    line.write(part, from, i - from);
+                    end = i < have;
+                    at += i - from + (end ? 1 : 0);
+                    from = end ? i + 1 : i;
+                }
+                String l = line.toString("ISO-8859-1").trim();  // Nothing but ASCII in these lines.
+                if (!l.startsWith(k)) { placesOf = ""; throw new IOException("another file by now"); }
+                out.put(k, l);
             }
         }
         return out;
+    }
+
+    /** Where the lines W, B and I begin, by what stands before their first comma or tab. */
+    static void places(InputStream in, Map<String, Long> places) throws IOException {
+        byte[] part = new byte[65536];
+        StringBuilder start = new StringBuilder();
+        long at = 0, line = 0;
+        boolean begins = true, reads = false;
+        for (int n; (n = in.read(part)) > 0; at += n) for (int i = 0; i < n; i++) {
+            byte b = part[i];
+            if (b == '\n') { begins = true; reads = false; line = at + i + 1; }
+            else if (begins) {
+                begins = false;
+                reads = b == 'W' || b == 'B' || b == 'I';
+                start.setLength(0);
+                if (reads) start.append((char) b);
+            } else if (reads) {
+                if (b == ',' || b == '\t') { places.put(start.toString(), line); reads = false; } else start.append((char) b);
+            }
+        }
     }
 
     private Bitmap paint(String key, Map<String, String> lines) throws JSONException {
         String[] f = key.split("\t");
         if (key.startsWith("W")) {
             String l = lines.get(f[0]);
+            if (f.length > 2) return l == null ? null : side(l, null, Integer.parseInt(f[2]), font, false);
             if (l == null) l = lines.get("W" + Ship.PLAIN);
-            return f.length > 1 ? edged(top(l, 112, 1.8f)) : top(l, 320, 1);
+            return f.length > 1 ? edged(top(l, 112, 1)) : top(l, 320, 1);
         }
         if (key.startsWith("I")) {
             Bitmap b = shore(lines.get(f[0]), Integer.parseInt(f[1]), font, f.length > 2);
@@ -234,7 +302,7 @@ final class ShipArt {
         Bitmap shape = b.extractAlpha();
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(0xd0eaf3f7);
-        for (int i = 0; i < 12; i++) c.drawBitmap(shape, 4 + 2.4f * (float) Math.cos(i * Math.PI / 6), 4 + 2.4f * (float) Math.sin(i * Math.PI / 6), p);
+        for (int i = 0; i < 12; i++) c.drawBitmap(shape, 4 + 1.8f * (float) Math.cos(i * Math.PI / 6), 4 + 1.8f * (float) Math.sin(i * Math.PI / 6), p);
         c.drawBitmap(b, 4, 4, null);
         shape.recycle();
         b.recycle();

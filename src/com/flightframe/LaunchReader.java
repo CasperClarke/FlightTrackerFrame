@@ -86,7 +86,7 @@ final class LaunchReader {
                 case "window_end": l.windowEnd = when(text()); break;
                 case "failreason": l.reason = text(); break;
                 case "status": object(f -> { if (f.equals("id")) l.status = (int) number(); else in.skipValue(); }); break;
-                case "net_precision": object(f -> { if (f.equals("id")) l.exact = number() <= 1; else in.skipValue(); }); break;
+                case "net_precision": object(f -> { if (f.equals("id")) { double p = number(); l.known = p >= 0 ? (int) p : 99; l.exact = p <= 1; } else in.skipValue(); }); break;
                 case "launch_service_provider": object(f -> { if (f.equals("name")) l.maker = text(); else in.skipValue(); }); break;
                 case "mission": object(f -> {
                     if (f.equals("name")) l.mission = text();

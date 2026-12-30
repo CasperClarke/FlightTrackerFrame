@@ -1,7 +1,8 @@
 """Which ship is of which class, and what makes her different: MMSI, name, line, year, length and beam in meters."""
 from ships import *
 from ship_kit import *
-import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f
+import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f, ship_lux as u, ship_euro as e
+from ship_boats import BOATS
 
 # Class: side, from above, length, beam.
 CLASSES = {
@@ -22,6 +23,11 @@ CLASSES = {
     'sphere': (l.sphere, lambda: l.princess_top('sphere'), 345, 39), 'royalp': (l.royalp, lambda: l.princess_top('royal'), 330, 38), 'coral': (l.coral, lambda: l.princess_top('coral'), 294, 32), **{k: (lambda k=k: l.grandp(k), lambda k=k: l.princess_top(k), a, b) for k, a, b in (('grandp', 290, 36), ('ruby', 289, 36), ('caribbean', 290, 36), ('diamond', 288, 38))},
     'qm2': (f.qm2, lambda: f.fine_top('qm2'), 345, 41), 'queen': (f.queen, lambda: f.fine_top('queen'), 294, 32), 'anne': (f.anne, lambda: f.fine_top('anne'), 323, 36), 'viking': (f.viking, lambda: f.fine_top('viking'), 228, 29),
     'ovista': (f.ovista, lambda: f.fine_top('ovista'), 241, 32), 'omarina': (f.omarina, lambda: f.fine_top('omarina'), 239, 32), 'regatta': (f.regatta, lambda: l.hal_top('rclass'), 181, 25), 'azamara': (f.azamara, lambda: l.hal_top('rclass'), 181, 25), 'regent': (f.regent, lambda: f.fine_top('regent'), 224, 31),
+    'explora': (u.explora, lambda: u.lux_top('explora'), 249, 32), 'explora3': (u.explora, lambda: u.lux_top('explora'), 268, 32), 'luminara': (u.luminara, lambda: u.lux_top('luminara'), 242, 29), 'evrima': (u.evrima, lambda: u.lux_top('evrima'), 190, 24), 'fourseasons': (u.fourseasons, lambda: u.lux_top('fourseasons'), 207, 27),
+    'nova': (u.nova, lambda: u.lux_top('nova'), 244, 30), 'moon': (u.moon, lambda: u.lux_top('moon'), 213, 27), 'encore': (u.seabourn, lambda: u.lux_top('encore'), 211, 28), 'quest': (lambda: u.seabourn(False), lambda: u.lux_top('quest'), 198, 26), 'sevenseas': (u.mariner, lambda: u.lux_top('mariner'), 216, 29),
+    'serenity': (u.crystal, lambda: u.lux_top('serenity'), 250, 32), 'symphony': (lambda: u.crystal(False), lambda: u.lux_top('symphony'), 238, 30),
+    'iona': (lambda: e.xl('iona'), lambda: e.xl_top('iona'), 344, 42), 'costaxl': (lambda: e.xl('costa'), lambda: e.xl_top('costa'), 337, 42), 'aidaxl': (lambda: e.xl('aida'), lambda: e.xl_top('aida'), 337, 42), 'sphinx': (e.sphinx, lambda: e.aida_top('sphinx'), 252, 32), 'aidaprima': (e.prima, lambda: e.aida_top('prima'), 300, 38),
+    'meinschiff': (e.meinschiff, e.mein_top, 295, 36), 'meinlong': (e.meinschiff, e.mein_top, 316, 36), 'britannia': (e.britannia, e.britannia_top, 330, 38), 'concordia': (e.concordia, e.concordia_top, 290, 36),
     'pinnacle': (l.pinnacle, lambda: l.hal_top('pinnacle'), 299, 35), 'signature': (l.vistad, lambda: l.hal_top('vista'), 285, 32), 'zuider': (lambda: l.vistad(False), lambda: l.hal_top('vista'), 285, 32), 'rclass': (l.rclass, lambda: l.hal_top('rclass'), 238, 32),
 }
 bow = {'newtail': (84, 68, 47), 'vista': (70, 62, 47), 'dream': (70, 62, 47), 'venezia': (70, 62, 47), 'firenze': (70, 62, 47), 'splendor': (84, 68, 47), 'conquest': (84, 68, 47), 'sunshine': (84, 68, 47), 'spirit': (66, 64, 48), 'luminosa': (66, 64, 48), 'grand': (88, 70, 54), 'fantasy': (66, 82, 66)}
@@ -52,6 +58,16 @@ VIKING = '''257903000 Star viking 2015|258215000 Sea viking 2016|259186000 Sky v
 OCEANIA = '538009952 Vista ovista 2023|538011254 Allura ovista 2025|538003668 Marina omarina 2011|538004353 Riviera omarina 2012|538001663 Insignia regatta 1998|538001664 Regatta regatta 1998|538001665 Nautica regatta 2000|538006842 Sirena regatta 1999'
 AZAMARA = '538012045 Journey azamara 2000|538012044,256216000 Quest azamara 2000|538012043 Pursuit azamara 2001|538012042 Onward azamara 1999'
 REGENT = '538006712 Explorer regent 2016|538007673 Splendor regent 2020|538010706 Grandeur regent 2023'
+EXPLORA = '256389000 I explora 2023|256798000 II explora 2024|248098000 III explora3 2026'
+RITZ = '215001000 Evrima evrima 2022|256343000 Ilma luminara 2024|249161000 Luminara luminara 2025'
+SILVERSEA = '311001189 Nova nova 2023|311001496 Ray nova 2024|311000637 Muse moon 2017|311000719 Moon moon 2020|311001044 Dawn moon 2021'
+SEABOURN = '311000464 Encore encore 2016|311000585 Ovation encore 2018|311038900 Quest quest 2011'
+SEVENSEAS = '311622000 Mariner sevenseas 2001|311513000 Voyager sevenseas 2003'
+CRYSTAL = '311536000 Serenity serenity 2003|309168000 Symphony symphony 1995'
+AIDA = '247187700 AIDAdiva sphinx 2007|247229700 AIDAbella sphinx 2008|247255400 AIDAluna sphinx 2009|247282500 AIDAblu sphinx 2010|247302900 AIDAsol sphinx 2011|247312900 AIDAmar sphinx 2012|247322800 AIDAstella sphinx 2013|247353800 AIDAprima aidaprima 2016|247385300 AIDAperla aidaprima 2017|247389200 AIDAnova aidaxl 2018|247435300 AIDAcosma aidaxl 2021'
+MEIN = '248513000 1 meinlong 2018|248956000 2 meinlong 2019|229090000 3 meinschiff 2014|229678000 4 meinschiff 2015|256235000 5 meinschiff 2016|249660000 6 meinschiff 2017|256750000 7 meinlong 2024'
+PANDO = '310857000 Iona iona 2020|310856000 Arvia iona 2022|310858000 Britannia britannia 2015'
+COSTA = '247391900 Smeralda costaxl 2019|247431200 Toscana costaxl 2021|247258100 Pacifica concordia 2009|247187600 Serena concordia 2007|247311100 Favolosa concordia 2011|247313500 Fascinosa concordia 2012'
 def rows(s):
     for e in s.replace('\n', '|').split('|'):
         f = e.split(' '); yield f[0], ' '.join(f[1:-2]).replace('_', ' '), f[-2], f[-1]
@@ -98,6 +114,17 @@ def fleet():
     for i, a, k, y in rows(OCEANIA): yield i, a, 'Oceania', k, y, f.oceania_name(a, k)
     for i, a, k, y in rows(AZAMARA): yield i, 'Azamara ' + a, 'Azamara', k, y, f.azamara_name('Azamara ' + a)
     for i, a, k, y in rows(REGENT): yield i, 'Seven Seas ' + a, 'Regent', k, y, f.regent_name('Seven Seas ' + a)
+    for i, a, k, y in rows(SEVENSEAS): yield i, 'Seven Seas ' + a, 'Regent', k, y, u.mariner_name('Seven Seas ' + a)
+    for i, a, k, y in rows(EXPLORA): yield i, 'Explora ' + a, 'Explora Journeys', k, y, u.explora_name('EXPLORA ' + a)
+    for i, a, k, y in rows(RITZ): yield i, a, 'Ritz-Carlton', k, y, u.ritz_name(a)
+    yield '249843000', 'Four Seasons I', 'Four Seasons', 'fourseasons', '2026', u.fourseasons_name('')
+    for i, a, k, y in rows(SILVERSEA): yield i, 'Silver ' + a, 'Silversea', k, y, u.nova_name('Silver ' + a) if k == 'nova' else u.moon_name('Silver ' + a)
+    for i, a, k, y in rows(SEABOURN): yield i, 'Seabourn ' + a, 'Seabourn', k, y, u.seabourn_name('Seabourn ' + a)
+    for i, a, k, y in rows(CRYSTAL): yield i, 'Crystal ' + a, 'Crystal', k, y, u.crystal_name('Crystal ' + a)
+    for i, a, k, y in rows(AIDA): yield i, a, 'AIDA', k, y, dict(sphinx=e.sphinx_name, aidaprima=e.prima_name, aidaxl=e.aidaxl_name)[k](a)
+    for i, a, k, y in rows(MEIN): yield i, 'Mein Schiff ' + a, 'TUI Cruises', k, y, e.mein_name('Mein Schiff ' + a)
+    for i, a, k, y in rows(PANDO): yield i, a, 'P&O Cruises', k, y, e.po_name(a)
+    for i, a, k, y in rows(COSTA): yield i, 'Costa ' + a, 'Costa', k, y, e.costa_name('Costa ' + a, k)
     for i, a, k, y in rows(LADIES): yield i, a + ' Lady', 'Virgin', k, y, [SPLIT] + lady_paint(a)
 
 def lines():
@@ -108,7 +135,7 @@ def lines():
     # On the blue bows portholes get a pale frame, or they can hardly be seen.
     blue = lambda o: [t for s in flat(o) for t in (framed(s, '#b9c6d6', .5) if s[0] == 'win' and s[3] > SKY - 66 and s[1] < 430 and s[5] < 7.5 else [s])]
     side = lambda k, a: whole(blue(a())) if k in bow or k == 'excel' else whole(a())
-    out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in CLASSES.items()]
+    out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in {**CLASSES, **BOATS}.items()]
     out += ['\t'.join(('B' + i, a, l, k, y, js(whole(own)))) for i, a, l, k, y, own in fleet()]
     from ship_shores import SHORES
     out += ['I' + k + '\t' + js(whole(f())) for k, f in SHORES.items()]

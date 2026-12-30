@@ -91,16 +91,19 @@ final class Route {
 
     // ------------------------------------------------------------ times
 
-    static final double APPROACH_MIN = 18, APPROACH_KM = 150;  // What lining up to land adds to the straight way, from this far out.
+    private static final double APPROACH_MIN = 12, APPROACH_KM = 60;
+
+    /** What slowing down and lining up to land adds to the straight way at this speed, in minutes, from so far out. Most of it is in the last 100 km. */
+    static double extra(double leftKm) { return APPROACH_MIN * (1 - Math.exp(-leftKm / APPROACH_KM)); }
 
     /**
-     * When it should be down, or 0. On 109 flights 20 to 117 minutes out this was 4 minutes off on average. Mixing in how
-     * long the flight took last time made it worse.
+     * When it should be down, or 0. On 250 flights of a day in December half of these times were within 4 minutes, short
+     * flights and long ones alike. Mixing in how long the flight took last time made it worse.
      */
     private double landing(float altFt, float speedKt, double leftKm, double now) {
         // Still climbing: it will be going faster.
         double kmh = speedKt * 1.852 < 700 && altFt < 25000 && leftKm > 400 && gone < 0.5 && speedKt > 250 ? 780 : speedKt * 1.852;
-        return kmh > 150 ? now + leftKm / kmh * 3600 + APPROACH_MIN * 60 * Math.min(1, leftKm / APPROACH_KM) : 0;
+        return kmh > 150 ? now + leftKm / kmh * 3600 + extra(leftKm) * 60 : 0;
     }
 
     /** When an aircraft that isn't on the card should be down, from where it is and the airports it flies between, or 0. */

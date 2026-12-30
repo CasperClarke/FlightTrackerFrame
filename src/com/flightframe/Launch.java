@@ -39,6 +39,7 @@ final class Launch {
     int status = UNSET, site;
     long net, windowEnd;       // Clock milliseconds. net: liftoff, as planned or as it was.
     boolean exact;             // The time is known to the minute.
+    int known = 1;             // How well, by the list's numbers: 1 to the minute, 2 the hour, 3 to 5 the day, 6 the week, 7 the month, 8 to 11 the quarter.
     boolean american, ship;    // ship: with a capsule on top.
     String reason = "";        // What went wrong.
     double lat = Double.NaN, lon = Double.NaN;
@@ -50,6 +51,7 @@ final class Launch {
     private double farAtBurnt, highAtBurnt, outAtBurnt, upAtBurnt, highest;
     boolean practice;
 
+    // The livery file's lists come first, see Tables.
     // Launch sites by the list's numbers: name, region, usual tilt of low orbits, and whether low and polar orbits start southward.
     private static final Object[][] SITES = {{11, "Vandenberg", "California", 70.0, true, true}, {12, "Cape Canaveral", "Florida", 51.6, false, true}, {27, "Kennedy Space Center", "Florida", 51.6, false, true},
         {21, "Wallops Island", "Virginia", 45.0, true, true}, {143, "Starbase", "Texas", 26.5, true, true}, {10, "Mahia", "New Zealand", 45.0, true, true}, {8, "Wenchang", "China", 86.5, true, true}, {17, "Jiuquan", "China", 41.5, true, true},
@@ -60,7 +62,24 @@ final class Launch {
     private static final double[] STARLINK = {0, 53, 70, 97.6, 53.2, 43, 43, 53, 53, 53, 53.2, 53, 43, 43, 43, 70, 0, 97.6};
     private static final Object[][] TILTS = {{"Shenzhou|Tianzhou", 41.5}, {"Crew-\\d|CRS|Dragon|Cygnus|Starliner|Progress|Soyuz MS|Ax-\\d|Axiom|Dream Chaser", 51.6}, {"OneWeb", 87.9}, {"Amazon Leo|Kuiper", 51.9}};
 
-    private Object[] place() { for (Object[] s : SITES) if ((Integer) s[0] == site) return s; return null; }
+    private Object[] place() {
+        for (String[] f : Tables.of("site")) if (Integer.parseInt(f[0]) == site) return new Object[] {site, f[1], f[2], Double.parseDouble(f[3]), Tables.yes(f[4]), Tables.yes(f[5])};
+        for (Object[] s : SITES) if ((Integer) s[0] == site) return s;
+        return null;
+    }
+
+    /** The tilt of the orbits of a group of Starlink satellites, or 0. */
+    private static double starlink(int group) {
+        for (String[] f : Tables.of("starlink")) if (Integer.parseInt(f[0]) == group) return Double.parseDouble(f[1]);
+        return group < STARLINK.length ? STARLINK[group] : 0;
+    }
+
+    /** The tilt that goes with the name of a mission, or 0. */
+    private static double tilt(String mission) {
+        for (String[] f : Tables.of("tilt")) if (Pattern.compile(f[0]).matcher(mission).find()) return Double.parseDouble(f[1]);
+        for (Object[] t : TILTS) if (Pattern.compile((String) t[0]).matcher(mission).find()) return (Double) t[1];
+        return 0;
+    }
 
     /** "Vandenberg, California". */
     String from() { Object[] s = place(); return s == null ? pad : s[1] + ", " + s[2]; }
@@ -149,10 +168,12 @@ final class Launch {
         if (orbit.equals("SSO") || orbit.equals("PO")) { tilt = orbit.equals("SSO") ? 97.6 : 88; south = s == null || (Boolean) s[5]; }
         else if (orbit.equals("MEO")) tilt = 55;
         else if (!orbit.equals("LEO") && !orbit.isEmpty() && !orbit.equals("N/A") && !orbit.equals("Elliptical")) { tilt = Math.abs(lat); }
-        else if (m.find() && Integer.parseInt(m.group(1)) < STARLINK.length && STARLINK[Integer.parseInt(m.group(1))] > 0) {
-            tilt = STARLINK[Integer.parseInt(m.group(1))];
-            if (tilt < 50 || tilt > 90) south = true;
-        } else for (Object[] t : TILTS) if (Pattern.compile((String) t[0]).matcher(mission).find()) { tilt = (Double) t[1]; break; }
+        else {
+            double known = m.find() && m.group(1).length() < 5 ? starlink(Integer.parseInt(m.group(1))) : 0;
+            if (known > 0 && (known < 50 || known > 90)) south = true;
+            if (known == 0) known = tilt(mission);
+            if (known > 0) tilt = known;
+        }
         double sin = Math.cos(Math.toRadians(tilt)) / Math.cos(Math.toRadians(lat));
         double c = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, sin))));
         return ((south ? 180 - c : c) + 360) % 360;
@@ -262,6 +283,41 @@ final class Launch {
     boolean up() { return status == FLYING || status == SUCCESS || status == PARTIAL || status == DEPLOYED; }
 
     double since(long now) { return (now - net) / 1000.0; }
+
+    /** One that only goes up and comes down again. The way to orbit that is worked out here isn't its way, so it is never on the map. */
+    boolean hop() { return orbit.equals("Sub"); }
+
+    /** The day and time as far as they are known: "Sat, Jan 2, 12:38 PM", "Fri, Jan 29" or "January". */
+    String when(Prefs prefs) {
+        if (known <= 1) return day("EEE, MMM d", false) + ", " + prefs.time(net);
+        if (known == 2) return day("EEE, MMM d", false) + ", about " + prefs.time(net);
+        if (known <= 5) return day("EEE, MMM d", true);  // Only a day, which has no time zone.
+        if (known == 6) return "Around " + day("MMM d", true);
+        if (known == 7) return day("MMMM", true);
+        if (known <= 11) return new String[] {"January to March", "April to June", "July to September", "October to December"}[known - 8];
+        return day("yyyy", true);
+    }
+
+    String day(String how, boolean plain) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(how, java.util.Locale.US);
+        if (plain) f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return f.format(new java.util.Date(net));
+    }
+
+    /** How long until it leaves, or how it stands. seconds: also when it is days away. */
+    String left(long now, boolean seconds) {
+        double t = since(now);
+        if (status == FAILURE) return "Failed";
+        if (up()) return hop() ? "Launched" : t < inOrbit ? "Flying" : "In orbit";
+        if (status == HOLD) return "On hold";
+        if (!exact) return "Time not set";
+        if (t >= 0) return "Due now";
+        long s = (long) Math.ceil(-t);
+        return s < 86400 ? Scene.clock(s) : String.format(java.util.Locale.US, seconds ? "%dd %d:%02d:%02d" : "%dd %d:%02d", s / 86400, s / 3600 % 24, s / 60 % 60, s % 60);
+    }
+
+    /** Whether it belongs on the list of coming launches: until some time after it was due, as the list may be old. */
+    boolean coming(long now) { return since(now) < (up() || status == FAILURE ? 1800 : exact ? 3600 : 86400); }
 
     /** When there is nothing more to see: in orbit and all boosters down. */
     double done() {
