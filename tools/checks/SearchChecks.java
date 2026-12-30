@@ -44,9 +44,9 @@ public final class SearchChecks {
         Livery.Book book = new Livery.Book(new FileInputStream("assets/liveries.txt"));
 
         String[][] typed = {
-            {"AA123", "AA123 American"}, {"aa 0123", "AA123 American"}, {"DL-456", "DL456 Delta Air Lines"}, {"Delta 456", "DL456 Delta Air Lines"},
-            {"delta456", "DL456 Delta Air Lines"}, {"DAL456", "DL456 Delta Air Lines"}, {"United 1", "UA1 United"}, {"american airlines 9", "AA9 American"},
-            {"Southwest 1234", "WN1234 Southwest Airlines"}, {"jetblue 20", "B620 Jetblue"}, {"B6 20", "B620 Jetblue"}, {"British Airways 178", "BA178 British Airways"},
+            {"AA123", "AA123 American Airlines"}, {"aa 0123", "AA123 American Airlines"}, {"DL-456", "DL456 Delta Air Lines"}, {"Delta 456", "DL456 Delta Air Lines"},
+            {"delta456", "DL456 Delta Air Lines"}, {"DAL456", "DL456 Delta Air Lines"}, {"United 1", "UA1 United Airlines"}, {"american airlines 9", "AA9 American Airlines"},
+            {"Southwest 1234", "WN1234 Southwest Airlines"}, {"jetblue 20", "B620 Jetblue"}, {"B6 20", "B620 Jetblue"}, {"LH 400", "LH400 Lufthansa"}, {"G4 12", "G412 Allegiant"}, {"KE 1", "KE1 Korean Air"}, {"British Airways 178", "BA178 British Airways"},
             {"N565AB", "tail N565AB"}, {"n1", "tail N1"}, {"N123", "tail N123"}, {"G-XLEA", "tail G-XLEA"}, {"D-CRSM", "tail D-CRSM"}, {"JA8089", "tail JA8089"},
             {"HL7612", "tail HL7612"}, {"VH-OQA", "tail VH-OQA"}, {"XQ 31", "XQ31 Sunexpress"}, {"ZQ 31", "ZQ31 "}, {"hello", "-"}, {"", "-"}, {"123", "-"}, {"Delta", "-"}};
         for (String[] t : typed) is("\"" + t[0] + "\"", read(book, t[0]), t[1]);

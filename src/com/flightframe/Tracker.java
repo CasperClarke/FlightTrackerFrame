@@ -585,7 +585,7 @@ final class Tracker implements Feed.Listener {
         w.plane = p;
         w.seenAt = p.fixAt;
         if (w.trip != null && !p.guessed) sighted(w.trip, p);
-        if (w.guessedAt >= 0 && p.airborne()) landings.takeBack(w.tail);
+        if (w.guessedAt >= 0 && p.airborne() && now - w.guessedAt < 30 * 60000) landings.takeBack(w.tail);  // Later it is the next flight.
         if (p.airborne()) w.upAt = p.fixAt;
         else if (p.ground && w.upAt >= 0) {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
@@ -788,7 +788,7 @@ final class Tracker implements Feed.Listener {
             Trip over = null;
             for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
             if (over != null) finish(over); else moveOn(called(followed) + " is on the ground", "Back to the home view");
-        } else if (followed != null && now - followSeen > LOST_MS && !followed.guessed) {  // Else it says shortly that it is on the ground.
+        } else if (followed != null && now - followSeen > LOST_MS && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
             moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");

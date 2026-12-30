@@ -214,6 +214,7 @@ final class Landings {
         }
         // The list lags: only once it has caught up is there no need to look again.
         if (a.read && !a.flying && (a.ended > a.seen - SAME_MS || now - a.seen > 3 * 60 * MINUTE)) n.checked = Math.max(n.checked, a.seen);
+        if (old != null && n.code.equals(old.code) && n.at == old.at) { n.guess = old.guess; n.before = old.before; }  // It says nothing about that guess.
         return n.at == 0 ? null : n;
     }
 
