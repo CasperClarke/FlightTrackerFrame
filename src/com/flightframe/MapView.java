@@ -95,6 +95,7 @@ final class MapView extends View {
     private String messageGuest = "";          // Of a launch or station, for a tap.
 
     private Airports.Airport messageAirport;   // Where a tap on the message leads, or null.
+    private String messagePort = "";  // The code of the cruise port it is about, or "".
     private Plane messagePlane;                // Likewise.
 
     private String log;              // The tail whose last flights are on the card and the map, or null.
@@ -373,6 +374,7 @@ final class MapView extends View {
         messageTitle = title; messageDetail = detail; messageImportant = important;
         messageAt = SystemClock.uptimeMillis();
         messageAirport = null;
+        messagePort = "";
         messagePlane = null;
         messageSanta = false;
         messageGuest = "";
@@ -384,6 +386,12 @@ final class MapView extends View {
         if (messageAirport == null && reading()) return;
         message(title, detail, true);
         messageAirport = a;
+    }
+
+    /** A ship came into a watched port or left it. A tap goes to the port. */
+    void portNews(String port, String title, String detail) {
+        message(title, detail, true);
+        messagePort = port;
     }
 
     /** Points out a rare aircraft, unless there is something else to read. It stays a little longer, for people to come and look. */
@@ -3309,7 +3317,9 @@ final class MapView extends View {
         final Airports.Airport to = messageAirport;
         if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
-        if (to == null && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
+        final String port = messagePort;
+        if (!port.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; if (harbor.port("D" + port) != null) pick("D" + port); }));
+        if (to == null && port.isEmpty() && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
         final String guest = messageGuest;
         if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;

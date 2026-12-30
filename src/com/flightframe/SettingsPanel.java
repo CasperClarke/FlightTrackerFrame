@@ -359,10 +359,80 @@ final class SettingsPanel extends FrameLayout {
             for (int j = i; j < i + 2; j++) line.addView(j < n ? ship(prefs.fleet.get(j)) : j == n && n < Prefs.MAX_SHIPS ? add("+  Add a ship", this::showShip) : new View(activity), cell(j > i));
             page.addView(line, spaced(10));
         }
-        if (removed != null) {
+        if (removed != null && removed.indexOf(' ') > 0) {
             final String[] r = removed.split(" ", 2);
             undo(page, r[1], () -> prefs.sail(Ship.add(Long.parseLong(r[0]), r[1]), true));
         }
+        portsPart(page);
+    }
+
+    /** The watched ports, on the same page as the ships. */
+    private void portsPart(LinearLayout page) {
+        int n = prefs.ports.size();
+        TextView tip = label(n == 0 ? "Watch a port to see which ships come and go" : "Tap a port to go to it", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(22));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_PORTS); i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? port(prefs.ports.get(j)) : j == n && n < Prefs.MAX_PORTS ? add("+  Add a port", this::showPort) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
+        }
+        if (removed != null && removed.indexOf(' ') < 0) {
+            final String code = removed;
+            Ship.Port p = Ship.port(code);
+            undo(page, p == null ? code : p.name, () -> {
+                if (!prefs.ports.contains(code) && prefs.ports.size() < Prefs.MAX_PORTS) prefs.ports.add(code);
+                prefs.save();
+                host.settingsChanged();
+            });
+        }
+        if (n > 0) toggle(group(page), "Notify on the map", "When a ship has come into a watched port or left it", prefs.portAlerts, () -> prefs.portAlerts = !prefs.portAlerts);
+    }
+
+    private View port(final String code) {
+        final Ship.Port p = Ship.port(code);
+        String name = p == null ? code : p.name;
+        LinearLayout t = chip(name, p == null ? "" : host.portState(p), "Remove " + name, () -> {
+            prefs.ports.remove(code);
+            prefs.save();
+            removed = code;
+            host.settingsChanged();
+        });
+        t.setBackground(touchable(0x1fffffff, 0x40ffffff, 22));
+        if (p != null) t.setOnClickListener(v -> { host.close(); host.port(p); });
+        return t;
+    }
+
+    private void showPort() {
+        at = OTHER;
+        keyboard("Add a port", "The port's name, like Miami or Cozumel", true, "Search", this::findPort);
+    }
+
+    private void findPort(String s) {
+        results.removeAllViews();
+        List<Named.Hit> found = new ArrayList<>();
+        for (Named.Hit h : Named.find(s, true)) if (h.port != null) found.add(h);
+        if (found.isEmpty()) { warn(s.trim().length() < 2 ? "Type a name first." : "No cruise port with that name."); return; }
+        Named.Hit sure = Named.meant(found, false);
+        if (sure != null) { addPort(sure.port); return; }
+        note.setTextColor(SOFT);
+        note.setText(found.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : "Choose the port");
+        for (final Named.Hit h : found.subList(0, Math.min(4, found.size()))) {
+            TextView b = button(h.port.name + (h.also.isEmpty() ? "" : ", " + h.also), false, v -> addPort(h.port));
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = px(6);
+            results.addView(b, lp);
+        }
+    }
+
+    private void addPort(Ship.Port p) {
+        if (prefs.ports.contains(p.code)) { warn(p.name + " is already on the list."); return; }
+        if (prefs.ports.size() < Prefs.MAX_PORTS) prefs.ports.add(p.code);
+        prefs.save();
+        removed = null;
+        host.settingsChanged();
+        showMain();
     }
 
     private View ship(final String kept) {
