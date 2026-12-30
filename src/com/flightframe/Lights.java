@@ -178,6 +178,41 @@ final class Lights {
     /** By each step a blade goes this part of the way to the next one: half of it or more would look like standing still or turning back. */
     private static double turn(long step, int i, float blades, double part) { return 2 * Math.PI / blades * (i + step * part % 1); }
 
+    private final android.util.LruCache<String, Bitmap> pictures = new android.util.LruCache<String, Bitmap>(2 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount() / 1024 + 1; }
+    };
+
+    void trim() { pictures.evictAll(); }
+
+    /**
+     * The same as the next one for an aircraft whose lights are steady, from one picture for all of the same kind that do the same. Over
+     * a busy place the lights one by one were two thirds of all that was drawn. False when there is no time left to make the picture.
+     */
+    boolean above(Canvas c, Shapes.Look l, int stage, float len, float alpha, Shapes.Budget time) {
+        Above.Form f = Shapes.formOf(l);
+        int size = Math.max(2, Math.round(len / 2) * 2);  // Not one for each step of a zoom.
+        if (l.lights == null || l.lightsForm != f || l.lightsStage != stage || l.lightsSize != size) {
+            String key = f.id + " " + stage + " " + size;
+            Bitmap b = pictures.get(key);
+            if (b == null) {
+                if (!time.begin()) return false;
+                int side = 2 * (int) Math.ceil(Math.max(f.length, f.span) / f.longest() * size / 2f + 1.5f * Math.max(4.2f, size * 0.1f) + 2);
+                b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888);
+                Canvas on = new Canvas(b);
+                on.translate(side / 2f, side / 2f);
+                above(on, f, stage, 0, 0, size, 1);
+                pictures.put(key, b);
+                time.end();
+            }
+            l.lights = b; l.lightsForm = f; l.lightsStage = stage; l.lightsSize = size;
+        }
+        float half = l.lights.getWidth() / 2f * len / size;
+        at.set(-half, -half, half, half);
+        image.setAlpha((int) (255 * alpha));
+        c.drawBitmap(l.lights, null, at, image);
+        return true;
+    }
+
     /**
      * Seen from above, the canvas already turned with the aircraft and its middle at 0, 0. A flash shows on the first drawing after
      * it began, however long that took: nothing is ever drawn again for its sake.

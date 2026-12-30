@@ -123,6 +123,10 @@ final class Shapes {
         private int era, style = -1;  // era: the livery file it was all looked up in.
         private Above.Coat coat;
         Bitmap rim;  // To be drawn under the picture, in the color of the altitude. null when there is none.
+        // Its steady lights in one picture, and what that was made for.
+        Bitmap lights;
+        Above.Form lightsForm;
+        int lightsStage, lightsSize;
         Bitmap blades;  // Of a helicopter's rotor, to be drawn over the picture. null when there is none.
         private boolean rimmed;
     }
@@ -192,6 +196,7 @@ final class Shapes {
     }
 
     static Above.Form formOf(Plane p) { return p.look.form; }
+    static Above.Form formOf(Look l) { return l.form; }
 
     /** How large the picture that sprite() gave for it was made. */
     static int madeFor(Plane p) { return p.look.size; }
