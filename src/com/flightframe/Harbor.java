@@ -24,13 +24,14 @@ final class Harbor {
     private static final float GONE = MapView.GONE, NEAR = 13.3f;  // From this zoom on ships in a port lie at their piers with their names.
     private static final float FIRST = 11, FULL = 14.3f;  // They lie there from the first of these on, small and without a name, and at the second none is smaller than SHORT. Farther out they are over the anchor.
     private static final int SHORT = 60;
-    private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000;
+    private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000, CHART_MS = 60000;
 
     private final MapView m;
     final Ships source;
     final ShipArt art;
     private volatile Sea chart;               // Where there is land, once it was read.
     private volatile Object chartOf;         // The livery file it goes with.
+    private volatile long chartAt;           // When a way was last looked for on it.
     private boolean charted;
     private Ship nearFor;                     // Whose distances were worked out last, for which place, and how far the nearest port and land were, in km.
     private double nearLat, nearLon, nearPort, nearLand;
@@ -50,10 +51,12 @@ final class Harbor {
         final Context app = context.getApplicationContext();
         source = new Ships(m.prefs, m.tracker.feed::askShips, () -> {
             Object now = Tables.mark();
-            if (chart != null && chartOf == now) return chart;
+            Sea c = chart;
+            chartAt = SystemClock.elapsedRealtime();
+            if (c != null && chartOf == now) return c;
             chartOf = now;
-            try { chart = new Sea(app.getAssets().open("coast.bin"), lanes(app)); } catch (IOException e) { Log.w("FlightFrame", "coast", e); }
-            return chart;
+            try { chart = c = new Sea(app.getAssets().open("coast.bin"), lanes(app)); } catch (IOException e) { Log.w("FlightFrame", "coast", e); }
+            return c;
         });
         art = new ShipArt(app, m.medium, () -> { m.refresh(); m.panels.invalidate(); });
     }
@@ -86,7 +89,7 @@ final class Harbor {
 
     static boolean mine(String id) { return id.startsWith("B") || id.startsWith("D"); }
 
-    private boolean on() { return m.prefs.ships && m.prefs.hasHome; }
+    boolean on() { return m.prefs.ships && m.prefs.hasHome; }
 
     Ship ship(String id) { try { return id != null && id.startsWith("B") && on() ? Ship.of(Long.parseLong(id.substring(1))) : null; } catch (NumberFormatException e) { return null; } }
     Ship.Port port(String id) { return id != null && id.startsWith("D") && on() ? Ship.port(id.substring(1)) : null; }
@@ -128,13 +131,14 @@ final class Harbor {
     private static final class Glide {
         double lat, lon, toLat, toLon;
         float course, to;
-        long at;
+        long at, lasts;
     }
 
-    private static final long GLIDE_MS = 5000;
+    private static final long GLIDE_MS = 5000, SLOW_MS = 60000;  // The second a km, for a short way: a ship that is seen to turn or cast off isn't whisked away.
     private final Map<Ship, Glide> glides = new HashMap<>();
 
-    boolean gliding() { return !glides.isEmpty(); }
+    /** Whether one moves so fast that the map has to be drawn as often as it can. */
+    boolean gliding() { for (Glide g : glides.values()) if (g.lasts <= GLIDE_MS) return true; return false; }
 
     private static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
 
@@ -153,6 +157,7 @@ final class Harbor {
             if (!seen || km < 0.05 || km > 150 || !(Math.hypot(x - px, y - py) > 4)) { glides.remove(e.getKey()); continue; }  // Nobody would see it.
             g = new Glide();
             g.lat = a.lat; g.lon = a.lon; g.course = a.course; g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; g.at = real;
+            g.lasts = km > 2 ? GLIDE_MS : Math.max(GLIDE_MS, Math.min(SLOW_MS, (long) (Math.max(km, Math.abs(turn((float) a.course, b.course)) / 270) * SLOW_MS)));
             glides.put(e.getKey(), g);
         }
     }
@@ -162,7 +167,7 @@ final class Harbor {
             Map.Entry<Ship, Glide> e = i.next();
             Glide g = e.getValue();
             Ship.Place p = places.get(e.getKey());
-            double k = Math.min(1, (real - g.at) / (double) GLIDE_MS);
+            double k = Math.min(1, (real - g.at) / (double) g.lasts);
             if (p == null) { i.remove(); continue; }
             if (k >= 1) i.remove();
             k = k * k * (3 - 2 * k);
@@ -184,13 +189,16 @@ final class Harbor {
         Tracker t = m.tracker;
         if (!on()) {
             if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); }
-            chart = null; charted = false;  // It takes some megabytes.
+            chart = null; charted = false;
             sought = null;
             if (mine(t.guest)) t.guestOver("Cruise ships are switched off");
             return;
         }
         own();
+        source.busy = busy(now);
         source.tick(now, sought != null ? sought : ship(t.guest));
+        // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
+        if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
@@ -229,6 +237,21 @@ final class Harbor {
         if (s == null && port(t.guest) == null) t.guestOver("It isn't on the list any more");
         else if (s != null && place(s).how == Ship.LOST) t.guestOver(s.name + " hasn't been heard for a while");
         else if (since > (s != null ? SHIP_MS : PORT_MS) && !t.resting() || since > LOOK_MS && real - t.touchedAt > LOOK_MS && t.watchedUp()) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
+    }
+
+    /** Those on the screen that leave a port or come in, and then those that lie in one that is looked at from close by: they may cast off any minute. */
+    private List<Ship> busy(long now) {
+        if (zoom() < 8) return Collections.emptyList();
+        List<Ship> all = new ArrayList<>(), tied = new ArrayList<>();
+        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) {
+            Ship s = e.getKey();
+            Ship.Place p = e.getValue();
+            if (p.how == Ship.LOST || !put(p)) continue;
+            if (p.in == null ? s.way != null && p.gone >= 0 && s.way.beside(p.gone) : s.sails > 0 && Math.abs(now - s.sails) < 45 * 60000) all.add(s);
+            else if (p.in != null && zoom() > FIRST) tied.add(s);
+        }
+        all.addAll(tied);
+        return all;
     }
 
     // ------------------------------------------------------------ the map

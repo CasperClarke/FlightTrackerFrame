@@ -305,7 +305,7 @@ final class Ship {
     static final String PLAIN = "plain";
     static final long HOUR = 3600000, HEARD = HOUR, SEEN = 5 * HOUR / 2, CALL = 12 * HOUR;  // Heard so lately that nothing is an estimate; the same for one in port by its weather reports; how long a call in a port may last at most.
     private static final long ALONG = 3 * HOUR;  // So long one is thought to keep its course.
-    private static final double USUAL = 31, MOST = 45;  // In km/h.
+    private static final double CLOSE = 35, USUAL = Sea.Way.USUAL, MOST = 24;  // In knots.
 
     final long[] ids;
     final String name, line, kind;
@@ -497,7 +497,7 @@ final class Ship {
 
     /** Whether it was heard in a channel: there straight on would soon be over land. */
     private boolean piloted() {
-        if (pilotedFor != at) { pilotedFor = at; piloted = to != null && in == null && !rough && speed >= 1.5 && Approach.from(lat, lon, null) != null; }
+        if (pilotedFor != at) { pilotedFor = at; piloted = to != null && in == null && !rough && speed >= 0.7 && Approach.from(lat, lon, null) != null; }
         return piloted;
     }
 
@@ -575,7 +575,7 @@ final class Ship {
         if (to != null) { e.then = true; e.lat3 = to.lat; e.lon3 = to.lon; }
         return e;
     }
-    void took(Sea.Way w, long at) { if ((to != null || astray()) && at == this.at) { way = w; wayFor = leg(); } }
+    void took(Sea.Way w, long at) { if ((to != null || astray()) && at == this.at) { way = w; wayFor = leg(); if (w != null) w.heard(in == null && !rough ? speed : 0); } }
 
     static final int SAILING = 0, DOCKED = 1, STILL = 2, LATE = 3, LOST = 4;
 
@@ -609,12 +609,13 @@ final class Ship {
         double hours = 0;                      // Until it gets there, from leaving.
         long leaves = in != null ? Long.MAX_VALUE : at, lands = 0;
         if (to != null) {
-            double km = way != null ? way.weight() : Geo.km(lat, lon, to.lat, to.lon) * 1.1;
+            double km = way != null ? 0 : Geo.km(lat, lon, to.lat, to.lon) * 1.1 / 1.852;
             boolean planned = due > at && due - at < 25 * 24 * HOUR;
-            double usual = in == null && speed > 8 ? Math.min(MOST, speed * 1.852) : USUAL;
-            hours = km / usual;
-            lands = planned ? Math.max(due, at + (long) (km / MOST * HOUR)) : at + (long) (hours * HOUR);
-            if (in != null && planned) leaves = Math.max(at, lands - (long) (km / USUAL * HOUR));
+            if (in == null && !rough && way != null && way.lands() && way.length() < CLOSE) planned = false;  // So close its own speed says more than a plan.
+            double usual = in == null && speed > 8 && (way == null || !way.leaves()) ? Math.min(MOST, speed) : USUAL;
+            hours = way != null ? way.hours(usual) : km / usual;
+            lands = planned ? Math.max(due, at + (long) ((way != null ? way.hours(MOST) : km / MOST) * HOUR)) : at + (long) (hours * HOUR);
+            if (in != null && planned) leaves = Math.max(at, lands - (long) ((way != null ? way.hours(USUAL) : km / USUAL) * HOUR));
             if (in != null && sails > at && sails < lands) leaves = sails;
             if (planned || in == null) p.lands = lands;
         }
@@ -641,15 +642,13 @@ final class Ship {
         }
         p.how = SAILING;
         if (way == null || age <= 20 * 60000 && in == null && !rough && !way.channels()) { ahead(p, age); return p; }
-        if (age <= 20 * 60000 && in == null && !rough) { along(p, Math.min(way.length(), speed * 1.852 * age / HOUR)); return p; }
-        double share = (now - leaves) / Math.max(1.0, lands - leaves);
         if (way.bend > 0) {
             double most = Math.max(way.bend, way.length() * 0.98), rest = (age - ALONG) / Math.max(1.0, lands - at - ALONG);
             along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.after(way.bend, rest)));
         } else {
-            along(p, way.gone(share));
-            double minute = 60000.0 / Math.max(1, lands - leaves), from = Math.min(share, 1 - minute);
-            if (p.inside) p.knots = (float) Math.max(1, (way.gone(from + minute) - way.gone(from)) * 60 / 1.852);
+            double all = (lands - leaves) / (double) HOUR, knots = way.knots(all);
+            along(p, way.gone((now - leaves) / (double) HOUR * Math.max(1, way.hours(knots) / Math.max(0.01, all)), knots));
+            if (p.inside) p.knots = (float) Math.max(1, way.pace(p.gone, knots));
         }
         return p;
     }

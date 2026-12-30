@@ -52,7 +52,7 @@ public class Ways {
         Field f = Sea.Way.class.getDeclaredField(in ? "turns2" : "turns");
         f.setAccessible(true);
         if (f.getDouble(w) >= 0) turns++;
-        double all = w.length(), step = 1 / (w.weight() / 30 * 60) / 4, most = 0;
+        double all = w.length(), step = 1 / (w.hours(Sea.Way.USUAL) * 60) / 4, most = 0;
         double[] was = w.after(in ? Math.max(0, all - NEAR) : 0);
         StringBuilder poses = new StringBuilder();
         for (double k = 0; k <= 1; k += step) {

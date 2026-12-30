@@ -3408,7 +3408,7 @@ final class MapView extends View {
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
         String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + harbor.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
-                + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
+                + (round() > 0 ? "  \u00b7  Natural Earth" + (harbor.on() ? ", \u00a9 OpenStreetMap contributors" : "") : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         text.setTypeface(regular);
         text.setTextSize(10.5f);
         int cut = text.measureText(credit) > w - 52 ? credit.indexOf("  \u00b7  ") : -1;  // Upright, one line is too short.

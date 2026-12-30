@@ -378,7 +378,8 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
-| Country names and borders on the globe, land and sea for the ways of ships | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Coasts and canals for the ways of ships (`assets/coast.bin`, `assets/lanes.txt`), and berths and channels of ports in the livery file | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, by way of [Overture Maps](https://docs.overturemaps.org/attribution/) | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), credit shown on the map: `assets/coast-LICENSE.txt` |
 | Place search | Open-Meteo, freeairportdb | |
 | Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
 | Updates | GitHub releases | asked once a night |

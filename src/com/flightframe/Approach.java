@@ -105,6 +105,7 @@ final class Approach {
         List<double[]> all = new ArrayList<>();
         all.add(new double[] {lat, lon});
         double left = 0;       // How long the channels are at both ends.
+        double begun = 0;      // How far from its berth it already is.
         double turns = -1;     // Where it turns on the way out, in km.
         float first = -1;
         double[] at = all.get(0);
@@ -117,12 +118,15 @@ final class Approach {
                 int basin = basin(out, -1, in);
                 for (int i = in.size() - 2; i >= 0; i--) { all.add(in.get(i)); if (i == basin) turns = length(all); }
             } else for (int i = (tied ? out.track.length : s.next) - 1; i >= 0; i--) all.add(out.track[i]);
+            begun = tied ? Geo.km(lat, lon, out.lat, out.lon) : Math.max(0, length(Arrays.asList(out.track)) - s.gone);
             left = length(all);
             at = all.get(all.size() - 1);
         }
         if (goal == null || goal.track.length < 2) {
             join(all, sea.way(at[0], at[1], lat2, lon2).at);
-            return new Sea.Way(all, left, 0, first, -1, turns, -1);
+            Sea.Way w = new Sea.Way(all, left, 0, first, -1, turns, -1);
+            w.begun = begun;
+            return w;
         }
         if (goal.anchor) lies2 = -1;  // It comes as the track runs, and swings with the wind once it is there.
         Spot s = nearest(goal.track, at[0], at[1]);
@@ -143,7 +147,9 @@ final class Approach {
         if (!back) in.add(new double[] {goal.lat, goal.lon});
         double before = length(all);
         join(all, in.toArray(new double[0][]));
-        return new Sea.Way(all, left, length(in), first, lies2, turns, basin < 0 ? -1 : before + length(in.subList(0, basin + 1)));
+        Sea.Way w = new Sea.Way(all, left, length(in), first, lies2, turns, basin < 0 ? -1 : before + length(in.subList(0, basin + 1)));
+        w.begun = begun;
+        return w;
     }
 
     /** Which way the track runs there. */

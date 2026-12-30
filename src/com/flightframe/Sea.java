@@ -21,6 +21,16 @@ final class Sea {
     private final short[] links = new short[WIDE * TALL];  // How to get to the squares to the east, southwest, south and southeast.
     private final byte[] parts;
     private final List<Way> lanes = new ArrayList<>();
+    // Room to work in, used again for every way: a frame has little memory, and clearing up after each one would make the map stutter.
+    private static final char INSIDE = 0xffff;
+    private float[] cost;                                // For the squares: how far each is,
+    private byte[] came;                                 // and from where.
+    private final char[] place = new char[WIDE * TALL];  // Where a square's parts are in partFar and partCame, from 1. INSIDE: may be used, but nothing got there yet.
+    private int[] squares = new int[256];                // The same the other way round.
+    private float[] partFar = new float[256 * FINE * FINE];
+    private byte[] partCame = new byte[256 * FINE * FINE];
+    private int many;
+    private final Heap open = new Heap();
 
     Sea(InputStream from, List<String[]> lanes) throws IOException {
         try (InputStream in = from) {
@@ -96,12 +106,17 @@ final class Sea {
     /** A way over the sea: places {latitude, longitude}, and how far each is from the start in km. */
     static final class Way {
         final double[][] at;
+        static final double USUAL = 17;     // Knots at sea, when nothing else is known.
         final double[] far;
         double bend;           // Up to here, in km, it only goes straight on.
 
         private final double out, in;        // How much of it is a channel, at its start and at its end, in km.
         private final float first, last;     // How the ship lies at its berths there, or -1.
-        private static final double CHANNEL = 15, SLOW = 1.2, DOCK = 0.6, CRAWL = 7, ROUND = 0.15, SPIN = 20;  // Up to so far from a berth it takes that much longer, and close to it that much more; and so near a basin it turns, which takes long.
+        private static final double DOCK = 0.6, ROUND = 0.15;  // Close to a berth it slides over, so near a basin it turns.
+        // How fast ships go in and out of ports, in knots: the middle of real ones, tools/ports/tempo.py. By km from the berth, and for leaving also by km from where the channel ends.
+        private static final double[] AWAY = {0, 0.8, 0.1, 1.8, 0.25, 2.5, 0.5, 3.5, 1, 6, 1.5, 8, 2, 9, 3, 10, 5, 11}, OPEN = {0, 11, 2, 13, 5, 16, 8, 18, 15, 26};
+        private static final double[] HOME = {0, 0.8, 0.1, 1.7, 0.25, 2.5, 0.5, 3.7, 1, 6, 2, 8.5, 3, 9.7, 5, 10.7, 8, 11.5, 12, 12, 20, 13.5, 30, 16, 45, 26};
+        private static final double TURNING = 5 / 60.0, LEAST = 2, MOST = 26, NOW = 2.5, SEA = 15, BRISK = 15;  // How much longer it takes when it turns in a basin, in hours; and for so many km what a ship was heard doing counts more than what is usual.
         private double turns = -1, turns2 = -1;   // Where it turns in a basin, on the way out and on the way in, in km. 0: it already has.
         private boolean astern, astern2;          // Whether it goes backwards between the berth and the basin.
 
@@ -129,19 +144,126 @@ final class Sea {
         /** Whether it is in a channel there, and near the berth. */
         boolean inside(double km) { return first >= 0 && km < Math.min(out, 7) || last >= 0 && length() - km < Math.min(in, 7); }
 
-        /** Its length as time counts it: a ship is slow in a channel, and slowest at the berth. */
-        double weight() { return weight(length()); }
+        double begun;                        // How far from its berth it already was at the start of this way, in km.
+        private double heard;                // How fast it went there, in knots, or 0.
+        private double[] x, v, t;            // Places in km, how fast it is there and how many hours that takes, all for this speed at sea:
+        private double paced = -1;
+        private double wanted = -1, found;   // The hours that a speed was last looked for, and that.
 
-        private double weight(double km) {
-            double w = km, rest = length() - km;
-            if (out > 0) w += SLOW * Math.min(km, Math.min(out, CHANNEL));
-            if (first >= 0) w += CRAWL * Math.min(km, DOCK);
-            if (in > 0) { double c = Math.min(in, CHANNEL); w += SLOW * Math.max(0, c - rest); }
-            if (last >= 0) w += CRAWL * Math.max(0, DOCK - rest);
-            if (turns > 0) w += SPIN * Math.max(0, Math.min(2 * ROUND, km - turns + ROUND));
-            if (turns2 > 0) w += SPIN * Math.max(0, Math.min(2 * ROUND, km - turns2 + ROUND));
-            return w;
+        /** What it was heard doing at the start. It goes on like that, and after a while as is usual there. */
+        void heard(double knots) { heard = knots; paced = wanted = -1; }
+
+        /** Whether it is near a port there: in a channel, or up to so far outside. */
+        boolean beside(double km) { return out > 0 && km < out + 8 || in > 0 && length() - km < in + 8; }
+
+        /** Whether it begins in the channel of a port. */
+        boolean leaves() { return out > 0; }
+
+        /** Whether it ends in one. */
+        boolean lands() { return in > 0; }
+
+        private static double in(double[] table, double km) {
+            int i = 2;
+            while (i < table.length - 2 && table[i] < km) i += 2;
+            double k = Math.max(0, Math.min(1, (km - table[i - 2]) / (table[i] - table[i - 2])));
+            return table[i - 1] + (table[i + 1] - table[i - 1]) * k;
         }
+
+        /** How fast it usually is there, in knots, when it goes that fast at sea. */
+        private double usual(double km, double knots) {
+            double v = knots;
+            if (out > 0 && v < BRISK) v += (BRISK - v) * Math.exp(-Math.max(0, km - out) / 40);  // One with time to spare spends it later.
+            if (out > 0) v = Math.min(v, Math.min(begun + km < 5 ? in(AWAY, begun + km) : 26, in(OPEN, km - out)));
+            if (in > 0) v = Math.min(v, in(HOME, length() - km));
+            return v;
+        }
+
+        /** Works out x, v and t. */
+        private void pace(double knots) {
+            if (knots == paced) return;
+            paced = knots;
+            double end = length();
+            double[] all = new double[AWAY.length / 2 + OPEN.length / 2 + HOME.length / 2 + 14];
+            int n = 0;
+            all[n++] = 0; all[n++] = end;
+            if (out > 0) { for (int i = 0; i < AWAY.length; i += 2) all[n++] = AWAY[i] - begun; for (int i = 0; i < OPEN.length; i += 2) all[n++] = out + OPEN[i]; }
+            if (in > 0) for (int i = 0; i < HOME.length; i += 2) all[n++] = end - HOME[i];
+            if (turns > 0) { all[n++] = turns - ROUND; all[n++] = turns + ROUND; }
+            if (turns2 > 0) { all[n++] = turns2 - ROUND; all[n++] = turns2 + ROUND; }
+            double more = heard > 0 ? Math.max(0.5, Math.min(2.5, heard / usual(0, knots))) - 1 : 0;
+            double fade = !channels() || out == 0 && end >= 30 ? SEA : out > 0 && more < 0 ? DOCK : NOW;  // One that is slow on its way out soon speeds up.
+            if (heard > 0) for (double k = 0.25; k <= 4; k *= 2) all[n++] = fade * k;
+            Arrays.sort(all, 0, n);
+            int m = 0;
+            for (int i = 0; i < n; i++) if (all[i] >= 0 && all[i] <= end && (m == 0 || all[i] > all[m - 1] + 1e-6)) all[m++] = all[i];
+            x = Arrays.copyOf(all, m); v = new double[m]; t = new double[m];
+            for (int i = 0; i < m; i++) {
+                v[i] = usual(x[i], knots) * (1 + more * Math.exp(-x[i] / fade));
+                if (i == 0) continue;
+                double a = v[i - 1], b = v[i], mid = Math.abs(b - a) < 0.01 ? a : (b - a) / Math.log(b / a);
+                t[i] = t[i - 1] + (x[i] - x[i - 1]) / 1.852 / mid + turning(i);
+            }
+        }
+
+        /** How much longer the piece up to there takes because it turns. */
+        private double turning(int i) {
+            double at = (x[i] + x[i - 1]) / 2, part = TURNING * (x[i] - x[i - 1]) / (2 * ROUND);
+            return (turns > 0 && Math.abs(at - turns) < ROUND ? part : 0) + (turns2 > 0 && Math.abs(at - turns2) < ROUND ? part : 0);
+        }
+
+        /** How many hours it takes at so many knots at sea. */
+        double hours(double knots) { pace(knots); return t[t.length - 1]; }
+
+        /** The same up to there. */
+        private double until(double km) {
+            int i = 1;
+            while (i < x.length - 1 && x[i] < km) i++;
+            if (i >= x.length || x[i] <= x[i - 1]) return 0;
+            double k = Math.max(0, Math.min(1, (km - x[i - 1]) / (x[i] - x[i - 1])));
+            double a = v[i - 1], b = a + (v[i] - a) * k, mid = Math.abs(b - a) < 0.01 ? a : (b - a) / Math.log(b / a);
+            return t[i - 1] + (x[i] - x[i - 1]) * k / 1.852 / mid + turning(i) * k;
+        }
+
+        /** How far it has come, in km, after so many hours at so many knots at sea. */
+        double gone(double hours, double knots) {
+            pace(knots);
+            if (hours <= 0 || x.length < 2) return 0;
+            if (hours >= t[t.length - 1]) return length();
+            int i = 1;
+            while (i < t.length - 1 && t[i] < hours) i++;
+            double a = x[i - 1], b = x[i];
+            for (int k = 0; k < 20; k++) { double c = (a + b) / 2; if (until(c) < hours) a = c; else b = c; }
+            return (a + b) / 2;
+        }
+
+        /** How fast it has to be at sea to need that long, in knots. In port it is no faster or slower because of that. */
+        double knots(double hours) {
+            if (hours == wanted) return found;
+            double a = LEAST, b = MOST;
+            for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (hours(c) > hours) a = c; else b = c; }
+            wanted = hours;
+            return found = (a + b) / 2;
+        }
+
+        /** How fast it is there, in knots. */
+        double pace(double km, double knots) {
+            pace(knots);
+            if (x.length < 2) return knots;
+            int i = 1;
+            while (i < x.length - 1 && x[i] < km) i++;
+            double k = Math.max(0, Math.min(1, (km - x[i - 1]) / (x[i] - x[i - 1]))), span = x[i] - x[i - 1], slow = turning(i);
+            double now = v[i - 1] + (v[i] - v[i - 1]) * k;
+            return slow > 0 ? span / (span / now + slow * 1.852) : now;
+        }
+
+        /** How far it has come, in km, when it was at "from" and since then this share of the time has gone by. */
+        double after(double from, double share) {
+            double all = hours(USUAL), before = until(from);
+            return gone(before + (all - before) * Math.max(0, Math.min(1, share)), USUAL);
+        }
+
+        /** How far it has come, in km, after this share of the time. */
+        double gone(double share) { return share >= 1 ? length() : gone(hours(USUAL) * share, USUAL); }
 
         /** The same way with another before it, which only goes straight on. */
         Way after(Way before) {
@@ -151,20 +273,6 @@ final class Sea {
             Way w = new Way(all, 0, in, -1, last, -1, turns2 < 0 ? -1 : before.length() + turns2);
             w.bend = before.length();
             return w;
-        }
-
-        /** How far it has come, in km, when it was at "from" and since then this share of the time has gone by. */
-        double after(double from, double share) {
-            double before = weight(from) / weight();
-            return gone(before + (1 - before) * Math.max(0, Math.min(1, share)));
-        }
-
-        /** How far it has come, in km, after this share of the time. */
-        double gone(double share) {
-            if (!channels()) return length() * Math.max(0, Math.min(1, share));
-            double want = weight() * Math.max(0, Math.min(1, share)), a = 0, b = length();
-            for (int i = 0; i < 26; i++) { double c = (a + b) / 2; if (weight(c) < want) a = c; else b = c; }
-            return share >= 1 ? length() : (a + b) / 2;
         }
 
         /** Latitude, longitude and course after so many km. In a channel it turns gradually, in a basin round, and at a berth to how it lies there. */
@@ -193,7 +301,7 @@ final class Sea {
             if (in && turns2 > 0 && end - turns2 < 0.45) return last;
             if (out) high = turns; else if (turns > 0) low = turns;
             if (in) low = Math.max(low, turns2); else if (turns2 >= 0) high = turns2;
-            double a = Math.max(low, km - 0.2), b = Math.min(high, km + 0.2);
+            double round = 0.2 + 0.2 * Math.max(0, Math.min(1, Math.min(km, rest) / 2 - 0.5)), a = Math.max(low, km - round), b = Math.min(high, km + round);  // Wider where it is faster.
             if (b - a < 0.05) { a = Math.max(0, Math.min(a, b) - 0.1); b = Math.min(end, a + 0.2); }
             double course = between(a, b) + (out && astern || in && astern2 ? 180 : 0);
             // Turned to how it lies before it slides over to the pier, but only after the basin.
@@ -218,7 +326,7 @@ final class Sea {
     private static double wrap(double lon) { return lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon; }
 
     /** The way between two places. Always finds one. */
-    Way way(double lat1, double lon1, double lat2, double lon2) {
+    synchronized Way way(double lat1, double lon1, double lat2, double lon2) {
         double[] from = {lat1, lon1}, to = {lat2, lon2};
         List<double[]> out = new ArrayList<>();
         out.add(from);
@@ -366,30 +474,30 @@ final class Sea {
 
     /** The parts on the shortest way that stays within so many squares of these. cost: how long that is, and how many of them are land, not counting the ends. */
     private int[] parts(double[] from, double[] to, int[] cells, int wide, float[] cost) {
-        int[] place = new int[WIDE * TALL];  // Where the parts of a square are, from 1.
-        int many = 0;
+        mark(cells, wide, INSIDE);
+        many = 0;
+        try { return parts(from, to, cost); } finally { mark(cells, wide, (char) 0); }
+    }
+
+    private void mark(int[] cells, int wide, char as) {
         for (int cell : cells) for (int y = -wide; y <= wide; y++) for (int x = -wide; x <= wide; x++) {
             int r = cell / WIDE + y;
-            if (r < 0 || r >= TALL) continue;
-            int o = r * WIDE + (cell % WIDE + x + WIDE) % WIDE;
-            if (place[o] == 0) place[o] = ++many;
+            if (r >= 0 && r < TALL) place[r * WIDE + (cell % WIDE + x + WIDE) % WIDE] = as;
         }
-        int[] squares = new int[many + 1];
-        for (int i = 0; i < place.length; i++) if (place[i] > 0) squares[place[i]] = i;
-        float[] far = new float[(many + 1) * FINE * FINE];
-        byte[] came = new byte[far.length];
-        Arrays.fill(far, Float.MAX_VALUE);
+    }
+
+    private int[] parts(double[] from, double[] to, float[] cost) {
         int r1 = fineRow(from[0]), c1 = fineColumn(from[1]), r2 = fineRow(to[0]), c2 = fineColumn(to[1]);
         if (place[(r2 >> 4) * WIDE + (c2 >> 4)] == 0 || place[(r1 >> 4) * WIDE + (c1 >> 4)] == 0) return null;
-        int start = node(place, r1, c1), end = node(place, r2, c2);
-        far[start] = 0;
-        Heap open = new Heap();
+        int start = node(r1, c1), end = node(r2, c2);
+        partFar[start] = 0;
+        open.size = 0;
         open.add(start, 0);
         double cosTo = Math.cos(Math.toRadians(to[0]));
         while (open.size > 0) {
             int n = open.take();
-            if (came[n] >= 16) continue;  // Done before.
-            came[n] |= 16;
+            if (partCame[n] >= 16) continue;  // Done before.
+            partCame[n] |= 16;
             if (n == end) break;
             int cell = squares[n / 256], r = (cell / WIDE) * FINE + (n & 255) / FINE, c = (cell % WIDE) * FINE + (n & 15);
             double cos = Math.cos(Math.toRadians(fineLat(r)));
@@ -397,42 +505,53 @@ final class Sea {
             for (int d = 0; d < 8; d++) {
                 int nr = r + DOWN[d], nc = (c + OVER[d] + ACROSS) % ACROSS;
                 if (nr < 0 || nr >= DOWNWARD || place[(nr >> 4) * WIDE + (nc >> 4)] == 0) continue;
-                int next = node(place, nr, nc);
-                if (came[next] >= 16) continue;
+                int next = node(nr, nc);
+                if (partCame[next] >= 16) continue;
                 int state = next == end ? OPEN : state(nr, nc);
-                float all = far[n] + (DOWN[d] == 0 ? east : OVER[d] == 0 ? 1.7375f : slant) * COST[state];
-                if (all >= far[next]) continue;
-                far[next] = all;
-                came[next] = (byte) d;
+                float all = partFar[n] + (DOWN[d] == 0 ? east : OVER[d] == 0 ? 1.7375f : slant) * COST[state];
+                if (all >= partFar[next]) continue;
+                partFar[next] = all;
+                partCame[next] = (byte) d;
                 double dy = (nr - r2) * 1.7375, dx = Math.abs(nc - c2);
                 dx = Math.min(dx, ACROSS - dx) * 1.7375 * Math.min(cos, cosTo) * 0.99;
                 open.add(next, all + (float) Math.sqrt(dx * dx + dy * dy));
             }
         }
-        if (came[end] < 16) return null;
+        if (partCame[end] < 16) return null;
         int n = 1, r = r2, c = c2;
-        while (r != r1 || c != c1) { int d = came[node(place, r, c)] & 7; r -= DOWN[d]; c = (c - OVER[d] + ACROSS) % ACROSS; n++; }
+        while (r != r1 || c != c1) { int d = partCame[node(r, c)] & 7; r -= DOWN[d]; c = (c - OVER[d] + ACROSS) % ACROSS; n++; }
         int[] out = new int[n];
         r = r2; c = c2;
         for (int i = n - 1; ; i--) {
             out[i] = r * ACROSS + c;
             if (i > 4 && i < n - 5 && state(r, c) == LAND) cost[1]++;
             if (i == 0) break;
-            int d = came[node(place, r, c)] & 7; r -= DOWN[d]; c = (c - OVER[d] + ACROSS) % ACROSS;
+            int d = partCame[node(r, c)] & 7; r -= DOWN[d]; c = (c - OVER[d] + ACROSS) % ACROSS;
         }
-        cost[0] = far[end];
+        cost[0] = partFar[end];
         return out;
     }
 
-    private static int node(int[] place, int r, int c) { return place[(r >> 4) * WIDE + (c >> 4)] * 256 + (r & 15) * FINE + (c & 15); }
+    /** Where that part is in partFar and partCame. Makes room for its square when it is the first one there. */
+    private int node(int r, int c) {
+        int o = (r >> 4) * WIDE + (c >> 4);
+        if (place[o] == INSIDE) {
+            if (++many == squares.length) { squares = Arrays.copyOf(squares, 2 * many); partFar = Arrays.copyOf(partFar, 2 * partFar.length); partCame = Arrays.copyOf(partCame, 2 * partCame.length); }
+            place[o] = (char) many;
+            squares[many] = o;
+            Arrays.fill(partFar, many * FINE * FINE, (many + 1) * FINE * FINE, Float.MAX_VALUE);
+            Arrays.fill(partCame, many * FINE * FINE, (many + 1) * FINE * FINE, (byte) 0);
+        }
+        return place[o] * FINE * FINE + (r & 15) * FINE + (c & 15);
+    }
 
     /** From square to square. -1 - 2 * lane, or one less when it goes the other way, stands between two squares where it takes a lane. */
     private int[] search(int from, int to) {
-        float[] cost = new float[WIDE * TALL];
-        byte[] came = new byte[cost.length];
+        if (cost == null) { cost = new float[WIDE * TALL]; came = new byte[WIDE * TALL]; }
         Arrays.fill(cost, Float.MAX_VALUE);
+        Arrays.fill(came, (byte) 0);
         cost[from] = 0;
-        Heap open = new Heap();
+        open.size = 0;
         double latTo = Math.toRadians(lat(to)), sinTo = Math.sin(latTo), cosTo = Math.cos(latTo), lonTo = lon(to);
         float[] east = new float[TALL], slant = new float[TALL];
         for (int r = 0; r < TALL; r++) { east[r] = (float) (27.8 * Math.cos(Math.toRadians(80 - (r + 0.5) / 4))); slant[r] = (float) Math.hypot(east[r], 27.8); }

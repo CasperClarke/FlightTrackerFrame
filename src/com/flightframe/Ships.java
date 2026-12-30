@@ -7,6 +7,7 @@ import android.util.Log;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
 import org.json.JSONArray;
@@ -46,6 +47,7 @@ final class Ships {
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
+    List<Ship> busy = Collections.emptyList();  // Those that just leave or come in where the map is: asked for with the watched ones, as far as they fit in that question.
 
     Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
 
@@ -62,6 +64,7 @@ final class Ships {
                 List<Ship> some = new ArrayList<>();
                 int ids = 0;
                 for (Ship s : Ship.all) if ((s == looked || prefs.sails(s)) && now - s.at > MINUTE && s.calls(now) && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                for (Ship s : busy) if (now - s.at > MINUTE && !some.contains(s) && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
                 if (some.contains(looked)) { nearFor = looked.id(); nearAt = real + NEAR; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
             }

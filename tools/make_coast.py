@@ -1,7 +1,7 @@
 """Builds assets/coast.bin: where ships can go, for the way a cruise ship is thought to take. Needed again only when a coast has changed.
 
     pip install numpy scipy shapely rasterio pyarrow
-    python3 tools/make_coast.py FOLDER      # about 10 minutes and 7 GB in that folder, the land of the whole world from Overture Maps (OpenStreetMap)
+    python3 tools/make_coast.py FOLDER      # about 10 minutes and 7 GB in that folder, the land of the whole world from Overture Maps (OpenStreetMap, ODbL: assets/coast-LICENSE.txt)
 
 The world from 80 degrees north to 65 south in squares of a quarter of a degree, from the northwest, row by row:
   1 byte each: 0 all water, 1 all land, 2 both.
