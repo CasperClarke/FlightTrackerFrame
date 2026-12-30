@@ -153,7 +153,12 @@ final class Net {
 
     private static byte[] get(String url, String referer, int connectMs, int readMs) throws IOException { return get(url, referer, connectMs, readMs, MAX_BYTES); }
 
-    private static byte[] get(String url, String referer, int connectMs, int readMs, int most) throws IOException {
+    private static byte[] get(String url, String referer, int connectMs, int readMs, int most) throws IOException { return get(url, referer, connectMs, readMs, most, Long.MAX_VALUE); }
+
+    /** For answers that are never large. One that only trickles in is given up after 40 seconds. */
+    static byte[] small(String url) throws IOException { return get(url, null, 8000, 15000, 1024 * 1024, SystemClock.elapsedRealtime() + 40000); }
+
+    private static byte[] get(String url, String referer, int connectMs, int readMs, int most, long until) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
         c.setConnectTimeout(connectMs);
@@ -170,6 +175,7 @@ final class Net {
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     out.write(buffer, 0, n);
                     if (out.size() > most) throw new TooLarge();
+                    if (SystemClock.elapsedRealtime() > until) throw new IOException("reply too slow");
                 }
                 return out.toByteArray();
             }

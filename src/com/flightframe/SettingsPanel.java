@@ -378,7 +378,7 @@ final class SettingsPanel extends FrameLayout {
         note.setText("Searching\u2026");
         new Thread(() -> {
             List<String[]> found = null;
-            try { found = Ships.search(Net::get, s.trim()); } catch (IOException | org.json.JSONException | RuntimeException e) { android.util.Log.i("FlightFrame", "ship search: " + e); }
+            try { found = Ships.search(Net::small, s.trim()); } catch (IOException | org.json.JSONException | RuntimeException e) { android.util.Log.i("FlightFrame", "ship search: " + e); }
             final List<String[]> list = found;
             main.post(() -> {
                 if (mine != search) return;

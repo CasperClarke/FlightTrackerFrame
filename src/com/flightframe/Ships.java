@@ -29,7 +29,7 @@ final class Ships {
     interface Source { byte[] get(String url) throws IOException; }
     interface Chart { Sea get(); }
 
-    Source source = Net::get;
+    Source source = Net::small;
     File folder;
     int version;                 // Goes up with every answer.
     boolean refused;
@@ -39,7 +39,7 @@ final class Ships {
     private final Chart sea;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
-    private int next, fleet = -1;
+    private int next, fleet = -1, failed = -1;
     private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest;
     private String nearFor = "";
 
@@ -56,14 +56,14 @@ final class Ships {
             if (looked != null && (!looked.id().equals(nearFor) || real >= nearAt)) {
                 nearFor = looked.id();
                 nearAt = real + NEAR;
-                if (now - looked.at > MINUTE) { List<Ship> one = new ArrayList<>(); one.add(looked); ask(one); return; }
+                if (now - looked.at > MINUTE) { List<Ship> one = new ArrayList<>(); one.add(looked); ask(one, -1); return; }
             }
             if (next < Ship.all.size() && real >= roundAt) {
                 List<Ship> some = new ArrayList<>();
-                int ids = 0;
+                int ids = 0, first = next;
                 for (; next < Ship.all.size() && ids + Ship.all.get(next).ids.length <= MANY; next++) { some.add(Ship.all.get(next)); ids += Ship.all.get(next).ids.length; }
                 if (next >= Ship.all.size()) { next = 0; roundAt = real + ROUND; }
-                ask(some);
+                ask(some, first);
                 return;
             }
         }
@@ -87,8 +87,10 @@ final class Ships {
         });
     }
 
-    private void ask(final List<Ship> some) {
+    /** first: where these stand in the round, or -1 when they aren't part of it. Those that get no answer are asked for once more. */
+    private void ask(final List<Ship> some, final int first) {
         asking = true;
+        final int of = fleet;
         final StringBuilder ids = new StringBuilder();
         for (Ship s : some) for (long id : s.ids) ids.append(ids.length() > 0 ? "," : "").append(id);
         worker.execute(() -> {
@@ -96,7 +98,7 @@ final class Ships {
             long wait = 0;
             try {
                 got = new JSONObject(new String(source.get(SOURCE + "?mmsi=" + ids), "UTF-8")).getJSONArray("features");
-            } catch (Net.HttpError e) { wait = e.waitMs; Log.i("FlightFrame", "ships: " + e); } catch (IOException | JSONException | RuntimeException e) { Log.i("FlightFrame", "ships: " + e); }
+            } catch (Net.HttpError e) { wait = Math.min(Ship.HOUR, e.waitMs); Log.i("FlightFrame", "ships: " + e); } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "ships: " + e); }
             final JSONArray all = got;
             final long stay = wait;
             main.post(() -> {
@@ -104,8 +106,12 @@ final class Ships {
                 long real = SystemClock.elapsedRealtime();
                 askAt = real + GAP;
                 refused = all == null;
+                if (all == null && first >= 0 && of == Ship.version) {
+                    if (failed != first) { failed = next = first; roundAt = 0; } else failed = -1;
+                }
                 if (all == null) { rest = Math.min(30 * MINUTE, Math.max(MINUTE, rest * 2)); restUntil = real + Math.max(rest, stay); return; }
                 rest = 0;
+                failed = -1;
                 answeredAt = System.currentTimeMillis();
                 for (int i = 0; i < all.length(); i++) take(all.optJSONObject(i));
                 version++;
@@ -126,7 +132,7 @@ final class Ships {
             if (when <= 0 || when > System.currentTimeMillis() + 10 * MINUTE) return null;
             double course = p.optDouble("cog", -1), heading = p.optDouble("heading", -1), speed = p.optDouble("sog", 0);
             s.report(lat, lon, speed >= 0 && speed < 60 ? (float) speed : 0, course >= 0 && course < 360 ? (float) course : -1, heading >= 0 && heading < 360 ? (float) heading : -1,
-                    p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination"), Ship.due(p.optString("eta"), when), when, null);
+                    p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination").trim(), Ship.due(p.optString("eta"), when), when, null);
             return s;
         } catch (JSONException | RuntimeException e) {
             return null;
@@ -144,7 +150,7 @@ final class Ships {
                 high = c.isNull("wave_height") ? -1 : c.getDouble("wave_height");  // Close to land there is none.
                 every = c.isNull("wave_period") ? 0 : c.getDouble("wave_period");
                 ok = true;
-            } catch (IOException | JSONException | RuntimeException e) { Log.i("FlightFrame", "waves: " + e); }
+            } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "waves: " + e); }
             final float wave = (float) (high >= 0 && high < 30 ? high : -1), period = (float) every;
             final boolean done = ok;
             main.post(() -> {
@@ -213,6 +219,7 @@ final class Ships {
     static String nice(String s) {
         StringBuilder b = new StringBuilder();
         for (String w : s.toLowerCase(java.util.Locale.US).split("\\s+")) {
+            if (w.isEmpty()) continue;
             if (b.length() > 0) b.append(' ');
             b.append(b.length() > 0 && w.matches("of|the|and|de|da|di") ? w : w.matches("msc|mv|m/v|ii|iii") ? w.toUpperCase(java.util.Locale.US) : w.substring(0, 1).toUpperCase(java.util.Locale.US) + w.substring(1));
         }

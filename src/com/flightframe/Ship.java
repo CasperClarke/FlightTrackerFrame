@@ -43,29 +43,39 @@ final class Ship {
         for (String l : hulls) { String[] f = l.split("\t"); try { lengths.put(f[0], Integer.parseInt(f[1])); } catch (RuntimeException e) { } }
         Map<Long, Ship> before = new HashMap<>();
         for (Ship s : all) for (long id : s.ids) before.put(id, s);
+        Ship.ports = readPorts(ports);  // First: what is known of a ship names its ports.
+        List<Ship> s = readShips(ships);
+        for (Ship x : s) for (long id : x.ids) if (before.containsKey(id)) x.keep(before.get(id));
+        fleet = s.size();
+        harbors = Ship.ports.size();
+        for (Ship x : all) if (x.guest() && !x.isIn(s)) { x.again(); s.add(x); }
+        all = s;
+        version++;
+    }
+
+    /** Lines D. Any thread. */
+    static List<Port> readPorts(List<String> lines) {
         List<Port> p = new ArrayList<>();
-        for (String l : ports) {
+        for (String l : lines) {
             String[] f = l.split("\t", -1);
             try { p.add(new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "")); } catch (RuntimeException e) { }
         }
+        return p;
+    }
+
+    /** Lines B. Any thread. */
+    static List<Ship> readShips(List<String> lines) {
         List<Ship> s = new ArrayList<>();
-        for (String l : ships) {
+        for (String l : lines) {
             String[] f = l.split("\t", 6);
             try {
                 String[] n = f[0].split(",");
                 long[] ids = new long[n.length];
                 for (int i = 0; i < n.length; i++) ids[i] = Long.parseLong(n[i]);
-                Ship x = new Ship(ids, f[1], f[2], f[3], Integer.parseInt(f[4]));
-                for (long id : ids) if (before.containsKey(id)) x.keep(before.get(id));
-                s.add(x);
+                s.add(new Ship(ids, f[1], f[2], f[3], Integer.parseInt(f[4])));
             } catch (RuntimeException e) { }
         }
-        fleet = s.size();
-        harbors = p.size();
-        for (Ship x : all) if (x.guest() && !x.isIn(s)) s.add(x);
-        Ship.ports = p;
-        all = s;
-        version++;
+        return s;
     }
 
     private static final Map<String, Integer> lengths = new HashMap<>();
@@ -89,6 +99,15 @@ final class Ship {
         all = more;
         version++;
         return s;
+    }
+
+    /** One that was taken off the list, but is still looked at. */
+    static void back(Ship s) {
+        if (of(s.ids[0]) != null) return;
+        List<Ship> more = new ArrayList<>(all);
+        more.add(s);
+        all = more;
+        version++;
     }
 
     /** One that was added by hand is taken off the list again. */
@@ -188,7 +207,16 @@ final class Ship {
     private void keep(Ship o) {
         if (o.at == 0 || o.at < at) return;
         report(o.lat, o.lon, o.speed, o.course, o.heading, o.status, o.said, o.due, o.at, o.from == null ? null : port(o.from.code));
+        if (o.way != null && to != null && o.to != null && o.wayFor.equals(leg()) && o.to.lat == to.lat && o.to.lon == to.lon) { way = o.way; wayFor = o.wayFor; }
         wave = o.wave; period = o.period; waveAt = o.waveAt;
+    }
+
+    /** The ports are new ones: finds those of the last report among them. */
+    private void again() {
+        if (at == 0) return;
+        Port left = from == null ? null : port(from.code);
+        from = null;
+        report(lat, lon, speed, course, heading, status, said, due, at, left);
     }
 
     /** A report. Older ones than what is known change nothing. */

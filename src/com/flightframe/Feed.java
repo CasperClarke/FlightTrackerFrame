@@ -45,6 +45,7 @@ final class Feed {
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
     private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
     private final ExecutorService tables = Executors.newSingleThreadExecutor(), reports = Executors.newSingleThreadExecutor();  // Each asks another service: one that hangs holds up only its own.
+    private final ExecutorService ships = Executors.newSingleThreadExecutor();  // Also works out their ways.
     private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
@@ -263,6 +264,7 @@ final class Feed {
     /** For small questions of others, to FreeFlightMap. */
     void ask(Runnable r) { ask(quick, r); }
     void askWeather(Runnable r) { ask(reports, r); }
+    void askShips(Runnable r) { ask(ships, r); }
 
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
@@ -273,6 +275,7 @@ final class Feed {
         quick.shutdownNow();
         tables.shutdownNow();
         reports.shutdownNow();
+        ships.shutdownNow();
     }
 
     /** Answers can come in after the map has closed: then nobody waits for them, and nothing more is asked. */

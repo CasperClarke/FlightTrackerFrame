@@ -522,11 +522,15 @@ final class Tracker implements Feed.Listener {
 
     // A rocket, a crew on its way home or a space station: what the map follows when it is neither an aircraft nor Santa.
     String guest = "";                      // Which one, by its name in Space; empty for none.
+    long guestAt;                           // Since when.
     private String guestDue = "";  // The one that should be followed now by itself.
     private final Set<String> guestSkips = new HashSet<>();  // Sent away by hand.
 
     /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
     private boolean boat() { return Harbor.mine(guest); }
+
+    /** Whether a watched aircraft is up that the map would follow, were there no ship. */
+    boolean watchedUp() { for (Watch w : watches) if (wanted(w)) return true; return false; }
 
     private boolean waits() { return !guestDue.isEmpty() && !guestSkips.contains(guestDue); }
 
@@ -542,11 +546,13 @@ final class Tracker implements Feed.Listener {
     void followGuest(String id) {
         if (followed != null) stopFollowing(false);
         santa = false;
+        if (!guest.isEmpty() && !boat() && Harbor.mine(id)) guestSkips.add(guest);  // A ship picked during a launch: the launch doesn't take the map back.
         guestSkips.remove(id);
         select(null);
         open = null;  // The map leaves for it.
         listen();
         guest = id;
+        guestAt = SystemClock.elapsedRealtime();
         if (boat()) for (Watch w : watches) { w.passed = w.flying(); w.go = false; }
         host.onFollowChanged();
     }

@@ -96,7 +96,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it.
   Ships are only heard near a coast. In between, the frame moves a ship along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
-  Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch.
+  Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
+  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy

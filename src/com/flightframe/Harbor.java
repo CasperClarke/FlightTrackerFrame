@@ -22,7 +22,7 @@ import java.util.Map;
 final class Harbor {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK, SEA = 0xff8fd3e8;
     private static final float GONE = MapView.GONE, REAL = 12.5f;  // From this zoom on ships lie where they were heard, not beside the port's name.
-    private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000;
+    private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000;
 
     private final MapView m;
     final Ships source;
@@ -31,7 +31,7 @@ final class Harbor {
     private final Matrix turn = new Matrix();
     private final Map<Ship, Ship.Place> places = new HashMap<>();
     private final Map<Ship.Port, List<Ship>> lying = new HashMap<>();
-    private long tickAt, guestAt;
+    private long tickAt;
     private int placedFor = -1;
     private String was = "";
 
@@ -39,7 +39,7 @@ final class Harbor {
         this.m = m;
         final Context app = context.getApplicationContext();
         final Sea[] sea = new Sea[1];
-        source = new Ships(m.prefs, m.tracker.feed::askWeather, () -> {
+        source = new Ships(m.prefs, m.tracker.feed::askShips, () -> {
             if (sea[0] == null) try { sea[0] = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
             return sea[0];
         });
@@ -101,13 +101,16 @@ final class Harbor {
                 l.add(s);
             }
         }
-        if (!t.guest.equals(was)) { was = t.guest; guestAt = SystemClock.elapsedRealtime(); }
+        if (!t.guest.equals(was)) {
+            was = t.guest;
+            for (Ship s : Ship.all) if (s.guest() && !m.prefs.sails(s) && !s.id().equals(t.guest)) Ship.drop(s);
+        }
         if (!mine(t.guest)) return;
         Ship s = ship(t.guest);
-        long since = SystemClock.elapsedRealtime() - guestAt;
+        long real = SystemClock.elapsedRealtime(), since = real - t.guestAt;
         if (s == null && port(t.guest) == null) t.guestOver("It isn't on the list any more");
         else if (s != null && place(s).how == Ship.LOST) t.guestOver(s.name + " hasn't been heard for a while");
-        else if (s != null ? since > SHIP_MS && !m.prefs.sails(s) : since > PORT_MS) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
+        else if (since > (s != null ? SHIP_MS : PORT_MS) || since > LOOK_MS && real - t.touchedAt > LOOK_MS && t.watchedUp()) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
     }
 
     // ------------------------------------------------------------ the map
@@ -398,6 +401,7 @@ final class Harbor {
     private void watch(Ship s, boolean on) {
         if (on && m.prefs.fleet.size() >= Prefs.MAX_SHIPS) { m.message("The list of ships is full", "Take one off in Settings, under Ships", false); return; }
         m.prefs.sail(s, on);
+        if (!on) Ship.back(s);  // Its card stays until it is closed.
         m.panels.invalidate();
     }
 

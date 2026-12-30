@@ -317,6 +317,7 @@ final class MapView extends View {
 
     /** Lets go of everything and goes home, as if every card had been closed by hand. */
     void leave() {
+        if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
         tracker.select(null);
         visit(null, false);
