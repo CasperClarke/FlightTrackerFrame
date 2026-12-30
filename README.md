@@ -93,7 +93,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, rare aircraft, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -102,6 +102,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
 - **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
   elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
+- **Home Assistant.** For homes that have it, the frame can be a device there. Off unless it is set up; see [Home Assistant](#home-assistant).
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
 ## Build
@@ -116,12 +117,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way and sunset on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, spoken numbers and the connection to an MQTT broker on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -132,6 +133,8 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Rep
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpokenChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
 ```
 
 ## Install on a frame
@@ -206,6 +209,46 @@ Only computers the frame has approved get in; a new one has to be accepted on it
 
 It also works around two of its habits. While connected, it looks for a better Wi-Fi access point every 20 seconds, which on this frame's Wi-Fi chip held up everything else for 1 to 3 seconds each time; `Wifi.java` turns
 that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, when the map is drawn from both its day and night pictures; `App.java` asks for 56.
+
+## Home Assistant
+
+Optional. A frame without it works just the same, and nothing of this runs. With it, the frame shows up in Home Assistant by itself, through its
+[MQTT integration](https://www.home-assistant.io/integrations/mqtt/) and a broker such as Mosquitto. Nothing has to be installed in Home Assistant for the frame.
+
+1. In Home Assistant, set up the MQTT integration and its broker, and make a user for the frames.
+2. On the frame, **Settings > Frame > Home Assistant**: type the broker's address (numbers, like 192.168.1.20; the port only when it isn't 1883), the user name and the password.
+3. With more than one frame, give each its own **Frame name** there.
+
+| In Home Assistant | What |
+|---|---|
+| Brightness | by day, 0 to 100%. The frame still dims itself at night |
+| Weather, Follow automatically, Night map, Airport news | switches, as in Settings |
+| At night | Normal, Dim or Clock |
+| Home view | a button that stops following and goes home |
+| Follow | text: a tail or flight number, or the name of a watched aircraft. The map goes there if it is in the air; it isn't added to the list. Empty goes home |
+| Follow ... | a button for each watched tail and flight |
+| Following, Closest aircraft | with type, altitude, speed and distance as attributes. The closest is only known while the map is at home |
+| Watched in the air | the names of the watched aircraft that are flying, or Nobody. For automations, like a light when Dad's plane takes off |
+| Answer | what came of the last thing to follow, for reading out |
+
+**Follow** also takes numbers as they are said, "November five six five Alpha Bravo", so an automation can listen for them:
+
+```yaml
+triggers:
+  - trigger: conversation
+    command: "follow {plane} on the frame"
+actions:
+  - action: text.set_value
+    target:
+      entity_id: text.flight_frame_follow
+    data:
+      value: "{{ trigger.slots.plane }}"
+  - delay: 8
+  - set_conversation_response: "{{ states('sensor.flight_frame_answer') }}"
+```
+
+The connection isn't encrypted, so use it only within your own network. The broker gets what the table shows, not the location of the home.
+Switching **Connect** off, or **Start over**, takes the device out of Home Assistant. When the frame is only off, it shows there as unavailable.
 
 ## Data
 
@@ -334,6 +377,8 @@ the listed destination for 191 of 197.
 | `BootReceiver.java` | opens the map at startup |
 | `Networks.java` | the Wi-Fi page: finding, joining and forgetting networks |
 | `Zones.java` | the time zone |
+| `Commands.java`, `Spoken.java` | what the frame can be told from elsewhere, and numbers as they are said |
+| `HomeAssistant.java`, `Mqtt.java` | the frame as a device in Home Assistant |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
 | `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |

@@ -308,6 +308,19 @@ final class MapView extends View {
         }
     }
 
+    /** Lets go of everything and goes home, as if every card had been closed by hand. */
+    void leave() {
+        if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
+        tracker.select(null);
+        visit(null, false);
+        goHome(false);
+        refresh();
+        panels.postInvalidate();
+    }
+
+    /** Closes the flight log, which would stay in front of an aircraft that is followed now. */
+    void leaveLog() { log = null; }
+
     /** Settings changed the home zoom: show it right away. */
     void previewHome() {
         if (tracker.followed != null) return;
