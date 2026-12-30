@@ -52,7 +52,14 @@ final class Sea {
         final double[] far;
         double bend;           // Up to here, in km, it only goes straight on.
 
-        Way(List<double[]> places) {
+        private final double out, in;        // How much of it is a channel, at its start and at its end, in km.
+        private final float first, last;     // How the ship lies at its berths there, or -1.
+        private static final double CHANNEL = 15, SLOW = 1.2, DOCK = 0.6, CRAWL = 7;  // Up to so far from a berth it takes that much longer, and close to it that much more.
+
+        Way(List<double[]> places) { this(places, 0, 0, -1, -1); }
+
+        Way(List<double[]> places, double out, double in, float first, float last) {
+            this.out = out; this.in = in; this.first = first; this.last = last;
             at = places.toArray(new double[0][]);
             far = new double[at.length];
             for (int i = 1; i < at.length; i++) far[i] = far[i - 1] + Geo.km(at[i - 1][0], at[i - 1][1], at[i][0], at[i][1]);
@@ -60,8 +67,68 @@ final class Sea {
 
         double length() { return far[far.length - 1]; }
 
-        /** Latitude, longitude and course after so many km. */
+        /** Whether it begins or ends in a channel. */
+        boolean channels() { return out > 0 || in > 0; }
+
+        /** Whether it is in a channel there, and near the berth. */
+        boolean inside(double km) { return first >= 0 && km < Math.min(out, 7) || last >= 0 && length() - km < Math.min(in, 7); }
+
+        /** Its length as time counts it: a ship is slow in a channel, and slowest at the berth. */
+        double weight() { return weight(length()); }
+
+        private double weight(double km) {
+            double w = km, rest = length() - km;
+            if (out > 0) w += SLOW * Math.min(km, Math.min(out, CHANNEL));
+            if (first >= 0) w += CRAWL * Math.min(km, DOCK);
+            if (in > 0) { double c = Math.min(in, CHANNEL); w += SLOW * Math.max(0, c - rest); }
+            if (last >= 0) w += CRAWL * Math.max(0, DOCK - rest);
+            return w;
+        }
+
+        /** The same way with another before it, which only goes straight on. */
+        Way after(Way before) {
+            List<double[]> all = new ArrayList<>();
+            all.add(before.at[0]);
+            all.addAll(Arrays.asList(at));
+            Way w = new Way(all, 0, in, -1, last);
+            w.bend = before.length();
+            return w;
+        }
+
+        /** How far it has come, in km, when it was at "from" and since then this share of the time has gone by. */
+        double after(double from, double share) {
+            double before = weight(from) / weight();
+            return gone(before + (1 - before) * Math.max(0, Math.min(1, share)));
+        }
+
+        /** How far it has come, in km, after this share of the time. */
+        double gone(double share) {
+            if (!channels()) return length() * Math.max(0, Math.min(1, share));
+            double want = weight() * Math.max(0, Math.min(1, share)), a = 0, b = length();
+            for (int i = 0; i < 26; i++) { double c = (a + b) / 2; if (weight(c) < want) a = c; else b = c; }
+            return share >= 1 ? length() : (a + b) / 2;
+        }
+
+        /** Latitude, longitude and course after so many km. In a channel it turns gradually, and at a berth to how it lies there. */
         double[] after(double km) {
+            double[] p = on(km);
+            double end = length(), rest = end - km;
+            boolean leaving = out > 0 && km < out, coming = in > 0 && rest < in;
+            if (!leaving && !coming) return p;
+            double a = Math.max(first >= 0 ? 0.13 : 0, km - 0.2), b = Math.min(last >= 0 ? end - 0.13 : end, km + 0.2);
+            if (a >= b) { a = Math.max(0, Math.min(a, b) - 0.1); b = Math.min(end, a + 0.2); }
+            double[] back = on(a), ahead = on(b);
+            double course = Geo.km(back[0], back[1], ahead[0], ahead[1]) < 0.01 ? p[2] : Geo.bearing(back[0], back[1], ahead[0], ahead[1]);
+            float berth = leaving && km < DOCK ? first : coming && rest < DOCK ? last : -1;
+            if (berth >= 0) {  // Turned before it slides over to the pier.
+                double k = Math.max(0, Math.min(1, (DOCK - (leaving && km < DOCK ? km : rest)) / (DOCK - 0.12)));
+                course += turn(course, berth) * k * k * (3 - 2 * k);
+            }
+            p[2] = (course % 360 + 360) % 360;
+            return p;
+        }
+
+        private double[] on(double km) {
             int i = 1;
             while (i < at.length - 1 && far[i] < km) i++;
             double[] a = at[i - 1], b = at[i];
@@ -104,19 +171,6 @@ final class Sea {
         out.add(new double[] {lat1, lon1});
         out.add(new double[] {lat1 + dy * free, wrap(lon1 + dx * free)});
         return new Way(out);
-    }
-
-    /** Straight on to the second place, or as far as there is water, and from there to the third. */
-    Way way(double lat1, double lon1, double lat2, double lon2, double lat3, double lon3) {
-        Way a = straight(lat1, lon1, lat2, lon2);
-        double[] end = a.at[1];
-        Way b = way(end[0], end[1], lat3, lon3);
-        List<double[]> all = new ArrayList<>();
-        all.add(a.at[0]);
-        all.addAll(Arrays.asList(b.at));
-        Way w = new Way(all);
-        w.bend = a.length();
-        return w;
     }
 
     /** Whether a straight line on the grid meets no land between its ends. */

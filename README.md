@@ -114,6 +114,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Receivers hear ships only near a coast. Far from it many can be placed by the weather reports they send to NOAA, about once an hour and up to 10 km off: many ships of Royal Caribbean, Celebrity, Disney and Holland America,
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
   In between, the frame moves a ship on at its speed and along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
+  At 15 big US ports it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
+  When a real position comes, the ship glides over to it.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
   one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
@@ -420,6 +422,7 @@ the listed destination for 191 of 197.
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |

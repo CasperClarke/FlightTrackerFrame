@@ -134,11 +134,12 @@ final class Scene extends View {
             c.restore();
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
         } else if (ship != null) {
-            float dark = dark(place.lat, place.lon), knots = place.how == Ship.SAILING ? ship.speed > 1.5f ? ship.speed : 17 : 0;
+            float dark = dark(place.lat, place.lon), knots = place.how == Ship.SAILING ? place.knots >= 0 ? place.knots : ship.speed > 1.5f ? ship.speed : 17 : 0;
             boolean tied = place.how == Ship.DOCKED || place.how == Ship.LATE;
             if (tied) knots = 0;
             sky(c, 0, W, 0, dark);
             float high = now - ship.waveAt < 6 * Ship.HOUR ? ship.wave : -1;
+            if (place.inside) high = Math.min(high, 0.3f);  // The waves are those outside.
             sea.draw(c, W, H, tied, high, ship.period, knots, dark, SystemClock.uptimeMillis());
             c.restore();
             String waves = tied ? place.how == Ship.LATE ? "May have left" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));

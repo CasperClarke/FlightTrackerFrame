@@ -905,6 +905,7 @@ final class MapView extends View {
         if (prefs.hasHome) { if (round() > 0) drawCountries(c); else drawNames(c); drawAirports(c); }
         drawHome(c);
         harbor.draw(c);
+        easing |= harbor.gliding();
         drawTrack(c);
         drawPlanes(c, now, real);
         if (prefs.hasHome) drawCodes(c);

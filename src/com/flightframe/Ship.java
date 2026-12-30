@@ -38,15 +38,18 @@ final class Ship {
         final List<String> lines;  // "*" is any line.
         final double lat, lon;
         final float course;
+        final double[][] track;    // How ships come in to it: places from the open sea to beside it. Empty when that isn't known.
 
         Berth(String s) {
             int cut = s.indexOf(':');
             String[] at = s.substring(cut + 1).split(",");
             lines = java.util.Arrays.asList(s.substring(0, cut).split(","));
             lat = Double.parseDouble(at[0]); lon = Double.parseDouble(at[1]); course = Float.parseFloat(at[2]);
+            track = new double[(at.length - 3) / 2][];
+            for (int i = 0; i < track.length; i++) track[i] = new double[] {Double.parseDouble(at[3 + 2 * i]), Double.parseDouble(at[4 + 2 * i])};
         }
 
-        /** "Carnival:25.77926,-80.17498,115;*:..." What makes no sense is left out. */
+        /** "Carnival:25.77926,-80.17498,115;*:...", maybe with a track: "...,115,25.7681,-80.0701,25.7611,-80.1270". What makes no sense is left out. */
         static List<Berth> read(String all) {
             List<Berth> b = new ArrayList<>();
             for (String s : all.split(";")) if (!s.isEmpty()) try { b.add(new Berth(s)); } catch (RuntimeException e) { }
@@ -71,10 +74,10 @@ final class Ship {
             free.remove(near);
             if (s.heading < 0) p.course = near.course;
         }
-        for (int pass = 0; pass < 2; pass++) for (Ship s : in) {
+        for (int pass = 0; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
             Place p = places.get(s);
             if (p.tied) continue;
-            for (Berth b : free) if (b.lines.contains(pass == 0 ? s.line : "*")) {
+            for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass == 1 ? s.line : "*")) {
                 p.lat = b.lat; p.lon = b.lon; p.course = b.course; p.tied = true;
                 free.remove(b);
                 break;
@@ -380,25 +383,72 @@ final class Ship {
         return false;
     }
 
-    /** Placed by a weather report, and not known where it goes: then it keeps its course for a while. */
-    private boolean astray() { return rough && to == null && in == null && speed >= 1.5 && course >= 0; }
+    /** Under way, and not known where it goes: then it keeps its course for a while. */
+    private boolean astray() { return to == null && in == null && speed >= 1.5 && course >= 0; }
 
     private String leg() { return at + (to == null ? "" : to.code); }
 
     /** Whether the way ahead still has to be worked out. always: also while it isn't needed to say where the ship is. */
-    boolean needsWay(long now, boolean always) { return (to != null || astray()) && at > 0 && !wayFor.equals(leg()) && (always || rough || now - at > 20 * 60000) && now - at < 8 * 24 * HOUR; }
+    boolean needsWay(long now, boolean always) { return (to != null || astray()) && at > 0 && !wayFor.equals(leg()) && (always || rough || piloted() || now - at > 20 * 60000) && now - at < 8 * 24 * HOUR; }
 
-    /** Any thread. */
-    Sea.Way work(Sea sea, double[] e) {
-        return e.length == 4 ? sea.way(e[0], e[1], e[2], e[3]) : e.length == 5 ? sea.straight(e[0], e[1], e[2], e[3]) : sea.way(e[0], e[1], e[2], e[3], e[4], e[5]);
+    private long pilotedFor;
+    private boolean piloted;
+
+    /** Whether it was heard in a channel: there straight on would soon be over land. */
+    private boolean piloted() {
+        if (pilotedFor != at) { pilotedFor = at; piloted = to != null && in == null && !rough && speed >= 1.5 && Approach.from(lat, lon, null) != null; }
+        return piloted;
     }
 
-    /** From where to where; by a weather report first straight on, because its course and speed say more about the next hours than a plan does. */
-    double[] ends() {
+    /** The berth at that port that its line uses and no other ship is bound for about then, or null. */
+    private Berth berth(Port p) {
+        for (int pass = 0; pass < 2; pass++) for (Berth b : p.berths) {
+            if (!b.lines.contains(pass == 0 ? line : "*")) continue;
+            boolean taken = false;
+            for (Ship s : all) if (s != this && s.goal == b && s.to == p && Math.abs(s.due - due) < 14 * HOUR) taken = true;
+            if (!taken) return b;
+        }
+        return null;
+    }
+
+    Berth goal;           // Where in the port ahead it is thought to tie up.
+
+    /** What its way is worked out from. */
+    static final class Leg {
+        double lat, lon, lat2, lon2, lat3, lon3;
+        boolean on, then;      // Straight on to the second place; and from there to the third.
+        Berth out, goal;
+    }
+
+    /** Any thread. */
+    Sea.Way work(Sea sea, Leg e) {
+        Sea.Way ahead = e.on ? sea.straight(e.lat, e.lon, e.lat2, e.lon2) : null;
+        if (e.on && !e.then) return ahead;
+        double[] from = e.on ? ahead.at[1] : new double[] {e.lat, e.lon};
+        Sea.Way w = Approach.way(sea, from[0], from[1], e.on ? null : e.out, e.goal, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2);
+        return e.on ? w.after(ahead) : w;
+    }
+
+    /** From where to where; by a weather report first straight on, because its course and speed say more about the next hours than a plan does. Main thread. */
+    Leg ends() {
+        Leg e = new Leg();
+        e.lat = lat; e.lon = lon;
+        goal = to == null ? null : berth(to);
+        e.goal = goal;
         double km = speed * 1.852 * ALONG / HOUR, a = Math.toRadians(course);
-        if (to != null && (!rough || in != null || speed < 1.5 || course < 0 || Geo.km(lat, lon, to.lat, to.lon) < km * 1.3)) return new double[] {lat, lon, to.lat, to.lon};
         double lat2 = lat + km * Math.cos(a) / 111.2, lon2 = lon + km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
-        return to == null ? new double[] {lat, lon, lat2, lon2, 1} : new double[] {lat, lon, lat2, lon2, to.lat, to.lon};
+        if (to != null && (!rough || in != null || speed < 1.5 || course < 0 || Geo.km(lat, lon, to.lat, to.lon) < km * 1.3)) {
+            if (rough && in != null) {  // Somewhere in that port: from its usual berth.
+                e.out = berth(in);
+                if (e.out != null) { e.lat = e.out.lat; e.lon = e.out.lon; if (e.out.track.length < 2) e.out = null; } else { e.lat = in.lat; e.lon = in.lon; }
+            } else if (!rough) e.out = Approach.from(lat, lon, to);
+            e.lat2 = to.lat; e.lon2 = to.lon;
+            return e;
+        }
+        e.on = true;
+        e.lat2 = lat2; e.lon2 = lon2;
+        if (to != null) { e.then = true; e.lat3 = to.lat; e.lon3 = to.lon; }
+        return e;
     }
     void took(Sea.Way w, long at) { if ((to != null || astray()) && at == this.at) { way = w; wayFor = leg(); } }
 
@@ -414,6 +464,8 @@ final class Ship {
         long lands;           // When it should reach the port ahead, 0 when not known.
         boolean guess;        // Not heard for a while: an estimate.
         boolean tied;         // In port, and lat and lon are those of its berth, not of the port.
+        boolean inside;       // In the channel of a port, close to its berth.
+        float knots = -1;     // Its speed there when that is an estimate, or -1.
     }
 
     Place place(long now) {
@@ -426,7 +478,7 @@ final class Ship {
         double hours = 0;                      // Until it gets there, from leaving.
         long leaves = in != null ? Long.MAX_VALUE : at, lands = 0;
         if (to != null) {
-            double km = way != null ? way.length() : Geo.km(lat, lon, to.lat, to.lon) * 1.1;
+            double km = way != null ? way.weight() : Geo.km(lat, lon, to.lat, to.lon) * 1.1;
             boolean planned = due > at && due - at < 25 * 24 * HOUR;
             double usual = in == null && speed > 8 ? Math.min(MOST, speed * 1.852) : USUAL;
             hours = km / usual;
@@ -443,9 +495,9 @@ final class Ship {
         }
         if (to == null) {
             p.how = age > 24 * HOUR ? LOST : speed < 1.5 ? STILL : SAILING;
-            if (p.how == SAILING && age > (rough ? ALONG : HEARD)) p.how = STILL;
             if (p.how != SAILING) return p;
-            if (rough && way != null) along(p, Math.min(way.length(), speed * 1.852 * age / HOUR)); else ahead(p, age);
+            if (age > (way != null ? ALONG : HEARD)) p.how = STILL;
+            if (way != null && (rough || age > 20 * 60000)) along(p, Math.min(way.length(), speed * 1.852 * Math.min(age, ALONG) / HOUR)); else ahead(p, age);
             return p;
         }
         if (now >= lands && age > 20 * 60000) {
@@ -456,17 +508,24 @@ final class Ship {
             return p;
         }
         p.how = SAILING;
-        if (way == null || age <= 20 * 60000 && in == null && !rough) { ahead(p, age); return p; }
+        if (way == null || age <= 20 * 60000 && in == null && !rough && !way.channels()) { ahead(p, age); return p; }
+        if (age <= 20 * 60000 && in == null && !rough) { along(p, Math.min(way.length(), speed * 1.852 * age / HOUR)); return p; }
+        double share = (now - leaves) / Math.max(1.0, lands - leaves);
         if (way.bend > 0) {
-            double most = Math.max(way.bend, way.length() * 0.98);
-            along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.bend + (way.length() - way.bend) * (age - ALONG) / Math.max(1.0, lands - at - ALONG)));
-        } else along(p, way.length() * Math.min(1, (now - leaves) / Math.max(1.0, lands - leaves)));
+            double most = Math.max(way.bend, way.length() * 0.98), rest = (age - ALONG) / Math.max(1.0, lands - at - ALONG);
+            along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.after(way.bend, rest)));
+        } else {
+            along(p, way.gone(share));
+            double minute = 60000.0 / Math.max(1, lands - leaves), from = Math.min(share, 1 - minute);
+            if (p.inside) p.knots = (float) Math.max(1, (way.gone(from + minute) - way.gone(from)) * 60 / 1.852);
+        }
         return p;
     }
 
     private void along(Place p, double km) {
         double[] w = way.after(p.gone = km);
         p.lat = w[0]; p.lon = w[1]; p.course = (float) w[2];
+        p.inside = way.inside(km);
     }
 
     /** Straight on, for a short while. */

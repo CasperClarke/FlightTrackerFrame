@@ -39,7 +39,7 @@ final class Harbor {
     private final Matrix turn = new Matrix();
     private final Map<Ship, Ship.Place> places = new HashMap<>();
     private final Map<Ship.Port, List<Ship>> lying = new HashMap<>();
-    private long tickAt;
+    private long tickAt, placedAt;
     private int placedFor = -1;
     private String was = "";
 
@@ -83,13 +83,66 @@ final class Harbor {
 
     // ------------------------------------------------------------ time
 
+    // A ship that turns out to be somewhere else than it was drawn goes over there instead of jumping.
+    private static final class Glide {
+        double lat, lon, toLat, toLon;
+        float course, to;
+        long at;
+    }
+
+    private static final long GLIDE_MS = 5000;
+    private final Map<Ship, Glide> glides = new HashMap<>();
+
+    boolean gliding() { return !glides.isEmpty(); }
+
+    private static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
+
+    /** before: where they were drawn a moment ago. */
+    private void glide(Map<Ship, Ship.Place> before, long real) {
+        for (Map.Entry<Ship, Ship.Place> e : before.entrySet()) {
+            Ship.Place a = e.getValue(), b = places.get(e.getKey());
+            if (b == null || a.how == Ship.LOST || b.how == Ship.LOST) { glides.remove(e.getKey()); continue; }
+            Glide g = glides.get(e.getKey());
+            // Under way already: only where to has changed a little.
+            if (g != null && Geo.km(g.toLat, g.toLon, b.lat, b.lon) < 0.3) { g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; continue; }
+            double km = Geo.km(a.lat, a.lon, b.lat, b.lon);
+            boolean seen = put(a.lat, a.lon);
+            float px = x, py = y;
+            seen |= put(b.lat, b.lon);
+            if (!seen || km < 0.05 || km > 150 || !(Math.hypot(x - px, y - py) > 4)) { glides.remove(e.getKey()); continue; }  // Nobody would see it.
+            g = new Glide();
+            g.lat = a.lat; g.lon = a.lon; g.course = a.course; g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; g.at = real;
+            glides.put(e.getKey(), g);
+        }
+    }
+
+    private void glided(long real) {
+        for (java.util.Iterator<Map.Entry<Ship, Glide>> i = glides.entrySet().iterator(); i.hasNext(); ) {
+            Map.Entry<Ship, Glide> e = i.next();
+            Glide g = e.getValue();
+            Ship.Place p = places.get(e.getKey());
+            double k = Math.min(1, (real - g.at) / (double) GLIDE_MS);
+            if (p == null) { i.remove(); continue; }
+            if (k >= 1) i.remove();
+            k = k * k * (3 - 2 * k);
+            p.lat = g.lat + (g.toLat - g.lat) * k;
+            p.lon = g.lon + turn(g.lon, g.toLon) * k;
+            p.course = (float) ((g.course + turn(g.course, g.to) * k + 360) % 360);
+        }
+    }
+
     /** Called for every drawing. */
     void tick(long now) {
+        work(now);
+        if (!glides.isEmpty()) glided(SystemClock.elapsedRealtime());
+    }
+
+    private void work(long now) {
         if (now / 1000 == tickAt) return;
         tickAt = now / 1000;
         Tracker t = m.tracker;
         if (!on()) {
-            if (!places.isEmpty()) { places.clear(); lying.clear(); }
+            if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); }
             if (mine(t.guest)) t.guestOver("Cruise ships are switched off");
             return;
         }
@@ -97,6 +150,9 @@ final class Harbor {
         source.tick(now, ship(t.guest));
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
             placedFor = Ship.version + source.version * 1000;
+            long real = SystemClock.elapsedRealtime();
+            Map<Ship, Ship.Place> before = real - placedAt < 30000 ? new HashMap<>(places) : new HashMap<Ship, Ship.Place>();
+            placedAt = real;
             places.clear();
             lying.clear();
             for (Ship s : Ship.all) {
@@ -108,6 +164,7 @@ final class Harbor {
                 l.add(s);
             }
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
+            glide(before, real);
         }
         if (!t.guest.equals(was)) {
             was = t.guest;
@@ -125,7 +182,7 @@ final class Harbor {
 
     private double zoom() { return Math.log(m.scale() / Geo.TILE) / Math.log(2); }
 
-    private static final float PIER = 15.5f, OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
+    private static final float PIER = 15.5f, CHANNEL = 14.6f, OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
     /** Whether there is something to see closer than the map otherwise goes: a port near its middle. x and y as in Geo. */
     boolean near(double x, double y) {
         if (on()) for (Ship.Port p : Ship.ports) if (Math.abs(Geo.y(p.lat) - y) < 0.0003 && Math.abs(Geo.x(p.lon) - x) < 0.0003) return true;
@@ -158,7 +215,7 @@ final class Harbor {
         if (s == null && d == null) return null;
         Ship.Place p = s == null ? null : place(s);
         double lat = p == null ? d.lat : p.lat, lon = p == null ? d.lon : p.lon;
-        float zoom = p == null ? 9.5f : p.in != null ? p.tied ? PIER : 13f : sailing(s, p.lat, p.lon);
+        float zoom = p == null ? 9.5f : p.in != null ? p.tied ? PIER : 13f : p.inside ? CHANNEL : sailing(s, p.lat, p.lon);
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
         return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};

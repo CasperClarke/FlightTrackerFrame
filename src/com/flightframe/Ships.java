@@ -81,7 +81,7 @@ final class Ships {
 
     private void work(final Ship s) {
         asking = true;
-        final double[] ends = s.ends();
+        final Ship.Leg ends = s.ends();
         final long at = s.at;
         worker.execute(() -> {
             Sea.Way w = null;
