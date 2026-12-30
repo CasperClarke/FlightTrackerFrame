@@ -770,14 +770,51 @@ final class Tracker implements Feed.Listener {
         if (tracked) heard(p, looked);
         if (p == followed) followReport(p);
         Track path = path(p);
+        if (chosen) goesAround(p);
         if (path != null && p.downAt == 0) {  // That it is down is only worked out: a go-around must not begin at that field.
             long now = SystemClock.elapsedRealtime();
             path.append(p, (System.currentTimeMillis() - p.age(now)) / 1000.0);
         }
+        if (tracked || p == followed) tellGoAround(p);
         // Again when it starts a flight under a new number, or when something didn't load.
         if (p == (selected != null ? selected : followed) && Route.airline(p.callsign) && (!extrasFor.equals(p.hex + p.callsign)
                 || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
         return p;
+    }
+
+    // ------------------------------------------------------------ go-arounds
+
+    private static final long LATELY_S = 240;
+    private final Map<String, Double> roundTold = new HashMap<>();  // By address: when the last one was that people were told of.
+
+    private void goesAround(Plane p) {
+        if (p.wide || p.downAt > 0 || p.guessed || airports == null) return;
+        if (p.rounds == null) p.rounds = new GoArounds();
+        p.rounds.sure = GoArounds.sure(p.category);
+        p.rounds.add(new Track.Fix((System.currentTimeMillis() - p.age(SystemClock.elapsedRealtime())) / 1000.0, p.lat, p.lon, p.ground ? 0 : Track.air(p.altFt)), airports);
+    }
+
+    /** Where it went around on this flight, oldest first. The path knows more than the reports: it began before the frame looked. */
+    List<GoArounds.One> goArounds(Plane p) {
+        Track path = path(p);
+        List<GoArounds.One> all = p.rounds == null ? java.util.Collections.<GoArounds.One>emptyList() : p.rounds.all;
+        if (airports == null || !GoArounds.can(p.category)) return java.util.Collections.emptyList();
+        if (path == null) return all;
+        List<GoArounds.One> more = path.goArounds(airports, GoArounds.sure(p.category));
+        return more.size() < all.size() ? all : more;
+    }
+
+    /** Only while it is news. When there is something else to read, with one of the next reports. */
+    private void tellGoAround(Plane p) {
+        List<GoArounds.One> all = goArounds(p);
+        if (all.isEmpty() || !p.airborne()) return;
+        GoArounds.One o = all.get(all.size() - 1);
+        Double told = roundTold.get(p.hex);
+        if (System.currentTimeMillis() / 1000.0 - o.t > LATELY_S || told != null && o.t - told < 60 || all.size() > 3 || host.onReading()) return;  // More than three is training.
+        if (roundTold.size() > 40) roundTold.clear();
+        roundTold.put(p.hex, o.t);
+        version++;
+        host.onMessage(called(p) + " went around at " + o.at, all.size() == 1 ? "It was about to land and is climbing away again" : "That is go-around number " + all.size() + " on this flight", true);
     }
 
     /** For the chime. One that is only guessed to have landed gets none. */
@@ -819,7 +856,7 @@ final class Tracker implements Feed.Listener {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
             if (p.fixAt - w.upAt < 10 * 60000 && airports != null) {
                 Airports.Airport at = p.downAt > 0 ? p.field : airports.best(p.lat, p.lon, 5, true, (a, km) -> km);
-                if (w.trip == null && !p.guessed) log.landed(w.tail, path(p), at);
+                if (w.trip == null && !p.guessed) log.landed(w.tail, path(p), at, p.category);
                 if (w.trip == null || !p.guessed) landings.landed(w.tail, at, System.currentTimeMillis() - (p.downAt > 0 ? now - p.downAt : p.age(now)), p.guessed);
             }
             w.upAt = -1;

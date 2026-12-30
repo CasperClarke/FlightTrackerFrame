@@ -22,7 +22,18 @@ final class Track {
     double lastT;
     Airports airports;  // For the height above the ground; null while they aren't read.
 
+    private final GoArounds rounds = new GoArounds();
+
     Track(String hex) { this.hex = hex; }
+
+    /** Where it went around on this flight, oldest first. Main thread. */
+    List<GoArounds.One> goArounds(Airports airports, boolean sure) {
+        rounds.sure = sure;
+        if (fixes.isEmpty()) return rounds.all;
+        rounds.read(fixes, airports);
+        while (!rounds.all.isEmpty() && rounds.all.get(0).t < fixes.get(0).t) rounds.all.remove(0);  // On a flight that was cut off since.
+        return rounds.all;
+    }
 
     /** Adds the rows of a trace file that are newer than what is already here. */
     void read(byte[] json) throws IOException {

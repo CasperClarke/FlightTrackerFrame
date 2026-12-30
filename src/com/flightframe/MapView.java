@@ -574,7 +574,15 @@ final class MapView extends View {
             float room = inner - measure(took, 13, regular) - 14;
             Airports.Airport a = f.start, b = f.end;
             say(c, fit(a == null && b == null ? "Airports not known" : a == null ? "To " + b.shown() : b == null ? "From " + a.shown() : a.shown() + " to " + b.shown(), 18, medium, inner - measure(when, 15, regular) - 14), x, y + 24, 18, TEXT, medium);
-            say(c, fit(a == null ? b == null ? "" : b.place : b == null ? a.place : a == b ? a.place : a.place + " to " + b.place, 13, regular, room), x, y + 43, 13, SOFT, regular);
+            float in = 0;
+            if (!f.rounds.isEmpty()) {
+                String around = "Went around" + (f.rounds.size() == 1 ? "" : f.rounds.size() == 2 ? " twice" : " " + f.rounds.size() + " times");
+                if (b == null || !b.shown().equals(f.rounds.get(f.rounds.size() - 1).at)) around += " at " + f.rounds.get(f.rounds.size() - 1).at;
+                say(c, around, x, y + 43, 13, ROUND, medium);
+                in = text.measureText(around) + 10;
+            }
+            String places = a == null ? b == null ? "" : b.place : b == null ? a.place : a == b ? a.place : a.place + " to " + b.place;
+            if (room - in > 60) say(c, fit(places, 13, regular, room - in), x + in, y + 43, 13, SOFT, regular);
             buttons.add(new Button(area, () -> { logOf = f.left; showFlight(); }));
         }
     }
@@ -586,6 +594,7 @@ final class MapView extends View {
         for (int i = Math.min(12, all.size()) - 1; i >= 0; i--) if (all.get(i) != picked) drawFlight(c, all.get(i), false);
         if (picked == null) return;
         drawFlight(c, picked, true);
+        drawRounds(c, picked.rounds, true);
         for (Airports.Airport a : new Airports.Airport[] {picked.start, picked.end}) {
             if (a == null) continue;
             float x = sx(Geo.x(a.lon), Geo.y(a.lat)), y = sy(Geo.x(a.lon), Geo.y(a.lat));
@@ -1172,7 +1181,7 @@ final class MapView extends View {
         Route r = tracker.route(p);
         k = k * 31 + (r == null ? 0 : r.showing());
         if (!tinting) k = k * 31 + tint;
-        return k * 31 + System.identityHashCode(tracker.path(p));
+        return k * 31 + System.identityHashCode(tracker.path(p)) + tracker.goArounds(p).size() * 7;
     }
 
     boolean dim;             // The screen is very dim, in the night hours.
@@ -2090,6 +2099,26 @@ final class MapView extends View {
     private void drawTrack(Canvas c, Plane p) {
         Track t = tracker.path(p);
         if (t != null && t.line.size() > 1) drawPath(c, t.line, p);
+        if (p != null) drawRounds(c, tracker.goArounds(p), false);
+    }
+
+    private static final int ROUND = 0xffffb84d;
+
+    /** A ring on the path where it went around. In words too, once the map is close enough. times: and when, for flights whose card doesn't say it. */
+    private void drawRounds(Canvas c, List<GoArounds.One> all, boolean times) {
+        for (int i = 0; i < all.size(); i++) {
+            GoArounds.One o = all.get(i);
+            float x = sx(o.x, o.y), y = sy(o.x, o.y);
+            if (x == GONE || x < -60 || x > w + 60 || y < -30 || y > h + 30) continue;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(6);
+            paint.setColor(0x8c000000);
+            c.drawCircle(x, y, 8, paint);
+            paint.setStrokeWidth(3);
+            paint.setColor(ROUND);
+            c.drawCircle(x, y, 8, paint);
+            if ((times || zoom >= 9) && i == all.size() - 1) word(c, times ? "Went around at " + roundTime(o) : "Went around", x + 17, y + 5, 14, medium, ROUND, 0, 1, false);
+        }
     }
 
     private float[] dashAt = new float[400];
@@ -2788,6 +2817,9 @@ final class MapView extends View {
     /** Of something at an airport. */
     private String clockTime(double unixSeconds, Airports.Airport a) { return prefs.time((long) (unixSeconds * 1000), a == null ? null : a.zone()); }
 
+    /** On the clock there. */
+    private String roundTime(GoArounds.One o) { return prefs.time((long) (o.t * 1000), Times.at(Geo.lat(o.y), Geo.lon(o.x))); }
+
     /** How wide aside() gets. */
     float asideWide(String s, float size, Typeface face) {
         String[] two = Times.halves(s);
@@ -3070,7 +3102,10 @@ final class MapView extends View {
         if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> clockTime(t, route.to)); }
         int cut = note.lastIndexOf(" \u00b7 ");  // With two times in it, how late it usually is goes on a line of its own.
         String below = cut > 0 && measure(note, 15, medium) > Math.min(404, w - 44) - 48 ? note.substring(cut + 3) : null;
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : below == null ? 26 : 46) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
+        final List<GoArounds.One> rounds = tracker.goArounds(p);
+        final String around = GoArounds.note(rounds, t -> roundTime(rounds.get(rounds.size() - 1)));
+        final String[] twice = measure(around, 15, medium) > Math.min(404, w - 44) - 48 ? Times.halves(around) : new String[] {around, null};
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : below == null ? 26 : 46) + (around.isEmpty() ? 0 : twice[1] == null ? 26 : 46) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         int stage = Stage.of(p, tracker.airports);
         Livery.Side view = tracker.livery.picture(p, Stage.down(stage), Stage.running(stage), Math.round((wide - 36) * unit));
@@ -3147,6 +3182,11 @@ final class MapView extends View {
             say(c, fit(below == null ? note : note.substring(0, cut), 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
             if (below != null) { say(c, fit(Character.toUpperCase(below.charAt(0)) + below.substring(1), 15, medium, inner), x, y + 139, 15, TEXT, medium); y += 20; }
             y += 26;
+        }
+        if (!around.isEmpty()) {
+            say(c, fit(twice[0], 15, medium, inner), x, y + 119, 15, ROUND, medium);
+            if (twice[1] != null) say(c, fit(twice[1], 15, medium, inner), x, y + 139, 15, ROUND, medium);
+            y += twice[1] == null ? 26 : 46;
         }
         final boolean estimated = tracker.estimated(p);
         if (estimated) {

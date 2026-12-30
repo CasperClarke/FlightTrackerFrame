@@ -24,6 +24,7 @@ final class Plane {
     float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
     Onward onward;            // Where it should be by now, for one that has gone quiet in flight. Else null.
     private float wentKt = Float.NaN;  // Its last known speed: the last report often lacks it.
+    GoArounds rounds;         // From its reports, for one that is followed, tapped or on the list. Else null.
     float top = -10000;       // The highest it was heard since it was on the ground.
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
