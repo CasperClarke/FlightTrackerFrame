@@ -40,6 +40,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Details.** Tap an aircraft for its type, operator, altitude, speed, distance from home, the path it has flown and
   an altitude chart. It also
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
+- **Taxiing.** An aircraft that moves on the ground says **Taxiing**, also while it waits its turn for up to 2 minutes. Many small
+  airports are out of reach of the receivers: there it only shows up once it has taken off.
 - **Liveries.** An aircraft's card shows it from the side, in the paint that very aircraft wears when its tail number is
   known here (Atlas Air's 747s and the Dreamlifters, NASA's fleet, single private jets), otherwise in its airline's, and
   a private aircraft in its maker's style. That is about 200 airlines on some 80 shapes from airliners to Cessnas,

@@ -57,6 +57,21 @@ final class Stage {
         return fast <= 0 ? 0 : Math.copySign(TILT * (float) Math.sqrt(Math.min(1, fast / 2300)), p.climbFpm);
     }
 
+    private static final long WAITING_MS = 2 * 60000;
+
+    /**
+     * Whether to call it taxiing. Only one that says itself that it is on the ground, below takeoff speed. In line for the runway many
+     * stand for over a minute, so the words wait longer than the lights. Trucks report like aircraft, in the categories that begin with C.
+     */
+    static boolean taxiing(Plane p, Airports airports, long now) {
+        return aircraftDown(p) && of(p, airports) != RUNWAY && p.stage.movedAt >= 0 && now - p.stage.movedAt < WAITING_MS;
+    }
+
+    /** The same by a single report, for one that a search found: its reports have no time of their own. */
+    static boolean taxiing(Plane p) { return aircraftDown(p) && p.speedKt >= 3 && p.speedKt < 45; }
+
+    private static boolean aircraftDown(Plane p) { return p.ground && !p.guessed && !p.category.startsWith("C"); }
+
     private static int air(Plane p) { return p.altFt < 10000 ? LOW : HIGH; }
 
     static final double SHORT_KM = 6, SHORT_FT = 1000;

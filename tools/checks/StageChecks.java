@@ -42,6 +42,13 @@ public final class StageChecks {
         System.out.println((ok ? "ok    " : "WRONG ") + "tilt " + what + (ok ? "" : ": " + got));
     }
 
+    /** Whether it is called taxiing, this many seconds after its last report. */
+    private static void taxis(int later, boolean want) {
+        if (Stage.taxiing(p, airports, at + later * 1000L) == want) return;
+        failed++;
+        System.out.println("WRONG called taxiing " + later + " s later: " + !want);
+    }
+
     public static void main(String[] args) throws Exception {
         airports = new Airports(new FileInputStream("assets/airports.txt"));
         tilts("not known", Double.NaN, 0, 0);
@@ -52,15 +59,23 @@ public final class StageChecks {
         tilts("climbing very fast", 9000, 5, 5);
         fresh();
         is("first seen standing", -1, 1, 0, 0, 0, "parked");
+        taxis(0, false);
         is("no speed", -1, 1, Double.NaN, Double.NaN, 9, "parked");
+        taxis(0, false);
         is("pushed back", -1, 1, 5, 0, 9, "taxi");
+        taxis(0, true);
         is("holding short", -1, 1, 0, 0, 40, "taxi");
+        is("still waiting", -1, 1, 0, 0, 40, "parked");
+        taxis(0, true);  // Its lights may be off by then, but the words don't change for every stop.
+        taxis(50, false);
         is("rolling", -1, 1, 110, 0, 20, "runway");
+        taxis(0, false);
         shines(false);
         is("just off the ground, climb not told yet", 750, 2, 150, 0, 9, "takeoff");
         is("climbing out", 1200, 4, 160, 2200, 9, "takeoff");
         is("one report higher up", 2600, 7, 190, 2500, 9, "takeoff");
         is("on its way", 3600, 9, 210, 2500, 9, "low");
+        taxis(0, false);
         is("above 10,000 feet", 12000, 30, 300, 2000, 200, "high");
         is("coming back", 9000, 40, 280, -1500, 900, "low");
         is("still far out", 4000, 25, 200, -800, 120, "low");
@@ -69,11 +84,21 @@ public final class StageChecks {
         is("leveling off on final", 1900, 8, 140, 0, 9, "final");
         is("over the threshold", 750, 1.5, 130, -600, 60, "final");
         is("touched down", -1, 0, 120, 0, 9, "runway");
+        taxis(0, false);
         shines(true);
         is("leaving the runway", -1, 1, 20, 0, 40, "taxi");
         shines(false);
+        taxis(0, true);
+        taxis(130, false);  // Not heard since.
         is("just stopped", -1, 1, 0, 0, 30, "taxi");
         is("at the gate", -1, 1, 0, 0, 90, "parked");
+        taxis(0, false);
+        is("a truck", -1, 1, 20, 0, 20, "taxi");
+        p.category = "C1";
+        taxis(0, false);
+        fresh();
+        is("slow and low, but says nothing of the ground", 700, 1, 15, 0, 0, "takeoff");
+        taxis(0, false);
         fresh();
         is("going around: on final", 1500, 4, 140, -700, 0, "final");
         is("going around: climbing", 2500, 2, 160, 2000, 20, "final");

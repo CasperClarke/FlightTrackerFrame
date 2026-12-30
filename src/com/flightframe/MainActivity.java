@@ -397,7 +397,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public String tailState(String tail) {
         for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {
             String lands = Tracker.lands(w, map::clockTime);
-            return w.live() ? w.state(tracker.followed) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false, map::clockTime);
+            return w.live() ? w.state(tracker.followed, tracker.airports) + (lands.isEmpty() ? "" : ", l" + lands.substring(1)) : tracker.parked(w, false, map::clockTime);
         }
         return "";
     }

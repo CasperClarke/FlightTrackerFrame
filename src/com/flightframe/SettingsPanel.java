@@ -1281,7 +1281,7 @@ final class SettingsPanel extends FrameLayout {
             String when = f.left >= Trip.midnight(System.currentTimeMillis()) ? "today" : f.left >= Trip.plus(System.currentTimeMillis(), -1) ? "yesterday" : new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()).format(new java.util.Date(f.left));
             about = "It last took off " + when + " at " + host.clockTime(f.left / 1000.0) + ", this frame's time";
         } else if (flight && !f.known()) about = "Nothing is known about this number. Is it right?";
-        row(g, up ? "In the air now" : f.plane != null ? "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
+        row(g, up ? "In the air now" : f.plane != null ? Stage.taxiing(f.plane) ? "Taxiing now" : "On the ground now" : f.looked ? "Not in the air now" : "Couldn't check if it is in the air", about);
 
         if (!flight) {
             boolean have = prefs.watches(a.tail);

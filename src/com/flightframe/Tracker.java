@@ -28,9 +28,9 @@ final class Tracker implements Feed.Listener {
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
         boolean flying() { return live() && plane.airborne(); }
 
-        String state(Plane followed) {
+        String state(Plane followed, Airports airports) {
             if (followed != null && plane == followed) return "Following now";
-            if (live()) return plane.airborne() ? "In the air" : "On the ground";
+            if (live()) return plane.airborne() ? "In the air" : Stage.taxiing(plane, airports, SystemClock.elapsedRealtime()) ? "Taxiing" : "On the ground";
             if (seenAt >= 0) return "Last seen " + ago(SystemClock.elapsedRealtime() - seenAt);
             return checkedAt >= 0 ? "Not flying" : "Checking\u2026";
         }
@@ -219,6 +219,7 @@ final class Tracker implements Feed.Listener {
     private void finish(Trip t) {
         String called = prefs.called(t.number);
         boolean here = false;
+        Plane p = followed;
         for (Watch w : watches) here |= w.trip == t && followed != null && w.plane == followed;
         Landings.Landing l = landings.of(t.number);
         Airports.Airport a = l == null || airports == null ? null : airports.find(l.code);
@@ -227,7 +228,7 @@ final class Tracker implements Feed.Listener {
         prefs.save();
         tailsChanged();
         version++;
-        if (here) moveOn(called + " is on the ground", "Back to the home view");
+        if (here) moveOn(called + down(p), "Back to the home view");
         else host.onMessage(called + " has landed" + (a == null ? "" : " at " + a.shown()), "Taken off the list", false);
     }
 
@@ -257,7 +258,7 @@ final class Tracker implements Feed.Listener {
         Landings.Landing l = landings.of(w.tail);
         long now = System.currentTimeMillis();
         if (w.trip != null && (l == null || l.at < w.trip.first)) return w.trip.state(now, brief, clock);
-        if (l == null) return brief ? null : w.state(followed);
+        if (l == null) return brief ? null : w.state(followed, airports);
         Airports.Airport a = w.trip == null || airports == null ? null : airports.find(l.code);
         String code = a == null ? l.code : a.shown();  // Travelers know the short code.
         return brief ? Landings.brief(l, code, now, clock) : Landings.full(l, code, now, clock);
@@ -688,6 +689,11 @@ final class Tracker implements Feed.Listener {
         inTheAir(w.tail, p);
     }
 
+    boolean taxiing(Plane p) { return Stage.taxiing(p, airports, SystemClock.elapsedRealtime()); }
+
+    /** For a message, after the name of a followed one that has landed. */
+    private String down(Plane p) { return taxiing(p) ? " is taxiing" : " is on the ground"; }
+
     /** Whether one that a search found is in the air. */
     boolean inTheAir(Plane p) {
         Plane known = planes.get(p.hex);
@@ -873,7 +879,7 @@ final class Tracker implements Feed.Listener {
             if (tourGoesOn(now)) return;
             Trip over = null;
             for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
-            if (over != null) finish(over); else moveOn(called(followed) + " is on the ground", "Back to the home view");
+            if (over != null) finish(over); else moveOn(called(followed) + down(followed), "Back to the home view");
         } else if (followed != null && now - followSeen > (touring ? LOST_MS / 2 : LOST_MS) && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
             distress.drop(followed.hex);
             if (tourGoesOn(now)) return;

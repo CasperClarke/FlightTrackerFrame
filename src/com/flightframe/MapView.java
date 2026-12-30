@@ -984,11 +984,11 @@ final class MapView extends View {
         k = k * 31 + space.showing();
         k = k * 31 + harbor.showing();
         k = k * 31 + (log == null ? 0 : log.hashCode() + logOf + tracker.log.version);
-        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
+        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : tracker.taxiing(t.plane) ? 3 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
         if (p == null) return k;
         double km = Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon);
-        k = k * 31 + p.hex.hashCode() + p.fixAt;
+        k = k * 31 + p.hex.hashCode() + p.fixAt + (tracker.taxiing(p) ? 1 : 0);
         k = k * 31 + p.callsign.hashCode() + p.type.hashCode() * 3 + p.desc.hashCode() * 5 + p.owner.hashCode() * 7 + p.reg.hashCode() * 11;
         k = k * 31 + (p == tracker.followed ? 1 : 0) + Math.round(km < 17 ? km * 7 : km) * 2;
         k = k * 31 + (tracker.airlines.containsKey(p.callsign) ? 1 : 0) + (prefs.watches(p.reg) ? 2 : 0);
@@ -2062,7 +2062,6 @@ final class MapView extends View {
     }
 
     private static String altitude(Plane p) {
-        if (p.ground) return "Ground";
         if (Float.isNaN(p.altFt)) return "";
         return String.format(Locale.US, "%,d", Math.round(p.altFt / 100f) * 100);
     }
@@ -2073,10 +2072,11 @@ final class MapView extends View {
         float x = sx(p.mapX(), p.mapY()), y = sy(p.mapX(), p.mapY());
         Plane.Tag tag = p.tag;
         String nick = tracker.nickname(p), top = nick.isEmpty() ? p.label() : nick;
-        if (tag.wide < 0 || tag.ground != p.ground || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
+        boolean taxiing = tracker.taxiing(p);
+        if (tag.wide < 0 || tag.ground != p.ground || tag.taxiing != taxiing || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
             if (!time.begin()) return false;
-            tag.top = top; tag.ground = p.ground; tag.alt = p.altFt; tag.climb = p.climbFpm;
-            tag.under = altitude(p) + climb(p);
+            tag.top = top; tag.ground = p.ground; tag.taxiing = taxiing; tag.alt = p.altFt; tag.climb = p.climbFpm;
+            tag.under = (taxiing ? "Taxiing" : p.ground ? "Ground" : altitude(p)) + climb(p);
             tag.wide = Math.max(measure(top, 16, medium), measure(tag.under, 14, regular));
             time.end();
         }
@@ -2256,7 +2256,7 @@ final class MapView extends View {
                 paint.setColor(on ? tint : 0x33ffffff);
                 c.drawRoundRect(area, 22, 22, paint);
             }
-            String flight = t.live() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = Tracker.lands(t, this::clockTime), state = !lands.isEmpty() ? lands : on ? "Following" : t.state(tracker.followed);
+            String flight = t.live() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = Tracker.lands(t, this::clockTime), state = !lands.isEmpty() ? lands : on ? "Following" : t.state(tracker.followed, tracker.airports);
             String called = fit(prefs.called(t.tail), 18, medium, box.right - (on ? 22 : 38) - x - measure(state, 14, regular) - 12);
             say(c, called, x, y + 30, 18, on ? INK : TEXT, medium);
             float number = x + text.measureText(called) + 10;
@@ -2574,7 +2574,7 @@ final class MapView extends View {
             y += 26;
         }
         String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
-                p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
+                tracker.taxiing(p) ? "Taxiing" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {
