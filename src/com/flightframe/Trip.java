@@ -108,7 +108,7 @@ final class Trip {
     }
 
     /** It wasn't this one after all. */
-    void forget(String hex, long now) { call = reg = ""; first = seen = landed = 0; not = hex; notAt = now; }
+    void forget(String hex, long now) { call = reg = ""; first = seen = landed = up = 0; not = hex; notAt = now; }
 
     /** Whether this is the one that was found to be an earlier flight. It counts again once it has landed or been gone a while. */
     boolean ruledOut(Plane p, long now) {

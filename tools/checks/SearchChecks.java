@@ -109,6 +109,9 @@ public final class SearchChecks {
 
         Plane p = plane("DAL1", "35000");
         t.forget(p.hex, day);
+        Trip next = Trip.now("DL1", p, NOW);
+        next.sighted(up, NOW); next.forget("a1b2c3", NOW); up.fixAt += 60000; next.sighted(up, NOW + H);
+        is("nor does it count for the next one", next.first, 0);
         is("an earlier flight isn't taken again", t.first + " " + t.ruledOut(p, day + 1000), "0 true");
         is("until it has landed", t.ruledOut(plane("DAL1", "\"ground\""), day + 2000) + " " + t.ruledOut(p, day + 3000), "true false");
         Trip now = Trip.now("DL1", p, NOW);

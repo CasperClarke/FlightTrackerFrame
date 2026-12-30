@@ -82,10 +82,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
   The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
-- **At night.** **Settings > Frame > At night** keeps the map as it is, dims the screen from sunset to sunrise at the frame's location, or does that and shows
-  only a dim clock between two hours of your choice (10 PM to 7 AM at first). A tap on the clock brings the map back, still dim, until it hasn't been
-  touched for 5 minutes. Where the sun doesn't set or rise for a while, it is dim between those hours instead. A dim map that nobody touches and that follows
-  nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
+- **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
+  less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
+  before them and out over the half hour after. **Settings > Frame > At night** has *Normal* for no dimming at all, *Dim*, and *Clock*, which shows only
+  a dim clock in the night hours. A tap on the clock brings the map back, still dim, until it hasn't been touched for 5 minutes. In the night hours a map
+  that nobody touches and that follows nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.

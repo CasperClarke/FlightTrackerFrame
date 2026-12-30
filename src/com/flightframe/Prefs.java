@@ -23,9 +23,9 @@ final class Prefs {
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
     long zoneAt;                 // When.
     boolean rare;                // Whether rare aircraft near the view are pointed out.
-    int night;                   // What the frame does at night: nothing, dim from sunset to sunrise, or that and a clock during the night hours.
+    int night;                   // What the frame does at night: nothing, a little dimmer from sunset and very dim in the night hours, or a clock in those.
     static final int USUAL = 0, DIM = 1, CLOCK = 2;
-    int nightFrom, nightUntil;   // Those hours, in minutes after midnight. Also for dimming where there is no sunset.
+    int nightFrom, nightUntil;   // Those hours, in minutes after midnight.
     boolean hasHome, miles, autoFollow, nearOnly, nightMap, weather, airportAlerts, autoUpdate;
     double homeLat, homeLon;
     float homeZoom, brightness;  // Brightness from 0 to 1 as the eye sees it, or -1 to leave it to the system.
@@ -119,17 +119,43 @@ final class Prefs {
     }
 
     private final Sun sun = new Sun();
+    private static final double LOW = Math.sin(Math.toRadians(5));
+    private static final int FADE = 30;  // Minutes before the night hours begin, and after they end.
+    private static final float EVENING = 0.2f, FAINT = eye(0.06f);
 
-    /** Whether there is a sunset to go by: not before there is a place, nor in a far northern summer or winter. */
-    boolean sunSets(long now) {
+    /** How far the evening has come at home, from 0 by day to 1: over about an hour around sunset, and back around sunrise. */
+    private double evening(long now) {
+        if (!hasHome) return 0;
         sun.set(now);
-        return hasHome && sun.sets(homeLat);
+        double t = Math.max(0, Math.min(1, (LOW - sun.high(homeLat, homeLon)) / (2 * LOW)));
+        return t * t * (3 - 2 * t);
     }
 
-    /** Whether the screen is dim now: from sunset to sunrise at home, and for as long as the clock shows. */
-    boolean dim(long now) {
-        if (night == USUAL) return false;
-        return sunSets(now) ? sun.down(homeLat, homeLon) || night == CLOCK && atNight() : atNight();
+    /** How near the night hours are: 1 within them, 0 when they are more than half an hour away. minute: after midnight. */
+    double nightly(double minute) {
+        if (atNight((int) minute)) return 1;
+        double left = ((nightFrom - minute) % 1440 + 1440) % 1440, gone = ((minute - nightUntil) % 1440 + 1440) % 1440;
+        return Math.max(0, 1 - Math.min(left, gone) / FADE);
+    }
+
+    private double nightly(long now) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(now);
+        return nightly(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) + c.get(java.util.Calendar.SECOND) / 60.0);
+    }
+
+    // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
+    static float light(float eye) { return 0.03f + 0.97f * eye * eye; }
+    static float eye(float light) { return (float) Math.sqrt(Math.max(0, light - 0.03f) / 0.97f); }
+
+    /**
+     * How bright the screen is now, as the eye sees it. day: by day. A little less in the evening, and very little in the night
+     * hours, which nights leaves out. The frame has no light sensor, so the sun and the clock have to tell.
+     */
+    float dimmed(float day, long now, boolean nights) {
+        if (night == USUAL) return day;
+        float soft = day * (1 - EVENING * (float) evening(now));
+        return nights ? soft + (Math.min(soft, FAINT) - soft) * (float) nightly(now) : soft;
     }
 
     /** Forgets everything. This one is of no use afterwards: make a new one. */

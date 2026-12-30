@@ -581,7 +581,7 @@ final class Tracker implements Feed.Listener {
     /** Whether one that a search found is in the air. */
     boolean inTheAir(Plane p) {
         Plane known = planes.get(p.hex);
-        return p.airborne() || known != null && known.airborne() || p.hovers(airports, false);
+        return p.airborne() || p.hovers(airports, known != null && known.airborne());
     }
 
     /** Kept over a restart, but not written for every report. */

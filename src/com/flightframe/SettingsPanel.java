@@ -491,11 +491,10 @@ final class SettingsPanel extends FrameLayout {
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
         row(g, "Brightness", null).addView(new Slider(), new LinearLayout.LayoutParams(px(330), px(60)));
-        LinearLayout night = row(g, "At night", new String[] {"The same as by day", !prefs.sunSets(System.currentTimeMillis()) ? "Dim in these hours: no sunset here now" : "Dim from sunset to sunrise", "Dim after sunset, a clock in these hours"}[prefs.night]), kinds = new LinearLayout(activity);
+        LinearLayout night = row(g, "At night", new String[] {"The same as by day", "Softer after sunset, very dim in these hours", "Softer after sunset, a clock in these hours"}[prefs.night]), kinds = new LinearLayout(activity);
         segments(kinds, new String[] {"Normal", "Dim", "Clock"}, prefs.night, 0, i -> { prefs.night = i; changed(); });
         night.addView(kinds, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
-        // Without a sunset the hours say when it is dim.
-        if (prefs.night == Prefs.CLOCK || prefs.night == Prefs.DIM && !prefs.sunSets(System.currentTimeMillis())) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
+        if (prefs.night != Prefs.USUAL) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
         row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
 
         LinearLayout t = group(page);

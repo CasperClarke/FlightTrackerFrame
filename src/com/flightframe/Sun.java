@@ -27,16 +27,10 @@ final class Sun {
         level = (float) cosNorth;
     }
 
-    /** Whether it is below the horizon at a place. */
-    boolean down(double lat, double lon) {
+    /** The sine of its height above the horizon at a place. */
+    double high(double lat, double lon) {
         double la = Math.toRadians(lat);
-        return Math.sin(la) * sinNorth + Math.cos(la) * cosNorth * Math.cos(Math.toRadians(lon) - east) < SETS;
-    }
-
-    /** Whether it both rises and sets there at this time of year. */
-    boolean sets(double lat) {
-        double a = Math.sin(Math.toRadians(lat)) * sinNorth, b = Math.cos(Math.toRadians(lat)) * cosNorth;
-        return a - b < SETS && a + b > SETS;
+        return Math.sin(la) * sinNorth + Math.cos(la) * cosNorth * Math.cos(Math.toRadians(lon) - east);
     }
 
     /** 0 by day, 1 at night, in between at dusk and dawn. high: the sine of the sun's height. */

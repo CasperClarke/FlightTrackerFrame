@@ -933,8 +933,8 @@ final class MapView extends View {
         return k * 31 + System.identityHashCode(tracker.path(p));
     }
 
-    boolean dim;             // The screen is, for the night.
-    private boolean drowsy;  // Dim, with nobody there and nothing followed: everything goes slower.
+    boolean dim;             // The screen is very dim, in the night hours.
+    private boolean drowsy;  // Then, with nobody there and nothing followed: everything goes slower.
     private static final long DROWSY_MS = 5 * 60000, DROWSY_REST_MS = 1000;
 
     private boolean drowsy(long now) {
