@@ -84,7 +84,8 @@ final class SettingsPanel extends FrameLayout {
     private Networks networks;  // While the Wi-Fi pages are open.
     private List<Networks.Spot> spots = new ArrayList<>();
     private boolean listed = true, direct;  // direct: Wi-Fi was opened from the welcome and goes back there.
-    private android.widget.ScrollView scroll;  // The newest one.
+    private Scroller scroll;  // The newest one.
+    private int mainAt;  // How far down the main page was.
 
     SettingsPanel(Activity activity, Prefs prefs, int tab, final Glass glass, int accent, Host host) {
         super(activity);
@@ -212,9 +213,24 @@ final class SettingsPanel extends FrameLayout {
     /** Something was changed from elsewhere. */
     void told() { if (at == TABS) showMain(); }
 
+    /** Knows how far down it should be before it has been laid out: a page can be made anew twice in a row before that. */
+    private final class Scroller extends android.widget.ScrollView {
+        private int to;
+        Scroller(int to) { super(activity); this.to = to; }
+        int place() { return to > 0 ? to : getScrollY(); }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            if (to > 0 && getChildAt(0).getHeight() > 0) { int y = to; to = 0; scrollTo(0, y); }
+        }
+        @Override protected void onScrollChanged(int x, int y, int oldX, int oldY) {
+            super.onScrollChanged(x, y, oldX, oldY);
+            if (at == TABS && this == scroll) mainAt = y;
+        }
+    }
+
     /** Room for more than fits. to: how far down it starts. */
     private LinearLayout scroller(float top, final int to) {
-        final android.widget.ScrollView s = new android.widget.ScrollView(activity);
+        Scroller s = new Scroller(to);
         s.setScrollbarFadingEnabled(false);  // Shows that there is more.
         s.setOverScrollMode(OVER_SCROLL_NEVER);
         LinearLayout page = new LinearLayout(activity);
@@ -222,7 +238,6 @@ final class SettingsPanel extends FrameLayout {
         s.addView(page);
         box.addView(s, spaced(top));
         scroll = s;
-        if (to > 0) s.post(() -> s.scrollTo(0, to));
         return page;
     }
 
@@ -230,7 +245,8 @@ final class SettingsPanel extends FrameLayout {
         wifiOff();
         typing = false;
         search++;
-        int from = at == TABS && scroll != null && tab == shownTab ? scroll.getScrollY() : 0;  // Stays where it was after a change.
+        int from = tab != shownTab ? 0 : at == TABS && scroll != null ? scroll.place() : mainAt;  // Stays where it was, after a change or on another page.
+        mainAt = from;
         shownTab = tab;
         at = TABS;
         box.removeAllViews();
@@ -629,10 +645,11 @@ final class SettingsPanel extends FrameLayout {
 
     private void showAssistant() {
         asker = this::showAssistant;
+        int from = at == ASSISTANT && scroll != null ? scroll.place() : 0;
         page(ASSISTANT, "Home Assistant", "Back", v -> showMain());
         final HomeAssistant a = host.assistant();
         a.watch(() -> { if (at == ASSISTANT) showAssistant(); });
-        LinearLayout page = scroller(18, 0);
+        LinearLayout page = scroller(18, from);
         if (prefs.broker.isEmpty()) {
             say(page, "Shows this frame as a device in Home Assistant, to change its brightness, turn the weather on and off, or follow an aircraft from there.");
             say(page, "Home Assistant needs its MQTT integration and a broker, such as Mosquitto. Have the broker's address, user name and password ready.");
@@ -713,10 +730,11 @@ final class SettingsPanel extends FrameLayout {
 
     private void showAlexa() {
         asker = this::showAlexa;
+        int from = at == ALEXA && scroll != null ? scroll.place() : 0;
         page(ALEXA, "Alexa", "Back", v -> showMain());
         final Alexa a = host.alexa();
         a.watch(() -> { if (at == ALEXA) showAlexa(); });
-        LinearLayout page = scroller(18, 0);
+        LinearLayout page = scroller(18, from);
         final boolean known = !Alexa.RELAY.isEmpty();
         if (prefs.relay.isEmpty() && !(known && prefs.alexa)) {
             say(page, "Ask an Echo to change the brightness, turn the weather on and off, or follow an aircraft.");
