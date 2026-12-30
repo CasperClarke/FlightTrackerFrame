@@ -23,7 +23,8 @@ final class Launches {
     private static final long MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR, KEEP = 14 * DAY;
     static final long NO_TIME = 1735689600000L;  // Before 2025: the frame has forgotten the time.
     // When to ask about a launch, in seconds from its planned time. After liftoff only until that is known.
-    private static final int[] ASK = {-3600, -900, -330, -60, 25, 60, 110, 180, 270, 390, 540, 720, 900}, ABROAD = {-330, 90, 420};
+    private static final int[] ASK = {-330, 30, 120, 300, 600}, ABROAD = {-330, 120, 420};
+    private static final int AGAIN = 240, MOST = 7;  // The list allows 15 questions an hour for the whole house. One frame asks at most 7, and 3 around a launch that goes as planned.
 
     interface Source { byte[] get(String url) throws IOException; }
 
@@ -42,8 +43,9 @@ final class Launches {
     int version;
     private boolean asking, read;
     private long listAt, landingsAt, orbitsAt, restUntil, rest;  // Running time; when each is due next.
-    private long checkedAt, checkRest;
-    private String checked = "";
+    private final java.util.Map<String, String> checked = new java.util.HashMap<>();  // What was last asked about each launch.
+    private final java.util.ArrayDeque<Long> asked = new java.util.ArrayDeque<>();    // When the list was asked in the last hour, in running time.
+    boolean refused;           // The last question about launches had no answer.
 
     Launches(Prefs prefs, Executor worker) { this.prefs = prefs; this.worker = worker; }
 
@@ -54,8 +56,12 @@ final class Launches {
         if (prefs.orbits && !read) { read = true; asking = true; worker.execute(this::open); return; }
         if (prefs.orbits && real >= orbitsAt) { orbitsAt = real + DAY + random.nextInt((int) (2 * HOUR)); fetchOrbits(); return; }
         if (!prefs.launches || real < restUntil) return;
+        while (!asked.isEmpty() && real - asked.peek() > HOUR) asked.remove();
+        if (asked.size() >= MOST) return;
         Launch near = due(now);
         if (near != null) { check(near); return; }
+        // The questions of this hour are for the launch, and the other frames in the house need some too.
+        for (Launch l : list) if (l.american && l.exact && l.status != Launch.FAILURE && l.since(now) > -4000 && l.since(now) < 1500) return;
         if (real >= listAt) { listAt = real + 6 * HOUR + random.nextInt((int) HOUR); fetchList(); return; }
         if (real >= landingsAt) { landingsAt = real + (soon(now) ? 25 * MINUTE : 12 * HOUR + random.nextInt((int) HOUR)); fetchLandings(); }
     }
@@ -65,44 +71,47 @@ final class Launches {
     /** The launch that should be looked at again now, or null. */
     Launch due(long now) {
         for (Launch l : list) {
-            if (!l.exact || l.orbit.equals("Sub")) continue;
-            int[] ask = l.american ? ASK : ABROAD;
-            double t = l.since(now);
-            if (t < ask[0] || t > 1500) continue;
-            int step = 0;
-            if (l.up()) { if (t < l.done() - 15 || l.status != Launch.FLYING && landed(l)) continue; step = 100; }  // Once more, to hear how it went.
-            else if (l.status == Launch.FAILURE) continue;
-            else for (int a : ask) if (t >= a) step++;
-            String key = l.id + " " + l.net + " " + step;
-            // A frame that missed several moments asks once.
-            if (step > 0 && !key.equals(checked) && SystemClock.elapsedRealtime() >= checkRest) { checked = key; return l; }
+            String step = step(l, now);
+            if (step != null && !step.equals(checked.get(l.id))) { checked.put(l.id, step); return l; }
         }
         return null;
     }
 
-    private static boolean landed(Launch l) { for (Launch.Return r : l.returns) if (r.landed == null) return false; return true; }
+    /** The last moment to ask about it that has come, or null when there is nothing to ask. A frame that missed several asks once. */
+    private static String step(Launch l, long now) {
+        double t = l.since(now);
+        if (!l.exact || l.orbit.equals("Sub") || l.status == Launch.FAILURE || t > 1500) return null;
+        if (l.up()) return l.american && t >= AGAIN && t < l.done() ? "up" : null;  // Once more, in case it went wrong.
+        String step = null;
+        for (int a : l.american ? ASK : ABROAD) if (t >= a) step = l.net + " " + a;
+        return step;
+    }
 
     private interface Work { Runnable run() throws IOException; }
 
     private void ask(final String what, final boolean orbit, final Work w) {
         asking = true;
+        if (!orbit) asked.add(SystemClock.elapsedRealtime());
         worker.execute(() -> {
             Runnable then = null;
             int code = 0;
-            try { then = w.run(); } catch (Net.HttpError e) { code = e.code; Log.i("FlightFrame", what + ": " + e); } catch (IOException | RuntimeException e) { code = -1; Log.i("FlightFrame", what + ": " + e); } catch (OutOfMemoryError e) { code = -1; Log.w("FlightFrame", what + ": out of memory"); }
+            long stay = 0;
+            try { then = w.run(); } catch (Net.HttpError e) { code = e.code; stay = e.waitMs; Log.i("FlightFrame", what + ": " + e); } catch (IOException | RuntimeException e) { code = -1; Log.i("FlightFrame", what + ": " + e); } catch (OutOfMemoryError e) { code = -1; Log.w("FlightFrame", what + ": out of memory"); }
             final Runnable done = then;
             final int wrong = code;
+            final long away = stay;
             main.post(() -> {
                 asking = false;
-                if (done != null) { done.run(); version++; if (!orbit) rest = 0; return; }
+                if (done != null) { done.run(); version++; if (!orbit) { rest = 0; refused = false; } return; }
                 if (orbit && wrong < 0) orbitsAt = SystemClock.elapsedRealtime() + 3 * HOUR + random.nextInt((int) (2 * HOUR));  // No connection.
                 if (orbit || wrong == 0) return;  // Refused: CelesTrak is asked again tomorrow.
                 long real = SystemClock.elapsedRealtime();
                 // Around a launch it tries again soon: another frame may have used up the questions, which come back one by one.
                 boolean near = nearLaunch(System.currentTimeMillis());
+                refused = true;
                 rest = near ? 90000 + random.nextInt(60000) : Math.min(2 * HOUR, Math.max(10 * MINUTE, rest * 2));
-                restUntil = real + rest;
-                if (what.equals("launches")) listAt = 0; else if (what.equals("landings")) landingsAt = 0; else checked = "";
+                restUntil = real + Math.max(rest, Math.min(away, HOUR));
+                if (what.equals("launches")) listAt = 0; else if (what.equals("landings")) landingsAt = 0; else checked.clear();
             });
         });
     }
@@ -132,7 +141,7 @@ final class Launches {
     private void check(final Launch old) {
         ask("launch", false, () -> {
             final Launch l = LaunchReader.one(source.get(LIST + "launches/" + old.id + "/?mode=detailed"));
-            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; };
+            return () -> { if (l == null || !l.id.equals(old.id)) return; List<Launch> all = new ArrayList<>(list); for (int i = 0; i < all.size(); i++) if (all.get(i).id.equals(l.id)) all.set(i, l); list = all; String step = step(l, System.currentTimeMillis()); if (step != null && !l.up()) checked.put(l.id, step); };
         });
     }
 
