@@ -28,7 +28,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
 - **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
-  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red. **Settings > Map > Aircraft** has two other
+  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Aircraft** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
   final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
@@ -74,6 +74,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Flight log.** The last 3 days of the watched tails, up to 7 flights on the card: airports, time and how long. **Flights** on a watched aircraft's
   card opens it, or a tap on one in the list that isn't flying. The map shows the paths: the picked one in the colors of its altitude,
   a straight thin line where only the airports are known. The sources go back a day or two and miss some, so the first days can have gaps.
+- <a name="emergencies"></a>**Emergencies.** The frame asks for aircraft anywhere in the world that send an emergency code: every 2 minutes for 7700, the general one, and every 6 for
+  7600 (radio failure) and 7500 (hijacking). Codes are sometimes set by mistake, so only one named in two answers in a row counts, and none on the ground. A 7700 over the US
+  takes the map until the aircraft has landed. It takes it from a cruise ship or a port too, unless that was picked after the emergency was known. An aircraft picked by hand, a launch, Santa and what is on the list go first; then, and for a 7700 elsewhere and the other two codes,
+  a line at the top tells of it, and a tap goes there. Those of the other two codes come at most three in an hour. **Stop following** leaves an aircraft alone for 12 hours. With **Follow automatically** off there is only the line, and **Only near home** counts here too.
+  Nothing of this wakes the night clock. **Settings > Map > Emergencies** turns it off. Type EMERGENCY in the search to try it: the map follows the nearest aircraft for 5 minutes as if it had one, marked as practice.
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
   `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.
@@ -111,7 +116,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, rare aircraft, rocket launches, space stations, units) and *Frame*
+- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -137,12 +142,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -158,6 +163,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Spo
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
 ```
 
 ## Install on a frame

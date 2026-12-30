@@ -47,6 +47,8 @@ final class Tracker implements Feed.Listener {
         void onMessage(String title, String detail, boolean important);
         /** Points out a rare aircraft. False when there is something else to read just now. */
         boolean onRare(Plane p, String title, String detail);
+        /** Whether somebody is reading a card or has just touched the map. */
+        boolean onBusy();
     }
 
     static final int NEAR_KM = 402;  // 250 miles.
@@ -442,6 +444,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private void start(Plane p) {
+        if (p != followed) endDrill();
         keep(p);
         byHand = false;
         guest = "";
@@ -469,6 +472,8 @@ final class Tracker implements Feed.Listener {
             santaSkip = santaEve;
             if (!practising) { prefs.santaOff = santaEve; prefs.save(); }
         }
+        if (byHand) hush();
+        endDrill();
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
         for (Watch other : watches) { other.passed = false; if (byHand) other.go = false; }
@@ -553,6 +558,7 @@ final class Tracker implements Feed.Listener {
         listen();
         guest = id;
         guestAt = SystemClock.elapsedRealtime();
+        if (boat()) hush();  // A ship picked during an emergency stays.
         if (boat()) for (Watch w : watches) { w.passed = w.flying(); w.go = false; }
         host.onFollowChanged();
     }
@@ -580,6 +586,8 @@ final class Tracker implements Feed.Listener {
             host.onMessage(title, "Now following " + prefs.called(w.tail), true);
             return;
         }
+        Distress.Case c = emergency(SystemClock.elapsedRealtime());
+        if (c != null && !host.onBusy()) { rush(c); return; }
         host.onMessage(title, home, true);
     }
 
@@ -838,6 +846,7 @@ final class Tracker implements Feed.Listener {
         long now = SystemClock.elapsedRealtime();
         dues(now);
         lookOut(now);
+        alarm(now);
         landQuiet(now);
         closeCard(now);
         // Also without further reports: many switch off at the gate. One picked by hand while parked is waited for.
@@ -851,6 +860,92 @@ final class Tracker implements Feed.Listener {
             moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
         }
     }
+
+    // ------------------------------------------------------------ emergencies
+
+    private static final long DRILL_MS = 5 * 60000, POINTED_MS = 40000;
+    final Distress distress = new Distress();
+    private Plane pointed;      // The one a note is about, kept on the map until the note has gone.
+    private long pointedAt, drillAt, alarmedAt;
+    private boolean listening;
+
+    @Override public boolean onDistress(String code, List<Plane> found) {
+        return prefs.distress && distress.heard(code, found, SystemClock.elapsedRealtime());
+    }
+
+    /** Somebody wants to see something else: the emergencies of now don't take the map any more. */
+    void hush() { distress.skip(SystemClock.elapsedRealtime()); }
+
+    /** The one that may have the map now, or null. Whatever else wants it goes first. */
+    private Distress.Case emergency(long now) {
+        if (!prefs.distress || !prefs.autoFollow || !prefs.hasHome || followed != null || !guest.isEmpty() && !boat() || waits() || santa || santaDue()) return null;
+        for (Watch w : watches) if (wanted(w) && !w.passed) return null;
+        Distress.Case c = distress.due(now, prefs.homeLat, prefs.homeLon, prefs.nearOnly ? NEAR_KM : 0);
+        return c != null && at(c).airborne() ? c : null;  // It may have landed since that answer.
+    }
+
+    /** The aircraft on the map, which may have been heard later than the answer that told of the code. */
+    private Plane at(Distress.Case c) {
+        Plane p = planes.get(c.plane.hex);
+        return p != null && p.fixAt >= c.plane.fixAt ? p : c.plane;
+    }
+
+    private Plane bring(Distress.Case c) { return planes.get(c.plane.hex) == at(c) ? at(c) : take(c.plane); }
+
+    private void rush(Distress.Case c) {
+        Plane p = bring(c);
+        distress.told(c, SystemClock.elapsedRealtime());
+        start(p);
+        host.onMessage(Distress.title(named(p), c.code), "Now following. A code can also be set by mistake", true);
+    }
+
+    /** Often: follows an emergency when the map is free, and else tells of it. */
+    private void alarm(long now) {
+        if (now - alarmedAt < 1000) return;
+        alarmedAt = now;
+        boolean on = prefs.distress && prefs.hasHome;
+        if (on != listening) feed.distress(listening = on);
+        if (followed != null && followed.drill && now - drillAt > DRILL_MS) moveOn("The practice is over", "Back to the home view");
+        if (!prefs.distress) { distress.forget(); return; }
+        Distress.Case c = emergency(now);
+        if (c != null) { if (!host.onBusy()) rush(c); return; }
+        c = distress.news(now);
+        if (c == null || !prefs.hasHome) return;
+        Plane p = bring(c);
+        if (p != followed && p != selected) {
+            Airports.Airport a = airports == null ? null : airports.best(p.lat, p.lon, 400, false, (x, km) -> km);
+            if (!host.onRare(p, Distress.title(named(p), c.code), (a == null ? "" : "Near " + (a.place.isEmpty() ? a.shown() : a.place) + ". ") + "Tap to see it")) return;  // Later, then.
+            pointed = p;
+            pointedAt = now;
+        }
+        distress.told(c, now);
+    }
+
+    /** With the number on the ticket, when it has one. */
+    private String named(Plane p) {
+        String flight = livery == null ? "" : livery.flight(p), n = nickname(p);
+        return !n.isEmpty() || flight.isEmpty() ? called(p) : flight;
+    }
+
+    /** Treats the nearest aircraft in the air as if it had an emergency. False when there is none. */
+    boolean drill() {
+        Plane best = null;
+        double least = Double.MAX_VALUE;
+        long now = SystemClock.elapsedRealtime();
+        for (Plane p : planes.values()) {
+            if (!p.airborne() || p.wide || p == followed || watchFor(p) != null || p.age(now) > 30000 || !(p.altFt > 5000)) continue;
+            double km = Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon);
+            if (km < least) { least = km; best = p; }
+        }
+        if (best == null) return false;
+        follow(best);
+        best.drill = true;
+        drillAt = now;
+        host.onMessage("Practice for an emergency", named(best) + " has none. Ends in 5 minutes", true);
+        return true;
+    }
+
+    private void endDrill() { if (followed != null) followed.drill = false; }
 
     // ------------------------------------------------------------ rare aircraft
 
@@ -921,7 +1016,7 @@ final class Tracker implements Feed.Listener {
             Plane p = it.next();
             // Those the map has left behind stay a little, in case it comes straight back.
             boolean away = keep != null && p != selected && p.age(now) > (wideView ? 60000 : 20000) && !keep.wants(p, Keep.OLD);
-            if (p != followed && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
+            if (p != followed && !(p == pointed && now - pointedAt < POINTED_MS) && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
                 if (p == selected) select(null);
                 it.remove();
             }

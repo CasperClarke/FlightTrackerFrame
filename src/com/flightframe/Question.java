@@ -11,7 +11,8 @@ final class Question {
     final long spareAfter;   // Without an answer for this long, adsb.lol is asked instead; 0 for never.
     String id;               // The followed aircraft, or
     Batch batch;             // what is watched, or
-    double[] station;        // an airport. Without any of them it is about the view.
+    double[] station;        // an airport, or
+    String code;             // aircraft anywhere that send this code. Without any of them it is about the view.
     private long due, answered, spared;
 
     Question(long every, long spareAfter, long now) {
