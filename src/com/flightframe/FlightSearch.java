@@ -144,6 +144,65 @@ final class FlightSearch {
         }
     }
 
+    // ------------------------------------------------------------ sold under another airline's number
+
+    /** An airline and a route, as on the ticket beside "operated by". */
+    static final class Operated {
+        String code = "", name = "", from = "", to = "";
+    }
+
+    /** "British Airways JFK LHR", or null when that isn't an airline and two codes. */
+    static Operated operated(String typed, Livery.Book book) {
+        Matcher m = Pattern.compile("(.+?)[ -]+([A-Z]{3,4})[ -]+(?:TO[ -]+)?([A-Z]{3,4})").matcher(typed.trim().toUpperCase(Locale.US).replaceAll("\\s+", " "));
+        if (!m.matches()) return null;
+        String said = m.group(1).trim();
+        Operated o = new Operated();
+        String[] airline = book.airlineCalled(said);
+        if (airline != null) { o.code = airline[0]; o.name = airline[1]; }
+        else if (said.length() == 2 && book.codeKnown(said)) { o.code = said; o.name = book.airlineName(said); }
+        else return null;
+        if (o.name.isEmpty()) o.name = said;
+        o.from = m.group(2);
+        o.to = m.group(3);
+        return o;
+    }
+
+    /** The clock at an airport, or null when that can't be had. The wave forecast knows it for every place, inland too. */
+    static java.util.TimeZone clockAt(double lat, double lon) {
+        try {
+            JSONObject o = new JSONObject(Net.text(String.format(Locale.US, "%s?latitude=%.2f&longitude=%.2f&current=wave_height&forecast_days=1&timezone=auto", Ships.WAVES, lat, lon)));
+            return java.util.TimeZone.getTimeZone(Zones.right(o.getString("timezone"), o.getInt("utc_offset_seconds"), System.currentTimeMillis()));
+        } catch (IOException | JSONException | RuntimeException e) { missing(e); return null; }
+    }
+
+    private static final int AT_ONCE = 40;  // Callsigns in one request.
+
+    /**
+     * This airline's aircraft in the air under a number that is listed from one airport to the other. No free source says
+     * who flies AA6780, but the list has nearly every number that is really flown, those with letters too.
+     * null when the list couldn't be had. list: see Feed.routeList.
+     */
+    static List<Plane> between(java.io.File list, List<String> callers, String from, String to) throws IOException {
+        if (!list.exists()) return null;
+        java.util.Map<String, String[]> all;
+        try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(list), 65536)) {
+            all = Routes.naming(in, java.util.Arrays.asList(from)).get(0);
+        }
+        List<String> calls = new ArrayList<>();
+        for (java.util.Map.Entry<String, String[]> e : all.entrySet()) {
+            String call = e.getKey();
+            if (call.length() < 4 || !callers.contains(call.substring(0, 3))) continue;
+            List<String> stops = java.util.Arrays.asList(e.getValue());
+            if (stops.indexOf(from) < stops.lastIndexOf(to)) calls.add(call);
+        }
+        List<Plane> out = new ArrayList<>();
+        for (int i = 0; i < calls.size(); i += AT_ONCE) {
+            List<String> some = calls.subList(i, Math.min(calls.size(), i + AT_ONCE));
+            for (Plane p : all(Net.find("callsign", some))) if (some.contains(p.callsign) && p.airborne()) out.add(p);
+        }
+        return out;
+    }
+
     /** Says so in the log. True when the answer was that there is none. */
     private static boolean missing(Exception e) {
         if (e instanceof Net.HttpError && ((Net.HttpError) e).code == 404) return true;

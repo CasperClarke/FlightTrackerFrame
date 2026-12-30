@@ -501,18 +501,7 @@ final class Feed {
      */
     void routes(final List<String> codes) {
         ask(lists, () -> {
-            java.io.File file = new java.io.File(folder, "routes.csv.gz");
-            if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 7 * 86400000L) {
-                java.io.File part = new java.io.File(folder, "routes.part");
-                try {
-                    byte[] all = Net.get("https://vrs-standing-data.adsb.lol/routes.csv.gz");
-                    if (all.length < 500000) throw new IOException("route list too short");
-                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) { out.write(all); }
-                    if (!part.renameTo(file)) throw new IOException("route list not saved");
-                } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                    Log.w("FlightFrame", "route list: " + e);  // An old one still serves.
-                }
-            }
+            java.io.File file = routeList(folder);
             if (!file.exists()) return;
             try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(file), 65536)) {
                 final List<java.util.Map<String, String[]>> found = Routes.naming(in, codes);
@@ -524,6 +513,23 @@ final class Feed {
                 Log.w("FlightFrame", "route list: " + e);
             }
         });
+    }
+
+    /** The saved route list, fetched first when there is none or it is a week old. It may still be missing. One at a time: the search asks too. */
+    static synchronized java.io.File routeList(java.io.File folder) {
+        java.io.File file = new java.io.File(folder, "routes.csv.gz");
+        if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 7 * 86400000L) {
+            java.io.File part = new java.io.File(folder, "routes.part");
+            try {
+                byte[] all = Net.get("https://vrs-standing-data.adsb.lol/routes.csv.gz");
+                if (all.length < 500000) throw new IOException("route list too short");
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) { out.write(all); }
+                if (!part.renameTo(file)) throw new IOException("route list not saved");
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.w("FlightFrame", "route list: " + e);  // An old one still serves.
+            }
+        }
+        return file;
     }
 
     /** What the route table says about a flight number. Often out of date: Route decides whether to believe it. */

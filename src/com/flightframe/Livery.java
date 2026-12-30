@@ -93,11 +93,16 @@ final class Livery {
 
         /** "Delta Air Lines", or "" when the book has no good name. */
         String airlineName(String code) {
-            switch (code) {  // The file can't tell what these four are really called.
+            switch (code) {  // The file can't tell what these are really called.
                 case "AA": return "American Airlines";
                 case "DL": return "Delta Air Lines";
                 case "UA": return "United Airlines";
                 case "WN": return "Southwest Airlines";
+                case "AC": return "Air Canada";
+                case "KL": return "KLM";
+                case "NH": return "ANA";
+                case "SK": return "SAS";
+                case "TP": return "TAP Air Portugal";
             }
             String best = "";
             java.util.Set<String> all = new java.util.HashSet<>();

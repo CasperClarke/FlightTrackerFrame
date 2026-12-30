@@ -242,6 +242,13 @@ final class Prefs {
     /** "3:45 PM" or "15:45". */
     String time(long at) { return android.text.format.DateFormat.format(wholeDay ? "HH:mm" : "h:mm a", at).toString(); }
 
+    /** The same on another place's clock. */
+    String time(long at, java.util.TimeZone zone) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(wholeDay ? "HH:mm" : "h:mm a", Locale.getDefault());
+        f.setTimeZone(zone);
+        return f.format(new java.util.Date(at));
+    }
+
     /** "n123ab " becomes "N123AB"; null when it can't be a registration. */
     static String cleanTail(String text) {
         String t = text.trim().toUpperCase(Locale.US);

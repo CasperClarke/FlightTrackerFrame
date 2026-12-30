@@ -61,7 +61,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each leaves the list
-  two minutes after it lands, or when FreeFlightMap knows of the landing if nobody heard it here; else the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
+  two minutes after it lands, or when FreeFlightMap knows of the landing if nobody heard it here; else the day after. For a flight sold by one airline and flown by
+  another, like AA6780 on a British Airways plane, **Operated by another airline?** asks for that airline and the two airports
+  ("British Airways JFK LHR") and lists its planes in the air on that route with their landing times, to pick from. No free source
+  says who flies such a number, so this works only while the plane is in the air. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
   with **Follow automatically** off or beyond **Only near home**. The list also says when the number of a waiting
   flight last left, or usually leaves once two days agree, and in the air when it should land. The departure is left out when the number left at quite another
   time on another day or flies several ways a day. In a sample of 14 flights, yesterday's time was within half an hour for 7. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
@@ -288,7 +291,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Aircraft, when adsb.fi refuses or takes more than a few seconds, and outside the lower 48 states as well as adsb.fi | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day. As well as adsb.fi: once a minute, after 10 minutes where it had nothing to add, and not once 200 requests are left |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears, flight and tail numbers that are looked up | [adsbdb](https://www.adsbdb.com) | |
-| Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
+| Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, or a search by airline and route, the whole list (4.5 MB) is fetched, at most once a week |
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
@@ -312,7 +315,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 

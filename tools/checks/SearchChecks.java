@@ -18,6 +18,11 @@ public final class SearchChecks {
         System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : ": " + got + ", not " + want));
     }
 
+    private static String operated(Livery.Book book, String typed) {
+        FlightSearch.Operated o = FlightSearch.operated(typed, book);
+        return o == null ? "-" : o.code + " " + o.name + " " + o.from + " " + o.to;
+    }
+
     private static String read(Livery.Book book, String typed) {
         FlightSearch.Asked a = FlightSearch.read(typed, book);
         return a == null ? "-" : !a.tail.isEmpty() ? "tail " + a.tail : a.number() + " " + a.name;
@@ -116,6 +121,8 @@ public final class SearchChecks {
         is("until it has landed", t.ruledOut(plane("DAL1", "\"ground\""), day + 2000) + " " + t.ruledOut(p, day + 3000), "true false");
         Trip now = Trip.now("DL1", p, NOW);
         is("chosen in the air: that aircraft", now.open(NOW) + " " + now.reg + " " + now.early(1), "true N301DN false");
+        is("who operates it", operated(book, "british airways jfk lhr") + ", " + operated(book, "BA KJFK-EGLL") + ", " + operated(book, "Air Canada RIC to YYZ"), "BA British Airways JFK LHR, BA British Airways KJFK EGLL, AC Air Canada RIC YYZ");
+        is("needs an airline and two airports", operated(book, "British Airways") + operated(book, "AA6780") + operated(book, "ZZZ JFK LHR") + operated(book, ""), "----");
         System.out.println(failed == 0 ? "all right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
     }
