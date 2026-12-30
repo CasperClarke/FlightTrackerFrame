@@ -35,7 +35,7 @@ final class World {
 
     private final AssetManager assets;
     private final Runnable changed;
-    private final ExecutorService loader = Executors.newSingleThreadExecutor();
+    private final ExecutorService loader = Executors.newSingleThreadExecutor(Easel.beside("painting"));
     private final Bitmap[][] small = new Bitmap[2][];  // By day, and at night.
     private static final int SPOTS = (CELLS + 1) * (CELLS + 1);
     // How the sun falls on every corner of every piece. It creeps, so this is only worked out now and then.

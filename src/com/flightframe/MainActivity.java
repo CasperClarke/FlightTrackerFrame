@@ -99,7 +99,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         clouds.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
-        if (map != null) map.harbor.art.close();
+        if (map != null) { map.harbor.art.close(); map.painter.close(); }
     }
 
     /** Back to the welcome, as on the first day. The version and the liveries stay, and without wifiToo the saved pictures of the map. */

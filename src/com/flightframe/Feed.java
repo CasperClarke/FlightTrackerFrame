@@ -41,14 +41,14 @@ final class Feed {
     private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService paths = Executors.newFixedThreadPool(2);  // These can take long, and the followed and the tapped aircraft may both need one.
+    private final ExecutorService paths = Executors.newFixedThreadPool(2, Easel.beside("asking"));  // These can take long, and the followed and the tapped aircraft may both need one.
     private final java.util.Set<String> loading = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
     volatile String chosen = "";  // Addresses of the aircraft whose paths are of use.
-    private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
-    private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
-    private final ExecutorService tables = Executors.newSingleThreadExecutor(), reports = Executors.newSingleThreadExecutor();  // Each asks another service: one that hangs holds up only its own.
-    private final ExecutorService ships = Executors.newSingleThreadExecutor();  // Also works out their ways.
-    private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
+    private final ExecutorService extras = Executors.newSingleThreadExecutor(Easel.beside("asking")), lists = Executors.newSingleThreadExecutor(Easel.beside("asking"));
+    private final ExecutorService quick = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Small questions, which shouldn't wait for a long path to load.
+    private final ExecutorService tables = Executors.newSingleThreadExecutor(Easel.beside("asking")), reports = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Each asks another service: one that hangs holds up only its own.
+    private final ExecutorService ships = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Also works out their ways.
+    private final ExecutorService sweeps = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
     private static final long VIEW_SPARE_MS = 50000, FOLLOW_SPARE_MS = 60000, WATCH_SPARE_MS = 100000;
@@ -105,7 +105,7 @@ final class Feed {
 
     Feed(Listener listener) {
         this.listener = listener;
-        Thread t = new Thread(this::run, "feed");
+        Thread t = Easel.beside("feed").newThread(this::run);
         t.setDaemon(true);
         t.start();
     }

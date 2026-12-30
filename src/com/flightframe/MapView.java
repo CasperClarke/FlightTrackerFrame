@@ -129,6 +129,8 @@ final class MapView extends View {
     MapView(Context context, Prefs prefs, Tracker tracker, Tiles tiles, Weather weather, Weather clouds, World world, Shapes shapes, Actions actions) {
         super(context);
         this.prefs = prefs; this.tracker = tracker; this.tiles = tiles; this.weather = weather; this.clouds = clouds; this.world = world; this.shapes = shapes; this.actions = actions;
+        shapes.painter = painter;
+        pen.setFontFeatureSettings("tnum");
         regular = Typeface.createFromAsset(context.getAssets(), "Figtree-Regular.ttf");
         medium = Typeface.createFromAsset(context.getAssets(), "Figtree-Medium.ttf");
         light = Typeface.createFromAsset(context.getAssets(), "Figtree-Light.ttf");
@@ -1387,7 +1389,7 @@ final class MapView extends View {
                 int wx = ((x % n) + n) % n;
                 sun.shade(n, wx, y, 1);
                 Tiles.Tile t = sun.least < 1 && sun.most > 0 ? tiles.peek(Tiles.dusk(z, wx, y)) : tiles.peek(z, wx, y, sun.most > 0);
-                if (t == null || faded(now, t.shownAt) < 1) return false;
+                if (t == null || t.shownAt == 0 || faded(now, t.shownAt) < 1) return false;
             }
         }
         return true;
@@ -1492,7 +1494,7 @@ final class MapView extends View {
                 if (!zooming && (both ? tiles.due(t, sun.shades) : tiles.due(t))) sharpWant.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000)});
                 sharpCount++;
             }
-            float shown = t == null ? 0 : faded(now, t.shownAt);
+            float shown = t == null || !admit(t, now) ? 0 : faded(now, t.shownAt);
             fading |= t != null && shown < 1;
             sharpShown[sharpTiles.size()] = shown;
             sharpTiles.add(t);
@@ -1516,13 +1518,26 @@ final class MapView extends View {
         double size = scale() / (1 << sharpZ), left = cx * scale() - w / 2, top = cy * scale() - h / 2;
         for (int k = 0; k < sharpTiles.size(); k++) {
             Tiles.Tile t = sharpTiles.get(k);
-            if (t == null) continue;
+            if (t == null || t.shownAt == 0) continue;
             int x = sharpX + k % sharpWide, y = sharpY + k / sharpWide;
             rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
             image.setAlpha((int) (sharpShown[k] * 255));
             c.drawBitmap(t.bitmap, null, rect, image);
         }
         image.setAlpha(255);
+    }
+
+    private long admittedAt;
+
+    /**
+     * Whether a picture may be on the map yet. The first time, Android sends it to the graphics chip, a megabyte, and the
+     * drawing waits for that. So only one is new at each drawing, however many have come in.
+     */
+    private boolean admit(Tiles.Tile t, long now) {
+        if (t.shownAt != 0) return true;
+        if (!still && admittedAt == now) return false;
+        admittedAt = t.shownAt = now;
+        return true;
     }
 
     private boolean drawTiles(Canvas c, long now, float strength) {
@@ -1547,13 +1562,13 @@ final class MapView extends View {
                 count++;
                 long key = both ? Tiles.dusk(z, wx, y) : Tiles.key(z, wx, y, dark);
                 Tiles.Tile t = tiles.peek(key);
-                float shown = t == null ? 0 : faded(now, t.shownAt);
+                float shown = t == null || !admit(t, now) ? 0 : faded(now, t.shownAt);
                 boolean under = hidden(x, y, z);  // The graphics chip needn't have both.
                 if (shown < 1) {
                     if (strength >= 1 && !under) drawStandIn(c, z, wx, y, dark);
                     fading |= t != null;
                 }
-                if (t != null && !under) {
+                if (t != null && t.shownAt != 0 && !under) {
                     image.setAlpha((int) (shown * strength * 255));
                     c.drawBitmap(t.bitmap, null, rect, image);
                     image.setAlpha(255);
@@ -1650,7 +1665,7 @@ final class MapView extends View {
         String key = z + "/" + Math.round(zoom * 12) + "/" + x0 + "/" + x1 + "/" + y0 + "/" + y1 + "/" + tiles.version;
         if (key.equals(placedFor)) return;
         long now = SystemClock.uptimeMillis();
-        if (zooming && now - placedAt < 300) return;
+        if (!still && !placed.isEmpty() && now - placedAt < 300) return;  // Each picture that comes in brings names.
         placedAt = now;
         placedFor = key;
         placed.clear();
@@ -1659,12 +1674,11 @@ final class MapView extends View {
             Tiles.Tile t = tiles.peek(z, ((x % n) + n) % n, y, false);
             if (t == null) t = tiles.peek(z, ((x % n) + n) % n, y, true);  // The names are the same.
             if (t == null) t = tiles.peek(Tiles.dusk(z, ((x % n) + n) % n, y));
-            if (t != null) all.addAll(t.labels);
+            if (t != null) for (Tiles.Label l : t.labels) if (wanted(l)) all.add(l);
         }
         Collections.sort(all, (a, b) -> order(a) - order(b));
         List<RectF> used = new ArrayList<>();
         for (Tiles.Label l : all) {
-            if (!wanted(l)) continue;
             Placed p = new Placed();
             p.label = l;
             p.name = shownName(l);
@@ -1728,10 +1742,14 @@ final class MapView extends View {
 
     private void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
         if (keep.made == null || keep.color != color || keep.unit != unit || !s.equals(keep.s)) {
-            Bitmap b = lettering(s, size, face, color, spacing, true);
-            if (b == null) return;
-            keep.made = b;
-            keep.s = s; keep.color = color; keep.unit = unit;
+            Bitmap b = words.get(lettered(s, size, face, color, spacing, true));
+            if (b != null) {
+                keep.made = b;
+                keep.s = s; keep.color = color; keep.unit = unit;
+            } else {
+                paintWord(s, size, face, color, spacing);
+                if (keep.made == null) return;  // Else what it said before stays until then.
+            }
         }
         stamp(c, keep.made, x, y, size, shown, centered);
     }
@@ -1741,24 +1759,41 @@ final class MapView extends View {
         if (b != null) stamp(c, b, x, y, size, shown, centered);
     }
 
+    private String lettered(String s, float size, Typeface face, int color, float spacing, boolean glow) {
+        return s + (char) ((int) size * 8 + (glow ? 4 : 0) + (face == medium ? 2 : 0) + (spacing > 0 ? 1 : 0)) + color;
+    }
+
+    final Easel painter = new Easel(this::refresh);
+    private final TextPaint pen = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);  // The painter's own.
+
+    private void paintWord(final String s, final float size, final Typeface face, final int color, final float spacing) {
+        final float unit = this.unit;
+        final String key = lettered(s, size, face, color, spacing, true);
+        painter.ask("\n" + key, () -> new Bitmap[] {lettering(pen, unit, s, size, face, color, spacing, true)}, made -> { if (unit == this.unit) words.put(key, made[0]); });
+    }
+
+    private static Bitmap lettering(Paint text, float unit, String s, float size, Typeface face, int color, float spacing, boolean glow) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setLetterSpacing(spacing);
+        text.setTextAlign(Paint.Align.LEFT);
+        Bitmap b = Bitmap.createBitmap((int) Math.ceil((text.measureText(s) + 2 * WORD_EDGE) * unit), (int) Math.ceil((size * 1.5f + 2 * WORD_EDGE) * unit), Bitmap.Config.ARGB_8888);
+        Canvas into = new Canvas(b);
+        into.scale(unit, unit);
+        if (glow) text.setShadowLayer(4, 0, 0, 0xf2000000);
+        text.setColor(color);
+        into.drawText(s, WORD_EDGE, WORD_EDGE + size * 1.1f, text);
+        text.clearShadowLayer();
+        text.setLetterSpacing(0);
+        return b;
+    }
+
     private Bitmap lettering(String s, float size, Typeface face, int color, float spacing, boolean glow) {
-        String key = s + (char) ((int) size * 8 + (glow ? 4 : 0) + (face == medium ? 2 : 0) + (spacing > 0 ? 1 : 0)) + color;
+        String key = lettered(s, size, face, color, spacing, glow);
         Bitmap b = words.get(key);
         if (b == null) {
             if (!time.begin()) return null;
-            text.setTypeface(face);
-            text.setTextSize(size);
-            text.setLetterSpacing(spacing);
-            text.setTextAlign(Paint.Align.LEFT);
-            b = Bitmap.createBitmap((int) Math.ceil((text.measureText(s) + 2 * WORD_EDGE) * unit), (int) Math.ceil((size * 1.5f + 2 * WORD_EDGE) * unit), Bitmap.Config.ARGB_8888);
-            Canvas into = new Canvas(b);
-            into.scale(unit, unit);
-            if (glow) text.setShadowLayer(4, 0, 0, 0xf2000000);
-            text.setColor(color);
-            into.drawText(s, WORD_EDGE, WORD_EDGE + size * 1.1f, text);
-            text.clearShadowLayer();
-            text.setLetterSpacing(0);
-            words.put(key, b);
+            words.put(key, b = lettering(text, unit, s, size, face, color, spacing, glow));
             time.end();
         }
         return b;

@@ -48,7 +48,7 @@ final class ShipArt {
     private final Typeface font;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService painter = Executors.newSingleThreadExecutor();
+    private final ExecutorService painter = Executors.newSingleThreadExecutor(Easel.beside("painting"));
     private final LruCache<String, Bitmap> sides = new LruCache<>(8);
     private final Map<String, Bitmap> tops = new HashMap<>();        // By class. Small.
     static final float SMALL = 100;                                   // Up to about this long on the map a ship is drawn broader than it is, with a pale edge.

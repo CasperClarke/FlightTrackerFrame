@@ -46,6 +46,7 @@ final class Shapes {
 
     private final Prefs prefs;
     Livery livery;  // Where the paint comes from.
+    Easel painter;  // Without one, pictures are made at once.
 
     Shapes(Context context, Prefs prefs) {
         this.prefs = prefs;
@@ -252,6 +253,16 @@ final class Shapes {
         String key = what + (rimmed ? " r " : " ") + coat.id;
         Bitmap b = sprites.get(key), rim = rimmed ? sprites.get(what) : null;
         if (b == null || rimmed && rim == null) {
+            if (painter != null) {
+                final Above.Form form = l.form;
+                final Shape shape = shapes.get(l.name);
+                painter.ask(key, () -> {
+                    Path outline = form != null ? null : scaled(shape, px);
+                    return new Bitmap[] {form != null ? Above.body(form, px, coat, rimmed) : Above.body(outline, px, coat, rimmed),
+                            !rimmed ? null : form != null ? Above.rim(form, px) : Above.rim(outline, px)};
+                }, made -> { sprites.put(key, made[0]); if (made[1] != null) sprites.put(what, made[1]); });
+                return l.picture;
+            }
             if (!time.begin()) return l.picture;
             Path outline = l.form != null ? null : scaled(shapes.get(l.name), px);
             if (rimmed && rim == null) sprites.put(what, rim = l.form != null ? Above.rim(l.form, px) : Above.rim(outline, px));

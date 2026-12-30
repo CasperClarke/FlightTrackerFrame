@@ -243,7 +243,7 @@ final class Livery {
     private final Typeface font;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService painter = Executors.newSingleThreadExecutor(), registry = Executors.newSingleThreadExecutor();
+    private final ExecutorService painter = Executors.newSingleThreadExecutor(Easel.beside("painting")), registry = Executors.newSingleThreadExecutor(Easel.beside("painting"));
     private final LruCache<String, Side> pictures = new LruCache<>(4);
     private Side last;
     private final Set<String> painting = new HashSet<>();
