@@ -745,7 +745,7 @@ final class MapView extends View {
     private float cruiseZoom(Plane p) { return Math.round(10 * Math.log(Geo.kmPerPx(p.showLat, 0) * Math.max(w, h) / CRUISE_KM) / Math.log(2)) / 10f; }
 
     private float followZoom(Plane p) {
-        if (cruises(p)) return cruiseZoom(p);
+        if (!tracker.touring && cruises(p)) return cruiseZoom(p);  // The world tour is there to look at the aircraft itself.
         float alt = Float.isNaN(p.altFt) ? 20000 : p.ground || !(p.above < 10000) ? p.altFt : Math.max(0, p.above);
         // Close in for takeoff and landing, wide for the cruise.
         if (alt < 2500) return 11.2f;

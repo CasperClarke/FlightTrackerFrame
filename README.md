@@ -51,7 +51,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Flight numbers.** Airline flights show the number on the ticket (DL4993) beside the tail number, on the card and in the
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
-  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph). A zoom set by hand stays. It returns home when the aircraft
+  in the air, the map moves to it and follows, closer in for takeoff and landing and about 560 miles wide while it is high and fast (from 28,000 feet and 400 mph, until it is below 26,000 feet or 345 mph; the world tour stays closer). A zoom set by hand stays. It returns home when the aircraft
   has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low, or slow and quite still; a hovering helicopter doesn't), or its signal has been lost for good (see below). The signal is
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. Among mountains
