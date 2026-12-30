@@ -358,6 +358,7 @@ final class MapView extends View {
     void followChanged() {
         visiting &= tracker.open != null;
         log = null;
+        cruising = false;
         moved = false;
         zoomedByHand = false;
         flingX = flingY = 0;
@@ -730,7 +731,21 @@ final class MapView extends View {
         ribbon(c, at, color, way.size(), strong ? 3.6f : 2.4f);
     }
 
-    private static float followZoom(Plane p) {
+    private static final double CRUISE_KM = 900;  // Across the longer side of the screen, everywhere on earth: about 560 miles. Up to this, one request reaches all but the corners.
+    private boolean cruising;  // The followed aircraft is high and fast.
+
+    /** Starts at a greater height and speed than it ends at, so that the map doesn't go back and forth near the limits. What isn't known changes nothing. */
+    private boolean cruises(Plane p) {
+        if (p.ground || p.altFt < 26000 || p.speedKt < 300) cruising = false;
+        else if (p.altFt > 28000 && p.speedKt > 350) cruising = true;
+        return cruising;
+    }
+
+    /** In steps, or each move north would be a new zoom. */
+    private float cruiseZoom(Plane p) { return Math.round(10 * Math.log(Geo.kmPerPx(p.showLat, 0) * Math.max(w, h) / CRUISE_KM) / Math.log(2)) / 10f; }
+
+    private float followZoom(Plane p) {
+        if (cruises(p)) return cruiseZoom(p);
         float alt = Float.isNaN(p.altFt) ? 20000 : p.ground || !(p.above < 10000) ? p.altFt : Math.max(0, p.above);
         // Close in for takeoff and landing, wide for the cruise.
         if (alt < 2500) return 11.2f;
@@ -1143,7 +1158,9 @@ final class MapView extends View {
         double lat = centerLat(), lon = centerLon();
         double radius = Math.hypot(w, h) / 2 * Geo.kmPerPx(lat, zoom) / 1.852 * 1.1;
         tracker.feed.look(lat, lon, radius);
-        tracker.wideView = radius > 250;
+        // Behind a followed aircraft in cruise one request does, and most of them only ask about what is close to it. Zoomed out further by hand it is a wide view.
+        tracker.feed.lean = radius > 250 && cruising && tracker.followed != null && zoom > cruiseZoom(tracker.followed) - 0.06f;
+        tracker.wideView = radius > 250 && !tracker.feed.lean;
         tracker.view(round() > 0, cx, cy, w / 2 / scale(), h / 2 / scale());
         // Behind Santa or a rocket the view is wide for a day, and nobody looks for aircraft in it: they aren't asked for until the screen is touched.
         boolean wide = tracker.wideView && !((tracker.santa || !tracker.guest.isEmpty()) && now - touchedAt > HOME_AFTER_MS);

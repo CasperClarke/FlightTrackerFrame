@@ -66,6 +66,13 @@ final class Feed {
     private boolean followInView;  // The last answer about the view had the followed aircraft in it.
     private long movedAt, nearbyAt = -1;  // When the view last moved, and when and where aircraft were last asked for.
     private double askedLat, askedLon, askedNm;
+    // The map is wide behind a followed aircraft in cruise. What is close to it is asked for as often as ever, all the
+    // rest only now and then: over Atlanta the whole view is 1,100 aircraft and 150 KB, those close by 10 KB.
+    volatile boolean lean;
+    private static final double CLOSE_NM = 50;
+    private static final long REST_MS = 30000;  // Aircraft stay for 75 seconds without news, so one answer may fail.
+    private long wholeAt = -1;  // When the whole view was last answered, and where that was.
+    private double wholeLat, wholeLon, wholeNm;
     volatile long lastOk;
     volatile boolean limited;  // The services have had enough requests for now.
     volatile boolean touring;  // The map only visits, all day long: then adsb.lol isn't asked for more around it.
@@ -300,7 +307,7 @@ final class Feed {
         if (ready) all.add(view);
         if (follow != null) if (followInView) follow.answered(now); else all.add(follow);
         for (Question q : watch) if (follow == null || !q.batch.only(follow.id)) all.add(q);
-        for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > radiusNm) all.add(q);
+        for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > (lean ? CLOSE_NM : radiusNm)) all.add(q);
         if (!Net.onBackup()) all.addAll(codes);
         return all;
     }
@@ -347,7 +354,7 @@ final class Feed {
         while (true) {
             Question q = null;
             double[] circle = null;
-            boolean more = false, spare = false;
+            boolean more = false, spare = false, close = false;
             String second = null;
             double qLat, qLon, qRadius;
             synchronized (lock) {
@@ -385,7 +392,8 @@ final class Feed {
                 }
                 qLat = q != null && q.station != null ? q.station[0] : lat;
                 qLon = q != null && q.station != null ? q.station[1] : lon;
-                qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : radiusNm;
+                close = q == view && lean && wholeAt >= 0 && SystemClock.elapsedRealtime() - wholeAt < REST_MS && !far(lat, lon, radiusNm, wholeLat, wholeLon, wholeNm, 0.3);
+                qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : close ? Math.min(CLOSE_NM, radiusNm) : radiusNm;
             }
             if (second != null) {
                 final String hexes = second;
@@ -425,8 +433,11 @@ final class Feed {
                 } else {
                     final List<Plane> found = parse(said, keep, Keep.NEW);
                     if (q == view) {
-                        near = Net.onBackup() ? null : addresses(found);
-                        synchronized (lock) { followInView = follow != null && has(found, follow.id); }
+                        if (!close) near = Net.onBackup() ? null : addresses(found);
+                        synchronized (lock) {
+                            if (!close) { wholeAt = SystemClock.elapsedRealtime(); wholeLat = qLat; wholeLon = qLon; wholeNm = qRadius; }
+                            followInView = follow != null && has(found, follow.id);
+                        }
                     }
                     tell(() -> listener.onNearby(found));
                 }
