@@ -12,7 +12,7 @@ import android.view.View;
 import java.util.Locale;
 
 /**
- * The moving picture on the card of a rocket, a crew on its way home or a space station, and the clock under it. A small
+ * The moving picture on the card of a rocket, a crew on its way home, a space station or a cruise ship, and the clock or speed under it. A small
  * view of its own over the card: only this is drawn again twelve times a second, and once a second while nothing moves.
  */
 final class Scene extends View {
@@ -27,6 +27,9 @@ final class Scene extends View {
     private Launch launch;
     private Homecoming home;
     private Orbit orbit;
+    private Ship ship;
+    private Ship.Place place;
+    private final SeaArt sea = new SeaArt();
     boolean wanted;
 
     Scene(Context context, MapView m) {
@@ -39,7 +42,19 @@ final class Scene extends View {
 
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
-        launch = l; home = h; orbit = o;
+        launch = l; home = h; orbit = o; ship = null;
+        put(left, top);
+    }
+
+    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, float left, float top) {
+        wanted = true;
+        launch = null; home = null; orbit = null;
+        ship = s; place = p;
+        sea.side(side);
+        put(left, top);
+    }
+
+    private void put(float left, float top) {
         setTranslationX(left * m.unit);
         setTranslationY(top * m.unit);
         setVisibility(VISIBLE);
@@ -118,6 +133,17 @@ final class Scene extends View {
             orbit(c, orbit, p);
             c.restore();
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
+        } else if (ship != null) {
+            float dark = dark(place.lat, place.lon), knots = place.how == Ship.SAILING ? ship.speed > 1.5f ? ship.speed : 17 : 0;
+            boolean tied = place.how == Ship.DOCKED || place.how == Ship.LATE;
+            if (tied) knots = 0;
+            sky(c, 0, W, 0, dark);
+            float high = now - ship.waveAt < 6 * Ship.HOUR ? ship.wave : -1;
+            sea.draw(c, W, H, tied, high, ship.period, knots, dark, SystemClock.uptimeMillis());
+            c.restore();
+            String waves = tied ? place.how == Ship.LATE ? "May have left" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
+            words(c, tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, tied ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
+            wait = 0;
         } else c.restore();
         long at = SystemClock.uptimeMillis();
         postDelayed(again, m.still ? 1000 : wait > 0 ? wait + 5 : Lights.wait(at, at + 1));

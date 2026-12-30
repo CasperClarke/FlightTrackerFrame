@@ -83,6 +83,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         alexa.start();
         root.addView(map.scene);
         map.space.source.folder = getFilesDir();
+        map.harbor.source.folder = getFilesDir();
     }
 
     private void stop() {
@@ -95,6 +96,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         clouds.close();
         world.close();
         if (tracker.livery != null) tracker.livery.close();
+        if (map != null) map.harbor.art.close();
     }
 
     /** Back to the welcome, as on the first day. The version and the liveries stay, and without wifiToo the saved pictures of the map. */
@@ -400,6 +402,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void santa() { map.practice(); }
     @Override public void space(String word) { map.rehearse(word); }
+    @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
+    @Override public String shipState(Ship s) { return map.harbor.state(s, true); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
     @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }
     @Override public void unwatch(Trip t) { tracker.remove(t); }

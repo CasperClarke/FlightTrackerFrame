@@ -50,6 +50,10 @@ final class SettingsPanel extends FrameLayout {
         void startOver(boolean wifiToo);
         /** Shows Santa on his way: the real one on Christmas Eve, else a practice flight. */
         void santa();
+        /** Moves the map to a cruise ship. */
+        void ship(Ship s);
+        /** Where it is, in a few words. */
+        String shipState(Ship s);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
         void close();
@@ -58,7 +62,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, MAP = 2, FRAME = 3, FIND = 4, WIFI = 5;
+    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, MAP = 3, FRAME = 4, FIND = 5, WIFI = 6;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -251,9 +255,9 @@ final class SettingsPanel extends FrameLayout {
         at = TABS;
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        segments(box, new String[] {"Aircraft", "Airports", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
+        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -326,6 +330,83 @@ final class SettingsPanel extends FrameLayout {
             });
         }
         if (n > 0) toggle(group(page), "Notify on the map", "When a plane is landing or has just left", prefs.airportAlerts, () -> prefs.airportAlerts = !prefs.airportAlerts);
+    }
+
+    private void shipsPage(LinearLayout page) {
+        toggle(group(page), "Cruise ships", "Ships and their ports on the map. Tap one to see where it is going", prefs.ships, true, () -> prefs.ships = !prefs.ships);
+        if (!prefs.ships) return;
+        int n = prefs.fleet.size();
+        TextView tip = label(n == 0 ? "Watch a ship to always see on the map where it is" : "Tap a ship to go to it", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(14));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_SHIPS); i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? ship(prefs.fleet.get(j)) : j == n && n < Prefs.MAX_SHIPS ? add("+  Add a ship", this::showShip) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
+        }
+        if (removed != null) {
+            final String[] r = removed.split(" ", 2);
+            undo(page, r[1], () -> prefs.sail(Ship.add(Long.parseLong(r[0]), r[1]), true));
+        }
+    }
+
+    private View ship(final String kept) {
+        final Ship s = Ship.of(Long.parseLong(kept.substring(0, kept.indexOf(' '))));
+        final String name = kept.substring(kept.indexOf(' ') + 1);
+        LinearLayout t = chip(name, s == null ? "" : host.shipState(s), "Remove " + name, () -> {
+            if (s != null) prefs.sail(s, false); else { prefs.fleet.remove(kept); prefs.save(); }
+            removed = kept;
+            host.settingsChanged();
+        });
+        t.setBackground(touchable(0x1fffffff, 0x40ffffff, 22));
+        if (s != null) t.setOnClickListener(v -> { host.close(); host.ship(s); });
+        return t;
+    }
+
+    private void showShip() {
+        at = OTHER;
+        keyboard("Add a ship", "The ship's name, like Icon of the Seas or Mardi Gras", true, "Search", this::findShip);
+    }
+
+    private void findShip(final String s) {
+        results.removeAllViews();
+        List<Ship> known = Ship.like(s);
+        if (!known.isEmpty()) { offer(known, null); return; }
+        if (s.trim().length() < 3) { warn("Type a name first."); return; }
+        final int mine = ++search;
+        note.setTextColor(SOFT);
+        note.setText("Searching\u2026");
+        new Thread(() -> {
+            List<String[]> found = null;
+            try { found = Ships.search(Net::get, s.trim()); } catch (IOException | org.json.JSONException | RuntimeException e) { android.util.Log.i("FlightFrame", "ship search: " + e); }
+            final List<String[]> list = found;
+            main.post(() -> {
+                if (mine != search) return;
+                if (list == null) warn("Couldn't search just now. Try again in a minute."); else if (list.isEmpty()) warn("No passenger ship with that name was heard."); else offer(null, list);
+            });
+        }).start();
+    }
+
+    /** Ships to choose from: known ones, or others as number, name and length. */
+    private void offer(List<Ship> known, List<String[]> others) {
+        note.setTextColor(SOFT);
+        note.setText("Choose the ship");
+        int n = Math.min(4, known != null ? known.size() : others.size());
+        for (int i = 0; i < n; i++) {
+            final Ship s = known == null ? null : known.get(i);
+            final String[] o = s == null ? others.get(i) : null;
+            TextView b = button(s != null ? s.name + (s.guest() ? "" : ", " + s.line) : o[1] + (o[2].isEmpty() ? "" : ", " + (prefs.miles ? Math.round(Integer.parseInt(o[2]) * 3.28084f) + " ft" : o[2] + " m")), false, v -> {
+                Ship it = s != null ? s : Ship.add(Long.parseLong(o[0]), o[1]);
+                if (!prefs.sails(it)) prefs.sail(it, true);
+                removed = null;
+                host.settingsChanged();
+                showMain();
+            });
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = px(6);
+            results.addView(b, lp);
+        }
     }
 
     private View airport(final String code) {
@@ -1130,6 +1211,8 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
         final String word = Space.word(s);
         if (word != null) { host.close(); host.space(word); return; }
+        final Ship sails = prefs.ships ? Ship.called(s) : null;
+        if (sails != null) { host.close(); host.ship(sails); return; }
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
         final int mine = ++search;

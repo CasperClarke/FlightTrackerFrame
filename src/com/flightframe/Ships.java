@@ -1,0 +1,221 @@
+package com.flightframe;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Asks where the cruise ships are, and how high the waves are around the one that is looked at. Nothing is asked while ships are
+ * switched off or the map can't be seen.
+ *
+ * Positions come from Open Waters, which gathers what volunteers' receivers hear; no key, free for uses like this one,
+ * at most 120 questions a minute from one connection. Ten ships fit in one question, so a round of all takes about a dozen, a
+ * few seconds apart. Waves are from Open-Meteo. Main thread, but for the asking.
+ */
+final class Ships {
+    static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine";
+    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE;
+    private static final int MANY = 10;
+
+    interface Source { byte[] get(String url) throws IOException; }
+    interface Chart { Sea get(); }
+
+    Source source = Net::get;
+    File folder;
+    int version;                 // Goes up with every answer.
+    boolean refused;
+    long answeredAt;             // Clock milliseconds of the last answer.
+    private final Prefs prefs;
+    private final Executor worker;
+    private final Chart sea;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
+    private int next, fleet = -1;
+    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest;
+    private String nearFor = "";
+
+    Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
+
+    /** Called about once a second. looked: the ship that is followed, or null. */
+    void tick(long now, Ship looked) {
+        if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.all.isEmpty()) return;
+        if (!read) { read = true; asking = true; worker.execute(this::open); return; }
+        long real = SystemClock.elapsedRealtime();
+        if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
+        if (looked != null && looked.needsWay(now, true)) { work(looked); return; }
+        if (real >= restUntil && real >= askAt) {
+            if (looked != null && (!looked.id().equals(nearFor) || real >= nearAt)) {
+                nearFor = looked.id();
+                nearAt = real + NEAR;
+                if (now - looked.at > MINUTE) { List<Ship> one = new ArrayList<>(); one.add(looked); ask(one); return; }
+            }
+            if (next < Ship.all.size() && real >= roundAt) {
+                List<Ship> some = new ArrayList<>();
+                int ids = 0;
+                for (; next < Ship.all.size() && ids + Ship.all.get(next).ids.length <= MANY; next++) { some.add(Ship.all.get(next)); ids += Ship.all.get(next).ids.length; }
+                if (next >= Ship.all.size()) { next = 0; roundAt = real + ROUND; }
+                ask(some);
+                return;
+            }
+        }
+        if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
+            Ship.Place p = looked.place(now);
+            if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
+        }
+        if (fresh && next == 0 && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
+        for (Ship s : Ship.all) if (s.needsWay(now, false)) { work(s); return; }
+    }
+
+    private void work(final Ship s) {
+        asking = true;
+        final double[] ends = s.ends();
+        final long at = s.at;
+        worker.execute(() -> {
+            Sea.Way w = null;
+            try { Sea x = sea.get(); if (x != null) w = s.work(x, ends); } catch (RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "way of " + s.name, e); }
+            final Sea.Way done = w;
+            main.post(() -> { asking = false; s.took(done, at); version++; });
+        });
+    }
+
+    private void ask(final List<Ship> some) {
+        asking = true;
+        final StringBuilder ids = new StringBuilder();
+        for (Ship s : some) for (long id : s.ids) ids.append(ids.length() > 0 ? "," : "").append(id);
+        worker.execute(() -> {
+            JSONArray got = null;
+            long wait = 0;
+            try {
+                got = new JSONObject(new String(source.get(SOURCE + "?mmsi=" + ids), "UTF-8")).getJSONArray("features");
+            } catch (Net.HttpError e) { wait = e.waitMs; Log.i("FlightFrame", "ships: " + e); } catch (IOException | JSONException | RuntimeException e) { Log.i("FlightFrame", "ships: " + e); }
+            final JSONArray all = got;
+            final long stay = wait;
+            main.post(() -> {
+                asking = false;
+                long real = SystemClock.elapsedRealtime();
+                askAt = real + GAP;
+                refused = all == null;
+                if (all == null) { rest = Math.min(30 * MINUTE, Math.max(MINUTE, rest * 2)); restUntil = real + Math.max(rest, stay); return; }
+                rest = 0;
+                answeredAt = System.currentTimeMillis();
+                for (int i = 0; i < all.length(); i++) take(all.optJSONObject(i));
+                version++;
+                fresh = true;
+            });
+        });
+    }
+
+    /** One ship of an answer. Anything odd about it leaves it out. */
+    static Ship take(JSONObject f) {
+        try {
+            JSONObject p = f.getJSONObject("properties");
+            JSONArray at = f.getJSONObject("geometry").getJSONArray("coordinates");
+            Ship s = Ship.of(p.getLong("mmsi"));
+            double lon = at.getDouble(0), lat = at.getDouble(1);
+            if (s == null || !(Math.abs(lat) < 85) || !(Math.abs(lon) <= 180)) return null;
+            long when = LaunchReader.when(p.getString("position_at"));
+            if (when <= 0 || when > System.currentTimeMillis() + 10 * MINUTE) return null;
+            double course = p.optDouble("cog", -1), heading = p.optDouble("heading", -1), speed = p.optDouble("sog", 0);
+            s.report(lat, lon, speed >= 0 && speed < 60 ? (float) speed : 0, course >= 0 && course < 360 ? (float) course : -1, heading >= 0 && heading < 360 ? (float) heading : -1,
+                    p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination"), Ship.due(p.optString("eta"), when), when, null);
+            return s;
+        } catch (JSONException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private void waves(final Ship s, final Ship.Place p, final long now) {
+        asking = true;
+        final String url = WAVES + String.format(java.util.Locale.US, "?latitude=%.2f&longitude=%.2f&current=wave_height,wave_period", p.lat, p.lon);
+        worker.execute(() -> {
+            double high = -1, every = 0;
+            boolean ok = false;
+            try {
+                JSONObject c = new JSONObject(new String(source.get(url), "UTF-8")).getJSONObject("current");
+                high = c.isNull("wave_height") ? -1 : c.getDouble("wave_height");  // Close to land there is none.
+                every = c.isNull("wave_period") ? 0 : c.getDouble("wave_period");
+                ok = true;
+            } catch (IOException | JSONException | RuntimeException e) { Log.i("FlightFrame", "waves: " + e); }
+            final float wave = (float) (high >= 0 && high < 30 ? high : -1), period = (float) every;
+            final boolean done = ok;
+            main.post(() -> {
+                asking = false;
+                if (!done) { waveRest = SystemClock.elapsedRealtime() + 5 * MINUTE; return; }
+                s.wave = wave; s.period = period; s.waveAt = now;
+                version++;
+            });
+        });
+    }
+
+    // ------------------------------------------------------------ over a restart
+
+    private void keep() {
+        if (folder == null) return;
+        JSONArray all = new JSONArray();
+        try {
+            for (Ship s : Ship.all) if (s.at > 0) all.put(new JSONArray().put(s.ids[0]).put(s.lat).put(s.lon).put((double) s.speed).put((double) s.course).put((double) s.heading).put(s.status).put(s.said).put(s.due).put(s.at).put(s.from == null ? "" : s.from.code));
+        } catch (JSONException e) { return; }
+        final String text = all.toString();
+        worker.execute(() -> {
+            File f = new File(folder, "ships.new");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
+            if (!f.renameTo(new File(folder, "ships.json"))) Log.i("FlightFrame", "ships not kept");
+        });
+    }
+
+    private void open() {
+        JSONArray had = null;
+        File f = folder == null ? null : new File(folder, "ships.json");
+        if (f != null && f.exists() && f.length() < 200000) try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0;
+            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+            had = new JSONArray(new String(b, 0, n, "UTF-8"));
+        } catch (IOException | JSONException e) { Log.i("FlightFrame", "ships: " + e); }
+        final JSONArray all = had;
+        main.post(() -> {
+            asking = false;
+            for (int i = 0; all != null && i < all.length(); i++) try {
+                JSONArray a = all.getJSONArray(i);
+                Ship s = Ship.of(a.getLong(0));
+                if (s != null) s.report(a.getDouble(1), a.getDouble(2), (float) a.getDouble(3), (float) a.getDouble(4), (float) a.getDouble(5), a.getInt(6), a.getString(7), a.getLong(8), a.getLong(9), Ship.port(a.getString(10)));
+            } catch (JSONException e) { return; }
+            version++;
+        });
+    }
+
+    // ------------------------------------------------------------ other ships
+
+    /** Passenger ships with this name, wherever they are: {number, name, length}. Waits for the answer. */
+    static List<String[]> search(Source source, String name) throws IOException, JSONException {
+        List<String[]> out = new ArrayList<>();
+        JSONArray all = new JSONObject(new String(source.get(SOURCE + "?q=" + java.net.URLEncoder.encode(name, "UTF-8")), "UTF-8")).getJSONArray("features");
+        for (int i = 0; i < all.length() && out.size() < 8; i++) {
+            JSONObject p = all.getJSONObject(i).getJSONObject("properties");
+            int type = p.optInt("type", 0);
+            String called = p.optString("name", "").trim();
+            if (type < 60 || type > 69 || called.isEmpty() || p.isNull("mmsi")) continue;
+            out.add(new String[] {p.getLong("mmsi") + "", nice(called), p.isNull("length") ? "" : p.optInt("length") + ""});
+        }
+        return out;
+    }
+
+    /** "QUEEN MARY 2" is Queen Mary 2. */
+    static String nice(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String w : s.toLowerCase(java.util.Locale.US).split("\\s+")) {
+            if (b.length() > 0) b.append(' ');
+            b.append(b.length() > 0 && w.matches("of|the|and|de|da|di") ? w : w.matches("msc|mv|m/v|ii|iii") ? w.toUpperCase(java.util.Locale.US) : w.substring(0, 1).toUpperCase(java.util.Locale.US) + w.substring(1));
+        }
+        return b.toString();
+    }
+}

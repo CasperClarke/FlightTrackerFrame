@@ -282,7 +282,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
-        if (!guest.isEmpty() || waits()) return false;  // A launch comes before them too, but not before one picked by hand.
+        if (!guest.isEmpty() && !boat() || waits()) return false;  // A launch comes before them too, but not before one picked by hand.
         if (santa || santaDue()) return false;  // He comes before all others, and a hand-picked one stands until it lands.
         if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
         return prefs.autoFollow && !w.skip && w.flying()
@@ -497,7 +497,7 @@ final class Tracker implements Feed.Listener {
             santaSkip = 0;
             if (eve == 0 && santa) { santa = false; host.onFollowChanged(); }
         }
-        if (santa || !santaDue() || followed != null && byHand || !guest.isEmpty() || waits()) return false;
+        if (santa || !santaDue() || followed != null && byHand || !guest.isEmpty() && !boat() || waits()) return false;
         followSanta();
         return true;
     }
@@ -525,13 +525,16 @@ final class Tracker implements Feed.Listener {
     private String guestDue = "";  // The one that should be followed now by itself.
     private final Set<String> guestSkips = new HashSet<>();  // Sent away by hand.
 
+    /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
+    private boolean boat() { return Harbor.mine(guest); }
+
     private boolean waits() { return !guestDue.isEmpty() && !guestSkips.contains(guestDue); }
 
     /** Called often. due: the one that is so important just now, or empty. busy: somebody is looking at something else. True when the map has just begun to follow it. */
     boolean guests(String due, boolean busy) {
         guestDue = due;
         if (due.isEmpty()) guestSkips.clear();
-        if (!guest.isEmpty() || !waits() || busy || followed != null && byHand) return false;
+        if (!guest.isEmpty() && !boat() || !waits() || busy || followed != null && byHand) return false;
         followGuest(due);
         return true;
     }
@@ -544,6 +547,7 @@ final class Tracker implements Feed.Listener {
         open = null;  // The map leaves for it.
         listen();
         guest = id;
+        if (boat()) for (Watch w : watches) { w.passed = w.flying(); w.go = false; }
         host.onFollowChanged();
     }
 
@@ -649,7 +653,7 @@ final class Tracker implements Feed.Listener {
         w.go = false;
         if (!p.airborne()) { if (!p.guessed) w.skip = w.passed = false; return; }
         if (go && p != followed) { follow(p); inTheAir(w.tail, p); return; }
-        if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
+        if (!wanted(w) || boat() && w.passed || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
         inTheAir(w.tail, p);
     }
