@@ -131,6 +131,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
   one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
+- **Sounds.** Off until **Settings > Frame > Sounds** is on. The bing bong heard on board when an aircraft that is watched or followed takes off or lands, and a ship's horn when a
+  watched or followed cruise ship leaves port or comes in. They go by what was really heard: an aircraft that only turns up low and climbing has just taken off, but one that is first heard high up, or a ship whose
+  report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
+  with the sound of the engines, the stages, the landing, the orbit, or that it went wrong. A real liftoff is only known a minute or so later. Until then the voice says that it waits, and after it the stages and landing go by the plan, so it says *expected* or *should*
+  unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless **At night** is *Normal*, and while another app
+  is in front there is none, but for a practice launch. Stops of the world tour have none either. Type LAUNCH in the search to hear a launch, or LAUNCH HOLD or LAUNCH FAILURE for one with trouble.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -145,7 +151,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -170,12 +176,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -194,6 +200,8 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Spa
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MovesChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.AnnouncerChecks
 ```
 
 ## Install on a frame
@@ -323,6 +331,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
+| Engines and voice of a launch, in the app | [NASA](https://images.nasa.gov): the engines of Artemis I. [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): the voice, which is no real person's | NASA's recordings are free to use, Kokoro has the Apache 2.0 license. `tools/sounds` makes them, and the bing bong and the horn |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
 | Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
@@ -431,6 +440,7 @@ the listed destination for 191 of 197.
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
 | `NightClock.java` | the dim clock |
+| `Sounds.java`, `Moves.java`, `Announcer.java` | The sounds, what an aircraft or ship has just done, and what the voice says about a launch. `tools/sounds` makes them |
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |

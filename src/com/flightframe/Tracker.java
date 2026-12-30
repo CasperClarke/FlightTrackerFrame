@@ -85,6 +85,7 @@ final class Tracker implements Feed.Listener {
     private String routeFor = "";
     private long routeAt;
     Livery livery;        // Also knows flight numbers.
+    Sounds sounds;        // null until the map is there.
     private String extrasFor = "";
     private long extrasAt;
     Sky sky;              // Everything in the air worldwide, a few minutes old at most while a wide view is open.
@@ -637,12 +638,18 @@ final class Tracker implements Feed.Listener {
         p.hovering = p.hovers(airports, was);
         distress.seen(p);
         boolean chosen = p == followed || p == selected;
-        for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
+        boolean tracked = p == followed && !touring, looked = false;
+        for (Watch w : watches) if (is(w, p)) {
+            looked |= w.checkedAt >= 0 && SystemClock.elapsedRealtime() - w.checkedAt < 5 * 60000;
+            report(w, p);
+            chosen = tracked = true;
+        }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
             Airports.Airport a = Stage.shortFinal(p, airports, p == (selected != null ? selected : followed) && route != null && routeFor.startsWith(p.hex + p.callsign) ? route.to : null);
             if (a != null) p.approaching(a); else if (looksFor(p)) p.valley = Stage.valley(p, airports, bound(p), top(p));
         }
         if (chosen && airports != null) p.above = airports.above(p.lat, p.lon, p.altFt);
+        if (tracked) heard(p, looked);
         if (p == followed) followReport(p);
         Track path = path(p);
         if (path != null && p.downAt == 0) {  // That it is down is only worked out: a go-around must not begin at that field.
@@ -653,6 +660,12 @@ final class Tracker implements Feed.Listener {
         if (p == (selected != null ? selected : followed) && Route.airline(p.callsign) && (!extrasFor.equals(p.hex + p.callsign)
                 || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
         return p;
+    }
+
+    /** For the chime. One that is only guessed to have landed gets none. */
+    private void heard(Plane p, boolean looked) {
+        long now = SystemClock.elapsedRealtime();
+        if (sounds != null && !p.wide && !p.guessed && (p.downAt > 0 || p.age(now) < 120000)) sounds.plane(p, looked, now);
     }
 
     /** Whether it is asked for wherever it is. One that is only tapped may go quiet because the map has moved away. */
@@ -779,6 +792,7 @@ final class Tracker implements Feed.Listener {
         routeFor = "";
         for (Watch w : watches) if (is(w, p)) report(w, p);
         if (p == followed) followReport(p);
+        if (p == followed && !touring || watchFor(p) != null) heard(p, false);
         version++;
     }
 

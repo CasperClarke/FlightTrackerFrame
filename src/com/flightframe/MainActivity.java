@@ -61,6 +61,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     /** The map and all that feeds it, from the settings. */
     private void build() {
         tracker = new Tracker(prefs, this);
+        tracker.sounds = new Sounds(this, prefs);
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
         tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private void stop() {
         assistant.stop();
         alexa.stop();
+        tracker.sounds.stop();
         tracker.feed.close();
         tracker.log.close();
         tiles.close();
@@ -217,6 +219,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private void rest() {
         boolean none = !started || clock != null;
         tracker.setPaused(none);
+        tracker.sounds.shown(!none);
         tracker.feed.setPaused(none);
         tiles.setPaused(none);
         weather.setPaused(none);
@@ -360,6 +363,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public float systemBrightness() { return Prefs.eye(system()); }
     @Override public HomeAssistant assistant() { return assistant; }
     @Override public Alexa alexa() { return alexa; }
+    @Override public Sounds sounds() { return tracker.sounds; }
 
     // Settings
     @Override public void openSettings() { open(SettingsPanel.WATCHING); }

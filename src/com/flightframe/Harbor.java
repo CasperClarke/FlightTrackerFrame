@@ -40,7 +40,7 @@ final class Harbor {
     private final Map<Ship, Ship.Place> places = new HashMap<>();
     private final Map<Ship.Port, List<Ship>> lying = new HashMap<>();
     private long tickAt, placedAt;
-    private int placedFor = -1;
+    private int placedFor = -1, heardFor = -1;
     private String was = "";
 
     Harbor(Context context, MapView m) {
@@ -165,6 +165,10 @@ final class Harbor {
             }
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
             glide(before, real);
+        }
+        if (t.sounds != null && heardFor != source.version) {
+            heardFor = source.version;
+            for (Ship s : Ship.all) if (s.at > 0 && !s.rough && (m.prefs.sails(s) || s.id().equals(t.guest) && !t.touring)) t.sounds.ship(s, now);
         }
         if (!t.guest.equals(was)) {
             was = t.guest;
