@@ -48,6 +48,15 @@ final class Stage {
         return s.now = next;
     }
 
+    static final float TILT = 5;
+
+    /** How far its side view is tilted, in degrees, nose up above 0: by how fast it climbs or comes down. Quick to show at first, never much. */
+    static float tilt(Plane p) {
+        if (p.ground || Float.isNaN(p.climbFpm) || p.type.equals("BALL")) return 0;
+        float fast = Math.abs(p.climbFpm) - 200;  // Less than that is flying level.
+        return fast <= 0 ? 0 : Math.copySign(TILT * (float) Math.sqrt(Math.min(1, fast / 2300)), p.climbFpm);
+    }
+
     private static int air(Plane p) { return p.altFt < 10000 ? LOW : HIGH; }
 
     static final double SHORT_KM = 6, SHORT_FT = 1000;

@@ -33,8 +33,23 @@ public final class StageChecks {
         System.out.println("WRONG light on the map: " + !want);
     }
 
+    private static void tilts(String what, double climb, double least, double most) {
+        p = new Plane();
+        p.climbFpm = (float) climb;
+        float got = Stage.tilt(p);
+        boolean ok = got >= least && got <= most;
+        if (!ok) failed++;
+        System.out.println((ok ? "ok    " : "WRONG ") + "tilt " + what + (ok ? "" : ": " + got));
+    }
+
     public static void main(String[] args) throws Exception {
         airports = new Airports(new FileInputStream("assets/airports.txt"));
+        tilts("not known", Double.NaN, 0, 0);
+        tilts("level", 128, 0, 0);
+        tilts("coming in to land", -700, -3, -2);
+        tilts("coming down", -1800, -4.5, -3.5);
+        tilts("climbing", 1800, 3.5, 4.5);
+        tilts("climbing very fast", 9000, 5, 5);
         fresh();
         is("first seen standing", -1, 1, 0, 0, 0, "parked");
         is("no speed", -1, 1, Double.NaN, Double.NaN, 9, "parked");

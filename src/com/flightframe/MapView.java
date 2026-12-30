@@ -1947,13 +1947,13 @@ final class MapView extends View {
         private Livery.Gear gear;
         private boolean running;
         private int stage, apart;
-        private float x, y, perUnit;
+        private float x, y, perUnit, lean, midX, midY;
         boolean wanted;
 
         Lamps(Context context) { super(context); setVisibility(INVISIBLE); }
 
         /** In layout units: the glass they shine on, and where the side view is on it. */
-        void show(Plane p, Livery.Side side, float shown, RectF glass, RectF picture) {
+        void show(Plane p, Livery.Side side, float shown, RectF glass, RectF picture, float lean) {
             wanted = true;
             running = side.running;
             setAlpha(shown);
@@ -1964,6 +1964,7 @@ final class MapView extends View {
             room.set(0, glass.top - top, glass.width(), TALL);
             x = picture.left - glass.left; y = picture.top - top;
             perUnit = picture.width() / 1000;
+            this.lean = lean; midX = picture.centerX() - glass.left; midY = picture.centerY() - top;
             setTranslationX(glass.left * unit);
             setTranslationY(top * unit);
             setVisibility(VISIBLE);
@@ -1978,6 +1979,7 @@ final class MapView extends View {
         @Override protected void onDraw(Canvas c) {
             c.scale(unit, unit);
             c.clipRect(room);
+            c.rotate(lean, midX, midY);
             long now = SystemClock.uptimeMillis(), step = now / Lights.STEP_MS, time = step * Lights.STEP_MS;
             if (running) {
                 c.save();
@@ -2461,6 +2463,30 @@ final class MapView extends View {
     private String sideShown = "";
     private long sideAt;
 
+    private String tilted = "";  // Whose side view this is the tilt of.
+    private float tilt, tiltGoal;
+    private long tiltAt;
+    private final Runnable tilting = this::redrawPanels;
+
+    private void redrawPanels() { panels.invalidate(); }
+
+    /** The tilt of the side view on the card. It gets to a new one within a second, and rates that waver a little don't move it. */
+    private float tilt(Plane p, long now) {
+        float goal = Stage.tilt(p);
+        if (Math.abs(goal - tiltGoal) >= 0.5f || goal == 0) tiltGoal = goal;
+        if (!p.hex.equals(tilted)) { tilted = p.hex; tilt = tiltGoal = goal; }
+        // Half a degree a step, and nothing is drawn again once it is there.
+        long steps = (now - tiltAt) / Lights.STEP_MS;
+        if (steps > 0) {
+            float most = 0.5f * Math.min(2, steps);
+            tilt += Math.max(-most, Math.min(most, tiltGoal - tilt));
+            tiltAt = now;
+        }
+        panels.removeCallbacks(tilting);
+        if (tilt != tiltGoal) panels.postDelayed(tilting, Lights.STEP_MS);
+        return tilt;
+    }
+
     private Route noted;  // Which one the note is for.
     private String note = "";
 
@@ -2483,12 +2509,16 @@ final class MapView extends View {
         if (more > 0) {
             long now = SystemClock.uptimeMillis();
             if (!view.of.equals(sideShown)) { sideShown = view.of; sideAt = now; }  // Wheels going up or down are no reason to fade.
-            float shown = Math.min(1, (now - sideAt) / 300f), half = side.getWidth() / unit * shrink / 2;
+            float shown = Math.min(1, (now - sideAt) / 300f), half = side.getWidth() / unit * shrink / 2, lean = tilt(p, now);
             rect.set(left + wide / 2 - half, top - more + 16, left + wide / 2 + half, top + 2);
+            rect.inset(rect.width() * Math.abs(lean) * 0.004f, rect.height() * Math.abs(lean) * 0.004f);  // So that a high tail stays on the glass.
             image.setAlpha((int) (255 * shown));
+            c.save();
+            c.rotate(lean, rect.centerX(), rect.centerY());  // It looks to the left, so clockwise is nose up.
             c.drawBitmap(side, null, rect, image);
+            c.restore();
             image.setAlpha(255);
-            if (view.gear != null) lamps.show(p, view, shown, box, rect);
+            if (view.gear != null) lamps.show(p, view, shown, box, rect, lean);
             if (shown < 1) panels.postInvalidateOnAnimation();
         }
         final boolean following = p == tracker.followed;

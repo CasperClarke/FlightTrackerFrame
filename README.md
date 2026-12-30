@@ -30,6 +30,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Aircraft** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
+- **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
+  5 degrees at most and the faster the more. In level flight it is level.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
   final approach, made for its type. Its lights go by the same: wing tip and tail lights, red beacon, strobes, landing
   and taxi lights, flashing as real ones do, and propellers and rotors turn while it runs. Zoomed in, the map shows the
