@@ -71,12 +71,12 @@ final class Alexa {
     String status() {
         if (!wanted()) return "Off";
         if (paired) return "Linked";
-        if (!code.isEmpty()) return "Waiting for its code";
+        if (!code.isEmpty()) return "Waiting to be paired";
         switch (why) {
-            case Line.NO_ANSWER: return "No answer from the relay";
-            case Line.NOT_RELAY: return "That address answers, but isn't a Flight Frame relay";
-            case Line.NOT_SAFE: return "No safe connection to that address";
-            case Line.LOST: return "Connection lost. Trying again";
+            case Line.NO_ANSWER: return "The relay isn't responding";
+            case Line.NOT_RELAY: return "There's no Flight Frame relay at that address";
+            case Line.NOT_SAFE: return "Couldn't connect securely to that address";
+            case Line.LOST: return "Connection lost. Reconnecting\u2026";
             default: return "Connecting\u2026";
         }
     }

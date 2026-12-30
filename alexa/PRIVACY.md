@@ -29,7 +29,7 @@ Nothing is sold, used for advertising or shared with anybody else. The skill isn
 
 ## Removing it
 
-On the frame, switch off **Settings > Frame > Alexa > Connect**, or use **Start over**. That deletes what the relay keeps about that frame. Do this before you
+On the frame, switch off **Settings > Frame > Alexa > Connect**, or use **Reset frame**. That deletes what the relay keeps about that frame. Do this before you
 disable the skill, because disabling it in the Alexa app doesn't tell the relay. If you can't reach the frame any more, ask through the address below.
 
 ## Questions

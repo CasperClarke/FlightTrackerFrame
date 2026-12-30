@@ -118,8 +118,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         root.removeAllViews();
         prefs.reset();
         if (wifiToo) {  // The map would show where it has been.
-            Tiles.forget(this, () -> tell("Some map pictures are still there. Clear this app's cache in Android's settings"));
-            Networks.forgetAll(this, kept -> { if (kept > 0) tell("Android kept the Wi-Fi. Forget it in Android's settings"); });
+            Tiles.forget(this, () -> tell("Some saved maps couldn't be deleted. Clear this app's cache in Android settings"));
+            Networks.forgetAll(this, kept -> { if (kept > 0) tell("The Wi-Fi couldn't be forgotten. Remove it in Android settings"); });
         }
         prefs = new Prefs(this);
         build();

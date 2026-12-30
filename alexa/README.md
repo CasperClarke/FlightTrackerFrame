@@ -58,7 +58,7 @@ With more than one frame, all of them do it. To mean one, add its name: "...to t
 - The relay checks Amazon's signature on every request, that it is not old, and that it comes from this skill.
 - A frame has a secret key it made up itself. The relay keeps only the key's hash, the frame's name, and the Amazon account it is linked to, which Amazon gives as a code that means nothing elsewhere.
 - What is said and answered passes through the relay and isn't kept. An answer can hold what is overhead and how far away, but the location of the home isn't sent.
-- Everything is encrypted. Switching **Connect** off on the frame, or **Start over**, ends the link.
+- Everything is encrypted. Switching **Connect** off on the frame, or **Reset frame**, ends the link.
 
 ## Checks
 

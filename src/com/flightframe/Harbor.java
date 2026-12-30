@@ -191,7 +191,7 @@ final class Harbor {
             if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); }
             chart = null; charted = false;
             sought = null;
-            if (mine(t.guest)) t.guestOver("Cruise ships are switched off");
+            if (mine(t.guest)) t.guestOver("Cruise ships are turned off");
             return;
         }
         own();
@@ -737,8 +737,8 @@ final class Harbor {
             case Ship.DOCKED: return (p.anchored ? "Off " : "In ") + p.in.name;
             case Ship.LATE: return time ? "Was due in " + p.in.name : "In " + p.in.name;
             case Ship.SAILING: return s.to == null ? "At sea" : "To " + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands, s.to) : "");
-            case Ship.STILL: return p.guess ? "Heard " + ago(s) : "Not moving";
-            default: return s.at == 0 ? "Not heard yet" : "Heard " + ago(s);
+            case Ship.STILL: return p.guess ? "Last seen " + ago(s) : "Not moving";
+            default: return s.at == 0 ? "No location yet" : "Last seen " + ago(s);
         }
     }
 

@@ -31,7 +31,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stays readable. The count under the clock includes the ones left out. Zoom in to see them all.
 - **Aircraft.** Some 280 aircraft from above, drawn from their real length, wingspan and engines, for about 460 types, in
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
-  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Aircraft** has two other
+  smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
 - **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
   5 degrees at most and the faster the more. In level flight it is level.
@@ -177,12 +177,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
-  wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
+  wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
   that ask for a user name need Android's own settings, and those with only WPA3 don't work with Android 6.
-- **Start over.** **Settings > Frame > Start over** clears the location, everything watched and all settings, and shows the first screen again.
+- **Reset.** **Settings > Frame > Reset frame** clears the location, everything watched and all settings, and shows the first screen again.
   The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
 - **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame, with 12 hours unless 24 is chosen.
   Every time names its zone. One of an airport, port or launch pad elsewhere is given by the clock there, with the frame's own beside or below it: *6:40 PM PST (9:40 PM EST)*,
@@ -347,7 +347,7 @@ actions:
 ```
 
 The connection isn't encrypted, so use it only within your own network. The broker gets what the table shows, not the location of the home.
-Switching **Connect** off, or **Start over**, takes the device out of Home Assistant. When the frame is only off, it shows there as unavailable.
+Switching **Connect** off, or **Reset frame**, takes the device out of Home Assistant. When the frame is only off, it shows there as unavailable.
 
 ## Data
 

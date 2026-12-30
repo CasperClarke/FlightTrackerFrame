@@ -85,7 +85,7 @@ final class Space {
         } else if (word.startsWith("R")) open(word);
         else if (orbit(word) == null) {
             if (m.prefs.orbits) { sought = word; soughtAt = SystemClock.elapsedRealtime(); }
-            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are switched off", m.prefs.orbits ? "The map goes there if it comes soon" : "Switch them on in Settings, under Space", false);
+            m.message(m.prefs.orbits ? "Its orbit isn't here yet" : "Space stations are turned off", m.prefs.orbits ? "The map goes there if it comes soon" : "Turn them on in Settings, under Space", false);
         } else m.pick(word);
     }
 
@@ -252,13 +252,13 @@ final class Space {
             if (h != null) lastLanding = h;
             else { t.guestOver(landed(now)); return; }
         } else if (t.guest.startsWith("S")) {
-            if (orbit(t.guest) == null) { t.guestOver("Space stations are switched off"); return; }
+            if (orbit(t.guest) == null) { t.guestOver("Space stations are turned off"); return; }
             if (SystemClock.elapsedRealtime() - guestAt > STATION_MS) { t.guestOver(name(orbit(t.guest)) + " has gone round the Earth once"); return; }
         }
         if (ahead(t.guest)) {
             Launch l = launch(t.guest);
             long since = SystemClock.elapsedRealtime() - guestAt;
-            if (l == null) { t.guestOver(m.prefs.launches ? "That launch isn't on the list any more" : "Rocket launches are switched off"); return; }
+            if (l == null) { t.guestOver(m.prefs.launches ? "That launch isn't on the list any more" : "Rocket launches are turned off"); return; }
             if (going.contains(l) && !l.american) { m.pick("L" + l.id); return; }  // One in the US comes by itself.
             boolean soon = l.exact && l.since(now) > -3600;
             if (since > PAD_MS && !soon || since > LOOK_MS && SystemClock.elapsedRealtime() - t.touchedAt > LOOK_MS && t.watchedUp()) { t.guestOver("Enough of the launch pad"); return; }
@@ -288,7 +288,7 @@ final class Space {
     /** What became of the followed crew. */
     private String landed(long now) {
         Homecoming h = lastLanding;
-        if (!m.prefs.launches && !(h != null && h.practice)) return "Rocket launches are switched off";
+        if (!m.prefs.launches && !(h != null && h.practice)) return "Rocket launches are turned off";
         if (h == null) return "The crew should be back on Earth";
         for (Homecoming x : source.landings) if (x.id.equals(h.id)) h = x;
         return h.lands > now ? "The landing of " + h.ship + " is put off" : "The crew should be back on Earth";
@@ -297,7 +297,7 @@ final class Space {
     /** What became of the followed launch. */
     private String ending(long now) {
         Launch l = last;
-        if (!m.prefs.launches && !(l != null && l.practice)) return "Rocket launches are switched off";
+        if (!m.prefs.launches && !(l != null && l.practice)) return "Rocket launches are turned off";
         if (l == null) return "The launch is over";
         for (Launch x : source.list) if (x.id.equals(l.id)) l = x;
         if (l.status == Launch.FAILURE) return l.name() + " didn't make it to orbit";
