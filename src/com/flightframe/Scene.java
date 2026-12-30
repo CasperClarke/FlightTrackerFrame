@@ -46,11 +46,11 @@ final class Scene extends View {
         put(left, top);
     }
 
-    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, float left, float top) {
+    void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, float left, float top) {
         wanted = true;
         launch = null; home = null; orbit = null;
         ship = s; place = p;
-        sea.side(side);
+        sea.side(side, lit, shore, lamps);
         put(left, top);
     }
 
@@ -151,10 +151,14 @@ final class Scene extends View {
 
     // ------------------------------------------------------------ places
 
+    /** The color of the sky above, and down at the horizon. */
+    static int high(float dark) { return RocketArt.mix(0xff3a6ea5, 0xff050a18, dark); }
+    static int low(float dark) { return RocketArt.mix(0xffbcd6e8, 0xff1a2746, dark); }
+
     /** high: in km. dark: from 0 by day to 1 at night. */
     private void sky(Canvas c, float l, float r, double high, float dark) {
         float up = (float) Math.min(1, high / 50);
-        int top = RocketArt.mix(RocketArt.mix(0xff3a6ea5, 0xff050a18, dark), 0xff02040a, up), low = RocketArt.mix(RocketArt.mix(0xffbcd6e8, 0xff1a2746, dark), 0xff0c2140, up);
+        int top = RocketArt.mix(high(dark), 0xff02040a, up), low = RocketArt.mix(low(dark), 0xff0c2140, up);
         fill.setColor(0xff000000);
         fill.setShader(new LinearGradient(0, 0, 0, H, top, low, Shader.TileMode.CLAMP));
         c.drawRect(l, 0, r, H, fill);
@@ -175,6 +179,7 @@ final class Scene extends View {
         }
     }
 
+    float dark(double lat, double lon, long now) { sun.set(now); return dark(lat, lon); }
     private float dark(double lat, double lon) { return sun.dark(sun.high(lat, lon)); }
 
     private void ground(Canvas c, float l, float r, float y, boolean water, float dark) {

@@ -143,6 +143,7 @@ final class Livery {
             if (l.charAt(0) == 'W') { hulls.add(l.substring(1, Math.min(l.length(), 60)).split("\t\\[")[0]); return; }  // ShipArt reads the rest when it needs it.
             if (l.charAt(0) == 'B') { ships.add(l.substring(1, l.lastIndexOf('\t'))); return; }
             if (l.charAt(0) == 'D') { ports.add(l.substring(1)); return; }
+            if (l.charAt(0) == 'I') return;  // The shore of a port. For ShipArt too.
             String rest = l.substring(2);
             int cut = rest.indexOf(' ');
             String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);

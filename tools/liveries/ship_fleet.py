@@ -88,7 +88,7 @@ def fleet():
     for i, a, k, y in rows(LADIES): yield i, a + ' Lady', 'Virgin', k, y, [SPLIT] + lady_paint(a)
 
 def lines():
-    """W: a class, with 'own' where the ship's paint goes. B: a ship. D: a port."""
+    """W: a class, with 'own' where the ship's paint goes. B: a ship. D: a port. I: what stands behind the ships in a port, by the name at the end of its line D."""
     import json; js = lambda v: json.dumps(v, separators=(',', ':'), ensure_ascii=True)
     from ship_ports import ports as harbors
     whole = lambda s: [[int(v) if isinstance(v, float) and v == int(v) else v for v in q] for q in flat(s)]
@@ -97,4 +97,6 @@ def lines():
     side = lambda k, a: whole(blue(a())) if k in bow or k == 'excel' else whole(a())
     out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in CLASSES.items()]
     out += ['\t'.join(('B' + i, a, l, k, y, js(whole(own)))) for i, a, l, k, y, own in fleet()]
-    return out + ['\t'.join(['D' + p[0]] + p[1:]) for p in harbors()]
+    from ship_shores import SHORES
+    out += ['I' + k + '\t' + js(whole(f())) for k, f in SHORES.items()]
+    return out + ['\t'.join(['D' + p[0]] + p[1:] + [p[0]] * (p[0] in SHORES)) for p in harbors()]

@@ -6,6 +6,8 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -32,12 +34,13 @@ import org.json.JSONException;
 
 /**
  * Pictures of cruise ships, from the side with the bow to the left and from above. Lines W of the livery file hold the
- * steps of each class, lines B the paint of each ship; tools/liveries/ship_kit.py explains them. They are long, so they aren't kept
+ * steps of each class, lines B the paint of each ship, lines I what stands behind the ships in a port; tools/liveries/ship_kit.py explains them. They are long, so they aren't kept
  * in memory: the file is gone through once for all the pictures that are wanted at that moment. Main thread, but for the painting.
  */
 final class ShipArt {
     static final int DEEP = 230, HIGH = 246;                         // The waterline of a side view, and its lower edge.
     static final int FROM = 150, TALL = 160;                         // The part of a view from above that is used.
+    static final float SHORE = 0.33f;                                // How high the picture of a port is for its width.
     private static final int EDGE = 8;                               // Room in front of the bow and behind the stern.
     static final float LONG = 1000 + 2 * EDGE;
 
@@ -46,7 +49,7 @@ final class ShipArt {
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService painter = Executors.newSingleThreadExecutor();
-    private final LruCache<String, Bitmap> sides = new LruCache<>(3);
+    private final LruCache<String, Bitmap> sides = new LruCache<>(8);
     private final Map<String, Bitmap> tops = new HashMap<>();        // By class. Small.
     static final float SMALL = 60;                                   // Up to about this long on the map a ship is drawn broader than it is, with a pale edge.
     private final Set<String> wanted = new HashSet<>(), failed = new HashSet<>();
@@ -77,11 +80,30 @@ final class ShipArt {
         return b;
     }
 
+    /** The lit windows of that picture alone, or null while they aren't painted yet. */
+    Bitmap lit(Ship s, int wide) {
+        fresh();
+        String key = "B" + s.ids[0] + "\t" + s.kind + "\t" + wide + "\tlit";
+        Bitmap b = sides.get(key);
+        if (b == null) want(key);
+        return b;
+    }
+
     /** From above, with the bow to the left. All of a class look alike. small: to be drawn no longer than SMALL. */
     Bitmap top(String kind, boolean small) {
         fresh();
         Bitmap b = tops.get(kind + (small ? "\tsmall" : ""));
         if (b == null) want("W" + kind + (small ? "\tsmall" : ""));
+        return b;
+    }
+
+    /** What stands behind the ships in a port, its lower edge on the water, or null when it isn't painted yet or has no drawing. */
+    Bitmap shore(Ship.Port p, int wide, boolean lit) {
+        if (p == null || p.shore.isEmpty()) return null;
+        fresh();
+        String key = "I" + p.shore + "\t" + wide + (lit ? "\tlit" : "");
+        Bitmap b = sides.get(key);
+        if (b == null) want(key);
         return b;
     }
 
@@ -102,7 +124,7 @@ final class ShipArt {
                 for (String k : now) {
                     String[] f = k.split("\t");
                     lines.add(f[0]);
-                    if (f.length > 2) lines.add("W" + f[1]);
+                    if (k.startsWith("B")) lines.add("W" + f[1]);
                 }
                 lines.add("W" + Ship.PLAIN);
                 Map<String, String> found = find(context, lines);
@@ -143,7 +165,7 @@ final class ShipArt {
         Map<String, String> out = new HashMap<>();
         try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "ISO-8859-1"), 65536)) {  // Nothing but ASCII in these lines, and this is quicker.
             for (String l; out.size() < starts.size() && (l = in.readLine()) != null; ) {
-                if (l.length() < 2 || l.charAt(0) != 'W' && l.charAt(0) != 'B') continue;
+                if (l.length() < 2 || l.charAt(0) != 'W' && l.charAt(0) != 'B' && l.charAt(0) != 'I') continue;
                 int tab = l.indexOf('\t');
                 if (tab < 0) continue;
                 String start = l.substring(0, tab);
@@ -162,16 +184,46 @@ final class ShipArt {
             if (l == null) l = lines.get("W" + Ship.PLAIN);
             return f.length > 1 ? edged(top(l, 96, 1.8f)) : top(l, 280, 1);
         }
+        if (key.startsWith("I")) {
+            Bitmap b = shore(lines.get(f[0]), Integer.parseInt(f[1]), font, f.length > 2);
+            return f.length > 2 ? soft(b) : b;
+        }
         String shape = lines.get("W" + f[1]), own = lines.get(f[0]);
-        return side(shape == null ? lines.get("W" + Ship.PLAIN) : shape, own, Integer.parseInt(f[2]), font);
+        if (shape == null) shape = lines.get("W" + Ship.PLAIN);
+        return f.length > 3 ? soft(side(shape, own, Integer.parseInt(f[2]), font, true)) : side(shape, own, Integer.parseInt(f[2]), font, false);
     }
 
-    static Bitmap side(String shape, String own, int wide, Typeface font) throws JSONException {
+    /** Lights as small as these jump from pixel to pixel when the ship rocks, which looks like flicker. So each one is spread a little. */
+    private static Bitmap soft(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] from = new int[w * h], to = new int[w * h];
+        b.getPixels(from, 0, w, 0, 0, w, h);
+        for (int y = 1; y < h - 1; y++) for (int x = 1; x < w - 1; x++) {
+            int sum = 0, i = y * w + x;
+            for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) sum += (from[i + v * w + u] >>> 24) * (2 - Math.abs(u)) * (2 - Math.abs(v));
+            to[i] = Math.min(255, sum / 9) << 24 | 0xffd98a;
+        }
+        b.setPixels(to, 0, w, 0, 0, w, h);
+        return b;
+    }
+
+    static Bitmap side(String shape, String own, int wide, Typeface font) throws JSONException { return side(shape, own, wide, font, false); }
+
+    private static Bitmap side(String shape, String own, int wide, Typeface font, boolean lit) throws JSONException {
         Bitmap b = Bitmap.createBitmap(wide, Math.round(wide / LONG * HIGH), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(wide / LONG, wide / LONG);
         c.translate(EDGE, 0);
-        new Steps(c, font).draw(new JSONArray(shape.split("\t", 5)[3]), own == null ? null : new JSONArray(own.split("\t", 6)[5]));
+        new Steps(c, font, lit).draw(new JSONArray(shape.split("\t", 5)[3]), own == null ? null : new JSONArray(own.split("\t", 6)[5]));
+        return b;
+    }
+
+    private static Bitmap shore(String line, int wide, Typeface font, boolean lit) throws JSONException {
+        Bitmap b = Bitmap.createBitmap(wide, Math.round(wide * SHORE), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.scale(wide / 1000f, wide / 1000f);
+        c.translate(0, 1000 * SHORE - DEEP);
+        new Steps(c, font, lit).draw(new JSONArray(line.split("\t", 2)[1]), null);
         return b;
     }
 
@@ -194,7 +246,7 @@ final class ShipArt {
         Canvas c = new Canvas(b);
         c.scale(wide / LONG, wide / LONG * broad);
         c.translate(EDGE, -FROM);
-        new Steps(c, null).draw(new JSONArray(shape.split("\t", 5)[4]), null);
+        new Steps(c, null, false).draw(new JSONArray(shape.split("\t", 5)[4]), null);
         return b;
     }
 
@@ -207,6 +259,8 @@ final class ShipArt {
                     side(l, null, 60, font).recycle();
                     top(l, 60, 1).recycle();
                     shapes.put(l.substring(1, l.indexOf('\t')), "W\t0\t0\t[[\"paint\"],[\"own\"]]\t[]");
+                } else if (l.startsWith("I")) {
+                    shore(l, 60, font, false).recycle();
                 } else if (l.startsWith("B")) {
                     String[] f = l.split("\t", 6);
                     if (!shapes.containsKey(f[3])) throw new IOException("no ship " + f[3]);
@@ -216,7 +270,7 @@ final class ShipArt {
         }
     }
 
-    /** Draws the steps. */
+    /** Draws the steps. For the lit windows alone, everything takes away the light behind it, so only windows that can be seen shine. */
     private static final class Steps {
         private final Canvas c;
         private final Typeface font;
@@ -224,7 +278,25 @@ final class ShipArt {
         private final RectF r = new RectF();
         private final Path path = new Path();
 
-        Steps(Canvas c, Typeface font) { this.c = c; this.font = font; }
+        private final boolean lit;
+
+        Steps(Canvas c, Typeface font, boolean lit) {
+            this.c = c;
+            this.font = font;
+            this.lit = lit;
+            if (lit) p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        }
+
+        /** About half of the windows, always the same ones. */
+        private void lamp(int seed, float x, float y, float w, float h) {
+            if (!lit) return;
+            seed = (seed ^ seed >>> 16) * 0x85ebca6b;
+            seed = (seed ^ seed >>> 13) * 0xc2b2ae35;
+            if (((seed ^ seed >>> 16) & 1) == 0) return;
+            p.setXfermode(null);
+            box(x, y, w, h, 0xffffffff);
+            p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        }
 
         void draw(JSONArray steps, JSONArray own) throws JSONException {
             int saved = c.save();
@@ -258,6 +330,8 @@ final class ShipArt {
                         float to = num(s, 2), y = num(s, 3), step = Math.max(1, num(s, 4)), w = num(s, 5), h = num(s, 6), round = Math.min(w, h) * 0.25f;
                         p.setColor(color(s, 7));
                         for (float x = num(s, 1); x + w <= to + 0.01f; x += step) { r.set(x, y, x + w, y + h); c.drawRoundRect(r, round, round, p); }
+                        // Also posts, rails, chairs and pale window frames are drawn this way: those are narrow or light.
+                        if (lit && w >= 2.2f && h >= 1.8f && h < 9 && light(color(s, 7)) < 190) for (float x = num(s, 1), from = x; x + w <= to + 0.01f; x += step) lamp(Math.round((x - from) / step) + (int) y * 97, x, y, w, h);
                         break;
                     }
                     case "bal": balconies(s); break;
@@ -294,6 +368,8 @@ final class ShipArt {
         private static float num(JSONArray s, int i) throws JSONException { return (float) s.getDouble(i); }
         private static int color(JSONArray s, int i) throws JSONException { return android.graphics.Color.parseColor(s.getString(i)); }
 
+        private static int light(int color) { return ((color >> 16 & 255) * 3 + (color >> 8 & 255) * 6 + (color & 255)) / 10; }
+
         private Path path(String d) { path.rewind(); SvgPath.append(path, d); return path; }
         private void fill(String d, int color) { p.setColor(color); c.drawPath(path(d), p); }
         private void box(float x, float y, float w, float h, int color) { p.setColor(color); c.drawRect(x, y, x + w, y + h, p); }
@@ -314,6 +390,7 @@ final class ShipArt {
                     box(x, t + gap * 0.12f, 0.9f, gap * 0.84f, wall);
                 }
                 box(from, t + gap * 0.56f, to - from, gap * 0.38f, rail);
+                if (lit) { x = from; for (int i = 0; x < to - 1; i++, x += cell) lamp(i + (int) t * 97, x + 1, t + gap * 0.2f, Math.min(cell, to - x) - 1.4f, gap * 0.38f); }
             }
         }
 
