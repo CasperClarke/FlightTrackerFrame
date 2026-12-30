@@ -34,7 +34,7 @@ On the frame, **Settings > Frame > Alexa > Turn on**. It shows four digits: "Ale
 
 The digits are needed because a skill hears from Amazon, not from the Echo at home, and Amazon doesn't say which home that is.
 
-For an Echo of another Amazon account, invite that account under **Distribution > Availability > Beta Test**, or publish the skill.
+For an Echo of another Amazon account, invite that account under **Distribution > Availability > Beta Test**, or publish the skill: the texts for the store are in [`STORE.md`](STORE.md), and the privacy policy in [`PRIVACY.md`](PRIVACY.md).
 
 ## What to say
 
