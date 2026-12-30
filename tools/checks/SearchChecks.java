@@ -87,7 +87,15 @@ public final class SearchChecks {
         is("before it leaves", t.state(day, false, CLOCK), "Today, not in the air yet");
         t.sighted(plane("DAL1", "\"ground\""), day);
         is("at the gate it hasn't flown", t.first + " " + t.reg, "0 N301DN");
-        t.sighted(plane("DAL1", "35000"), day + H);
+        Plane odd = plane("DAL1", "500");
+        odd.speedKt = Float.NaN;
+        t.sighted(odd, day); t.sighted(plane("DAL1", "\"ground\""), day);
+        is("one odd report isn't a takeoff", t.first, 0);
+        Plane up = plane("DAL1", "35000");
+        t.sighted(up, day + H);
+        up.fixAt += 8000;
+        t.sighted(up, day + H + 8000);
+        is("two at flying speed are", t.first, day + H);
         is("seen, then out of sight", t.state(day + 3 * H, true, CLOCK), "Last seen 10:00 AM");
         is("over the ocean it is still looked for", t.open(t.seen + 11 * H) + " " + t.open(t.until + 12 * H), "true false");
         Trip u = Trip.unpack(t.pack());

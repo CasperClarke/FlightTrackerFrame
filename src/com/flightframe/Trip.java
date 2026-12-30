@@ -22,6 +22,8 @@ final class Trip {
     long first, seen, landed;
     private String not = "";  // An aircraft that is flying an earlier day's flight.
     private long notAt;
+    private long up, upFix;    // The first of the reports at flying speed: when it was heard, and its fixAt.
+    private static final int FLYING_KT = 60, PROOF_MS = 5000;
 
     Trip(String number, List<String> calls, long day, long from, long until) {
         this.number = number; this.calls = new ArrayList<>(calls); this.day = day; this.from = from; this.until = until;
@@ -97,7 +99,11 @@ final class Trip {
     void sighted(Plane p, long now) {
         call = p.callsign;
         if (!p.reg.isEmpty()) reg = p.reg;
-        if (p.airborne()) { if (first == 0) first = now; landed = 0; }
+        if (p.airborne()) landed = 0;
+        // One odd report at the gate isn't a takeoff, or the flight would count as landed after the next: two at flying speed are.
+        if (!p.airborne() || !(p.speedKt > FLYING_KT)) up = 0;
+        else if (up == 0) { up = now; upFix = p.fixAt; }
+        else if (first == 0 && p.fixAt - upFix >= PROOF_MS) first = up;
         if (first > 0) seen = now;
     }
 

@@ -231,14 +231,24 @@ final class Plane {
     /** Many small aircraft never say that they are on the ground, so a slow one counts as down, unless it hovers. */
     boolean airborne() { return !ground && (Float.isNaN(speedKt) || speedKt > SLOW_KT || hovering); }
 
+    private static final long STANDING_MS = 2 * 60000;
+    private double restLat, restLon;
+    private float restAlt;
+    private long restAt = -1;  // Since which report it has been in the same place at the same height.
+
     /**
-     * Whether it hangs in the air, by its height above the nearest airfield. Altitudes go by air pressure and can be some hundred feet
-     * off, so on a field it takes more height than away from any, where the ground may lie differently too.
+     * Whether it hangs in the air. was: it was in the air until now. Altitudes go by air pressure and can be some hundred feet off,
+     * and the ground may lie higher than the nearest airfield. So one that wasn't seen flying has to be well above that, and one
+     * that doesn't move at all for two minutes stands on some strip or pad: a hovering one always drifts a little.
      */
-    boolean hovers(Airports airports) {
-        if (ground || !(speedKt <= SLOW_KT) || Float.isNaN(altFt) || airports == null) return false;
+    boolean hovers(Airports airports, boolean was) {
+        if (ground || !(speedKt <= SLOW_KT) || Float.isNaN(altFt) || airports == null) { restAt = -1; return false; }
+        if (restAt < 0 || Math.abs(altFt - restAlt) > 60 || Geo.km(lat, lon, restLat, restLon) > 0.1) { restAt = fixAt; restAlt = altFt; restLat = lat; restLon = lon; }
+        if (fixAt - restAt >= STANDING_MS) return false;
         Airports.Airport a = airports.best(lat, lon, 25, true, (x, km) -> km);
-        return a == null || altFt - a.elevation > (Geo.km(lat, lon, a.lat, a.lon) < (a.small() ? 4 : 6) ? 700 : 300);
+        if (a == null) return was;
+        float high = altFt - a.elevation;
+        return high > 1000 || was && high > (Geo.km(lat, lon, a.lat, a.lon) < (a.small() ? 4 : 6) ? 700 : 300);
     }
 
     String label() { return !callsign.isEmpty() ? callsign : !reg.isEmpty() ? reg : hex.toUpperCase(java.util.Locale.US); }

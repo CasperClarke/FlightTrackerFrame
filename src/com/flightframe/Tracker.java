@@ -80,7 +80,7 @@ final class Tracker implements Feed.Listener {
     String followId;
     private Track track;           // The path of the followed aircraft, or of the tapped one while none is followed.
     private Track second;          // The path of one tapped while another is followed.
-    private long followSeen, groundSince, prunedAt;
+    private long followSeen, groundSince, prunedAt, checkedAt;
     private boolean flown;  // The followed one has been in the air while followed.
 
     Tracker(Prefs prefs, Host host) {
@@ -530,8 +530,9 @@ final class Tracker implements Feed.Listener {
 
     private Plane take(Plane n) {
         Plane p = planes.get(n.hex);
+        boolean was = p != null && p.airborne();
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
-        p.hovering = p.hovers(airports);
+        p.hovering = p.hovers(airports, was);
         boolean chosen = p == followed || p == selected;
         for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
@@ -575,6 +576,12 @@ final class Tracker implements Feed.Listener {
         if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
         inTheAir(w.tail, p);
+    }
+
+    /** Whether one that a search found is in the air. */
+    boolean inTheAir(Plane p) {
+        Plane known = planes.get(p.hex);
+        return p.airborne() || known != null && known.airborne() || p.hovers(airports, false);
     }
 
     /** Kept over a restart, but not written for every report. */
@@ -712,7 +719,8 @@ final class Tracker implements Feed.Listener {
 
     /** Called often: ends a follow that has gone quiet, even while requests are failing. */
     void tick() {
-        if (SystemClock.elapsedRealtime() - prunedAt > 3000) { prune(); loadRoutes(); checkTrips(); }
+        if (SystemClock.elapsedRealtime() - prunedAt > 3000) prune();
+        if (SystemClock.elapsedRealtime() - checkedAt > 3000) { checkedAt = SystemClock.elapsedRealtime(); loadRoutes(); checkTrips(); }  // Not along with prune: answers keep putting that off.
         announce(SystemClock.elapsedRealtime());
         Plane card = shown();
         flights.tick(card, card == null ? null : route(card));

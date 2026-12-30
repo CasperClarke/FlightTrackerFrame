@@ -355,6 +355,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public boolean airportsReady() { return tracker.airports != null; }
     @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
     @Override public void settingsChanged() { map.refresh(); map.panels.invalidate(); }
+    @Override public boolean inTheAir(Plane p) { return tracker.inTheAir(p); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
         for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {

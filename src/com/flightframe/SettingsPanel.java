@@ -33,6 +33,7 @@ final class SettingsPanel extends FrameLayout {
         boolean airportsReady();
         /** The airport with this code, or null. */
         Airports.Airport airport(String typed);
+        boolean inTheAir(Plane p);
         /** What a watched tail is doing, in a few words. */
         String tailState(String tail);
         Livery livery();
@@ -980,7 +981,7 @@ final class SettingsPanel extends FrameLayout {
         typing = false;
         box.removeAllViews();
         final FlightSearch.Asked a = f.asked;
-        final boolean flight = a.tail.isEmpty(), up = f.plane != null && f.plane.airborne();
+        final boolean flight = a.tail.isEmpty(), up = f.plane != null && host.inTheAir(f.plane);
         header(flight ? a.number() : a.tail, "Search again", v -> showFind(""));
         LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         beside.leftMargin = px(10);
@@ -1045,8 +1046,8 @@ final class SettingsPanel extends FrameLayout {
             else showFound(f, first + i - back, first);
         });
         final boolean live = up && day == 0;
-        say(page, live ? "The map goes to it now, and shows where it lands. It leaves your list the day after."
-                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list the day after."
+        say(page, live ? "The map goes to it now, and shows where it lands. Then it leaves your list."
+                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list when it has landed."
                 : "The map will look for it that day. " + radio);
         page.addView(button("Watch this flight", true, v -> {
             Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);
