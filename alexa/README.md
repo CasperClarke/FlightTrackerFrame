@@ -28,6 +28,8 @@ This needs an [Amazon developer account](https://developer.amazon.com/alexa/cons
 5. Under **Test**, switch testing to *Development*. The skill now works on every Echo of that Amazon account, without being published.
 6. **In the app.** Put the address in `RELAY` in [`Alexa.java`](../src/com/flightframe/Alexa.java) without `https://`, so that nobody has to type it, and release a new version. Left empty, the frame asks for it. The one there now is the relay of this repository's own skill.
 
+For somebody who only wants to use the skill, the steps are in [`SETUP.md`](SETUP.md).
+
 ## Linking a frame
 
 On the frame, **Settings > Frame > Alexa > Turn on**. It shows four digits: "Alexa, ask Flight Frame to pair 4 8 2 1." That is all, once for each frame.
