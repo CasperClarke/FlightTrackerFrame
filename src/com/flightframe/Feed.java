@@ -3,8 +3,12 @@ package com.flightframe;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.JsonReader;
+import android.util.JsonToken;
 import android.util.Log;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,7 +16,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -32,6 +35,7 @@ final class Feed {
         void onRoutes(String code, java.util.Map<String, String[]> routes);
     }
 
+    private static final long SLOW_MS = 20000;  // Well within the time that aircraft stay without news.
     private static final long NEARBY_MS = 8000, FOLLOW_MS = 8000, WATCH_MS = 20000, SWEEP_MS = 2500, CIRCLE_MS = 45000, STATION_MS = 16000;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -40,6 +44,7 @@ final class Feed {
     volatile String chosen = "";  // Addresses of the aircraft whose paths are of use.
     private final ExecutorService extras = Executors.newSingleThreadExecutor(), lists = Executors.newSingleThreadExecutor();
     private final ExecutorService quick = Executors.newSingleThreadExecutor();  // Small questions, which shouldn't wait for a long path to load.
+    private final ExecutorService tables = Executors.newSingleThreadExecutor(), reports = Executors.newSingleThreadExecutor();  // Each asks another service: one that hangs holds up only its own.
     private final ExecutorService sweeps = Executors.newSingleThreadExecutor();  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
@@ -50,6 +55,7 @@ final class Feed {
     private final Object lock = new Object();
     private double lat, lon, radiusNm;
     private boolean ready, paused;
+    private volatile boolean slow;
     private volatile boolean closed;
     private boolean followInView;  // The last answer about the view had the followed aircraft in it.
     private long movedAt, nearbyAt = -1;  // When the view last moved, and when and where aircraft were last asked for.
@@ -171,7 +177,7 @@ final class Feed {
             Log.i("FlightFrame", "adsb.lol adds " + added + " to " + known.size() + ", " + Net.lolLeft + " requests left");
             if (little) synchronized (lock) { dry.add(new double[] {lat, lon, Math.max(DRY_NM, nm), now + DRY_MS}); }
             if (added > 0) tell(() -> listener.onNearby(fresh));
-        } catch (IOException | JSONException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Log.i("FlightFrame", "adsb.lol as well: " + e);
         } finally {
             synchronized (lock) { moreBusy = false; }
@@ -242,8 +248,21 @@ final class Feed {
         synchronized (lock) { paused = value; lock.notifyAll(); }
     }
 
-    /** For small questions of others. */
+    /** While the screen is dim and nobody is there, everything is asked less often. Back to normal at once. */
+    void setSlow(boolean value) {
+        if (value == slow) return;
+        synchronized (lock) {
+            slow = value;
+            if (value) return;
+            long now = SystemClock.elapsedRealtime();
+            view.at(Math.max(now, nearbyAt + 2500));
+            lock.notifyAll();
+        }
+    }
+
+    /** For small questions of others, to FreeFlightMap. */
     void ask(Runnable r) { ask(quick, r); }
+    void askWeather(Runnable r) { ask(reports, r); }
 
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
@@ -252,6 +271,8 @@ final class Feed {
         paths.shutdownNow();
         lists.shutdownNow();
         quick.shutdownNow();
+        tables.shutdownNow();
+        reports.shutdownNow();
     }
 
     /** Answers can come in after the map has closed: then nobody waits for them, and nothing more is asked. */
@@ -277,6 +298,7 @@ final class Feed {
                         q = !waiting ? Question.next(open, now) : Net.backupReady() ? Question.spare(open, now) : null;
                         if (q != null) {
                             long wait = Net.TURNS.apart(q.every);
+                            if (slow) wait = Math.max(wait, SLOW_MS);
                             if (spare) q.askedSpare(now, wait); else q.asked(now, wait);
                             if (q == view) { nearbyAt = now; askedLat = lat; askedLon = lon; askedNm = radiusNm; }
                             break;
@@ -313,7 +335,7 @@ final class Feed {
             boolean answered = false;
             try {
                 String path = q.batch != null ? q.batch.path : q.id != null ? (q.id.startsWith("r:") ? "registration/" : "hex/") + q.id.substring(2) : place(qLat, qLon, qRadius);
-                String said = spare ? Net.backup(path) : Net.aircraft(path);
+                byte[] said = spare ? Net.backup(path) : Net.aircraft(path);
                 if (q.batch != null) {
                     final java.util.Map<String, List<Plane>> found = q.batch.sort(parse(said, null, 0));
                     tell(() -> {
@@ -348,7 +370,7 @@ final class Feed {
                     final List<String> asked = q.id != null ? Collections.singletonList(q.id) : q.batch.ids;
                     tell(() -> { for (String s : asked) listener.onLookup(s, null); });
                 }
-            } catch (IOException | JSONException | RuntimeException e) {
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {  // Short of memory: the next answer may fit again.
                 Log.w("FlightFrame", "feed: " + e);
                 limited = e instanceof Net.Saving;
             }
@@ -368,7 +390,7 @@ final class Feed {
             final List<Plane> found = parse(Net.sweep(at[0], at[1]), keep, Keep.OLD);  // Not asked again for a while.
             sweepRest = 0;
             tell(() -> listener.onNearby(found));
-        } catch (IOException | JSONException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             sweepRest = Math.min(300000, Math.max(20000, sweepRest * 2));
             Log.i("FlightFrame", "sweep: " + e.getMessage() + ", waiting " + sweepRest / 1000 + " s");
             synchronized (lock) { nextSweep = SystemClock.elapsedRealtime() + sweepRest; askedAt.remove(at[0] + "," + at[1]); }
@@ -378,16 +400,28 @@ final class Feed {
     }
 
     /** keep: leaves out those it has no use for, beyond so many screens from the map; null takes all. */
-    static List<Plane> parse(String json, Keep keep, double beyond) throws JSONException {
+    static List<Plane> parse(byte[] json, Keep keep, double beyond) throws IOException {
         long now = SystemClock.elapsedRealtime();
-        JSONArray a = new JSONObject(json).optJSONArray("ac");
         List<Plane> out = new ArrayList<>();
-        for (int i = 0; a != null && i < a.length(); i++) {
-            Plane p = Plane.parse(a.getJSONObject(i), now);
-            if (p != null && (keep == null || keep.wants(p, beyond))) out.add(p);
+        // One aircraft at a time: around a busy airport the whole answer as objects takes 5 MB, every few seconds.
+        try (JsonReader in = new JsonReader(new InputStreamReader(new ByteArrayInputStream(json), "UTF-8"))) {
+            in.beginObject();
+            while (in.hasNext()) {
+                if (!in.nextName().equals("ac") || in.peek() != JsonToken.BEGIN_ARRAY) { in.skipValue(); continue; }
+                in.beginArray();
+                while (in.hasNext()) {
+                    if (in.peek() != JsonToken.BEGIN_OBJECT) { in.skipValue(); continue; }
+                    Plane p = Plane.read(in, now);
+                    if (p != null && (keep == null || keep.wants(p, beyond))) out.add(p);
+                }
+                in.endArray();
+            }
+            in.endObject();
         }
         return out;
     }
+
+    private volatile Airports airports;
 
     /** The path flown so far. The full file can lag a few minutes, so the recent one is added on the end. */
     void track(final String hex) {
@@ -397,10 +431,11 @@ final class Feed {
 
     private void path(String hex) {
         Track t = new Track(hex);
+        t.airports = airports;
         for (String kind : new String[] {"full", "recent"}) {
             try {
                 t.read(Net.trace("https://globe.adsb.fi/data/traces/" + hex.substring(4) + "/trace_" + kind + "_" + hex + ".json", () -> !closed && chosen.contains(hex)));
-            } catch (IOException | JSONException | RuntimeException e) {
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "track " + kind + ": " + e);
             }
         }
@@ -410,7 +445,7 @@ final class Feed {
     void airports(final android.content.res.AssetManager assets) {
         ask(extras, () -> {
             try (java.io.InputStream in = assets.open("airports.txt")) {
-                final Airports a = new Airports(in);
+                final Airports a = airports = new Airports(in);
                 tell(() -> listener.onAirports(a));
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("FlightFrame", "airports: " + e);  // The card then leaves the route out.
@@ -443,13 +478,15 @@ final class Feed {
             } catch (IOException | RuntimeException e) {
                 Log.w("FlightFrame", "route list: " + e);
                 file.delete();  // Damaged: fetched again next time.
+            } catch (OutOfMemoryError e) {
+                Log.w("FlightFrame", "route list: " + e);
             }
         });
     }
 
     /** What the route table says about a flight number. Often out of date: Route decides whether to believe it. */
     void table(final String callsign) {
-        ask(quick, () -> {
+        ask(tables, () -> {
             try {
                 String codes = new JSONObject(Net.text("https://vrs-standing-data.adsb.lol/routes/" + callsign.substring(0, 2) + "/" + callsign + ".json")).optString("airport_codes");
                 final String[] list = codes.isEmpty() || codes.equals("unknown") ? new String[0] : codes.split("-");

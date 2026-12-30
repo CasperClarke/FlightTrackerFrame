@@ -39,6 +39,21 @@ public final class LogChecks {
         is("a short stop isn't one", legs(both(fly(t, fci, orf, 30, 5000, true, true), fly(t + 1860, orf, fci, 30, 5000, true, true))).size(), 1);
         is("parked all day", legs(new ArrayList<>(java.util.Collections.nCopies(50, new Track.Fix(t, fci[0], fci[1], 0)))).size(), 0);
 
+        // At Aspen, 7,820 feet up, nobody hears the last 2,000 feet: 40 minutes later it leaves again.
+        Airports.Airport ase = airports.find("KASE"), den = airports.find("KDEN");
+        double[] aspen = {ase.lat, ase.lon}, denver = {den.lat, den.lon};
+        List<Track.Fix> hills = new ArrayList<>();
+        for (Track.Fix f : both(fly(t, denver, aspen, 40, 22000, true, true), fly(t + 4800, aspen, denver, 40, 22000, true, true))) if (f.alt > 9800 || f.alt == 0 && f.t != t + 2400 && f.t != t + 4800) hills.add(f);
+        is("two flights over the mountains", legs(hills).size(), 2);
+        Track path = new Track("a1b2c3");
+        path.airports = airports; path.fixes = new ArrayList<>(hills);
+        is("the path begins with the second", path.dropEarlier() + " " + (path.fixes.get(0).t > t + 4800), "true true");
+        is("and at the takeoff", path.fromTakeoff(), true);
+        List<Track.Fix> off = new ArrayList<>();
+        for (int i = 0; i < 20; i++) off.add(new Track.Fix(t + i * 30, ase.lat + 0.05 + i * 0.02, ase.lon, 10500 + 900 * i));
+        Route r = Route.work(off, "SKW5572", null, null, airports, false, 24000, 0, 0, 400, 39.6, -106.87, t + 600);
+        is("first heard at 10,500 feet it came from Aspen", r.from == null ? "?" : r.from.shown(), "ASE");
+
         // The end of one isn't heard, but the next begins there.
         List<FlightLog.Flight> log = new ArrayList<>();
         for (FlightLog.Flight f : legs(fly(t, fci, bct, 100, 40000, true, false))) FlightLog.add(log, f);

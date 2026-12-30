@@ -33,6 +33,7 @@ final class SettingsPanel extends FrameLayout {
         boolean airportsReady();
         /** The airport with this code, or null. */
         Airports.Airport airport(String typed);
+        boolean inTheAir(Plane p);
         /** What a watched tail is doing, in a few words. */
         String tailState(String tail);
         Livery livery();
@@ -358,7 +359,7 @@ final class SettingsPanel extends FrameLayout {
         for (int i = 0; i < 2; i++) {
             final int to = i == 0 ? at - 1 : at + 1;
             TextView b = small(i == 0 ? "\u2191" : "\u2193", "Move " + called + (i == 0 ? " up" : " down"), () -> {
-                java.util.Collections.swap(list, at, to);
+                if (Math.max(at, to) < list.size()) java.util.Collections.swap(list, at, to);  // A flight may have landed and left meanwhile.
                 prefs.save();
                 removed = null;
                 host.tailsChanged();
@@ -490,7 +491,7 @@ final class SettingsPanel extends FrameLayout {
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
         row(g, "Brightness", null).addView(new Slider(), new LinearLayout.LayoutParams(px(330), px(60)));
-        LinearLayout night = row(g, "At night", new String[] {"The same as by day", "The map, with little light", "Only a dim clock. A tap shows the map"}[prefs.night]), kinds = new LinearLayout(activity);
+        LinearLayout night = row(g, "At night", new String[] {"The same as by day", "Softer after sunset, very dim in these hours", "Softer after sunset, a clock in these hours"}[prefs.night]), kinds = new LinearLayout(activity);
         segments(kinds, new String[] {"Normal", "Dim", "Clock"}, prefs.night, 0, i -> { prefs.night = i; changed(); });
         night.addView(kinds, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
         if (prefs.night != Prefs.USUAL) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
@@ -979,7 +980,7 @@ final class SettingsPanel extends FrameLayout {
         typing = false;
         box.removeAllViews();
         final FlightSearch.Asked a = f.asked;
-        final boolean flight = a.tail.isEmpty(), up = f.plane != null && f.plane.airborne();
+        final boolean flight = a.tail.isEmpty(), up = f.plane != null && host.inTheAir(f.plane);
         header(flight ? a.number() : a.tail, "Search again", v -> showFind(""));
         LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         beside.leftMargin = px(10);
@@ -1044,8 +1045,8 @@ final class SettingsPanel extends FrameLayout {
             else showFound(f, first + i - back, first);
         });
         final boolean live = up && day == 0;
-        say(page, live ? "The map goes to it now, and shows where it lands. It leaves your list the day after."
-                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list the day after."
+        say(page, live ? "The map goes to it now, and shows where it lands. Then it leaves your list."
+                : f.plane != null || f.left > 0 ? "The map will look for it that day and follow it once it takes off. It leaves your list when it has landed."
                 : "The map will look for it that day. " + radio);
         page.addView(button("Watch this flight", true, v -> {
             Airports.Airport from = f.start.isEmpty() ? null : host.airport(f.start);

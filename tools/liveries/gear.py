@@ -47,6 +47,7 @@ GEAR = {
  'fighter': (15.0, .95, (4.6, .46), [(8.6, .66, 1, 0)], ''), 'p3': (33.2, 1.35, (4.9, .76), [(13.9, 1.1, 1, 0)], ''), 'c130': (29.8, .62, (3.9, .99), [(13.7, 1.42, 2, 1.52)], 's'),
  'an124': (69, 1.3, (8.0, 1.12), [(31.5, 1.27, 5, 1.7)], 's'), 'c5': (75, 1.3, (9.2, 1.24), [(29.6, 1.24, 2, 1.6), (35.2, 1.24, 2, 1.6)], 's'), 'il76': (46.6, 1.2, (6.0, 1.1), [(20.4, 1.3, 2, 2.58)], 's'),
  'a400': (45.1, .95, (5.2, .94), [(18.6, 1.1, 3, 1.55)], 's'), 'kc390': (35.2, 1.0, (4.2, .8), [(15.5, 1.1, 2, 1.35)], 's'), 'c17': (53, 1.15, (6.2, 1.02), [(25.5, 1.27, 2, 2.5)], 's'),
+ 'b742': (70.7, 2.05, (7.9, 1.24), [(31.9, 1.24, 2, 1.47), (35.0, 1.24, 2, 1.47)], 'd'), 'b742f': (70.7, 2.05, (7.9, 1.24), [(31.9, 1.24, 2, 1.47), (35.0, 1.24, 2, 1.47)], 'd'), 
  'b744': (70.7, 2.05, (7.9, 1.24), [(31.9, 1.24, 2, 1.47), (35.0, 1.24, 2, 1.47)], 'd'), 'b744f': (70.7, 2.05, (7.9, 1.24), [(31.9, 1.24, 2, 1.47), (35.0, 1.24, 2, 1.47)], 'd'),
  'b748': (76.3, 2.1, (7.9, 1.32), [(35.9, 1.32, 2, 1.47), (39.0, 1.32, 2, 1.47)], 'd'), 'b748f': (76.3, 2.1, (7.9, 1.32), [(35.9, 1.32, 2, 1.47), (39.0, 1.32, 2, 1.47)], 'd'),
  'dreamlifter': (71.7, 2.05, (7.9, 1.24), [(31.9, 1.24, 2, 1.47), (35.0, 1.24, 2, 1.47)], 'd'), 'beluga': (56.2, 2.0, (6.5, 1.0), [(25.2, 1.24, 2, 1.4)], 'd'), 'belugaxl': (63.1, 2.1, (6.67, 1.05), [(32.06, 1.4, 2, 1.98)], 'd'),
@@ -64,14 +65,23 @@ GEAR = {
  # Propeller aircraft whose wheels go up
  'kingair': (13.35, 1.05, (1.75, .56), [(6.3, .6, 1, 0)], ''), 'king350': (14.23, 1.05, (1.95, .56), [(6.9, .6, 1, 0)], ''), 'king90': (10.82, .95, (1.55, .46), [(5.3, .6, 1, 0)], ''),
  'pc12': (14.4, .95, (1.55, .45), [(5.05, .62, 1, 0)], ''), 'tbm': (10.7, .85, (1.4, .4), [(4.3, .5, 1, 0)], ''), 'baron': (9.1, .62, (1.1, .38), [(3.55, .46, 1, 0)], ''), 'seminole': (8.4, .6, (1.05, .36), [(3.6, .42, 1, 0)], ''),
+ 'c310': (9.74, .6, (1.5, .4), [(3.95, .48, 1, 0)], ''), 'osprey': (17.5, .62, (2.7, .5), [(8.7, .72, 1, 0)], 's'), 'mitchell': (16.1, 1.3, (1.5, .8), [(5.6, 1.18, 1, 0)], ''), 'warthog': (16.2, 1.1, (3.6, .6), [(7.6, .92, 1, 0)], ''),
+ 'b727': (46.7, 1.2, (4.4, .81), [(23.6, 1.24, 1, 0)], 'd'), 'bae146': (28.6, .7, (1.9, .7), [(12.9, .98, 1, 0)], 's'), 'c295': (24.5, .65, (2.3, .6), [(9.2, .9, 2, 1.25)], 's'), 'b52': (48.5, 1.2, (9.4, 1.42), [(10.9, 1.42, 1, 0), (24.3, 1.42, 1, 0)], ''),
+ 'goose': (11.7, 1.0, None, [(3.95, .8, 1, 0)], ''), 'a109': (13.0, .5, (3.1, .36), [(6.6, .45, 1, 0)], ''),
+ 'dc3': (19.65, 1.25, None, [(4.75, 1.15, 1, 0)], ''), 'beech18': (10.7, .95, None, [(2.5, .75, 1, 0)], ''), 'mustang': (9.93, .75, None, [(2.9, .69, 1, 0)], ''), 'texan': (8.94, .95, None, [(2.3, .69, 1, 0)], ''),
+ 'albatros': (12.13, .75, (2.7, .43), [(6.2, .61, 1, 0)], ''), 'mu2': (12.01, .55, (1.45, .4), [(6.5, .6, 1, 0)], 's'), 'avanti': (14.41, .75, (1.66, .42), [(7.46, .5, 1, 0)], ''),
+ 'skymaster': (9.07, .72, (1.45, .38), [(4.05, .45, 1, 0)], ''), 'tecnam': (8.7, .48, (.83, .33), [(3.78, .42, 1, 0)], ''), 'aw139': (15.4, .45, (2.1, .42), [(7.1, .6, 1, 0)], ''),
  'navajo': (9.94, .75, (1.1, .42), [(3.8, .55, 1, 0)], ''), 'bonanza': (8.4, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'vtail': (8.0, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'mooney': (7.9, .55, (.95, .36), [(2.95, .4, 1, 0)], ''),
 }
 # Wheels, floats or skids are in the drawing already.
-FIXED = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60'.split()
+FIXED = 'airship drone joby trike parachute apache cornell b429 huey s92 chinook icon lake gyro bell47 longez balloon biplane pitts cropduster aerobat ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
 
 # Lights that would land in the wrong place by themselves. See place().
 LAMPS = {
+ 'b429': dict(tip=[485, 209]), 'huey': dict(tip=[467, 202]), 'bell47': dict(tail=[948, 180]), 'gyro': dict(tail=[956, 373]),
  'b407': dict(tip=[455, 185], land=[165, 232], taxi=[165, 232]), 'twinheli': dict(tip=[410, 205], land=[148, 268], taxi=[148, 268]),
+ **{s: {k: [-900, -900] for k in ('tip', 'tail', 'beacon', 'land', 'taxi')} for s in ('glider', 'balloon')},  # Have none: out of the picture, because the app wants a place for each.
+ 'mu2': dict(beacon=[687, 118, 480, 279]),
  'r44': dict(tip=[400, 185], land=[255, 225], taxi=[255, 225]), 'ec35': dict(tip=[410, 190]),
 }
 
@@ -79,12 +89,12 @@ LAMPS = {
 # Airbus strobes flash twice in a row, Boeing's once.
 ONE, TWO = [1100, 0], [1150, 0, 170]
 AIRBUS = 'a319 a320 a321 bcs a332 a333 a359 a35k a346 a388 a400 beluga belugaxl atr'.split()
-LIGHT = 'c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
+LIGHT = 'airship drone joby c310 trike parachute apache mitchell goose cornell b429 a109 huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
 RED = [1250, 550]
 
 # Blades of a propeller or main rotor, where there aren't three. A tail rotor's are counted off the drawing.
-BLADES = dict(c150=2, c172=2, cub=2, pa28=2, rv=2, taildragger=2, vtail=2, seminole=2, kingair=4, king350=4, king90=4, pc12=5, tbm=5, atr=6, dh8=6, saab=4, c130=4, a400=8, p3=4, guppy=4, g1=4,
-              r44=2, b407=4, twinheli=4, ec35=4, h60=4)
+BLADES = dict(joby=5, drone=2, apache=4, c295=6, c310=3, goose=3, cornell=2, b429=4, a109=4, huey=2, s92=4, icon=3, gyro=2, bell47=2, beech18=2, mustang=4, texan=2, avanti=5, longez=2, biplane=2, pitts=2, skymaster=2, ercoupe=2, cropduster=5, c150=2, c172=2, cub=2, pa28=2, rv=2, taildragger=2, vtail=2, seminole=2, kingair=4, king350=4, king90=4, pc12=5, tbm=5, atr=6, dh8=6, saab=4, c130=4, a400=8, p3=4, guppy=4, g1=4,
+              r44=2, b407=4, twinheli=4, ec35=4, h60=4, aw139=5, tecnam=2)
 
 METAL, SHINE, BRACE, PLATE, SEAM = '#b4bec8', '#f2f5f8', '#87929e', '#dbe1e7', '#66303c4a'
 

@@ -27,6 +27,12 @@ final class Sun {
         level = (float) cosNorth;
     }
 
+    /** The sine of its height above the horizon at a place. */
+    double high(double lat, double lon) {
+        double la = Math.toRadians(lat);
+        return Math.sin(la) * sinNorth + Math.cos(la) * cosNorth * Math.cos(Math.toRadians(lon) - east);
+    }
+
     /** 0 by day, 1 at night, in between at dusk and dawn. high: the sine of the sun's height. */
     float dark(double high) {
         if (!on) return 0;

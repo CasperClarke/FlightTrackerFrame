@@ -115,9 +115,43 @@ public final class ShortFinalChecks {
             double n = right + wrong + none;
             is(String.format(java.util.Locale.US, "%s %d km out: %.0f%% right, %.2f%% wrong, else the 6 minutes", liner ? "airliners" : "others", km, 100 * right / n, 100 * wrong / n), wrong / n < 0.01, true);
         }
+        // Lost among the mountains, as adsb.lol told it on 30 December 2026.
+        is("RKJ16, 7,400 feet above Eagle, level and pointed past it", lost("RKJ16", 39.8664, -106.8538, 13950, 128, 25000), "EGE");
+        is("SKW3689, 41 km from Sun Valley", lost("SKW3689", 43.1975, -114.0277, 9225, 0, 34000), "SUN");
+        is("LXJ578 went to Driggs: not taken for Jackson next door", lost("LXJ578", 43.6865, -111.1614, 7875, -900, 40000), "-");
+        is("TCN946, 42 km from Eagle and 10,300 feet above it", lost("TCN946", 40.006577, -106.778809, 16875, -512, 41000), "EGE");
+        is("still climbing out of Aspen", lost("N1", 39.35, -106.95, 12000, 2000, 12000), "-");
+        is("crossing high above Aspen", lost("UAL1", 39.25, -106.9, 34000, 0, 38000), "-");
+        is("level all the way", lost("N1", 39.45, -106.9, 13500, 0, 14000), "-");
+        for (int km = 10; km <= 40; km += 10) {
+            int right = 0, wrong = 0, none = 0;
+            for (Airports.Airport a : all) {
+                if (a.elevation < 4500 || a.small()) continue;
+                for (int turn = 0; turn < 360; turn += 45) {
+                    Plane q = plane("DAL1", a, km, Math.min(8000, 172 * km + 2000), turn, -900, 0);
+                    Airports.Airport b = Stage.valley(q, airports, null, 35000);
+                    if (b == null) none++; else if (b.code.equals(a.code)) right++; else wrong++;
+                }
+            }
+            double n = right + wrong + none;
+            is(String.format(java.util.Locale.US, "high fields, lost %d km out: %.0f%% right, %.1f%% wrong, else a lost signal", km, 100 * right / n, 100 * wrong / n), wrong / n < 0.2, true);
+        }
+        // Heights the list lacks.
+        is("a strip without a height beside others that lie high", height(38.4871, -110.9138) > 4000, true);
+        is("one by the sea", height(6.1624, 73.2875), 0);
+
         System.out.println(failed == 0 ? "All right." : failed + " wrong.");
         if (failed > 0) System.exit(1);
     }
+
+    private static String lost(String callsign, double lat, double lon, int alt, int climb, int top) {
+        Plane p = new Plane();
+        p.callsign = callsign; p.category = callsign.startsWith("SKW") ? "A3" : "A2"; p.lat = lat; p.lon = lon; p.altFt = alt; p.climbFpm = climb; p.trackDeg = 101; p.speedKt = 300;
+        Airports.Airport a = Stage.valley(p, airports, null, top);
+        return a == null ? "-" : a.shown();
+    }
+
+    private static int height(double lat, double lon) { return airports.best(lat, lon, 1, true, (a, km) -> km).elevation; }
 
     private static Plane turned(Plane p, float by) { p.trackDeg += by; return p; }
 }

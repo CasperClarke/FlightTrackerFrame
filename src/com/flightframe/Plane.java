@@ -2,7 +2,9 @@ package com.flightframe;
 
 import android.graphics.Color;
 import android.os.SystemClock;
-import org.json.JSONObject;
+import android.util.JsonReader;
+import android.util.JsonToken;
+import java.io.IOException;
 
 /** One aircraft. Positions arrive every several seconds; between them it is moved along its own track. */
 final class Plane {
@@ -16,7 +18,11 @@ final class Plane {
     Airports.Airport field;  // Where it was about to touch down at its last report, or null.
     long reachMs;      // How long after that report it gets there.
     long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
-    static final long QUIET_MS = 45000;
+    static final long QUIET_MS = 45000, VALLEY_MS = 330000;  // The latter just before a lost signal is given up.
+    Airports.Airport valley;  // Where it was coming down to, should it stay quiet that long. Else null.
+    boolean guessed;          // It is down only by that.
+    float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
+    float top = -10000;       // The highest it was heard since it was on the ground.
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
     // Whether the map has picked it to be drawn, and how far it has faded in.
@@ -58,41 +64,67 @@ final class Plane {
     double[] trailX, trailY;  // On the flat map. Made when needed: most aircraft in a wide view never need them.
     int trailCount;
 
-    static Plane parse(JSONObject o, long receivedAt) {
-        double lat = o.optDouble("lat"), lon = o.optDouble("lon");
-        String hex = o.optString("hex").trim().toLowerCase(java.util.Locale.US);
-        if (hex.isEmpty() || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
+    /** Reads one aircraft of an answer, or null when it has no place. Half of what is told about each is of no use here and is passed over. */
+    static Plane read(JsonReader in, long receivedAt) throws IOException {
         Plane p = new Plane();
-        p.hex = hex;
-        p.lat = lat;
-        p.lon = lon;
-        p.callsign = text(o, "flight");
-        p.reg = text(o, "r");
+        p.lat = p.lon = Double.NaN;
+        double seen = 0;
+        float geometric = Float.NaN, trueHeading = Float.NaN, magnetic = Float.NaN, geometricRate = Float.NaN;
+        in.beginObject();
+        while (in.hasNext()) {
+            switch (in.nextName()) {
+                case "hex": p.hex = text(in).toLowerCase(java.util.Locale.US); break;
+                case "lat": p.lat = number(in); break;
+                case "lon": p.lon = number(in); break;
+                case "flight": p.callsign = text(in); break;
+                case "r": p.reg = text(in); break;
+                case "t": p.type = text(in); break;
+                case "desc": p.desc = text(in); break;
+                case "ownOp": p.owner = text(in); break;
+                case "category": p.category = text(in); break;
+                case "squawk": p.squawk = text(in); break;
+                case "emergency": p.emergency = text(in); break;
+                case "alt_baro": {
+                    String alt = text(in);
+                    p.ground = alt.equals("ground");
+                    p.altFt = p.ground ? 0 : (float) number(alt);
+                    break;
+                }
+                case "alt_geom": geometric = (float) number(in); break;
+                case "gs": p.speedKt = (float) number(in); break;
+                case "track": p.trackDeg = (float) number(in); break;
+                case "true_heading": trueHeading = (float) number(in); break;
+                case "mag_heading": magnetic = (float) number(in); break;
+                case "baro_rate": p.climbFpm = (float) number(in); break;
+                case "geom_rate": geometricRate = (float) number(in); break;
+                case "seen_pos": seen = number(in); break;
+                default: in.skipValue();
+            }
+        }
+        in.endObject();
+        if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
         if (!p.reg.isEmpty() && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
-        p.type = text(o, "t");
-        p.desc = text(o, "desc");
-        p.owner = text(o, "ownOp");
-        p.category = text(o, "category");
-        p.squawk = text(o, "squawk");
-        p.emergency = text(o, "emergency");
-        p.ground = "ground".equals(o.optString("alt_baro"));
-        p.altFt = p.ground ? 0 : number(o, "alt_baro");
-        if (Float.isNaN(p.altFt)) p.altFt = number(o, "alt_geom");
-        p.speedKt = number(o, "gs");
-        p.trackDeg = number(o, "track");
-        if (Float.isNaN(p.trackDeg)) p.trackDeg = number(o, "true_heading");
-        if (Float.isNaN(p.trackDeg)) p.trackDeg = number(o, "mag_heading");
-        p.climbFpm = number(o, "baro_rate");
-        if (Float.isNaN(p.climbFpm)) p.climbFpm = number(o, "geom_rate");
-        double seen = o.optDouble("seen_pos", 0);
+        if (Float.isNaN(p.altFt)) p.altFt = geometric;
+        if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
+        if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;
         p.fixAt = receivedAt - (long) (Math.max(0, Double.isNaN(seen) ? 0 : seen) * 1000);
         return p;
     }
 
-    private static String text(JSONObject o, String key) { return o.isNull(key) ? "" : o.optString(key).trim(); }
+    /** Something odd in one field must not cost the whole answer. */
+    private static String text(JsonReader in) throws IOException {
+        JsonToken kind = in.peek();
+        if (kind == JsonToken.STRING || kind == JsonToken.NUMBER) return in.nextString().trim();
+        in.skipValue();
+        return "";
+    }
 
-    private static float number(JSONObject o, String key) { return (float) o.optDouble(key, Double.NaN); }
+    private static double number(JsonReader in) throws IOException { return in.peek() == JsonToken.NUMBER ? in.nextDouble() : number(text(in)); }
+
+    private static double number(String s) {
+        try { return s.isEmpty() ? Double.NaN : Double.parseDouble(s); } catch (NumberFormatException e) { return Double.NaN; }
+    }
 
     /** Takes in a newer report of the same aircraft. */
     void update(Plane n) { update(n, SystemClock.elapsedRealtime()); }
@@ -105,7 +137,8 @@ final class Plane {
             double wasLat = showLat, wasLon = showLon;
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
             reachMs = downAt = 0;
-            field = null;
+            field = valley = null;
+            guessed = false;
             altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
@@ -125,6 +158,7 @@ final class Plane {
             firstSeen = now;
             showTrack = Float.isNaN(trackDeg) ? 0 : trackDeg;
         }
+        top = ground ? -10000 : altFt > top ? altFt : top;
         if (n.wide) { place(now); return; }
         if (trailX == null) { trailX = new double[TRAIL]; trailY = new double[TRAIL]; }
         if (trailCount == TRAIL) {
@@ -156,6 +190,16 @@ final class Plane {
 
     /** Whether it has been quiet for so long that it must be down. */
     boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
+
+    /** The same for one that was still far out. */
+    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > VALLEY_MS; }
+
+    /** It has come down to that field, by the shortest way at a usual speed, as far as anybody knows. */
+    void intoValley() {
+        field = valley;
+        guessed = true;
+        reachMs = Math.min(VALLEY_MS, (long) (Geo.km(lat, lon, field.lat, field.lon) * 1.2 / (170 * 1.852) * 3600000));
+    }
 
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
     void touchDown(long now) {
@@ -197,7 +241,31 @@ final class Plane {
 
     long age(long now) { return now - fixAt; }
 
-    boolean airborne() { return !ground && (Float.isNaN(speedKt) || speedKt > 35); }
+    private static final float SLOW_KT = 35;
+    boolean hovering;  // Slow, but clearly up: a helicopter over one place, or an airship.
+
+    /** Many small aircraft never say that they are on the ground, so a slow one counts as down, unless it hovers. */
+    boolean airborne() { return !ground && (Float.isNaN(speedKt) || speedKt > SLOW_KT || hovering); }
+
+    private static final long STANDING_MS = 2 * 60000;
+    private double restLat, restLon;
+    private float restAlt;
+    private long restAt = -1;  // Since which report it has been in the same place at the same height.
+
+    /**
+     * Whether it hangs in the air. was: it was in the air until now. Altitudes go by air pressure and can be some hundred feet off,
+     * and the ground may lie higher than the nearest airfield. So one that wasn't seen flying has to be well above that, and one
+     * that doesn't move at all for two minutes stands on some strip or pad: a hovering one always drifts a little.
+     */
+    boolean hovers(Airports airports, boolean was) {
+        if (ground || !(speedKt <= SLOW_KT) || Float.isNaN(altFt) || airports == null) { restAt = -1; return false; }
+        if (restAt < 0 || Math.abs(altFt - restAlt) > 60 || Geo.km(lat, lon, restLat, restLon) > 0.1) { restAt = fixAt; restAlt = altFt; restLat = lat; restLon = lon; }
+        if (fixAt - restAt >= STANDING_MS) return false;
+        Airports.Airport a = airports.best(lat, lon, 25, true, (x, km) -> km);
+        if (a == null) return was;
+        float high = altFt - a.elevation;
+        return high > 1000 || was && high > (Geo.km(lat, lon, a.lat, a.lon) < (a.small() ? 4 : 6) ? 700 : 300);
+    }
 
     String label() { return !callsign.isEmpty() ? callsign : !reg.isEmpty() ? reg : hex.toUpperCase(java.util.Locale.US); }
 

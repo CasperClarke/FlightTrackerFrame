@@ -192,7 +192,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private boolean started;
     private NightClock clock;  // Over the map during the night hours, or null.
-    private static final long AWAKE_MS = 2 * 60000;
+    private static final long AWAKE_MS = 5 * 60000;
     private long wokenAt = -AWAKE_MS;
 
     /** Nothing is asked for while the map can't be seen. */
@@ -281,17 +281,25 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private void applyBrightness() {
         long now = android.os.SystemClock.elapsedRealtime();
-        boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null;
+        boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null, clocked = night && prefs.night == Prefs.CLOCK;
         // Not before there is a place, nor while the frame doesn't know the time.
-        showClock(night && prefs.night == Prefs.CLOCK && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        showClock(clocked && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        if (map.dim != night) { map.dim = night; map.refresh(); }
+        float day = prefs.brightness < 0 ? Prefs.eye(system()) : prefs.brightness, dimmed = prefs.dimmed(day, System.currentTimeMillis(), panel == null);
+        float want = clock != null ? 0.03f : dimmed < day || prefs.brightness >= 0 ? Prefs.light(dimmed) : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (prefs.brightness < 0 && want > 0) want = Math.min(want, system());
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
-        float set = prefs.brightness < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : 0.03f + 0.97f * prefs.brightness * prefs.brightness;
-        float least = clock != null ? 0.03f : 0.06f, want = !night ? set : prefs.brightness < 0 ? least : Math.min(least, set);
-        if (lp.screenBrightness != want) { lp.screenBrightness = want; getWindow().setAttributes(lp); }
+        if (Math.round(lp.screenBrightness * 255) != Math.round(want * 255)) { lp.screenBrightness = want; getWindow().setAttributes(lp); }  // The screen has no finer steps.
         handler.removeCallbacks(brightness);
-        handler.postDelayed(brightness, clock == null && night && now - wokenAt < AWAKE_MS ? AWAKE_MS - (now - wokenAt) + 50 : 60000 - System.currentTimeMillis() % 60000 + 100);  // As the minute begins.
+        // As the minute begins, and often enough in between that a fade shows no steps.
+        long minute = 60000 - System.currentTimeMillis() % 60000 + 100, wait = clock != null ? minute : Math.min(minute, FADE_MS);
+        handler.postDelayed(brightness, clock == null && clocked && now - wokenAt < AWAKE_MS ? Math.min(wait, AWAKE_MS - (now - wokenAt) + 50) : wait);
     }
+
+    private static final long FADE_MS = 10000;
+
+    /** The frame's own setting, from 0 to 1. */
+    private float system() { return Math.max(1, Math.min(255, android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 255))) / 255f; }
 
     /** A wall display has nobody to reopen it, so it reopens itself. */
     private void restartAfterCrash() {
@@ -354,6 +362,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public boolean airportsReady() { return tracker.airports != null; }
     @Override public Airports.Airport airport(String typed) { return tracker.airports == null ? null : tracker.airports.named(typed, prefs.homeLat, prefs.homeLon); }
     @Override public void settingsChanged() { map.refresh(); map.panels.invalidate(); }
+    @Override public boolean inTheAir(Plane p) { return tracker.inTheAir(p); }
     @Override public void homeZoomChanged() { map.previewHome(); }
     @Override public String tailState(String tail) {
         for (Tracker.Watch w : tracker.watches) if (w.tail.equals(tail)) {

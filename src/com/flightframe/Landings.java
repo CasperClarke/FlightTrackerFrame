@@ -31,6 +31,8 @@ final class Landings {
         long at;           // Clock time in milliseconds.
         long checked;      // Up to here FreeFlightMap has been asked about newer flights.
         boolean own;       // Seen by the frame itself, so the time is right.
+        boolean guess;     // Only gone quiet on the way there. Not kept over a restart.
+        Landing before;    // What was known until that guess, or null.
     }
 
     /** What FreeFlightMap says about one aircraft. */
@@ -173,13 +175,24 @@ final class Landings {
     /** For a flight that is looked up anew. */
     void forget(String tail) { known.remove(tail); askedAt.remove(tail); dueAt.remove(tail); }
 
-    /** The frame saw it come down. a is null away from any airport. */
-    void landed(String tail, Airports.Airport a, long at) {
+    /** The frame saw it come down. a is null away from any airport. guessed: it only went quiet on the way there, so an answer may correct it. */
+    void landed(String tail, Airports.Airport a, long at, boolean guessed) {
         Landing l = new Landing();
         l.code = a == null ? "" : a.code;
-        l.at = l.checked = at;
-        l.own = true;
+        l.at = at;
+        l.checked = guessed ? 0 : at;
+        l.own = !guessed;
+        l.guess = guessed;
+        if (guessed) l.before = known.get(tail);
         known.put(tail, l);
+        save();
+    }
+
+    /** It is heard in the air again: that guess was wrong. An answer that has come in since stands. */
+    void takeBack(String tail) {
+        Landing l = known.get(tail);
+        if (l == null || !l.guess) return;
+        if (l.before == null) known.remove(tail); else known.put(tail, l.before);
         save();
     }
 
@@ -201,6 +214,7 @@ final class Landings {
         }
         // The list lags: only once it has caught up is there no need to look again.
         if (a.read && !a.flying && (a.ended > a.seen - SAME_MS || now - a.seen > 3 * 60 * MINUTE)) n.checked = Math.max(n.checked, a.seen);
+        if (old != null && n.code.equals(old.code) && n.at == old.at) { n.guess = old.guess; n.before = old.before; }  // It says nothing about that guess.
         return n.at == 0 ? null : n;
     }
 

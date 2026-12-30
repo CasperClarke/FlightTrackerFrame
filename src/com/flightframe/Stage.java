@@ -67,6 +67,32 @@ final class Stage {
         return km < 1.5 || km <= SHORT_KM && Math.abs((Geo.bearing(p.lat, p.lon, a.lat, a.lon) - p.trackDeg + 540) % 360 - 180) < 40 ? a : null;
     }
 
+    static final double VALLEY_KM = 45;
+
+    /**
+     * The field it was coming down to, or null, for one that goes quiet too far out for shortFinal. Among mountains the last that is
+     * heard can be 7,000 to 10,000 feet above the field, level, and pointed past it. So this only asks whether it had begun to come down and
+     * whether one field is the clear choice, and it counts only after minutes without a word. likely: as above. top: the highest it was.
+     */
+    static Airports.Airport valley(Plane p, Airports airports, Airports.Airport likely, float top) {
+        if (p.ground || p.wide || Float.isNaN(p.altFt) || !(top - p.altFt > 3000 || p.climbFpm < -300) || p.climbFpm > 500) return null;
+        if (likely != null) return reaches(p, likely, Geo.km(p.lat, p.lon, likely.lat, likely.lon)) ? likely : null;
+        final double[] two = {Double.MAX_VALUE, Double.MAX_VALUE};
+        final boolean large = p.category.equals("A3") || p.category.equals("A4") || p.category.equals("A5");  // Airliners.
+        final int small = Route.airline(p.callsign) ? 25 : 10;  // Hired jets have such flight numbers too, and do use strips.
+        Airports.Airport a = airports.best(p.lat, p.lon, VALLEY_KM + 10, true, (b, km) -> {
+            double s = !reaches(p, b, km) || large && b.small() ? Double.NaN : km + (b.small() ? small : b.kind == 'N' ? 3 : 0);
+            if (s < two[0]) { two[1] = two[0]; two[0] = s; } else if (s < two[1]) two[1] = s;
+            return s;
+        });
+        return two[1] - two[0] < 8 ? null : a;
+    }
+
+    private static boolean reaches(Plane p, Airports.Airport a, double km) {
+        double high = p.altFt - a.elevation;
+        return km <= VALLEY_KM && high > -500 && high < Math.min(11000, 260 * km + 3000);
+    }
+
     /** It has landed, though no report says so. */
     void touchDown() { now = PARKED; came = false; movedAt = -1; }
 

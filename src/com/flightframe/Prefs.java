@@ -16,13 +16,14 @@ final class Prefs {
     final SharedPreferences store;
     private boolean gone;
     long santaOff;               // The Christmas Eve on which nobody wants to follow Santa any more.
+    long santaGone;              // The one on which he was taken off the list.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
     long zoneAt;                 // When.
     boolean rare;                // Whether rare aircraft near the view are pointed out.
-    int night;                   // What the frame does during the night hours.
+    int night;                   // What the frame does at night: nothing, a little dimmer from sunset and very dim in the night hours, or a clock in those.
     static final int USUAL = 0, DIM = 1, CLOCK = 2;
     int nightFrom, nightUntil;   // Those hours, in minutes after midnight.
     boolean hasHome, miles, autoFollow, nearOnly, nightMap, weather, airportAlerts, autoUpdate;
@@ -63,6 +64,7 @@ final class Prefs {
         landings = store.getString("landings", "");
         blink = store.getBoolean("blink", true);
         santaOff = store.getLong("santaOff", 0);
+        santaGone = store.getLong("santaGone", 0);
         wholeDay = store.getBoolean("wholeDay", false);
         zone = store.getString("zone", "");
         zoneFor = store.getString("zoneFor", "");
@@ -116,6 +118,46 @@ final class Prefs {
         return atNight(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
     }
 
+    private final Sun sun = new Sun();
+    private static final double LOW = Math.sin(Math.toRadians(5));
+    private static final int FADE = 30;  // Minutes before the night hours begin, and after they end.
+    private static final float EVENING = 0.2f, FAINT = eye(0.06f);
+
+    /** How far the evening has come at home, from 0 by day to 1: over about an hour around sunset, and back around sunrise. */
+    private double evening(long now) {
+        if (!hasHome) return 0;
+        sun.set(now);
+        double t = Math.max(0, Math.min(1, (LOW - sun.high(homeLat, homeLon)) / (2 * LOW)));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** How near the night hours are: 1 within them, 0 when they are more than half an hour away. minute: after midnight. */
+    double nightly(double minute) {
+        if (atNight((int) minute)) return 1;
+        double left = ((nightFrom - minute) % 1440 + 1440) % 1440, gone = ((minute - nightUntil) % 1440 + 1440) % 1440;
+        return Math.max(0, 1 - Math.min(left, gone) / FADE);
+    }
+
+    private double nightly(long now) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(now);
+        return nightly(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) + c.get(java.util.Calendar.SECOND) / 60.0);
+    }
+
+    // The eye notices changes near black far more than near white, so the slider's scale is squared. Never quite off.
+    static float light(float eye) { return 0.03f + 0.97f * eye * eye; }
+    static float eye(float light) { return (float) Math.sqrt(Math.max(0, light - 0.03f) / 0.97f); }
+
+    /**
+     * How bright the screen is now, as the eye sees it. day: by day. A little less in the evening, and very little in the night
+     * hours, which nights leaves out. The frame has no light sensor, so the sun and the clock have to tell.
+     */
+    float dimmed(float day, long now, boolean nights) {
+        if (night == USUAL) return day;
+        float soft = day * (1 - EVENING * (float) evening(now));
+        return nights ? soft + (Math.min(soft, FAINT) - soft) * (float) nightly(now) : soft;
+    }
+
     /** Forgets everything. This one is of no use afterwards: make a new one. */
     void reset() {
         gone = true;
@@ -129,7 +171,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 

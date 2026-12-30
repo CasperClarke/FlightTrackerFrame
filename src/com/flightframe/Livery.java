@@ -93,9 +93,21 @@ final class Livery {
 
         /** "Delta Air Lines", or "" when the book has no good name. */
         String airlineName(String code) {
+            switch (code) {  // The file can't tell what these four are really called.
+                case "AA": return "American Airlines";
+                case "DL": return "Delta Air Lines";
+                case "UA": return "United Airlines";
+                case "WN": return "Southwest Airlines";
+            }
             String best = "";
+            java.util.Set<String> all = new java.util.HashSet<>();
+            for (String[] n : names) if (code.equals(codes.get(n[1]))) all.add(n[0]);
             for (String[] n : names) {
                 if (!code.equals(codes.get(n[1])) || !n[1].equals(flies.get(n[1])) || n[0].matches(".*( express|eagle|connection|cargo)")) continue;
+                // "Jetblue air lines", "airlines", "airline" and "airways": with all four there they are made up, to find it by, and it is just Jetblue.
+                String plain = n[0].replaceFirst(" (air ?lines?|airways)$", "");
+                if (!plain.equals(n[0]) && all.contains(plain + " air lines") && all.contains(plain + " airlines") && all.contains(plain + " airline") && all.contains(plain + " airways")) { best = plain; break; }
+                if (n[0].endsWith(" air lines") && all.contains(n[0].replaceFirst("lines$", "co"))) { best = n[0].replaceFirst(" lines$", ""); break; }  // Likewise Korean Air.
                 String name = n[0].replaceFirst("^=", "").replaceFirst(" air$", "");
                 if (best.isEmpty() || name.matches(".*(air ?lines|airways)") && !best.matches(".*(air ?lines|airways)")) best = name;
             }

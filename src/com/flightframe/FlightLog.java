@@ -284,7 +284,7 @@ final class FlightLog {
         double down = 0;  // Since when it has been on the ground.
         for (int i = 0; i <= all.size(); i++) {
             Track.Fix f = i < all.size() ? all.get(i) : null, before = i > 0 ? all.get(i - 1) : null;
-            if (before != null && (f == null || cuts.contains(i) || f.t - before.t > 5 * 3600 || f.t - before.t > 1800 && before.alt < 5000 || f.alt > 0 && before.alt == 0 && f.t - down >= 300)) {
+            if (before != null && (f == null || cuts.contains(i) || f.t - before.t > 5 * 3600 || f.t - before.t > 1800 && Track.above(before, airports) < 5000 || f.alt > 0 && before.alt == 0 && f.t - down >= 300)) {
                 Flight leg = leg(all.subList(start, i), any, airports);
                 if (leg != null) out.add(leg);
                 start = f != null && before.alt == 0 && f.t - before.t < 300 ? i - 1 : i;
@@ -318,7 +318,7 @@ final class FlightLog {
         // Small strips sit close beside big airports, whose runways reach kilometers from the listed middle.
         Airport a = f.alt == 0 ? airports.best(lat, lon, 6, true, (x, km) -> x.small() ? km + 3 : km)
                 : any ? airports.best(lat, lon, 6, true, (x, km) -> f.alt - x.elevation < 1500 ? x.small() ? km + 2 : km : Double.NaN)
-                : f.alt <= 7000 ? Route.airborne(airports, lat, lon, f.alt) : null;
+                : Track.above(f, airports) <= 7000 ? Route.airborne(airports, lat, lon, f.alt) : null;
         return a == null ? "" : a.code;
     }
 

@@ -22,6 +22,8 @@ final class Trip {
     long first, seen, landed;
     private String not = "";  // An aircraft that is flying an earlier day's flight.
     private long notAt;
+    private long up, upFix;    // The first of the reports at flying speed: when it was heard, and its fixAt.
+    private static final int FLYING_KT = 60, PROOF_MS = 5000;
 
     Trip(String number, List<String> calls, long day, long from, long until) {
         this.number = number; this.calls = new ArrayList<>(calls); this.day = day; this.from = from; this.until = until;
@@ -84,7 +86,8 @@ final class Trip {
     /** Whether an aircraft with its number can be this flight now. */
     boolean open(long now) {
         if (now < from) return false;
-        return now <= until || first > 0 && landed == 0 && now - seen < 12 * HOUR;
+        // Just after a landing too: one odd report from the ground is taken back by the next.
+        return now <= until || first > 0 && (landed == 0 ? now - seen < 12 * HOUR : now - landed < HOUR / 12);
     }
 
     /** The callsigns to look for now. */
@@ -96,12 +99,16 @@ final class Trip {
     void sighted(Plane p, long now) {
         call = p.callsign;
         if (!p.reg.isEmpty()) reg = p.reg;
-        if (p.airborne()) { if (first == 0) first = now; landed = 0; }
+        if (p.airborne()) landed = 0;
+        // One odd report at the gate isn't a takeoff, or the flight would count as landed after the next: two at flying speed are.
+        if (!p.airborne() || !(p.speedKt > FLYING_KT)) up = 0;
+        else if (up == 0) { up = now; upFix = p.fixAt; }
+        else if (first == 0 && p.fixAt - upFix >= PROOF_MS) first = up;
         if (first > 0) seen = now;
     }
 
     /** It wasn't this one after all. */
-    void forget(String hex, long now) { call = reg = ""; first = seen = landed = 0; not = hex; notAt = now; }
+    void forget(String hex, long now) { call = reg = ""; first = seen = landed = up = 0; not = hex; notAt = now; }
 
     /** Whether this is the one that was found to be an earlier flight. It counts again once it has landed or been gone a while. */
     boolean ruledOut(Plane p, long now) {
@@ -110,7 +117,7 @@ final class Trip {
         return true;
     }
 
-    /** It goes off the list the day after. */
+    /** When nobody saw it land, it goes off the list the day after. */
     boolean over(long now) {
         if (first == 0) return now > until + 12 * HOUR;
         long last = landed > 0 ? landed : seen;

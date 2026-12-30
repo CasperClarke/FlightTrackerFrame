@@ -128,7 +128,7 @@ final class Route {
         // The last time it left the ground. Before that is an earlier flight.
         for (int i = n - 1; i > 0 && start < 0; i--) {
             Track.Fix a = path.get(i - 1), b = path.get(i);
-            if (b.alt > 0 && (a.alt == 0 || (b.t - a.t > 1800 && a.alt < 5000))) start = a.alt == 0 && b.t - a.t < 1800 ? i - 1 : i;
+            if (b.alt > 0 && (a.alt == 0 || (b.t - a.t > 1800 && Track.above(a, airports) < 5000))) start = a.alt == 0 && b.t - a.t < 1800 ? i - 1 : i;
         }
         if (start < 0) start = 0;
         if (path.get(Math.min(n - 1, start + 1)).alt == 0) return r;  // Hasn't left yet.
@@ -136,7 +136,7 @@ final class Route {
         final Track.Fix first = path.get(start);
         final double lat = Geo.lat(first.y), lon = Geo.lon(first.x);
         if (first.alt == 0) r.from = onGround(airports, lat, lon);
-        else if (liner && first.alt <= 7000) r.from = airborne(airports, lat, lon, first.alt);
+        else if (liner && Track.above(first, airports) <= 7000) r.from = airborne(airports, lat, lon, first.alt);
         else if (first.alt <= 14000) {  // A field below, and close to it.
             r.from = airports.best(lat, lon, 5, true, (a, km) -> first.alt - a.elevation < 1500 ? km : Double.NaN);
         }
