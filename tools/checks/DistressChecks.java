@@ -39,7 +39,7 @@ public class DistressChecks {
         is("too far from home", d.due(t, 37.5, -77.5, 402), null);
         d.told(d.news(t), t);
         is("told once", news(d, t), "");
-        is("old news doesn't count", due(d, t + 6 * 60000), "");
+        is("old news doesn't count", due(d, t + 9 * 60000), "");
         d.heard("7600", of(), t);
         is("another code's answer changes nothing", due(d, t), "a00001");
         d.skip(t);
@@ -54,6 +54,30 @@ public class DistressChecks {
         d.heard("7700", of(), t += 40000);
         d.heard("7700", of(plane("a00002", "7700", 40, -90, t)), t += 40000);
         is("not twice in a row", due(d, t), "");
+
+        for (int kind = 0; kind < 5; kind++) {
+            d = new Distress();
+            for (int i = 0; i < 2; i++) d.heard("7700", of(plane("a00006", "7700", 40, -90, t += 40000)), t);
+            Plane later = plane("a00006", kind == 0 ? "7700" : kind == 1 ? "" : kind == 2 ? "1200" : "7700", 40, -90, kind == 4 ? t - 50000 : t + 5000);
+            if (kind > 2) later.ground = true;
+            d.seen(later);
+            is(new String[] {"a newer report with the code", "one without any code", "one with another code", "one on the ground", "an older one on the ground"}[kind], due(d, t), kind == 2 || kind == 3 ? "" : "a00006");
+        }
+        d.drop("a00006");
+        d.heard("7700", of(plane("a00006", "7700", 40, -90, t += 40000)), t);
+        is("dropped, it has to be named twice again", due(d, t), "");
+
+        Question q = new Question(120000, 0, 0), map = new Question(8000, 50000, 0);
+        List<Question> both = new ArrayList<>();
+        both.add(q); both.add(map);
+        long now = 0, tries = 0, late = 0, last = 0;
+        for (; now < 6 * 3600000L; now += 1000) {
+            Question next = Question.next(both, now);
+            if (next == q) { q.asked(now, 120000); q.gaveUp(now); tries++; }
+            if (next == map) { map.asked(now, 8000); map.answered(now); late = Math.max(late, now - last); last = now; }
+        }
+        is("a code that is never answered is asked for less and less", tries > 5 && tries < 14, true);
+        is("and doesn't hold up the map", late <= 10000, true);
 
         d = new Distress();
         Plane parked = plane("a00003", "7700", 40, -90, t), odd = plane("~a0004", "7700", 40, -90, t), old = plane("a00005", "7700", 40, -90, t - 100000);

@@ -14,7 +14,7 @@ import java.util.Set;
 final class Distress {
     static final String GENERAL = "7700", RADIO = "7600", HIJACK = "7500";
     static final String[] CODES = {GENERAL, RADIO, HIJACK};
-    private static final long APART_MS = 30000, OLD_MS = 90000, FRESH_MS = 5 * 60000, AGAIN_MS = 12 * 3600000L, HOUR_MS = 3600000;
+    private static final long APART_MS = 30000, OLD_MS = 90000, FRESH_MS = 8 * 60000, AGAIN_MS = 12 * 3600000L, HOUR_MS = 3600000;
     private static final int AN_HOUR = 3;
 
     static final class Case {
@@ -52,6 +52,19 @@ final class Distress {
         }
         return fresh;
     }
+
+    /** A report of its own, which may be newer than the last answer about its code: one that is down or has turned the code off is no case any more. */
+    void seen(Plane p) {
+        Case c = cases.get(p.hex);
+        if (c == null) return;
+        boolean off = p.fixAt > c.plane.fixAt && !p.squawk.isEmpty() && !p.squawk.equals(c.code);
+        if (off || p.fixAt >= c.plane.fixAt && !p.airborne()) cases.remove(p.hex);
+    }
+
+    boolean knows(String hex) { return cases.containsKey(hex); }
+
+    /** It is over for this one, unless two new answers name it again. */
+    void drop(String hex) { cases.remove(hex); }
 
     /** Nothing was asked for a while, so what is known says nothing any more. */
     void forget() { cases.clear(); }

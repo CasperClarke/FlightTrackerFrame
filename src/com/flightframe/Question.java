@@ -13,6 +13,7 @@ final class Question {
     Batch batch;             // what is watched, or
     double[] station;        // an airport, or
     String code;             // aircraft anywhere that send this code. Without any of them it is about the view.
+    private int failures;    // In a row, of one that is given up for longer each time.
     private long due, answered, spared;
 
     Question(long every, long spareAfter, long now) {
@@ -42,7 +43,13 @@ final class Question {
     void asked(long now, long wait) { due = now + wait; }
     void askedSpare(long now, long wait) { due = now + wait; spared = now; }
     void refused() { due = 0; }
-    void answered(long now) { answered = now; }
+    void answered(long now) { answered = now; failures = 0; }
+
+    /** No answer, and it can wait: it isn't behind for that, and is asked less and less often, down to once an hour. */
+    void gaveUp(long now) {
+        answered = now;
+        due = now + Math.min(3600000, every << Math.min(5, failures++));
+    }
     void at(long when) { due = when; }
 
     /** Somebody is waiting for this one: it goes ahead of the others. */

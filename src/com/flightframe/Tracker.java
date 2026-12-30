@@ -472,7 +472,7 @@ final class Tracker implements Feed.Listener {
             santaSkip = santaEve;
             if (!practising) { prefs.santaOff = santaEve; prefs.save(); }
         }
-        if (byHand) hush();
+        if (byHand && !(followed != null && followed.drill)) hush();
         endDrill();
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
@@ -606,6 +606,7 @@ final class Tracker implements Feed.Listener {
         boolean was = p != null && p.airborne();
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
         p.hovering = p.hovers(airports, was);
+        distress.seen(p);
         boolean chosen = p == followed || p == selected;
         for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
@@ -721,6 +722,7 @@ final class Tracker implements Feed.Listener {
             p.intoValley();
         }
         p.touchDown(now);
+        distress.drop(p.hex);
         routeFor = "";
         for (Watch w : watches) if (is(w, p)) report(w, p);
         if (p == followed) followReport(p);
@@ -851,10 +853,12 @@ final class Tracker implements Feed.Listener {
         closeCard(now);
         // Also without further reports: many switch off at the gate. One picked by hand while parked is waited for.
         if (followed != null && groundSince > 0 && now - groundSince > LANDED_MS && (flown || watchFor(followed) != null)) {
+            distress.drop(followed.hex);
             Trip over = null;
             for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
             if (over != null) finish(over); else moveOn(called(followed) + " is on the ground", "Back to the home view");
         } else if (followed != null && now - followSeen > LOST_MS && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
+            distress.drop(followed.hex);
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
             moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
@@ -911,10 +915,12 @@ final class Tracker implements Feed.Listener {
         if (c != null) { if (!host.onBusy()) rush(c); return; }
         c = distress.news(now);
         if (c == null || !prefs.hasHome) return;
-        Plane p = bring(c);
+        // One that isn't on the map is only put there once the note shows, or it would come and go meanwhile.
+        Plane p = planes.containsKey(c.plane.hex) ? bring(c) : c.plane;
         if (p != followed && p != selected) {
             Airports.Airport a = airports == null ? null : airports.best(p.lat, p.lon, 400, false, (x, km) -> km);
             if (!host.onRare(p, Distress.title(named(p), c.code), (a == null ? "" : "Near " + (a.place.isEmpty() ? a.shown() : a.place) + ". ") + "Tap to see it")) return;  // Later, then.
+            if (!planes.containsKey(p.hex)) take(p);
             pointed = p;
             pointedAt = now;
         }
@@ -927,8 +933,9 @@ final class Tracker implements Feed.Listener {
         return !n.isEmpty() || flight.isEmpty() ? called(p) : flight;
     }
 
-    /** Treats the nearest aircraft in the air as if it had an emergency. False when there is none. */
-    boolean drill() {
+    /** Treats the nearest aircraft in the air as if it had an emergency. Returns why not, or null when it does. */
+    String drill() {
+        if (waits() || guest.startsWith("L") || guest.startsWith("R") || followed != null && distress.knows(followed.hex)) return "Something real has the map just now";
         Plane best = null;
         double least = Double.MAX_VALUE;
         long now = SystemClock.elapsedRealtime();
@@ -937,12 +944,12 @@ final class Tracker implements Feed.Listener {
             double km = Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon);
             if (km < least) { least = km; best = p; }
         }
-        if (best == null) return false;
+        if (best == null) return "Try it again when an airplane is on the map";
         follow(best);
         best.drill = true;
         drillAt = now;
         host.onMessage("Practice for an emergency", named(best) + " has none. Ends in 5 minutes", true);
-        return true;
+        return null;
     }
 
     private void endDrill() { if (followed != null) followed.drill = false; }

@@ -390,7 +390,8 @@ final class MapView extends View {
     /** Tries out what happens in an emergency, with an aircraft that has none. */
     void drill() {
         visit(null, false);
-        if (!tracker.drill()) message("No airplane to practice with", "Try it again when one is on the map", false);
+        String not = tracker.drill();
+        if (not != null) message("No practice now", not, false);
         refresh();
     }
 

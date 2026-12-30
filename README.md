@@ -78,7 +78,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   7600 (radio failure) and 7500 (hijacking). Codes are sometimes set by mistake, so only one named in two answers in a row counts, and none on the ground. A 7700 over the US
   takes the map until the aircraft has landed. It takes it from a cruise ship or a port too, unless that was picked after the emergency was known. An aircraft picked by hand, a launch, Santa and what is on the list go first; then, and for a 7700 elsewhere and the other two codes,
   a line at the top tells of it, and a tap goes there. Those of the other two codes come at most three in an hour. **Stop following** leaves an aircraft alone for 12 hours. With **Follow automatically** off there is only the line, and **Only near home** counts here too.
-  Nothing of this wakes the night clock. **Settings > Map > Emergencies** turns it off. Type EMERGENCY in the search to try it: the map follows the nearest aircraft for 5 minutes as if it had one, marked as practice.
+  Nothing of this wakes the night clock. **Settings > Map > Emergencies** turns it off. Type EMERGENCY in the search to try it: the map follows the nearest aircraft for 5 minutes as if it had one, marked as practice. Not during a launch or a real emergency.
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
   `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.

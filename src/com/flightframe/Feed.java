@@ -356,18 +356,12 @@ final class Feed {
                 ask(sweeps, () -> sweep(at));
                 continue;
             }
+            if (q.code != null) { distress(q); continue; }
             boolean answered = false;
             try {
-                String path = q.code != null ? "sqk/" + q.code : q.batch != null ? q.batch.path : q.id != null ? (q.id.startsWith("r:") ? "registration/" : "hex/") + q.id.substring(2) : place(qLat, qLon, qRadius);
+                String path = q.batch != null ? q.batch.path : q.id != null ? (q.id.startsWith("r:") ? "registration/" : "hex/") + q.id.substring(2) : place(qLat, qLon, qRadius);
                 byte[] said = spare ? Net.backup(path) : Net.aircraft(path);
-                if (q.code != null) {
-                    final List<Plane> found = parse(said, null, 0);
-                    final Question asked = q;
-                    tell(() -> {
-                        if (!listener.onDistress(asked.code, found)) return;
-                        synchronized (lock) { asked.at(SystemClock.elapsedRealtime() + CONFIRM_MS); }
-                    });
-                } else if (q.batch != null) {
+                if (q.batch != null) {
                     final java.util.Map<String, List<Plane>> found = q.batch.sort(parse(said, null, 0));
                     tell(() -> {
                         for (java.util.Map.Entry<String, List<Plane>> e : found.entrySet()) {
@@ -406,6 +400,21 @@ final class Feed {
                 limited = e instanceof Net.Saving;
             }
             synchronized (lock) { if (answered) q.answered(SystemClock.elapsedRealtime()); else if (!spare && (Net.waiting() || Net.stuck())) q.refused(); }
+        }
+    }
+
+    /** Asks for one emergency code. Whatever goes wrong with that, the map's own questions go on as before. */
+    private void distress(final Question q) {
+        try {
+            final List<Plane> found = parse(Net.sending(q.code), null, 0);
+            synchronized (lock) { q.answered(SystemClock.elapsedRealtime()); }
+            tell(() -> {
+                if (!listener.onDistress(q.code, found)) return;
+                synchronized (lock) { q.at(SystemClock.elapsedRealtime() + CONFIRM_MS); }
+            });
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.w("FlightFrame", "code " + q.code + ": " + e);
+            synchronized (lock) { q.gaveUp(SystemClock.elapsedRealtime()); }
         }
     }
 
