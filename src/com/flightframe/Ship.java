@@ -85,8 +85,8 @@ final class Ship {
     /**
      * Gives those of a port's ships that nobody heard there a berth: one their line uses, or any that is free. Those that
      * reported from their pier stay where they are, unless another was heard at that very place later: then the first must have
-     * moved, to a dry dock if the port has one. Where ships anchor there is room for one more; else one that finds no berth
-     * stays at the port's own place.
+     * moved, to a dry dock if the port has one. One that should have left long ago takes what the others leave. Those that find
+     * no berth anchor: where ships do that there, else along the way in.
      */
     static void tie(Port port, List<Ship> in, Map<Ship, Place> places) {
         List<Berth> free = new ArrayList<>(port.berths);
@@ -112,8 +112,10 @@ final class Ship {
             for (int j = free.size() - 1; j >= 0; j--) { Berth b = free.get(j); if (!b.anchor && same(b.lat, b.lon, b.course, p.lat, p.lon)) free.remove(j); }
             if (s.heading < 0 && (near != null || p.anchored)) p.course = near == null ? off == null ? p.course : off.swings(port) : near.anchor ? near.swings(port) : near.course;
         }
-        for (int pass = -1; pass < 3; pass++) for (Ship s : in) {  // First to where it was seen going.
+        for (int turn = 0; turn < 8; turn++) for (Ship s : in) {  // First to where it was seen going.
+            int pass = turn % 4 - 1;
             Place p = places.get(s);
+            if ((p.how == LATE) != turn > 3) continue;
             if (p.tied || pass < 0 && !moved.contains(s)) continue;
             for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass < 0 ? "dock" : pass == 1 ? s.line : "*")) {
                 p.lat = b.lat; p.lon = b.lon; p.course = b.anchor ? b.swings(port) : pass == 0 ? s.lies : b.course; p.tied = true; p.anchored = b.anchor;
@@ -121,16 +123,26 @@ final class Ship {
                 break;
             }
         }
-        List<Berth> off = new ArrayList<>();
-        for (Berth b : port.berths) if (b.anchor && b.track.length > 1) off.add(b);
-        int more = 0;
-        if (!off.isEmpty()) for (Ship s : in) {  // Farther out, behind those that found one.
+        for (Ship s : in) {
             Place p = places.get(s);
-            if (p.tied) continue;
-            Berth b = off.get(more % off.size());
-            double[] sea = b.track[b.track.length - 2];
-            double k = Math.min(1, 0.7 * (1 + more++ / off.size()) / Math.max(0.1, Geo.km(b.lat, b.lon, sea[0], sea[1])));
-            p.lat = b.lat + (sea[0] - b.lat) * k; p.lon = b.lon + (sea[1] - b.lon) * k; p.course = b.swings(port); p.tied = p.anchored = true;
+            for (int pass = 0; pass < 4 && !p.tied; pass++) roads(port, in, places, p, pass % 2 == 0, pass < 2 ? 0.7 : 0.35);
+        }
+    }
+
+    /** A place on the way in to an anchorage or a pier, this many kilometers from the other ships and clear of the piers. None: it stays where it is. */
+    private static void roads(Port port, List<Ship> in, Map<Ship, Place> places, Place p, boolean anchor, double room) {
+        for (Berth b : port.berths) if (b.anchor == anchor) for (int i = b.track.length - 1; i > 0; i--) {
+            double[] from = b.track[i], to = b.track[i - 1];
+            int steps = (int) Math.ceil(Geo.km(from[0], from[1], to[0], to[1]) / 0.1);
+            for (int j = 0; j <= steps; j++) {
+                double k = j / (double) Math.max(1, steps), lat = from[0] + (to[0] - from[0]) * k, lon = from[1] + (to[1] - from[1]) * k;
+                boolean clear = true;
+                for (Berth o : port.berths) clear &= o.anchor || Geo.km(lat, lon, o.lat, o.lon) > 0.8;
+                for (Ship o : in) { Place q = places.get(o); clear &= !q.tied || Geo.km(lat, lon, q.lat, q.lon) > room; }
+                if (!clear) continue;
+                p.lat = lat; p.lon = lon; p.course = b.swings(port); p.tied = p.anchored = true;
+                return;
+            }
         }
     }
 

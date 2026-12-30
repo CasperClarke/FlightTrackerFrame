@@ -38,7 +38,7 @@ Ports without a receiver nearby have no such tracks and keep the usual speeds. A
 
 ## 5. Anchorages
 
-A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.
+A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on. A port with piers can have them too: ships that find no free pier go there. From 1.16.0 on such ships anchor along the way in when a port has none, but a real anchorage is better.
 
 **Dry docks and repair piers** are rows of `ship_berths.py` with the line `dock`. No ship has that line, so apps up to 1.13.0 never send one there. From 1.14.0 on a ship that can't still be at the pier where it was last heard, because another one has been heard there since, goes to a dock if the port has one: ships in dry dock switch their radio off. Freeport (three), Cadiz, Marseille, Brest, Hamburg, Palermo and Malta have them.
 
