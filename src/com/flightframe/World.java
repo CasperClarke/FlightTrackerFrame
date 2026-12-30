@@ -191,6 +191,11 @@ final class World {
 
     private android.graphics.ColorMatrixColorFilter gold;
     private float goldFor = -1;
+    private static float[] goldNumbers;
+    private static final float[] NEAR_NUMBERS = {0x8a / 255f, 0, 0, 0, 0,  0, 0x9a / 255f, 0, 0, 0,  0, 0, 0x90 / 255f, 0, 0,  0, 0, 0, 1, 0};
+
+    /** What one of these filters does, as Android's ColorMatrix has it. Android 6 doesn't tell. */
+    static float[] numbers(android.graphics.ColorFilter f) { return f == null ? null : f == NEAR ? NEAR_NUMBERS : goldNumbers; }
 
     /** Turns the night picture's pale lights to gold and its ground nearly black. amount: 0 leaves it like the photos used close in. */
     private android.graphics.ColorFilter gold(float amount) {
@@ -199,6 +204,7 @@ final class World {
             float[] to = {1.75f, 0.25f, -0.25f, 0, -34,  0.95f, 0.5f, -0.2f, 0, -31,  0.45f, 0.1f, 0.12f, 0, -14,  0, 0, 0, 1, 0};
             for (int i = 0; i < 20; i++) to[i] = to[i] * amount + (i % 6 == 0 ? 1 - amount : 0);
             gold = new android.graphics.ColorMatrixColorFilter(to);
+            goldNumbers = to;
             goldFor = amount;
         }
         return gold;

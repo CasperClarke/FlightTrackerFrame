@@ -70,6 +70,7 @@ final class MapView extends View {
     private final List<RectF> paneAt = new ArrayList<>();
     private final List<Float> paneRound = new ArrayList<>();
     final Crowd crowd;
+    final Ground ground;  // Draws the map itself, where that is tried out. Else null.
     final Lamps lamps;
     final Space space;
     final Harbor harbor;
@@ -152,6 +153,7 @@ final class MapView extends View {
             }
         };
         crowd = new Crowd(context);
+        ground = Ground.wanted() ? new Ground(context, this::refresh) : null;
         lamps = new Lamps(context);
         space = new Space(this);
         harbor = new Harbor(context, this);
@@ -1100,7 +1102,10 @@ final class MapView extends View {
         // A turn too small to see keeps Android from rounding each picture to whole pixels by itself.
         c.save();
         c.rotate(0.01f, w / 2, h / 2);
-        fast |= drawMap(c, now);
+        if (ground != null && !ground.broken) {
+            fast |= drawMap(ground.begin(w, h), now);
+            ground.end();
+        } else fast |= drawMap(c, now);
         covered.set(taken);
         covered.add(crowd.taken, crowd.offX(), crowd.offY());
         taken.clear();
@@ -1730,6 +1735,7 @@ final class MapView extends View {
         int x0 = (int) Math.floor(left / size), x1 = (int) Math.floor((left + w) / size);
         int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
         List<long[]> want = new ArrayList<>();
+        Ground.solid(c, true);  // Photos, all of them.
         boolean fading = sharpen(now), day = false, night = false;
         int count = sharpCount;
         double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
@@ -1770,6 +1776,7 @@ final class MapView extends View {
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
         drawSharp(c);
+        Ground.solid(c, false);
         tiles.shown(count);
         dayShown = day;
         nightShown = night;
@@ -1850,6 +1857,8 @@ final class MapView extends View {
         if (!still && !placed.isEmpty() && now - placedAt < 300) return;  // Each picture that comes in brings names.
         placedAt = now;
         placedFor = key;
+        java.util.Map<String, Placed> before = new java.util.HashMap<>();
+        for (Placed p : placed) before.put(p.name, p);
         placed.clear();
         List<Tiles.Label> all = new ArrayList<>();
         for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
@@ -1882,6 +1891,8 @@ final class MapView extends View {
             for (RectF u : used) if (RectF.intersects(u, r)) { free = false; break; }
             if (!free) continue;
             used.add(r);
+            Placed was = before.get(p.name);
+            p.shown = was == null ? 0 : was.shown;  // Or those below aircraft would all flash up.
             placed.add(p);
             if (placed.size() >= 70) break;
         }

@@ -75,6 +75,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, clouds, world, shapes, this);
+        if (map.ground != null) root.addView(map.ground);
         root.addView(map);
         root.addView(map.crowd);
         for (View ring : map.rings) root.addView(ring);
@@ -229,6 +230,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tiles.setPaused(none);
         weather.setPaused(none);
         clouds.setPaused(none);
+        if (map.ground != null) if (started) map.ground.onResume(); else map.ground.onPause();
     }
 
     /** Puts the clock over the map or takes it away. A map that isn't seen isn't drawn, so nothing runs behind the clock. */
@@ -237,6 +239,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         if (on) root.addView(clock = new NightClock(this, prefs, () -> { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); }));
         else { root.removeView(clock); clock = null; }
         map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (map.ground != null) map.ground.setVisibility(map.getVisibility());
         for (View v : new View[] {map.panes, map.panels}) v.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         if (on) { map.crowd.setVisibility(View.INVISIBLE); map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
         else map.awake();
