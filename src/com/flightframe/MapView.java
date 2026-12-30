@@ -997,11 +997,11 @@ final class MapView extends View {
         k = k * 31 + space.showing();
         k = k * 31 + harbor.showing();
         k = k * 31 + (log == null ? 0 : log.hashCode() + logOf + tracker.log.version);
-        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : tracker.taxiing(t.plane) ? 3 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
+        for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.carried ? 5 : t.live() ? t.plane.airborne() ? 2 : tracker.taxiing(t.plane) ? 3 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
         if (p == null) return k;
         double km = Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon);
-        k = k * 31 + p.hex.hashCode() + p.fixAt + (tracker.taxiing(p) ? 1 : 0);
+        k = k * 31 + p.hex.hashCode() + p.fixAt + (tracker.taxiing(p) ? 1 : tracker.estimated(p) ? 2 : 0);
         k = k * 31 + p.callsign.hashCode() + p.type.hashCode() * 3 + p.desc.hashCode() * 5 + p.owner.hashCode() * 7 + p.reg.hashCode() * 11;
         k = k * 31 + (p == tracker.followed ? 1 : 0) + Math.round(km < 17 ? km * 7 : km) * 2;
         k = k * 31 + (tracker.airlines.containsKey(p.callsign) ? 1 : 0) + (prefs.watches(p.reg) ? 2 : 0);
@@ -1189,7 +1189,7 @@ final class MapView extends View {
         Plane special = tracker.shown(), followed = tracker.followed;
         if (followed != null) offer(followed, real, true);
         if (special != null) offer(special, real, true);
-        for (Tracker.Watch t : tracker.watches) if (t.live()) offer(t.plane, real, false);
+        for (Tracker.Watch t : tracker.watches) if (t.shows()) offer(t.plane, real, false);
         List<Plane> before = new ArrayList<>(shown);
         for (Plane p : before) if (!p.picked && (p.wide ? tracker.wideView && !tracker.planes.containsKey(p.hex) : tracker.planes.get(p.hex) == p)) offer(p, real, false);
         for (Plane p : tracker.planes.values()) {
@@ -1763,7 +1763,18 @@ final class MapView extends View {
     }
 
     /** p: the aircraft the path leads up to, or null when it is over. */
+    /** The way since the signal was lost: nobody saw it go there. */
+    private void dashes(Canvas c, float ax, float ay, float bx, float by) {
+        float far = (float) Math.hypot(bx - ax, by - ay), ux = (bx - ax) / far, uy = (by - ay) / far;
+        for (float d = Math.max(0, Math.min(far, -ax * ux - ay * uy) - w - h); d < far; d += 18) {
+            float x = ax + ux * d, y = ay + uy * d, e = Math.min(9, far - d);
+            if (x > w + 20 && ux > 0 || x < -20 && ux < 0 || y > h + 20 && uy > 0 || y < -20 && uy < 0) break;
+            c.drawLine(x, y, x + ux * e, y + uy * e, paint);
+        }
+    }
+
     private void drawPath(Canvas c, List<Track.Fix> line, Plane p) {
+        final boolean guess = tracker.estimated(p);
         int n = p == null ? line.size() - 1 : line.size();
         float[] at = new float[(n + 1) * 2];
         for (int i = 0; i < line.size(); i++) { at[2 * i] = sx(line.get(i).x, line.get(i).y); at[2 * i + 1] = sy(line.get(i).x, line.get(i).y); }
@@ -1784,7 +1795,8 @@ final class MapView extends View {
             // The newest report sits ahead of the eased position for a moment; don't draw the line doubling back.
             if (p != null && i == n - 1 && Math.hypot(at[2 * i + 2] - at[2 * i], at[2 * i + 3] - at[2 * i + 1]) < 3) continue;
             paint.setColor(Plane.altitudeColor(line.get(i).alt));
-            c.drawLine(at[2 * i], at[2 * i + 1], at[2 * i + 2], at[2 * i + 3], paint);
+            if (guess && i == n - 1) dashes(c, at[2 * i], at[2 * i + 1], at[2 * i + 2], at[2 * i + 3]);
+            else c.drawLine(at[2 * i], at[2 * i + 1], at[2 * i + 2], at[2 * i + 3], paint);
         }
         paint.setStrokeCap(Paint.Cap.BUTT);
     }
@@ -1817,7 +1829,8 @@ final class MapView extends View {
             boolean chosen = p == special || p == tracker.followed;
             float len = length(p, airliner, chosen);
             float alpha = p.fade;
-            if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
+            if (tracker.estimated(p)) alpha *= 0.6f;
+            else if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
             else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
             if (chosen) {
                 if (!still) rings[ringed++].show(x, y, len, p == special ? tint : 0xffffffff);
@@ -2019,6 +2032,7 @@ final class MapView extends View {
     private void drawTrail(Canvas c, Plane p, Plane special) {
         if (tracker.path(p) != null) return;  // Its whole path is drawn already.
         int color = (p.urgent() ? Plane.altitudeColor(p.altFt) : p.color()) & 0xffffff, n = 0;
+        if (tracker.estimated(p)) return;  // Nobody saw it go there.
         // Skip the newest report: the drawn position is still easing towards it.
         int steps = Math.min(p.trailCount - 1, zoom < 6 ? 5 : 16);
         for (int i = -1; i < steps; i++) {
@@ -2086,11 +2100,11 @@ final class MapView extends View {
         float x = sx(p.mapX(), p.mapY()), y = sy(p.mapX(), p.mapY());
         Plane.Tag tag = p.tag;
         String nick = tracker.nickname(p), top = nick.isEmpty() ? p.label() : nick;
-        boolean taxiing = tracker.taxiing(p);
-        if (tag.wide < 0 || tag.ground != p.ground || tag.taxiing != taxiing || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
+        boolean taxiing = tracker.taxiing(p), estimated = tracker.estimated(p);
+        if (tag.wide < 0 || tag.estimated != estimated || tag.ground != p.ground || tag.taxiing != taxiing || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
             if (!time.begin()) return false;
-            tag.top = top; tag.ground = p.ground; tag.taxiing = taxiing; tag.alt = p.altFt; tag.climb = p.climbFpm;
-            tag.under = (taxiing ? "Taxiing" : p.ground ? "Ground" : altitude(p)) + climb(p);
+            tag.top = top; tag.ground = p.ground; tag.taxiing = taxiing; tag.estimated = estimated; tag.alt = p.altFt; tag.climb = p.climbFpm;
+            tag.under = estimated ? "Estimated" : (taxiing ? "Taxiing" : p.ground ? "Ground" : altitude(p)) + climb(p);
             tag.wide = Math.max(measure(top, 16, medium), measure(tag.under, 14, regular));
             time.end();
         }
@@ -2258,9 +2272,9 @@ final class MapView extends View {
     private float watchList(Canvas c, float top, boolean draw) {
         if (tracker.watches.isEmpty()) return top;
         List<Tracker.Watch> live = new ArrayList<>();
-        for (Tracker.Watch t : tracker.watches) if (t.live()) live.add(t);
+        for (Tracker.Watch t : tracker.watches) if (t.shows()) live.add(t);
         List<Tracker.Watch> parked = new ArrayList<>();
-        for (Tracker.Watch t : tracker.watches) if (!t.live() && parked.size() < 4 && tracker.parked(t, true, this::clockTime) != null) parked.add(t);
+        for (Tracker.Watch t : tracker.watches) if (!t.shows() && parked.size() < 4 && tracker.parked(t, true, this::clockTime) != null) parked.add(t);
         boolean pill = live.isEmpty() && parked.isEmpty();
         int quiet = tracker.watches.size() - live.size() - parked.size();
         String rest = pill ? quiet == 1 ? "Watching for " + prefs.called(tracker.watches.get(0).tail) : "Watching for " + quiet + " tails"
@@ -2285,7 +2299,7 @@ final class MapView extends View {
                 paint.setColor(on ? tint : 0x33ffffff);
                 c.drawRoundRect(area, 22, 22, paint);
             }
-            String flight = t.live() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = Tracker.lands(t, this::clockTime), state = !lands.isEmpty() ? lands : on ? "Following" : t.state(tracker.followed, tracker.airports);
+            String flight = t.shows() && t.trip == null ? tracker.livery.flight(t.plane) : "", lands = Tracker.lands(t, this::clockTime), state = !lands.isEmpty() ? lands : on && !t.carried ? "Following" : t.state(tracker.followed, tracker.airports);
             String called = fit(prefs.called(t.tail), 18, medium, box.right - (on ? 22 : 38) - x - measure(state, 14, regular) - 12);
             say(c, called, x, y + 30, 18, on ? INK : TEXT, medium);
             float number = x + text.measureText(called) + 10;
@@ -2525,7 +2539,7 @@ final class MapView extends View {
         Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
         if (route != noted) { noted = route; note = !ways ? "" : route.note(this::clockTime); }
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26), left = 22, top = h - tall - 40;
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : 26) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         int stage = Stage.of(p, tracker.airports);
         Livery.Side view = tracker.livery.picture(p, Stage.down(stage), Stage.running(stage), Math.round((wide - 36) * unit));
@@ -2602,8 +2616,13 @@ final class MapView extends View {
             say(c, fit(note, 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
             y += 26;
         }
-        String[] names = {"Altitude", "Speed", "Heading", ""}, values = {
-                tracker.taxiing(p) ? "Taxiing" : p.guessed ? "No signal" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + climb(p),
+        final boolean estimated = tracker.estimated(p);
+        if (estimated) {
+            say(c, "No signal since " + clockTime(System.currentTimeMillis() / 1000.0 - p.age(SystemClock.elapsedRealtime()) / 1000.0) + ", place estimated", x, y + 119, 15, 0xffffb84d, medium);
+            y += 26;
+        }
+        String[] names = {estimated ? "Last altitude" : "Altitude", "Speed", "Heading", ""}, values = {
+                tracker.taxiing(p) ? "Taxiing" : p.guessed ? "No signal" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + (estimated ? "" : climb(p)),
                 Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {

@@ -350,6 +350,20 @@ final class Net {
         }
     }
 
+    /** Kept back when it is only about a followed or watched aircraft that adsb.fi has lost. */
+    private static final int SECOND_KEPT = 50;
+
+    /** How long to leave between those: longer when the day's requests run low. */
+    static long secondGap() { return lolLeft >= 0 && lolLeft <= LOL_KEPT ? 90000 : 20000; }
+
+    /** What adsb.lol knows of the aircraft with these addresses, which adsb.fi has stopped hearing. */
+    static byte[] second(String hexes) throws IOException {
+        long now = SystemClock.elapsedRealtime();
+        if (now < lolNext || lolLeft >= 0 && lolLeft <= SECOND_KEPT && now - lolToldAt < 3600000) throw new Saving();
+        LOL.pass();
+        return soon("https://api.adsb.lol/v2/hex/" + hexes);
+    }
+
     /**
      * Every aircraft with one of these callsigns or tail numbers, for a search. kind: "callsign" or "registration". Both
      * services take them all in one request, but refuse now and then. Somebody is waiting, so each is tried twice.

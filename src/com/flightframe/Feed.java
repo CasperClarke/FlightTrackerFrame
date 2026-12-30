@@ -88,6 +88,14 @@ final class Feed {
     private final List<double[]> dry = new ArrayList<>();  // Where it had nothing to add: {lat, lon, nm, until}.
     private volatile java.util.Set<String> near;  // Addresses in adsb.fi's last answer about the view; null when it gave none.
 
+    // adsb.fi loses some aircraft for minutes that adsb.lol still hears, also over the lower 48 states: on 30 December 2026
+    // UAL1579 for five minutes over the Four Corners. So adsb.lol is asked about a followed or watched one that goes quiet.
+    volatile String quiet = "";  // Their addresses, with commas in between.
+    private static final long SECOND_REST_MS = 30000, SECOND_MOST_MS = 3 * 60000;
+    private String secondOf = "";
+    private long secondNext, secondAgain, secondRest;  // Not before; not before for the same ones; and how long that was.
+    private boolean secondBusy;
+
     Feed(Listener listener) {
         this.listener = listener;
         Thread t = new Thread(this::run, "feed");
@@ -164,6 +172,36 @@ final class Feed {
             else if (!far(lat, lon, radiusNm, d[0], d[1], d[2], 0.3)) return false;
         }
         return true;
+    }
+
+    /** Whether to ask adsb.lol about those that have gone quiet. */
+    private boolean wantsSecond(long now) {
+        String q = quiet;
+        if (q.isEmpty()) { secondOf = ""; return false; }
+        return !secondBusy && now >= secondNext && (now >= secondAgain || !secondOf.contains(q)) && !Net.onBackup();
+    }
+
+    private void second(String hexes) {
+        boolean heard = false;
+        try {
+            final List<Plane> fresh = new ArrayList<>();
+            long now = SystemClock.elapsedRealtime();
+            for (Plane p : parse(Net.second(hexes), null, 0)) if (p.age(now) < SECOND_REST_MS) fresh.add(p);
+            heard = !fresh.isEmpty();
+            Log.i("FlightFrame", "adsb.lol hears " + fresh.size() + " of " + hexes + ", " + Net.lolLeft + " requests left");
+            if (heard) tell(() -> listener.onNearby(fresh));
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.i("FlightFrame", "adsb.lol about " + hexes + ": " + e);
+        } finally {
+            synchronized (lock) {
+                long now = SystemClock.elapsedRealtime();
+                secondBusy = false;
+                secondRest = heard || !secondOf.equals(hexes) ? SECOND_REST_MS : Math.min(SECOND_MOST_MS, secondRest * 2);
+                secondOf = hexes;
+                secondNext = now + Net.secondGap();
+                secondAgain = now + secondRest;
+            }
+        }
     }
 
     private void more(double lat, double lon, double nm) {
@@ -310,6 +348,7 @@ final class Feed {
             Question q = null;
             double[] circle = null;
             boolean more = false, spare = false;
+            String second = null;
             double qLat, qLon, qRadius;
             synchronized (lock) {
                 while (true) {
@@ -336,6 +375,7 @@ final class Feed {
                         askedAt.put(circle[0] + "," + circle[1], now);
                         break;
                     }
+                    if (!paused && wantsSecond(now)) { secondBusy = true; second = quiet; break; }
                     if (!paused && (more = wantsMore(now))) {
                         moreBusy = true;
                         moreAt = now; moreLat = lat; moreLon = lon; moreNm = radiusNm;
@@ -346,6 +386,11 @@ final class Feed {
                 qLat = q != null && q.station != null ? q.station[0] : lat;
                 qLon = q != null && q.station != null ? q.station[1] : lon;
                 qRadius = q != null && q.station != null ? Board.REACH_KM / 1.852 : radiusNm;
+            }
+            if (second != null) {
+                final String hexes = second;
+                ask(sweeps, () -> second(hexes));
+                continue;
             }
             if (more) {
                 final double atLat = qLat, atLon = qLon, atNm = qRadius;

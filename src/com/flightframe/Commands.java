@@ -135,7 +135,7 @@ final class Commands {
     /** The watched ones that are in the air, by name. */
     List<String> flying() {
         List<String> all = new ArrayList<>();
-        for (Tracker.Watch w : tracker.watches) if (w.flying() && !all.contains(prefs.called(w.tail))) all.add(prefs.called(w.tail));
+        for (Tracker.Watch w : tracker.watches) if ((w.flying() || w.carried) && !all.contains(prefs.called(w.tail))) all.add(prefs.called(w.tail));
         return all;
     }
 

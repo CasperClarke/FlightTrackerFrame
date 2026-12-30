@@ -52,7 +52,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   list of watched tails. It is left out when the callsign doesn't give it away.
 - **Watching for a tail number.** Add up to 8 in Settings, or tap **Watch this tail** on an aircraft's card. When one is
   in the air, the map moves to it and follows, closer in for takeoff and landing. It returns home when the aircraft
-  has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low, or slow and quite still; a hovering helicopter doesn't), or its signal has been lost for 6. The signal is
+  has been on the ground for 2 minutes (one that says nothing about it counts as down once it is slow and low, or slow and quite still; a hovering helicopter doesn't), or its signal has been lost for good (see below). The signal is
   often lost just before the runway: one that goes quiet less than 1,000 feet above an airport and within 6 km, coming down
   towards it, counts as landed there unless it is heard in the air again. Among mountains
   the signal can be lost thousands of feet above the field. One that had begun to come down, with one airport as the clear choice within 45 km, counts as
@@ -74,6 +74,11 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   flight last left, or usually leaves once two days agree, and in the air when it should land. The departure is left out when the number left at quite another
   time on another day or flies several ways a day. In a sample of 14 flights, yesterday's time was within half an hour for 7. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
   time; and many flights within Europe use another number on the radio, so only their tail number works.
+- **No signal.** Receivers lose aircraft in flight, over mountains and oceans above all. When adsb.fi loses one that is followed or
+  watched, adsb.lol is asked for it too. When neither hears it for a minute, it goes on along its way at its last speed, see-through, with a dashed line behind it
+  and the word **Estimated**, and glides to its real place once it is heard again. Half of the time that is within 2 km after 5 minutes and within 50 after an hour of cruising.
+  It ends 5 minutes after it should have landed; where nobody knows where it is going, after 20 minutes, or 6 when it was below 18,000 feet. After 6 minutes another
+  watched aircraft that is heard takes the map, unless this one was picked by hand. An estimate never counts as a landing.
 - **Last landing.** Watched tails that aren't flying show where and when they last landed, up to four in the list on the map and all of
   them in Settings. It comes from the frame when it saw the landing, else from FreeFlightMap, which only goes back two days
   and misses some: then it says when the aircraft was last heard. **Near KSSI** means that nobody heard the landing: it was on its way down to there when its signal was lost. What is known is kept until the next flight.
@@ -158,12 +163,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -181,6 +186,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Lin
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
 ```
 
 ## Install on a frame

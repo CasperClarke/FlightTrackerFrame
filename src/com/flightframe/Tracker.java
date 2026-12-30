@@ -23,14 +23,18 @@ final class Tracker implements Feed.Listener {
         boolean go;            // Just chosen from the search, and not known yet whether it is up: go to it if so.
         long guessedAt = -1;   // elapsedRealtime when it was taken to be down for being quiet since far out, or -1.
         boolean lost;          // It went quiet in the air, and that is what the list says of it.
+        boolean carried;       // Not heard for a while: shown where it should be by now.
         double due;            // When it should land, in Unix seconds, or 0.
         final Trip trip;       // For a flight that was looked up; tail is then its number.
         Watch(String tail) { this(tail, null); }
         Watch(String tail, Trip trip) { this.tail = tail; this.trip = trip; }
         boolean live() { return plane != null && SystemClock.elapsedRealtime() - seenAt < 120000; }
         boolean flying() { return live() && plane.airborne(); }
+        /** Whether it is on the map, be it only by estimate. */
+        boolean shows() { return live() || carried; }
 
         String state(Plane followed, Airports airports) {
+            if (carried) return "Estimated";
             if (followed != null && plane == followed) return "Following now";
             if (live()) return plane.airborne() ? "In the air" : Stage.taxiing(plane, airports, SystemClock.elapsedRealtime()) ? "Taxiing" : "On the ground";
             if (seenAt >= 0) return "Last seen " + ago(SystemClock.elapsedRealtime() - seenAt);
@@ -675,6 +679,7 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000 && p.downAt == 0) return;
         w.plane = p;
         w.seenAt = p.fixAt;
+        w.carried = false;
         if (w.trip != null && !p.guessed) sighted(w.trip, p);
         if (w.guessedAt >= 0 && p.airborne() && now - w.guessedAt < 30 * 60000 && !leaves(w, p, now)) landings.takeBack(w.tail);  // Later it is the next flight.
         if (p.airborne()) { if (w.lost) landings.takeBack(w.tail); w.lost = false; }
@@ -784,7 +789,68 @@ final class Tracker implements Feed.Listener {
         if (selected.airborne()) { readFlew = true; readDown = 0; }
         else if (readDown == 0) readDown = downSince(selected, now);
         if (now - touchedAt <= LANDED_MS || !readFlew) return;
-        if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide && !selected.guessed) select(null);
+        if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide && !selected.guessed && !estimated(selected)) select(null);
+    }
+
+    private static final long CARRY_MS = 60000, SECOND_MS = 45000, OVERDUE_MS = 5 * 60000;
+    private long carriedAt;
+
+    /** Whether it is shown where it should be by now, for want of a signal. */
+    boolean estimated(Plane p) { return p != null && p.onward != null && SystemClock.elapsedRealtime() - p.fixAt <= patience(p) && looksFor(p); }
+
+    /** How long to wait for one that has gone quiet: as long as its place can be estimated, and a little longer where it should have landed. */
+    private long patience(Plane p) {
+        if (touring && p == followed) return LOST_MS / 2;
+        return p.onward == null ? LOST_MS : Math.max(LOST_MS, p.onward.limitMs + (p.onward.to == null ? 0 : OVERDUE_MS));
+    }
+
+    /** Where it was going, as far as that is known, or null. */
+    private Airports.Airport goal(Plane p) {
+        Route r = p != followed || airports == null ? null : p == shown() ? route(p) : work(p, path(p));
+        if (r != null && r.to != null) return r.to;
+        for (Watch w : watches) if (w.trip != null && w.plane == p && airports != null) return airports.find(w.trip.end);
+        return null;
+    }
+
+    /** Often: moves those on that have gone quiet in flight, and has adsb.lol asked about them. */
+    private void carryOn(long now) {
+        if (now - carriedAt < 2000) return;
+        carriedAt = now;
+        StringBuilder ask = new StringBuilder();
+        carryOn(followed, now, ask);
+        for (Watch w : watches) {
+            Plane p = w.plane, here = p == null ? null : planes.get(p.hex);
+            boolean was = w.carried;
+            if (p != null && p != followed && (here == null || here == p) && is(w, p)) carryOn(p, now, ask);
+            w.carried = !w.live() && p != null && p.airborne() && estimated(p) && heardLanding(p, now) == null;
+            if (w.carried != was) version++;
+        }
+        feed.quiet = ask.toString();
+        Landings.Landing down = heardLanding(followed, now);
+        if (down != null) moveOn(called(followed) + " has landed", "At " + named(down.code));
+    }
+
+    private void carryOn(Plane p, long now, StringBuilder ask) {
+        if (p == null || !p.airborne() || p.wide || p.age(now) < SECOND_MS) return;
+        if (p.age(now) <= patience(p) && !(touring && p == followed) && p.hex.matches("[0-9a-f]{6}")) ask.append(ask.length() == 0 ? "" : ",").append(p.hex);
+        if (p.age(now) < CARRY_MS || p.field != null) return;  // About to touch down: that has rules of its own.
+        Airports.Airport to = p.valley != null ? p.valley : p.onward != null && p.age(now) > p.onward.limitMs ? null : goal(p);
+        if (p.onward == null || to != null && to != p.onward.to) { p.carryOn(to, p.valley == null ? 0 : p.intoValleyMs(), now); if (p.onward != null) version++; }
+    }
+
+    private String named(String code) {
+        Airports.Airport a = airports == null ? null : airports.find(code);
+        return a == null ? code : place(a);
+    }
+
+    /** What FreeFlightMap knows of its landing since its signal was lost, or null. */
+    private Landings.Landing heardLanding(Plane p, long now) {
+        if (p == null || p.onward == null) return null;
+        for (Watch w : watches) if (w.plane == p && w.trip == null) {
+            Landings.Landing l = landings.of(w.tail);
+            if (l != null && !l.guess && !l.code.isEmpty() && l.at > System.currentTimeMillis() - p.age(now)) return l;
+        }
+        return null;
     }
 
     private static final long GAP_MS = 90000;
@@ -900,6 +966,7 @@ final class Tracker implements Feed.Listener {
         alarm(now);
         roam(now);
         landQuiet(now);
+        carryOn(now);
         closeCard(now);
         // Also without further reports: many switch off at the gate. One picked by hand while parked is waited for.
         if (followed != null && groundSince > 0 && now - groundSince > LANDED_MS && (flown || watchFor(followed) != null)) {
@@ -910,11 +977,13 @@ final class Tracker implements Feed.Listener {
             if (over != null) finish(over);
             else if (followed.guessed) moveOn(called(followed) + " has probably landed", "Near " + place(followed.field));
             else moveOn(called(followed) + down(followed), "Back to the home view");
-        } else if (followed != null && now - followSeen > (touring ? LOST_MS / 2 : LOST_MS) && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
+        } else if (followed != null && (now - followSeen > patience(followed) || now - followSeen > LOST_MS && !byHand && watchedUp()) && !(followed.guessed && groundSince > 0)) {  // Else it says shortly that it is on the ground.
             distress.drop(followed.hex);
             if (tourGoesOn(now)) return;
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
+            Onward o = followed.onward;
+            if (o != null && o.to != null && followed.valley == null && now - followSeen > patience(followed)) { moveOn("No signal from " + name, "It should have landed at " + place(o.to) + " by now"); return; }
             moveOn("Lost the signal from " + name, followed.valley != null ? "Probably landing near " + place(followed.valley) : watched ? "It will be followed again when it reappears" : "Back to the home view");
         } else tourOver = 0;  // It was heard again.
     }
@@ -1201,7 +1270,7 @@ final class Tracker implements Feed.Listener {
             Plane p = it.next();
             // Those the map has left behind stay a little, in case it comes straight back.
             boolean away = keep != null && p != selected && p.age(now) > (wideView ? 60000 : 20000) && !keep.wants(p, Keep.OLD);
-            if (p != followed && !(p == pointed && now - pointedAt < POINTED_MS) && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
+            if (p != followed && !(p.onward != null && estimated(p)) && !(p == pointed && now - pointedAt < POINTED_MS) && (away || p.age(now) > (p == selected ? 600000 : wideView ? 150000 : 75000))) {
                 if (p == selected) select(null);
                 it.remove();
             }
