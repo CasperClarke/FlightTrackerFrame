@@ -18,13 +18,15 @@ final class Ship {
     /** A place where cruise ships call. */
     static final class Port {
         final String code, name, shore;  // shore: which drawing stands behind the ships there, or "".
-        final double lat, lon;
+        final String id;             // On the map.
+        final double lat, lon, x, y;  // x and y: as in Geo.
         private final String[] words;  // What crews type for it, without spaces.
         List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first. Few ports have them.
 
         Port(String code, String name, double lat, double lon, String more, String shore) {
             this.shore = shore;
             this.code = code; this.name = name; this.lat = lat; this.lon = lon;
+            id = "D" + code; x = Geo.x(lon); y = Geo.y(lat);
             List<String> w = new ArrayList<>();
             w.add(code);
             w.add(plain(name));
@@ -261,12 +263,13 @@ final class Ship {
     float wave = -1, period;  // In meters and seconds; -1 when not known.
     long waveAt;
 
-    Ship(long[] ids, String name, String line, String kind, int year) { this.ids = ids; this.name = name; this.line = line; this.kind = kind; this.year = year; }
+    Ship(long[] ids, String name, String line, String kind, int year) { this.ids = ids; this.name = name; this.line = line; this.kind = kind; this.year = year; id = "B" + ids[0]; }
 
     /** Short enough for a list: "Icon" of the Seas. */
     String brief() { return name.replaceFirst(" of the Seas$", ""); }
 
-    String id() { return "B" + ids[0]; }
+    private final String id;
+    String id() { return id; }
     boolean guest() { return year == 0; }
 
     /** What it last said by radio, as it was received. */
@@ -466,6 +469,11 @@ final class Ship {
         boolean tied;         // In port, and lat and lon are those of its berth, not of the port.
         boolean inside;       // In the channel of a port, close to its berth.
         float knots = -1;     // Its speed there when that is an estimate, or -1.
+        private double x, y, xFor = Double.NaN, yFor = Double.NaN;
+
+        // As in Geo, worked out again only once it has moved.
+        double x() { if (xFor != lon) { xFor = lon; x = Geo.x(lon); } return x; }
+        double y() { if (yFor != lat) { yFor = lat; y = Geo.y(lat); } return y; }
     }
 
     Place place(long now) {

@@ -26,6 +26,14 @@ final class Route {
     boolean guess;   // That it landed, and where, is only likely.
     String delays = "";        // What holds up flights to where it is going.
 
+    /** Stands for all of it that can be seen: it is worked out every few seconds, mostly with the same result. */
+    long showing() {
+        long k = kind + (guess ? 7 : 0) + delays.hashCode();
+        for (Airport a : new Airport[] {from, to, missed, strayed}) k = k * 31 + (a == null ? 0 : a.code.hashCode());
+        for (double t : new double[] {tookOff, due, landed}) k = k * 31 + (long) (t / 60);
+        return k * 31 + Math.round(gone * 300);
+    }
+
     /** An airline style callsign, such as UAL123. Others may use any small field. */
     static boolean airline(String callsign) {
         // By hand: as a pattern this was a good part of the work for a watched airport.

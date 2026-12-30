@@ -20,7 +20,7 @@ final class Glass {
     private static final int SMALL = 6, SPREAD = 4;
     private Bitmap picture;
     private Canvas into;
-    private int[] pixels, spare;
+    private int[] pixels, spare, plain, blurred;  // plain: the map that is in the glass now, before and after it was blurred.
     private BitmapShader shader;
     private final Matrix matrix = new Matrix();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -34,9 +34,10 @@ final class Glass {
         int pw = (int) Math.ceil(w / SMALL), ph = (int) Math.ceil(h / SMALL);
         boolean fresh = picture == null || picture.getWidth() != pw || picture.getHeight() != ph;
         long now = SystemClock.uptimeMillis();
-        // By less than one of its own pixels, nobody can tell.
+        // It is blurred over about 100 pixels, so by this little nobody can tell. Behind a followed aircraft the map moves all the time, and
+        // each time all the panels are drawn again too.
         double scale = Geo.TILE * Math.pow(2, zoom);
-        boolean moved = Math.hypot(cx - lastX, cy - lastY) * scale > 4 || Math.abs(zoom - lastZoom) > 0.005f;
+        boolean moved = Math.hypot(cx - lastX, cy - lastY) * scale > 12 || Math.abs(zoom - lastZoom) > 0.005f;
         if (!fresh && still && !moved) return false;  // Settings are open, where the map moves only when asked to, and then in one go.
         // A slow processor redoes it less often: a tenth of its time at most, and far less once each go would show as a hitch.
         if (!fresh && !still && now - drawnAt < Math.max(moved ? 150 : 4000, cost * (cost < 10 ? 9 : 30))) return false;
@@ -45,6 +46,8 @@ final class Glass {
             into = new Canvas(picture);
             pixels = new int[pw * ph];
             spare = new int[pw * ph];
+            plain = new int[pw * ph];
+            blurred = new int[pw * ph];
             shader = new BitmapShader(picture, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         }
         lastX = cx; lastY = cy; lastZoom = zoom;
@@ -53,22 +56,45 @@ final class Glass {
         map.draw(into);
         into.restore();
         picture.getPixels(pixels, 0, pw, 0, 0, pw, ph);
+        if (!fresh && alike(pw, ph)) {  // Then the blur can stay, and so can the panels on it.
+            picture.setPixels(blurred, 0, pw, 0, 0, pw, ph);
+            drawnAt = SystemClock.uptimeMillis();
+            return false;
+        }
+        System.arraycopy(pixels, 0, plain, 0, pixels.length);
         for (int i = 0; i < 3; i++) {  // Three plain averages look like one smooth blur.
             average(pixels, spare, pw, ph);  // Each pass also turns the picture on its side, so two are one round.
             average(spare, pixels, ph, pw);
         }
         for (int i = 0; i < pixels.length; i++) pixels[i] = tone(pixels[i]);
         picture.setPixels(pixels, 0, pw, 0, 0, pw, ph);
+        System.arraycopy(pixels, 0, blurred, 0, pixels.length);
         drawnAt = SystemClock.uptimeMillis();
         cost = drawnAt - now;
         return true;
     }
 
+    private static final int PART = 16, SAME = 3;  // Pixels, and steps of brightness out of 255.
+
+    /** Whether the map looks nearly as it did when it was last blurred, in every part of it. */
+    private boolean alike(int wide, int tall) {
+        for (int top = 0; top < tall; top += PART) for (int left = 0; left < wide; left += PART) {
+            int off = 0, n = 0;
+            for (int y = top; y < Math.min(tall, top + PART); y++) for (int i = y * wide + left, end = y * wide + Math.min(wide, left + PART); i < end; i++, n++) {
+                int a = pixels[i], b = plain[i];
+                off += Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a & 255) - (b & 255));
+            }
+            if (off > 3 * SAME * n) return false;
+        }
+        return true;
+    }
+
     long cost() { return cost; }
+
+    private static final int NINTH = 65536 / (2 * SPREAD + 1) + 1;  // Sixteen bits up: exactly the same as dividing, without a division for each color of each pixel.
 
     /** Averages along each row and writes the rows out as columns. */
     private static void average(int[] from, int[] to, int wide, int tall) {
-        int n = 2 * SPREAD + 1;
         for (int y = 0; y < tall; y++) {
             int row = y * wide, r = 0, g = 0, b = 0;
             for (int x = -SPREAD; x <= SPREAD; x++) {
@@ -76,7 +102,7 @@ final class Glass {
                 r += p >> 16 & 255; g += p >> 8 & 255; b += p & 255;
             }
             for (int x = 0; x < wide; x++) {
-                to[x * tall + y] = r / n << 16 | g / n << 8 | b / n;
+                to[x * tall + y] = r * NINTH >> 16 << 16 | g * NINTH >> 8 & 0xff00 | b * NINTH >> 16;
                 int out = from[row + Math.max(0, x - SPREAD)], in = from[row + Math.min(wide - 1, x + SPREAD + 1)];
                 r += (in >> 16 & 255) - (out >> 16 & 255);
                 g += (in >> 8 & 255) - (out >> 8 & 255);

@@ -107,7 +107,7 @@ final class Plane {
         in.endObject();
         if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
-        if (!p.reg.isEmpty() && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
+        if (!p.reg.isEmpty() && p.callsign.startsWith("N") && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
         if (Float.isNaN(p.altFt)) p.altFt = geometric;
         if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
         if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;

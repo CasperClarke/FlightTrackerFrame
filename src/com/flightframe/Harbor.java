@@ -189,7 +189,7 @@ final class Harbor {
     private static final float PIER = 15.5f, CHANNEL = 14.6f, OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
     /** Whether there is something to see closer than the map otherwise goes: a port near its middle. x and y as in Geo. */
     boolean near(double x, double y) {
-        if (on()) for (Ship.Port p : Ship.ports) if (Math.abs(Geo.y(p.lat) - y) < 0.0003 && Math.abs(Geo.x(p.lon) - x) < 0.0003) return true;
+        if (on()) for (Ship.Port p : Ship.ports) if (Math.abs(p.y - y) < 0.0003 && Math.abs(p.x - x) < 0.0003) return true;
         return false;
     }
 
@@ -228,7 +228,13 @@ final class Harbor {
     private float x, y;
 
     private boolean put(double lat, double lon) {
-        double wx = Geo.x(lon), wy = Geo.y(lat);
+        return onScreen(Geo.x(lon), Geo.y(lat));
+    }
+
+    private boolean put(Ship.Place p) { return onScreen(p.x(), p.y()); }
+    private boolean put(Ship.Port p) { return onScreen(p.x, p.y); }
+
+    private boolean onScreen(double wx, double wy) {
         x = m.sx(wx, wy); y = m.sy(wx, wy);
         return x != GONE && x > -80 && x < m.w + 80 && y > -80 && y < m.h + 80;
     }
@@ -238,7 +244,7 @@ final class Harbor {
         Ship s = ship(m.tracker.guest);
         Ship.Place p = s == null ? null : place(s);
         if (p == null || p.how != Ship.SAILING || s.way == null) return;
-        if (!put(p.lat, p.lon)) return;
+        if (!put(p)) return;
         float px = x, py = y, left = 26;
         double gone = p.gone >= 0 ? p.gone : 0;
         paint.setColor(0xb3ffffff);
@@ -308,15 +314,15 @@ final class Harbor {
         for (int first = 1; first >= 0; first--) for (Ship.Port p : Ship.ports) {
             List<Ship> in = lying.get(p);
             int n = in == null ? 0 : in.size();
-            boolean picked = guest.equals("D" + p.code);
+            boolean picked = guest.equals(p.id);
             if (n > 0 || picked ? first == 0 : first == 1) continue;
             if (n > 0 && zoom >= NEAR) in = berth(in, perKm);  // Also when the port's own place is out of view.
-            if (n == 0 && !picked && zoom < 6.5 || zoom < 3.2 || !put(p.lat, p.lon)) continue;
+            if (n == 0 && !picked && zoom < 6.5 || zoom < 3.2 || !put(p)) continue;
             float at = x, top = y;
             for (Object[] o : spots) if (((String) o[0]).startsWith("D") && Math.abs((Float) o[1] - at) < 22 && Math.abs((Float) o[2] - top) < 20) { at = (Float) o[1] + 24; top = (Float) o[2]; }  // Side by side when they are too close.
             anchor(c, at, top, zoom < 5 ? 0.7f : 1, picked);
             m.taken.add(new RectF(at - 10, top - 10, at + 10, top + 10));
-            spots.add(new Object[] {"D" + p.code, at, top});
+            spots.add(new Object[] {p.id, at, top});
             if (n > 0 && zoom >= NEAR) later.add(new Object[] {p, at, top});
             else if (zoom >= 4.6) {
                 float size = zoom < 6 ? 12.5f : 14, beside = width(p.name, size) / 2 + 17;
@@ -336,17 +342,17 @@ final class Harbor {
             Ship.Port p = (Ship.Port) o[0];
             float at = (Float) o[1], top = (Float) o[2], beside = width(p.name, 15) / 2 + 17;
             boolean done = false;
-            for (int i = 0; i < 12 && !done; i++) done = name(c, "D" + p.code, p.name, at, i % 2 == 0 ? top + 27 + i * 14 : top - 6 - i * 14, 15, 1, false) || name(c, "D" + p.code, p.name, i % 2 == 0 ? at + beside + i * 14 : at - beside - i * 14, top + 5, 15, 1, false);
+            for (int i = 0; i < 12 && !done; i++) done = name(c, p.id, p.name, at, i % 2 == 0 ? top + 27 + i * 14 : top - 6 - i * 14, 15, 1, false) || name(c, p.id, p.name, i % 2 == 0 ? at + beside + i * 14 : at - beside - i * 14, top + 5, 15, 1, false);
         }
         sailing.clear();
         if (!boards.isEmpty()) for (Ship s : Ship.all) {
             Ship.Place p = places.get(s);
-            if (p != null && (p.how == Ship.SAILING || p.how == Ship.STILL) && put(p.lat, p.lon)) { float half = large(s, zoom, perKm) * 0.4f; sailing.add(new RectF(x - half, y - half, x + half, y + half)); }
+            if (p != null && (p.how == Ship.SAILING || p.how == Ship.STILL) && put(p)) { float half = large(s, zoom, perKm) * 0.4f; sailing.add(new RectF(x - half, y - half, x + half, y + half)); }
         }
         for (Board b : boards) if (!room(b)) stack(c, b.port, b.in, b.x, b.y, zoom);
         for (Ship s : Ship.all) {
             Ship.Place p = places.get(s);
-            if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p.lat, p.lon)) continue;
+            if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p)) continue;
             boolean chosen = guest.equals(s.id());
             float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
             if (p.how == Ship.SAILING) wake(c, at, top, p.course, size);
@@ -364,7 +370,7 @@ final class Harbor {
             boolean chosen = m.tracker.guest.equals(s.id());
             if (row > 2 && !chosen) continue;
             ship(c, s, place(s), at, top - 19 - row * gap, long1, 270, chosen);
-            if (in.size() > 1) spots.get(spots.size() - 1)[0] = "D" + p.code;
+            if (in.size() > 1) spots.get(spots.size() - 1)[0] = p.id;
             row++;
         }
         if (in.size() > 3) m.word(c, "+" + (in.size() - 3), at + long1 / 2 + 12, top - 15 - gap, 13, m.medium, TEXT, 0, 1, true);
@@ -427,7 +433,7 @@ final class Harbor {
             b.ship = s;
             b.place = place(s);
             if (!b.place.tied) { rest.add(s); continue; }
-            put(b.place.lat, b.place.lon);
+            put(b.place);
             if (x == GONE || x < -250 || x > m.w + 250 || y < -250 || y > m.h + 250) continue;
             b.size = Math.max(60, (float) (metres(s) / 1000 * perKm));
             b.course = b.place.course;
@@ -469,7 +475,7 @@ final class Harbor {
             if (!free(r, firm) || strict > 0 && !free(r, soft)) continue;
             b.box = r;
             m.taken.add(r);
-            for (int i = 0; i < lines(b); i++) plates.add(new Object[] {rest(b, i) ? "D" + b.port.code : b.in.get(i).id(), new RectF(r.left, r.top + 3 + i * LINE, r.right, r.top + 3 + (i + 1) * LINE)});
+            for (int i = 0; i < lines(b); i++) plates.add(new Object[] {rest(b, i) ? b.port.id : b.in.get(i).id(), new RectF(r.left, r.top + 3 + i * LINE, r.right, r.top + 3 + (i + 1) * LINE)});
             return true;
         }
         return false;
@@ -554,6 +560,13 @@ final class Harbor {
         c.save();
         c.translate(x, y);
         c.rotate(course - 270);
+        final float made = Math.max(8, Math.round(size / 8) * 8);  // Not a picture for each step of a zoom.
+        c.scale(size / made, size / made);
+        m.mark(c, "wake" + made, made * 0.79f, 0, made * 0.29f + 2, made * 0.1f + 3, on -> { on.translate(-made * 0.79f, 0); wake(on, made); });
+        c.restore();
+    }
+
+    private void wake(Canvas c, float size) {
         paint.setStrokeWidth(1.6f);
         paint.setStrokeCap(Paint.Cap.ROUND);
         for (int i = 0; i < 3; i++) {
@@ -562,12 +575,14 @@ final class Harbor {
             c.drawLine(a, 1 + (a - size * 0.5f) * k, b, 1 + (b - size * 0.5f) * k, paint);
             c.drawLine(a, -1 - (a - size * 0.5f) * k, b, -1 - (b - size * 0.5f) * k, paint);
         }
-        c.restore();
     }
 
     private void anchor(Canvas c, float x, float y, float k, boolean picked) {
+        m.mark(c, "anchor" + k + picked, x, y, 11 * k, 11 * k, on -> anchor(on, k, picked));
+    }
+
+    private void anchor(Canvas c, float k, boolean picked) {
         c.save();
-        c.translate(x, y);
         c.scale(k, k);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(picked ? 0xffffffff : 0xd910303c);
