@@ -79,12 +79,30 @@ final class Harbor {
         return p != null ? p : s.place(System.currentTimeMillis());
     }
 
+    private Ship sought;       // Asked for in the search before anything was heard of it: the map goes there once it is.
+    private long soughtAt;
+    private static final long SEEK_MS = 2 * 60000;
+
     /** Goes to a ship, from the search or the settings. */
     void open(String id) {
+        sought = null;
         Ship s = ship(id);
         if (s == null) return;
+        if (s.at == 0 && place(s).how == Ship.LOST) { sought = s; soughtAt = SystemClock.elapsedRealtime(); }
         if (place(s).how == Ship.LOST) { m.message(s.at == 0 ? "Looking for " + s.name : s.name + " hasn't been heard lately", s.at == 0 ? "Its place isn't known yet" : "It comes back once a receiver on the shore hears it", false); return; }
         m.pick(id);
+    }
+
+    /** Goes to the ship that was searched for, unless somebody has touched the map since. */
+    private void seek() {
+        if (sought == null) return;
+        long real = SystemClock.elapsedRealtime();
+        Ship s = Ship.of(sought.ids[0]);  // Another livery file may have come.
+        boolean heard = s != null && place(s).how != Ship.LOST;
+        if (s == null || m.tracker.touchedAt > soughtAt || !heard && real - soughtAt > SEEK_MS) {
+            if (s != null && m.tracker.touchedAt <= soughtAt) m.message(s.name + " hasn't been heard lately", "It comes back once a receiver on the shore hears it", false);
+            sought = null;
+        } else if (heard) open(s.id());
     }
 
     // ------------------------------------------------------------ time
@@ -149,11 +167,12 @@ final class Harbor {
         Tracker t = m.tracker;
         if (!on()) {
             if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); }
+            sought = null;
             if (mine(t.guest)) t.guestOver("Cruise ships are switched off");
             return;
         }
         own();
-        source.tick(now, ship(t.guest));
+        source.tick(now, sought != null ? sought : ship(t.guest));
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
@@ -180,6 +199,7 @@ final class Harbor {
             was = t.guest;
             for (Ship s : Ship.all) if (s.guest() && !m.prefs.sails(s) && !s.id().equals(t.guest)) Ship.drop(s);
         }
+        seek();
         if (!mine(t.guest)) return;
         Ship s = ship(t.guest);
         long real = SystemClock.elapsedRealtime(), since = real - t.guestAt;
@@ -635,6 +655,12 @@ final class Harbor {
             case Ship.STILL: return p.guess ? "Heard " + ago(s) : "Not moving";
             default: return s.at == 0 ? "Not heard yet" : "Heard " + ago(s);
         }
+    }
+
+    /** "2 ships in port", or "". */
+    String state(Ship.Port p) {
+        List<Ship> in = lying.get(p);
+        return in == null || in.isEmpty() ? "" : in.size() == 1 ? in.get(0).name + " is there" : in.size() + " ships in port";
     }
 
     String when(long at) {

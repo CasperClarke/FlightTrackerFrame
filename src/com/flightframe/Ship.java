@@ -20,6 +20,7 @@ final class Ship {
         final String code, name, shore;  // shore: which drawing stands behind the ships there, or "".
         final String id;             // On the map.
         final double lat, lon, x, y;  // x and y: as in Geo.
+        final String[] also;           // Other names for it, and codes.
         private final String[] words;  // What crews type for it, without spaces.
         float wind, windFrom = -1;     // In knots, and where it comes from; -1 when not known.
         long windAt;
@@ -32,7 +33,8 @@ final class Ship {
             List<String> w = new ArrayList<>();
             w.add(code);
             w.add(plain(name));
-            for (String s : more.split(",")) if (!s.isEmpty()) w.add(plain(s));
+            also = more.split(",");
+            for (String s : also) if (!s.isEmpty()) w.add(plain(s));
             words = w.toArray(new String[0]);
         }
     }

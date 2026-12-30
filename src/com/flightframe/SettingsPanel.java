@@ -55,6 +55,10 @@ final class SettingsPanel extends FrameLayout {
         void ship(Ship s);
         /** Where it is, in a few words. */
         String shipState(Ship s);
+        /** Moves the map to a cruise port. */
+        void port(Ship.Port p);
+        /** Which ships are there, in a few words, or "". */
+        String portState(Ship.Port p);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
         /** The launches that are coming, among others. */
@@ -215,7 +219,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; main.removeCallbacks(count); search++; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
+    void closed() { at = OTHER; main.removeCallbacks(count); search++; Named.forget(); wifiOff(); host.assistant().watch(null); host.alexa().watch(null); host.sounds().enough(); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -1313,8 +1317,147 @@ final class SettingsPanel extends FrameLayout {
     private void showFind(String before) {
         finding = true;
         operated = null;
-        keyboard("Find a flight", "A flight number, like AA123 or Delta 456, or a tail number", true, "Search", this::find);
+        keyboard("Search", "A flight, like AA123 or Delta 456, a tail number, a cruise ship or a port", true, "Search", this::find);
+        spots();
         type(before);
+    }
+
+    // What is offered while somebody types: always as much room, so that the keys stay where they are.
+
+    private static final int OFFERS = 4;
+    private Offer[] offers;  // Only while flights, ships and ports are searched for.
+
+    private static final int PLANE = 0, SHIP = 1, PORT = 2;
+
+    private final class Offer extends LinearLayout {
+        private final TextView name = label("", 19, TEXT, medium), detail = label("", 14, SOFT, regular);
+        private final Sign sign = new Sign();
+        Offer() {
+            super(activity);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setPadding(px(12), 0, px(14), 0);
+            setBackground(touchable(0x1fffffff, 0x59ffffff, 22));
+            addView(sign, new LayoutParams(px(40), px(40)));
+            LinearLayout words = new LinearLayout(activity);
+            words.setOrientation(VERTICAL);
+            words.setPadding(px(12), 0, 0, 0);
+            for (TextView t : new TextView[] {name, detail}) { t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END); words.addView(t); }
+            addView(words, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        }
+        void show(int what, String title, String about, OnClickListener action) {
+            if (!title.contentEquals(name.getText())) name.setText(title);
+            if (!about.contentEquals(detail.getText())) detail.setText(about);
+            sign.show(what);
+            setOnClickListener(action);
+            setVisibility(VISIBLE);
+        }
+        void hide() { setVisibility(INVISIBLE); }
+    }
+
+    /** What an offer is: an aircraft, a ship, or a port with the anchor it has on the map. */
+    private final class Sign extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private int what = -1;
+        Sign() { super(activity); }
+        void show(int what) { if (this.what != what) { this.what = what; invalidate(); } }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            c.scale(getWidth() / 40f, getHeight() / 40f);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(0xd910303c);
+            c.drawCircle(20, 20, 20, paint);
+            paint.setColor(0xffffffff);
+            if (what == PORT) {
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                paint.setStrokeWidth(2.4f);
+                c.drawCircle(20, 11.5f, 2.6f, paint);
+                c.drawLine(20, 14.5f, 20, 30, paint);
+                c.drawLine(15, 18.5f, 25, 18.5f, paint);
+                c.drawArc(new android.graphics.RectF(11, 11, 29, 30), 20, 140, false, paint);
+                return;
+            }
+            android.graphics.Path p = new android.graphics.Path();
+            if (what == SHIP) {
+                p.moveTo(6, 22); p.lineTo(34, 22); p.lineTo(30.5f, 29); p.lineTo(9, 29); p.close();
+                p.addRect(10, 17, 29, 20.6f, android.graphics.Path.Direction.CW);
+                p.addRect(13, 12.8f, 25, 15.8f, android.graphics.Path.Direction.CW);
+                p.addRect(20, 8.5f, 23.5f, 11.8f, android.graphics.Path.Direction.CW);
+            } else {
+                p.moveTo(20, 6.5f); p.lineTo(22, 11); p.lineTo(22, 16.5f); p.lineTo(33.5f, 23); p.lineTo(33.5f, 25.6f); p.lineTo(22, 22.4f); p.lineTo(21.4f, 28.6f); p.lineTo(25, 31.4f); p.lineTo(25, 33.2f); p.lineTo(20, 32);
+                p.lineTo(15, 33.2f); p.lineTo(15, 31.4f); p.lineTo(18.6f, 28.6f); p.lineTo(18, 22.4f); p.lineTo(6.5f, 25.6f); p.lineTo(6.5f, 23); p.lineTo(18, 16.5f); p.lineTo(18, 11); p.close();
+            }
+            c.drawPath(p, paint);
+        }
+    }
+
+    private void spots() {
+        offers = new Offer[OFFERS];
+        for (int i = 0; i < OFFERS; i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(offers[j] = new Offer(), cell(j > i));
+            results.addView(line, spaced(i == 0 ? 14 : 8));
+        }
+    }
+
+    /** Offers what fits so far, and says what the text would mean. entered: Search was pressed, and it wasn't clear which is meant. */
+    private void offer(boolean entered) {
+        String t = typed.trim();
+        if (t.isEmpty()) {
+            example(0, PLANE, "AA123", "Flight number");
+            example(1, PLANE, "N14544", "Tail number");
+            example(2, SHIP, "Icon of the Seas", "Cruise ship");
+            example(3, PORT, "Nassau", "Cruise port");
+            note.setText(hint);
+            return;
+        }
+        FlightSearch.Asked a = asked(t);
+        boolean flight = a != null && (a.tail.isEmpty() || t.length() > 3);
+        List<Named.Hit> hits = Named.find(t, !flight && !airline(t));
+        int n = 0;
+        if (flight) offers[n++].show(PLANE, a.tail.isEmpty() ? "Flight " + a.number() : a.tail, a.tail.isEmpty() ? a.name.isEmpty() ? "Look it up" : a.name : "Tail number", v -> lookUp(a));
+        int room = OFFERS - n;
+        for (int i = 0; i < Math.min(room, hits.size()); i++) {
+            final Named.Hit h = hits.get(i);
+            String state, about;
+            if (h.ship != null) {
+                state = prefs.ships ? host.shipState(h.ship) : "";
+                about = h.ship.guest() ? "Cruise ship" : state.isEmpty() || !h.ship.name.startsWith(h.ship.line) ? h.ship.line : "";
+            } else {
+                state = prefs.ships ? host.portState(h.port) : "";
+                about = h.also.isEmpty() ? "Cruise port" : "Port \u00b7 " + h.also;
+            }
+            offers[n++].show(h.ship != null ? SHIP : PORT, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
+        }
+        while (n < OFFERS) offers[n++].hide();
+        note.setTextColor(SOFT);
+        note.setText(hits.size() > room ? hits.size() + " fit. Choose one, or type more of the name" : !hits.isEmpty() && hits.get(0).rank == Named.MISTAKE ? "Did you mean one of these?" : entered ? "Choose one of these" : hint);
+    }
+
+    private void example(int i, int what, final String text, String about) { offers[i].show(what, text, about, v -> { typed = ""; caret = 0; type(text); }); }
+
+    private FlightSearch.Asked asked(String s) { return host.livery() == null || host.livery().book() == null ? null : FlightSearch.read(s, host.livery().book()); }
+
+    /** Whether this begins a flight's number: "Delta". */
+    private boolean airline(String s) { return host.livery() != null && host.livery().book() != null && host.livery().book().airlineCalled(s.toUpperCase(java.util.Locale.US)) != null; }
+
+    /** Goes to a ship or port. */
+    private void go(final Named.Hit h) {
+        if (prefs.ships) { host.close(); if (h.ship != null) host.ship(h.ship); else host.port(h.port); return; }
+        typing = false;
+        box.removeAllViews();
+        header(h.name(), "Search again", v -> showFind(""));
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        box.addView(page, spaced(20));
+        row(group(page), "Cruise ships are switched off", "Ships and ports are only on the map while they are on");
+        say(page, "Settings, under Ships, turns them off again.");
+        page.addView(button("Switch on and go there", true, v -> {
+            prefs.ships = true;
+            prefs.save();
+            host.settingsChanged();
+            go(h);
+        }), spaced(18));
+        page.addView(button("Not now", false, v -> host.close()), spaced(10));
     }
 
     /** What has been typed so far, as the search will take it. */
@@ -1323,9 +1466,7 @@ final class SettingsPanel extends FrameLayout {
             FlightSearch.Operated o = host.livery() == null || host.livery().book() == null ? null : FlightSearch.operated(typed, host.livery().book());
             return o == null || o.callers.isEmpty() ? hint : o.name + ", " + place("", o.from) + " to " + place("", o.to);
         }
-        FlightSearch.Asked a = host.livery() == null || host.livery().book() == null || typed.isEmpty() ? null : FlightSearch.read(typed, host.livery().book());
-        if (a == null) return hint;
-        return !a.tail.isEmpty() ? typed.trim().length() < 4 ? hint : "Tail number " + a.tail : a.name.isEmpty() ? "Flight " + a.number() : a.name + ", flight " + a.number();
+        return hint;
     }
 
     private void find(String s) {
@@ -1335,10 +1476,17 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
         if (word != null) { host.close(); host.space(word); return; }
-        final Ship sails = prefs.ships ? Ship.called(s) : null;
-        if (sails != null) { host.close(); host.ship(sails); return; }
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
-        if (asked == null) { warn("Type a flight number, like AA123, or a whole tail number, like N14544 or G-XLEA."); return; }
+        List<Named.Hit> hits = Named.find(s, asked == null && !airline(s.trim()));
+        Named.Hit meant = Named.meant(hits, asked != null);
+        if (meant != null) { go(meant); return; }
+        if (asked != null) { lookUp(asked); return; }
+        if (!hits.isEmpty()) { offer(true); return; }
+        warn("Nothing fits. Flights need a number, like AA123, and tail numbers have to be whole.");
+    }
+
+    private void lookUp(final FlightSearch.Asked asked) {
+        final Livery livery = host.livery();
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Looking it up\u2026");
@@ -1607,6 +1755,7 @@ final class SettingsPanel extends FrameLayout {
         typed = "";
         caret = 0;
         search++;
+        offers = null;
         box.removeAllViews();
         header(title, "Cancel", v -> { if (at == NETWORK) showWifi(); else if (at == ASSISTING) showAssistant(); else if (prefs.hasHome && !finding) showMain(); else host.close(); });
         this.hint = hint;
@@ -1712,7 +1861,7 @@ final class SettingsPanel extends FrameLayout {
         if (typed.length() < 64) { typed = typed.substring(0, caret) + s + typed.substring(caret); caret += s.length(); }
         showTyped();
         note.setTextColor(SOFT);
-        if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.
+        if (offers != null) offer(false); else if (results.getChildCount() == 0) note.setText(finding ? meaning() : hint);  // Clears the last problem.
     }
 
     private void key(LinearLayout line, String s, float weight, boolean strong, OnClickListener action) {
