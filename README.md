@@ -107,6 +107,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   **Settings > Map** has a switch for launches and one for orbits.
 - **Cruise ships.** Off until **Settings > Ships > Cruise ships** is on; then the ships and their ports are on the map, and nothing about ships is asked for while it is off.
   Every ship of Carnival, MSC, Norwegian, Royal Caribbean and Virgin has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
+  Ships in a port are listed beside it with their names; tap one, or *more* for the rest on the port's card. Seen from far away a tap on them opens the port. Close up they lie at their piers,
+  drawn larger than they are so that their decks can be seen, and those that would cover each other are moved aside with a line to where they lie.
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it.
   Ships are only heard near a coast. In between, the frame moves a ship along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.

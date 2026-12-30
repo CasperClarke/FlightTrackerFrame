@@ -21,7 +21,9 @@ import java.util.Map;
  */
 final class Harbor {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK, SEA = 0xff8fd3e8;
-    private static final float GONE = MapView.GONE, REAL = 12.5f;  // From this zoom on ships lie where they were heard, not beside the port's name.
+    private static final float GONE = MapView.GONE, NEAR = 12.5f;  // From this zoom on ships in a port lie at their piers, large, and not in a list beside it.
+    private static final float NAMED = 7;      // From this zoom on the ships in a port are listed beside it with their names.
+    private static final int LISTED = 6;       // At most so many, the last line then stands for the rest.
     private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000;
 
     private final MapView m;
@@ -125,7 +127,7 @@ final class Harbor {
         if (s == null && d == null) return null;
         Ship.Place p = s == null ? null : place(s);
         double lat = p == null ? d.lat : p.lat, lon = p == null ? d.lon : p.lon;
-        float zoom = p == null ? 9.5f : p.in != null ? 12f : 7.6f;
+        float zoom = p == null ? 9.5f : p.in != null ? 13f : 7.6f;
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
         return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};
@@ -163,22 +165,54 @@ final class Harbor {
     }
 
     private final List<Object[]> spots = new ArrayList<>();  // What is drawn: a ship or port, and where.
+    private final List<Object[]> plates = new ArrayList<>(); // Names that can be tapped too: whose, and the room they take.
+    private final List<Board> boards = new ArrayList<>();
+    private final List<RectF> sailing = new ArrayList<>();   // Ships under way, which the lists of the ports leave free if they can.
+
+    /** The ships in a port, one below the other beside its anchor. */
+    private static final class Board {
+        Ship.Port port;
+        List<Ship> in;
+        float x, y;           // The anchor.
+        RectF box;
+    }
 
     /** False when there is no room for it there, and it needn't be shown. */
-    private boolean name(Canvas c, String s, float x, float y, float size, float shown, boolean must) {
-        float half = m.measure(s, size, m.medium) / 2 + 3;
+    private boolean name(Canvas c, String s, float x, float y, float size, float shown, boolean must) { return name(c, null, s, x, y, size, shown, must); }
+
+    private boolean name(Canvas c, String id, String s, float x, float y, float size, float shown, boolean must) {
+        float half = width(s, size) / 2 + 3;
         RectF r = new RectF(x - half, y - size + 2, x + half, y + 4);
-        if (!must) for (RectF o : m.taken) if (RectF.intersects(o, r)) return false;
+        if (!must && !free(r, m.taken)) return false;
         m.taken.add(r);
+        if (id != null) plates.add(new Object[] {id, new RectF(r.left - 4, r.top - 5, r.right + 4, r.bottom + 6)});
         m.word(c, s, x, y, size, m.medium, TEXT, 0, shown, true);
+        return true;
+    }
+
+    private final Map<String, Float> widths = new HashMap<>();  // Of names on the map, for they are asked for at every drawing.
+
+    private float width(String s, float size) {
+        String key = s + (int) (size * 2);
+        Float w = widths.get(key);
+        if (w == null) { if (widths.size() > 800) widths.clear(); widths.put(key, w = m.measure(s, size, m.medium)); }
+        return w;
+    }
+
+    private static boolean free(RectF r, List<RectF> others) {
+        for (RectF o : others) if (RectF.intersects(o, r)) return false;
         return true;
     }
 
     void draw(Canvas c) {
         spots.clear();
+        plates.clear();
+        boards.clear();
         if (!on()) return;
         double zoom = zoom(), perKm = 1 / Geo.kmPerPx(m.centerLat(), zoom);
         String guest = m.tracker.guest;
+        berths.clear();
+        List<Object[]> later = new ArrayList<>();
         for (int first = 1; first >= 0; first--) for (Ship.Port p : Ship.ports) {
             List<Ship> in = lying.get(p);
             int n = in == null ? 0 : in.size();
@@ -190,32 +224,196 @@ final class Harbor {
             anchor(c, at, top, zoom < 5 ? 0.7f : 1, picked);
             m.taken.add(new RectF(at - 10, top - 10, at + 10, top + 10));
             spots.add(new Object[] {"D" + p.code, at, top});
-            if (zoom >= 4.6) {
-                float size = zoom < 6 ? 12.5f : 14, beside = m.measure(p.name, size, m.medium) / 2 + 17;
+            if (n > 0 && zoom >= NEAR) later.add(new Object[] {p, at, top});
+            else if (zoom >= 4.6) {
+                float size = zoom < 6 ? 12.5f : 14, beside = width(p.name, size) / 2 + 17;
                 if (!name(c, p.name, at, top + 27, size, 1, false) && !name(c, p.name, at + beside, top + 5, size, 1, false) && !name(c, p.name, at - beside, top + 5, size, 1, false) && picked) name(c, p.name, at, top + 27, size, 1, true);
             }
             if (n == 0) continue;
-            boolean apart = zoom >= REAL;
-            int row = 0;
-            float long1 = zoom < 5 ? 22 : zoom < 7 ? 30 : 40, gap = long1 * 0.24f;
-            for (Ship s : in) {
-                Ship.Place q = place(s);
-                boolean chosen = guest.equals(s.id());
-                if (apart && !q.guess) { if (put(q.lat, q.lon)) ship(c, s, q, x, y, (float) Math.max(40, metres(s) / 1000 * perKm), chosen); continue; }
-                if (row > 2 && !chosen) continue;
-                ship(c, s, q, at, top - 19 - row * gap, long1, 270, chosen);
-                row++;
-            }
-            if (n > 3 && !apart) m.word(c, "+" + (n - 3), at + long1 / 2 + 12, top - 15 - gap, 13, m.medium, TEXT, 0, 1, true);
+            if (zoom >= NEAR) { berth(p, in, zoom, perKm); continue; }
+            if (zoom < NAMED) { stack(c, p, in, at, top, zoom); continue; }
+            Board b = new Board();
+            b.port = p; b.in = in; b.x = at; b.y = top;
+            boards.add(b);
         }
+        paint.setColor(0x99ffffff);
+        paint.setStrokeWidth(1.4f);
+        for (Berth b : berths) if (b.moved) {  // Pushed aside, so that nobody is covered: a line to where it lies.
+            c.drawLine(b.x, b.y, b.fromX, b.fromY, paint);
+            c.drawCircle(b.fromX, b.fromY, 3, paint);
+        }
+        for (Berth b : berths) {
+            ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, guest.equals(b.ship.id()));
+            float lean = (b.course + 90) % 180;  // The name runs along the hull, never upside down.
+            lean = lean > 90 ? lean - 180 : lean;
+            c.save();
+            c.rotate(lean, b.x, b.y);
+            m.word(c, b.ship.name, b.x, b.y + b.size * 0.065f + 17, 15, m.medium, TEXT, 0, b.place.guess ? 0.8f : 1, true);
+            c.restore();
+            double a = Math.toRadians(lean);
+            float dx = -(float) Math.sin(a), dy = (float) Math.cos(a), by = b.size * 0.065f + 12, half = width(b.ship.name, 15) / 2;
+            for (int i = -4; i <= 4; i++) { float px = b.x + dx * by + dy * half * i / 4, py = b.y + dy * by - dx * half * i / 4; m.taken.add(new RectF(px - 8, py - 8, px + 8, py + 8)); }
+        }
+        for (Object[] o : later) {  // The port's name, where the ships leave room for it.
+            Ship.Port p = (Ship.Port) o[0];
+            float at = (Float) o[1], top = (Float) o[2], beside = width(p.name, 15) / 2 + 17;
+            boolean done = false;
+            for (int i = 0; i < 12 && !done; i++) done = name(c, "D" + p.code, p.name, at, i % 2 == 0 ? top + 27 + i * 14 : top - 6 - i * 14, 15, 1, false) || name(c, "D" + p.code, p.name, i % 2 == 0 ? at + beside + i * 14 : at - beside - i * 14, top + 5, 15, 1, false);
+        }
+        sailing.clear();
+        if (!boards.isEmpty()) for (Ship s : Ship.all) {
+            Ship.Place p = places.get(s);
+            if (p != null && (p.how == Ship.SAILING || p.how == Ship.STILL) && put(p.lat, p.lon)) { float half = large(s, zoom, perKm) * 0.4f; sailing.add(new RectF(x - half, y - half, x + half, y + half)); }
+        }
+        for (Board b : boards) if (!room(b)) stack(c, b.port, b.in, b.x, b.y, zoom);
         for (Ship s : Ship.all) {
             Ship.Place p = places.get(s);
             if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p.lat, p.lon)) continue;
             boolean chosen = guest.equals(s.id());
-            float at = x, top = y, size = (float) Math.max(chosen ? 74 : zoom < 5 ? 24 : zoom < 7 ? 34 : 46, metres(s) / 1000 * perKm);
+            float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
             if (p.how == Ship.SAILING) wake(c, at, top, p.course, size);
             ship(c, s, p, at, top, size, chosen);
-            if (zoom >= 5.5 || chosen) name(c, s.name, at, top + 20 + size * 0.32f * (float) Math.abs(Math.cos(Math.toRadians(p.course))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
+            if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course)))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
+        }
+        for (Board b : boards) if (b.box != null) board(c, b);
+    }
+
+    /** Seen from far away: up to three ships over the anchor. Of several none could be hit, so there the port is what a tap opens. */
+    private void stack(Canvas c, Ship.Port p, List<Ship> in, float at, float top, double zoom) {
+        float long1 = zoom < 5 ? 26 : zoom < 7 ? 36 : 46, gap = long1 * 0.24f;
+        int row = 0;
+        for (Ship s : in) {
+            boolean chosen = m.tracker.guest.equals(s.id());
+            if (row > 2 && !chosen) continue;
+            ship(c, s, place(s), at, top - 19 - row * gap, long1, 270, chosen);
+            if (in.size() > 1) spots.get(spots.size() - 1)[0] = "D" + p.code;
+            row++;
+        }
+        if (in.size() > 3) m.word(c, "+" + (in.size() - 3), at + long1 / 2 + 12, top - 15 - gap, 13, m.medium, TEXT, 0, 1, true);
+        Ship s = in.get(0);
+        if (in.size() == 1 && zoom >= 5.5) name(c, s.id(), s.name, at, top - 28, 13, place(s).guess ? 0.75f : 1, false);
+    }
+
+    private static final float[][] LONG = {{4.5f, 26}, {6, 38}, {7, 52}, {9, 78}, {11, 125}, {12.5f, 190}, {14, 260}};
+
+    /** How long a ship is drawn. Far more than it is, but at least as long as it really is; the closer, the larger, and a large ship larger than a small one. */
+    private static float large(Ship s, double zoom, double perKm) {
+        float k = LONG[LONG.length - 1][1];
+        if (zoom <= LONG[0][0]) k = LONG[0][1];
+        else for (int i = 1; i < LONG.length; i++) if (zoom < LONG[i][0]) { k = LONG[i - 1][1] + (LONG[i][1] - LONG[i - 1][1]) * (float) (zoom - LONG[i - 1][0]) / (LONG[i][0] - LONG[i - 1][0]); break; }
+        return (float) Math.max(k * Math.max(0.75f, Math.min(1.15f, 0.5f + metres(s) / 620)), metres(s) / 1000 * perKm);
+    }
+
+    /** A ship at its pier. */
+    private static final class Berth {
+        Ship ship;
+        Ship.Place place;
+        float x, y, fromX, fromY, size, course;
+        boolean moved;
+    }
+    private final List<Berth> berths = new ArrayList<>();
+
+    /** Where the ships of a port lie. They are drawn longer than they are, so one that would cover another moves aside, away from its pier. */
+    private void berth(Ship.Port port, List<Ship> in, double zoom, double perKm) {
+        List<Ship> all = new ArrayList<>(in);
+        Collections.sort(all, (s, t) -> Boolean.compare(place(s).guess, place(t).guess));  // Those that were heard have the first choice.
+        for (Ship s : all) {
+            Berth b = new Berth();
+            b.ship = s;
+            b.place = place(s);
+            b.size = large(s, zoom, perKm);
+            b.course = b.place.guess ? 270 : b.place.course;
+            put(b.place.lat, b.place.lon);
+            if (x == GONE) continue;
+            b.fromX = x; b.fromY = y;
+            double a = Math.toRadians(b.course);
+            float dx = (float) Math.cos(a), dy = (float) Math.sin(a), step = 12 + b.size * 0.065f;
+            for (int i = 0; i < 40; i++) {
+                float off = (i + 1) / 2 * (i % 2 == 0 ? -step : step);
+                b.x = b.fromX + dx * off; b.y = b.fromY + dy * off;
+                b.moved = i > 0 && !b.place.guess;
+                boolean clear = true;
+                for (Berth o : berths) if (touch(b, o)) { clear = false; break; }
+                if (clear) break;
+            }
+            berths.add(b);
+        }
+    }
+
+    /** Whether two ships are too close to tell apart and to read their names. */
+    private static boolean touch(Berth a, Berth b) {
+        if (Math.hypot(a.x - b.x, a.y - b.y) > (a.size + b.size) / 2 + 20) return false;
+        float room = (a.size + b.size) * 0.065f + 23;
+        for (int i = -4; i <= 4; i++) if (off(b, a.x + a.size * i / 8 * (float) Math.sin(Math.toRadians(a.course)), a.y - a.size * i / 8 * (float) Math.cos(Math.toRadians(a.course))) < room) return true;
+        return false;
+    }
+
+    private static double off(Berth b, float x, float y) { return off(b.x, b.y, b.size, b.course, x, y); }
+
+    /** How far a place is from the middle line of a ship. */
+    private static double off(float sx, float sy, float size, float course, float x, float y) {
+        double a = Math.toRadians(course), ux = Math.sin(a), uy = -Math.cos(a), along = (x - sx) * ux + (y - sy) * uy, half = size * 0.46;
+        along = Math.max(-half, Math.min(half, along));
+        return Math.hypot(x - sx - along * ux, y - sy - along * uy);
+    }
+
+    private static final float LINE = 34, ICON = 62;
+
+    /** Finds room for a port's ships near its anchor. */
+    private boolean room(Board b) {
+        Collections.sort(b.in = new ArrayList<>(b.in), (s, t) -> Boolean.compare(place(s).guess, place(t).guess));
+        for (int i = LISTED - 1; i < b.in.size(); i++) if (b.in.size() > LISTED && m.tracker.guest.equals(b.in.get(i).id())) b.in.add(0, b.in.remove(i));  // The followed one is always in it.
+        float wide = 0;
+        for (int i = 0; i < lines(b); i++) wide = Math.max(wide, width(says(b, i), 14));
+        wide += ICON + 22;
+        float tall = lines(b) * LINE + 6, x = b.x, y = b.y;
+        float[][] tries = {{x - wide / 2, y - 18 - tall}, {x - 22, y - 18 - tall}, {x + 22 - wide, y - 18 - tall}, {x - wide / 2, y + 36}, {x - 22, y + 36}, {x + 22 - wide, y + 36},
+                {x + 20, y - tall / 2}, {x - 20 - wide, y - tall / 2}, {x + 46, y - 18 - tall}, {x - 46 - wide, y - 18 - tall}, {x + 46, y + 40}, {x - 46 - wide, y + 40}};
+        List<RectF> firm = new ArrayList<>();
+        for (Board o : boards) { if (o.box != null) firm.add(o.box); if (o != b) firm.add(new RectF(o.x - 11, o.y - 11, o.x + 11, o.y + 11)); }
+        firm.addAll(m.hud);
+        List<RectF> soft = new ArrayList<>(m.taken);
+        soft.addAll(sailing);
+        for (int strict = 1; strict >= 0; strict--) for (float[] t : tries) {
+            RectF r = new RectF(t[0], t[1], t[0] + wide, t[1] + tall);
+            if (x > 0 && y > 0 && x < m.w && y < m.h && (r.left < 4 || r.top < 4 || r.right > m.w - 4 || r.bottom > m.h - 4)) continue;
+            if (!free(r, firm) || strict > 0 && !free(r, soft)) continue;
+            b.box = r;
+            m.taken.add(r);
+            for (int i = 0; i < lines(b); i++) plates.add(new Object[] {rest(b, i) ? "D" + b.port.code : b.in.get(i).id(), new RectF(r.left, r.top + 3 + i * LINE, r.right, r.top + 3 + (i + 1) * LINE)});
+            return true;
+        }
+        return false;
+    }
+
+    private static int lines(Board b) { return Math.min(LISTED, b.in.size()); }
+    private static boolean rest(Board b, int i) { return i == LISTED - 1 && b.in.size() > LISTED; }
+    private static String says(Board b, int i) { return rest(b, i) ? b.in.size() - i + " more" : b.in.get(i).name; }
+
+    private void board(Canvas c, Board b) {
+        RectF r = b.box;
+        paint.setColor(SEA);
+        paint.setStrokeWidth(1.4f);
+        float ex = Math.max(r.left + 14, Math.min(r.right - 14, b.x)), ey = Math.max(r.top + 14, Math.min(r.bottom - 14, b.y)), far = (float) Math.hypot(ex - b.x, ey - b.y);
+        if (far > 10) c.drawLine(b.x + (ex - b.x) * 10 / far, b.y + (ey - b.y) * 10 / far, ex, ey, paint);
+        paint.setColor(0xe010262f);
+        c.drawRoundRect(r, 14, 14, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(0x998fd3e8);
+        c.drawRoundRect(r, 14, 14, paint);
+        paint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < lines(b); i++) {
+            float mid = r.top + 3 + (i + 0.5f) * LINE;
+            boolean rest = rest(b, i);
+            Ship s = b.in.get(i);
+            Ship.Place p = place(s);
+            if (!rest && m.tracker.guest.equals(s.id())) {
+                paint.setColor(0x40ffffff);
+                c.drawRoundRect(new RectF(r.left + 4, mid - LINE / 2 + 1, r.right - 4, mid + LINE / 2 - 1), 11, 11, paint);
+            }
+            if (!rest) { ship(c, s, p, r.left + 8 + ICON / 2, mid, 58, 270, false); spots.remove(spots.size() - 1); }
+            String t = says(b, i);
+            m.word(c, t, r.left + ICON + 14 + width(t, 14) / 2, mid + 5, 14, m.medium, TEXT, 0, p.guess && !rest ? 0.8f : 1, true);
         }
     }
 
@@ -224,12 +422,19 @@ final class Harbor {
     private void ship(Canvas c, Ship s, Ship.Place p, float x, float y, float size, boolean chosen) { ship(c, s, p, x, y, size, p.course, chosen); }
 
     private void ship(Canvas c, Ship s, Ship.Place p, float x, float y, float size, float course, boolean chosen) {
-        spots.add(new Object[] {s.id(), x, y});
+        spots.add(new Object[] {s.id(), x, y, size, course});
         if (chosen) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2.2f);
             paint.setColor(0xb3ffffff);
-            c.drawCircle(x, y, size * 0.66f, paint);
+            if (size < 100) c.drawCircle(x, y, size * 0.62f, paint);
+            else {
+                float half = size * 0.55f, broad = size * 0.11f + 5;
+                c.save();
+                c.rotate(course - 270, x, y);
+                c.drawRoundRect(new RectF(x - half, y - broad, x + half, y + broad), broad, broad, paint);
+                c.restore();
+            }
             paint.setStyle(Paint.Style.FILL);
         }
         boolean small = size <= ShipArt.SMALL;
@@ -242,7 +447,10 @@ final class Harbor {
         turn.postTranslate(x, y);
         image.setAlpha(p.how == Ship.LATE || p.how == Ship.STILL && p.guess ? 120 : p.guess ? 175 : 255);
         c.drawBitmap(b, turn, image);
-        m.taken.add(new RectF(x - size * 0.4f, y - 5, x + size * 0.4f, y + 5));
+        float ux = (float) Math.sin(Math.toRadians(course)), uy = -(float) Math.cos(Math.toRadians(course)), wide = size * 0.05f + 2;
+        int n = size < 100 ? 1 : 4;
+        if (n == 1) wide = size * 0.1f;
+        for (int i = -n; i <= n; i++) { float bx = x + ux * size * i / (2 * n + 1), by = y + uy * size * i / (2 * n + 1); m.taken.add(new RectF(bx - wide, by - wide, bx + wide, by + wide)); }
     }
 
     /** Two faint lines behind the stern. */
@@ -286,9 +494,11 @@ final class Harbor {
     /** What is at this place on the screen and nearer than so many pixels, or null. Ships go before their port. */
     String at(float tx, float ty, double near) {
         String best = null;
+        if (near > 14) for (int i = plates.size() - 1; i >= 0; i--) if (((RectF) plates.get(i)[1]).contains(tx, ty)) return (String) plates.get(i)[0];
         double to = Math.min(near, 30);
         for (Object[] s : spots) {
             double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty) + (((String) s[0]).startsWith("D") ? 5 : 0);
+            if (s.length > 3 && (Float) s[3] > 60) d = Math.max(0, off((Float) s[1], (Float) s[2], (Float) s[3], (Float) s[4], tx, ty) - (Float) s[3] * 0.06);  // Anywhere on a large ship.
             if (d < to) { to = d; best = (String) s[0]; }
         }
         return best;
@@ -430,20 +640,33 @@ final class Harbor {
         float x = left + 24, inner = wide - 48, y = top + picture + 88;
         m.say(c, m.fit(p.name, 30, m.medium, inner - 44), x, top + picture + 52, 30, TEXT, m.medium);
         m.cross(c, left + wide - 40, top + picture + 40, false, m.tracker::stopGuest);
+        if (!p.code.equals(turnedFor)) { turnedFor = p.code; turned[0] = turned[1] = 0; }
         y = part(c, "In port", in, ins, x, y, inner, row, true) + 14;
         part(c, "On the way", due, dues, x, y, inner, row, false);
     }
 
+    private final int[] turned = new int[2];  // Which ships of the two lists come first, when there are more than fit.
+    private String turnedFor = "";
+
     private float part(Canvas c, String title, List<Ship> all, int n, float x, float y, float inner, float row, boolean here) {
-        m.say(c, title + (all.size() > n ? " (" + all.size() + ")" : ""), x, y + 14, 15, SOFT, m.regular);
+        final int which = here ? 0 : 1, many = all.size(), step = n;
+        if (turned[which] >= many) turned[which] = 0;
+        final int from = turned[which];
+        m.say(c, title + (many > n ? " (" + many + ")" : ""), x, y + 14, 15, SOFT, m.regular);
+        if (many > n) {
+            String more = from + 1 + " to " + Math.min(many, from + n) + ", show more";
+            m.text.setTextAlign(Paint.Align.RIGHT);
+            m.say(c, more, x + inner, y + 14, 15, SEA, m.medium);
+            m.text.setTextAlign(Paint.Align.LEFT);
+            m.buttons.add(new MapView.Button(new RectF(x + inner - m.measure(more, 15, m.medium) - 12, y - 12, x + inner + 12, y + 28), () -> { turned[which] = from + step >= many ? 0 : from + step; m.panels.invalidate(); }));
+        }
         y += 30;
         if (all.isEmpty()) { m.say(c, here ? "No cruise ship that is known" : "None that is known", x, y + 26, 17, TEXT, m.regular); return y + row; }
-        for (int i = 0; i < n; i++) {
+        for (int i = from; i < Math.min(many, from + n); i++, y += row) {
             Ship s = all.get(i);
             Ship.Place p = place(s);
             row(c, s, new RectF(x - 12, y, x + inner + 12, y + row), here ? p.how == Ship.LATE ? "Was due " + when(p.lands) : p.guess ? "Estimated" : "" : when(p.lands), false);
-            y += row;
         }
-        return y;
+        return y + (from + n - many > 0 && from > 0 ? (from + n - many) * row : 0);
     }
 }

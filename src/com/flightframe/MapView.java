@@ -54,7 +54,7 @@ final class MapView extends View {
     final List<RectF> taken = new ArrayList<>();
     private List<RectF> covered = new ArrayList<>();  // Where aircraft and their tags were in the last frame.
     final List<Button> buttons = new ArrayList<>();
-    private final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
+    final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
     private final Path jet = new Path();
     private RectF pressed;
     private boolean tapUsed;
