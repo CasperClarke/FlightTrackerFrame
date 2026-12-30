@@ -700,7 +700,36 @@ def curacao():
 def bonaire():
     """Pink salt pans with their white pyramids, and flamingos."""
     return [G('#f7c3cc', '#e59aa8', 30, 0, (0, 0), (0, 26), (1000, 30), (1000, 0)), *[H('#ffffff', '#cfd8dd', x - w, x + w, (x - w, 24), (x, 24 + w * .95), (x + w, 24)) for x, w in ((640, 130), (820, 150), (960, 110), (520, 90))]] + flamingo(160, 14, 230) + flamingo(300, 14, 190, -1) + flamingo(420, 14, 210) + sand(8) + palms(50, 90)
-SHORES_CARIB = dict(BSFPO=freeport, BSOCE=oceancay, BSHMC=halfmoon, BSPCC=princesscays, BSGSC=stirrup, BSBIM=bimini, BMBDA=bermuda, MXPGO=progreso, MXESE=ensenada, MXCSL=cabo, MXMZT=mazatlan, MXPVR=vallarta, MXLAP=lapaz, MXHUX=huatulco, MXACA=acapulco, HNRTB=roatan, BZBZE=belize, BZHAR=harvest, GTSTC=guatemala, CRLIO=limon, CRPAS=puntarenas, CRCAL=caldera, PAONX=colon, PAFAM=amador, COCTG=cartagena, COSMR=marta,
+def castaway():
+    """Disney's older island: Pelican Plunge, two pale slides round a wooden platform on piles out in the water."""
+    wood, dark, cream = '#a0623c', '#6a3d24', '#f2e3a0'; x = 500
+    o = isle() + palms(40, 110, 180, 250, 780, 850, 920, 980, h=130) + [P('#cc7fd6da', *circle(x, 6, 250, 14))]
+    o += [w for u, r in ((204, 78), (146, 96), (92, 112)) for w in tube_('#c9b566', 17, (x - r, u - 6), (x, u + 20), (x + r, u - 8))]                      # What goes round behind.
+    o += [S(wood if i % 2 else dark, 9, (x - 150 + i * 27, 0), (x - 150 + i * 27, 58 + i * 31 % 22)) for i in range(12)] + [RG(wood, dark, x - 160, x + 160, 38, 50)]
+    o += [S(dark, 6, (x + a, 44), (x + a, 236)) for a in (-44, 0, 44)] + [S(wood, 3, (x - 44, 54 + i * 44), (x + 44, 88 + i * 44)) for i in range(4)] + [R_(wood, x - 60, x + 60, u, u + 8) for u in (118, 176, 226)]
+    o += [S(dark, 4, (x + a, 232), (x + a, 268)) for a in (-46, 46)] + [G('#4fb3a8', '#2b7f7a', 300, 262, (x - 70, 262), (x, 300), (x + 70, 262)), S('#8a3a30', 3.4, (x + 16, 290), (x + 16, 326)), P('#d8483a', (x + 17, 326), (x + 44, 318), (x + 17, 309))]
+    for (u, r), (v, q) in zip(((204, 78), (146, 96), (92, 112)), ((146, 96), (92, 112), (40, 150))): o += tube_(cream, 18, (x + r, u - 8), (x + r * .6, u - 26), (x, u - 34), (x - q * .7, v + 14), (x - q, v - 6))
+    o += tube_(cream, 18, (x + 40, 196), (x + 124, 180), (x + 150, 140), (x + 118, 108), (x + 170, 76), (x + 200, 24))
+    o += [S(dark, 5, (x + a, 46), (x + a, 116)) for a in (196, 262)] + [G('#4fb3a8', '#2b7f7a', 146, 112, (x + 172, 112), (x + 229, 146), (x + 286, 112)), R_(wood, x + 180, x + 278, 40, 50), *[S(dark, 7, (x + a, 0), (x + a, 44)) for a in (190, 229, 268)]]
+    return o + [w for a, c in ((130, '#e07a3a'), (840, '#2f8fd0')) for w in umbrella(a, 10, 1.4, c)]
+def lookout():
+    """Disney's newer island: the bright cone roofs of its Junkanoo square, rows of umbrellas and the pale cliffs of the point."""
+    o = isle((0, 60), (300, 74), (640, 60), (1000, 50)) + [G('#e9e0cd', '#a99c84', 128, 0, (742, 0), (760, 58), (792, 70), (806, 112), (868, 126), (930, 118), (966, 104), (1000, 108), (1000, 0)), P('#3f8a52', (800, 108), (830, 134), (880, 140), (940, 132), (1000, 122), (1000, 106), (930, 116), (868, 124)), *[S('#8f836d', 2, (a, u), (a + 46, u + 5)) for a, u in ((770, 48), (820, 84), (880, 60), (900, 96), (930, 36), (820, 30))], P('#7d7260', (850, 0), (854, 28), (872, 38, 890, 28), (894, 0))]
+    for x, w, h, c, d in ((250, 200, 200, '#f0b51f', '#d8483a'), (430, 250, 270, '#e8743a', '#2fa8a0'), (610, 190, 190, '#2fa8a0', '#f0b51f')):
+        top, eave = h, h * .52; at = lambda k, t: (x + (k - .5) * w * (1 - t) * 1.0, eave + (top - eave) * t ** 1.25)
+        o += [S('#7a5230', 6, (x + a * w, 10), (x + a * w, eave + 6)) for a in (-.36, -.12, .12, .36)] + [RG('#8a5f3a', '#5f3f24', x - w * .4, x + w * .4, 10, 34)]
+        o += [G(c, mixed(c), top, eave, at(0, 0), at(.1, .5), at(.5, 1), at(.9, .5), at(1, 0))] + [P(d, at(k, 0), at(k + .06, .34), at(k + .12, 0)) for k in (.02, .2, .38, .56, .74)] + [S(d, 4, (x - w * .27, eave + (top - eave) * .42), (x + w * .27, eave + (top - eave) * .42)), S('#5f3f24', 3, (x, top - 2), (x, top + 24)), P(d, (x, top + 24), (x + 26, top + 16), (x, top + 8))]
+    return o + [w for i, a in enumerate((60, 140, 330, 520, 690)) for w in umbrella(a, 10, 1.5, ('#2fa8a0', '#f0c02a', '#2f6fb0')[i % 3])] + palms(20, 110, 340, 530, 720, h=150)
+def ponce():
+    """The old fire house, all red and black stripes, before the cathedral's two towers."""
+    o = land(*GREEN, (0, 110), (260, 150), (600, 120), (1000, 140)) + sand(10); c = ('#d6e4ee', '#9fb6c8')
+    for x in (600, 720): o += [H(*c, x - 30, x + 30, (x - 30, 0), (x - 30, 220), (x + 30, 220), (x + 30, 0)), *dome2(x, 220, 30, '#b9c7d2'), S('#8d99a3', 3, (x, 246), (x, 276)), S('#8d99a3', 3, (x - 8, 266), (x + 8, 266)), P('#54666f', (x - 9, 150), (x - 9, 182), (x, 194, x + 9, 182), (x + 9, 150))]
+    o += [H(*c, 630, 690, (630, 0), (630, 170), (660, 200), (690, 170), (690, 0)), P('#54666f', *circle(660, 150, 13))]; x = 330
+    def striped_(a, b, lo, hi): return [R_(('#c9252f', '#1f1f24')[i % 2], a, b, lo + i * 12, min(hi, lo + (i + 1) * 12)) for i in range(int((hi - lo + 11) // 12))]
+    o += striped_(x - 130, x + 130, 6, 150) + [P('#c9252f', (x - 140, 148), (x - 60, 176), (x + 60, 176), (x + 140, 148))]
+    for a in (-104, 104): o += striped_(x + a - 34, x + a + 34, 6, 210) + [P('#1f1f24', (x + a - 42, 208), (x + a, 250), (x + a + 42, 208)), S('#8d99a3', 2, (x + a, 248), (x + a, 268)), P('#fbe9b0', (x + a - 11, 164), (x + a - 11, 192), (x + a, 204, x + a + 11, 192), (x + a + 11, 164)), P('#fbe9b0', (x + a - 11, 96), (x + a - 11, 124), (x + a, 136, x + a + 11, 124), (x + a + 11, 96))]
+    return o + [P('#fbe9b0', (x + a - 13, 88), (x + a - 13, 124), (x + a, 140, x + a + 13, 124), (x + a + 13, 88)) for a in (-40, 0, 40)] + houses(800, 960, 6, 60, 54, ('#fbe39a', '#f7b9c2', '#a9dcd0'), ('#b8643a',)) + palms(60, 150, 510, 785, 975, h=140)
+SHORES_CARIB = dict(BSGOC=castaway, BSELE=lookout, PRPSE=ponce, BSFPO=freeport, BSOCE=oceancay, BSHMC=halfmoon, BSPCC=princesscays, BSGSC=stirrup, BSBIM=bimini, BMBDA=bermuda, MXPGO=progreso, MXESE=ensenada, MXCSL=cabo, MXMZT=mazatlan, MXPVR=vallarta, MXLAP=lapaz, MXHUX=huatulco, MXACA=acapulco, HNRTB=roatan, BZBZE=belize, BZHAR=harvest, GTSTC=guatemala, CRLIO=limon, CRPAS=puntarenas, CRCAL=caldera, PAONX=colon, PAFAM=amador, COCTG=cartagena, COSMR=marta,
     JMOCJ=ochorios, JMFMH=falmouth, JMMBJ=montego, HTLBD=labadee, DOPOP=puertoplata, DOLRM=laromana, DOSDQ=santodomingo, DOSAM=samana, DOCAB=caborojo, TCGDT=grandturk, VISTX=stcroix, VGTOV=tortola, KNBAS=kitts, AGSJO=antigua, DMRSU=dominica, MQFDF=martinique, GPPTP=guadeloupe, LCCAS=lucia, VCKTN=vincent, BBBGI=barbados, GDSTG=grenada, TTPOS=spain, TTTAB=tobago, AWORJ=aruba, CWWIL=curacao, BQKRA=bonaire)
 SHORES = {'BSCOC': cococay, 'USMIA': miami, 'USPCV': canaveral, 'BSNAS': nassau, 'VISTT': sthomas, 'USSJU': sanjuan, 'SXPHI': maarten, 'MXCZM': cozumel, 'MXCTM': costamaya, 'KYGEC': cayman, 'USJNU': juneau, 'USSEA': seattle, 'USNYC': newyork, 'BSCEL': celebration, 'USEYW': keywest}
 SHORES.update(SHORES_US)
