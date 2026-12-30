@@ -16,9 +16,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
   The lights are from 2016, not live. It can be turned off in Settings.
-- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Blue is rain, up to yellow
-  and red where it is heaviest; pale blue is snow. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
-  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. It can be turned off in Settings.
+- **Weather.** Rain, snow and storms from weather radar lie over the map and the globe, see-through, with aircraft and names on top. Green is rain, up to
+  yellow, orange and red where it is heaviest; blue is snow. The radar's pictures are coarse, so they are smoothed, and drizzle that hardly reaches the ground is
+  left out. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
+  Most of Africa and the open sea have no radar, so a clear map there says nothing. Off until it is turned on in Settings.
+- **Clouds.** A layer of its own under the rain, also off at first: clouds as satellites see them by their cold, so by night too. There is a new picture once an hour,
+  about an hour late. They fade out towards the poles, where the satellites don't see.
 - **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
@@ -79,6 +82,15 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
   The ✕ on that line takes him off the list and the map until next year.
   To try it on another day, type SANTA in the search: a practice flight comes by in 5 minutes and ends after 15, or with the ✕. On Christmas Eve that brings him back.
+- **Rocket launches.** Five minutes before a launch in the US the map goes to the launch pad, with a countdown and the rocket on its pad in the picture of the card.
+  It then shows the way up on the map and the flight in the picture, until the rocket is in orbit and its boosters have landed, and goes back to the next aircraft or home.
+  An aircraft picked by hand stays; then a line at the top tells of the launch, and a tap on it or on the rocket's line in the list goes there. Launches abroad are drawn on the map but never move it.
+  The rocket only leaves the pad once the launch list says it has, a minute or so after it did; the picture then catches up. Holds and new times show too.
+  Way, height and speed are estimates from the planned times: nobody publishes live positions of rockets. Nothing of this wakes the night clock.
+  Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them.
+- **In orbit.** The Space Station, Tiangong, Hubble and ships with crews are on the map where they are now, worked out on the frame from orbits it gets once a day.
+  They never move the map: tap one or type ISS, TIANGONG or HUBBLE in the search to follow it. Its card says when it can next be seen from home, and a line at the top says so a few minutes before.
+  **Settings > Map** has a switch for launches and one for orbits.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -92,7 +104,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, rare aircraft, units) and *Frame*
+- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, clouds, rare aircraft, rocket launches, space stations, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -118,12 +130,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -134,9 +146,11 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Rep
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.RadarChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpokenChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 ```
 
 ## Install on a frame
@@ -265,8 +279,11 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
-| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while the flat map shows, at most 90 requests a minute |
+| Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
+| Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
+| Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
+| Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
@@ -367,10 +384,14 @@ the listed destination for 191 of 197.
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `NightClock.java` | the dim clock |
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
+| `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |
+| `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
+| `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
-| `Weather.java` | rain and snow from weather radar |
+| `Weather.java` | the weather layers: fetches the pictures, and has them painted for what is in view |
+| `Look.java`, `Radar.java`, `Clouds.java` | how rain, snow and clouds are painted |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |

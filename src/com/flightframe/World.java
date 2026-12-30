@@ -25,7 +25,8 @@ import org.json.JSONException;
  * camera, so the same picture can lie flat, wrap a sphere, or be anywhere in between.
  */
 final class World {
-    private static final int COLS = 16, ROWS = 8, CELLS = 4;
+    static final int COLS = 16, ROWS = 8;
+    private static final int CELLS = 4;
     private static final int GX = COLS * CELLS + 1, GY = ROWS * CELLS + 1;
 
     static final class Country { int rank; String name; double x, y; float shown, half; final MapView.Word word = new MapView.Word(); }
@@ -285,30 +286,12 @@ final class World {
         }
         hold = busy;
         light(sun, round);
+        if (c == null) return;
         // Drawn by the processor, for the glass, a color filter together with corner colors crashes Android 6.
         final boolean filters = c.isHardwareAccelerated();
         for (int row = 0; row < ROWS; row++) for (int col = 0; col < COLS; col++) {
-            // Whichever copy of this piece is nearest, across the date line.
-            double shift = Math.round(cx - (col + 0.5) / COLS);
-            boolean any = round == 0;
             int p = row * COLS + col;
-            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-            for (int j = 0, m = 0; j <= CELLS; j++) for (int i = 0; i <= CELLS; i++) {
-                int gx = col * CELLS + i, gy = row * CELLS + j, k = gy * GX + gx;
-                float x = 0, y = 0;
-                if (round < 1) {
-                    x = (float) (((double) gx / (GX - 1) + shift - cx) * scale + w / 2);
-                    y = (float) ((flatY[gy] - cy) * scale + h / 2);
-                }
-                if (round > 0) {
-                    any |= front[k];
-                    x += (ballX[k] - x) * round;
-                    y += (ballY[k] - y) * round;
-                }
-                mesh[m++] = x; mesh[m++] = y;
-                x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-            }
-            if (!any || x1 < 0 || y1 < 0 || x0 > w || y0 > h) continue;
+            if (!shape(row, col, cx, cy, scale, round, w, h)) continue;
             float wide = wantSharp ? Math.max(x1 - x0, y1 - y0) : 0;
             if (least[p] < 1) {
                 Bitmap b = piece(p, false, wide);
@@ -321,5 +304,49 @@ final class World {
                 if (b != null) c.drawBitmapMesh(b, CELLS, CELLS, mesh, 0, least[p] < 1 ? corners(shades, p) : null, 0, image);
             }
         }
+    }
+
+    private float x0, y0, x1, y1;
+
+    /** Places the corners of a piece, after draw() has turned the globe. False if none of it is in view. */
+    private boolean shape(int row, int col, double cx, double cy, double scale, float round, float w, float h) {
+        // Whichever copy of this piece is nearest, across the date line.
+        double shift = Math.round(cx - (col + 0.5) / COLS);
+        boolean any = round == 0;
+        x0 = y0 = 1e9f; x1 = y1 = -1e9f;
+        for (int j = 0, m = 0; j <= CELLS; j++) for (int i = 0; i <= CELLS; i++) {
+            int gx = col * CELLS + i, gy = row * CELLS + j, k = gy * GX + gx;
+            float x = 0, y = 0;
+            if (round < 1) {
+                x = (float) (((double) gx / (GX - 1) + shift - cx) * scale + w / 2);
+                y = (float) ((flatY[gy] - cy) * scale + h / 2);
+            }
+            if (round > 0) {
+                any |= front[k];
+                x += (ballX[k] - x) * round;
+                y += (ballY[k] - y) * round;
+            }
+            mesh[m++] = x; mesh[m++] = y;
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        return any && x1 >= 0 && y1 >= 0 && x0 <= w && y0 <= h;
+    }
+
+    private final Paint over = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final int[] tint = new int[SPOTS];
+
+    /** Lays weather over what draw() has just drawn, with the same numbers. dim: how much darker it gets at night. */
+    void drape(Canvas c, Bitmap[] parts, double cx, double cy, double scale, float round, float w, float h, float amount, float dim) {
+        for (int p = 0; p < parts.length; p++) {
+            if (parts[p] == null || !shape(p / COLS, p % COLS, cx, cy, scale, round, w, h)) continue;
+            for (int i = 0; i < SPOTS; i++) tint[i] = shade(amount, dim * (shades[p * SPOTS + i] >>> 24) / 255);
+            c.drawBitmapMesh(parts[p], CELLS, CELLS, mesh, 0, tint, 0, over);
+        }
+    }
+
+    /** White at this strength, darkened: for the corners of a mesh. */
+    static int shade(float amount, float dark) {
+        int v = (int) (255 * (1 - dark));
+        return (int) (255 * amount) << 24 | v << 16 | v << 8 | v;
     }
 }
