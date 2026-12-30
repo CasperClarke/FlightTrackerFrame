@@ -34,10 +34,16 @@ final class Overnight {
         // After a power cut a whole neighborhood of frames starts at once: up to half an hour apart.
         if (SystemClock.elapsedRealtime() - started < slot / 5 * MINUTE) return false;
         Calendar now = Calendar.getInstance();
-        int hour = now.get(Calendar.HOUR_OF_DAY);
-        long ago = Math.abs(System.currentTimeMillis() - checked);
-        if (ago > 3 * DAY) return true;
-        return hour >= FROM && hour < UNTIL && (hour - FROM) * 60 + now.get(Calendar.MINUTE) >= slot && ago > 12 * HOUR;
+        int hour = now.get(Calendar.HOUR_OF_DAY), minute = (hour - FROM) * 60 + now.get(Calendar.MINUTE);
+        long time = now.getTimeInMillis();
+        if (Math.abs(time - checked) > 3 * DAY) return true;
+        if (hour < FROM || hour >= UNTIL || minute < slot) return false;
+        // Once a night. A look in the evening, by hand say, doesn't count: something may have come out since.
+        now.set(Calendar.HOUR_OF_DAY, FROM);
+        now.set(Calendar.MINUTE, 0);
+        now.set(Calendar.SECOND, 0);
+        now.set(Calendar.MILLISECOND, 0);
+        return checked < now.getTimeInMillis() || checked > time;
     }
 
     /** When to try again if this look comes to nothing: 20 to 60 minutes from now. After an outage, too, they spread out. */

@@ -22,6 +22,8 @@ final class Plane {
     Airports.Airport valley;  // Where it was coming down to, should it stay quiet that long. Else null.
     boolean guessed;          // It is down only by that.
     float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
+    Onward onward;            // Where it should be by now, for one that has gone quiet in flight. Else null.
+    private float wentKt = Float.NaN;  // Its last known speed: the last report often lacks it.
     float top = -10000;       // The highest it was heard since it was on the ground.
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
@@ -58,9 +60,9 @@ final class Plane {
     final Stage stage = new Stage();
 
     /** The two lines beside the aircraft, kept until something in them changes. */
-    static final class Tag { final MapView.Word first = new MapView.Word(), second = new MapView.Word(); String top = "", under = ""; float alt, climb, wide = -1; boolean ground; }
+    static final class Tag { final MapView.Word first = new MapView.Word(), second = new MapView.Word(); String top = "", under = ""; float alt, climb, wide = -1; boolean ground, taxiing, estimated; }
     private double offLat, offLon;
-    private long offAt;
+    private long offAt, offMs = 900;
     long firstSeen;
     double[] trailX, trailY;  // On the flat map. Made when needed: most aircraft in a wide view never need them.
     int trailCount;
@@ -105,7 +107,7 @@ final class Plane {
         in.endObject();
         if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
-        if (!p.reg.isEmpty() && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
+        if (!p.reg.isEmpty() && p.callsign.startsWith("N") && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
         if (Float.isNaN(p.altFt)) p.altFt = geometric;
         if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
         if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;
@@ -136,6 +138,8 @@ final class Plane {
         if (n != this) {
             place(now);
             double wasLat = showLat, wasLon = showLon;
+            boolean estimated = onward != null;
+            onward = null;
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
             reachMs = downAt = 0;
             field = valley = null;
@@ -150,15 +154,13 @@ final class Plane {
             if (!n.category.isEmpty()) category = n.category;
             squawk = n.squawk; emergency = n.emergency;
             double[] at = predicted(now);
-            offLat = wasLat - at[0];
-            offLon = wasLon - at[1];
-            if (Math.abs(offLat) > 0.2 || Math.abs(offLon) > 0.3) offLat = offLon = 0;  // Too far off to glide.
-            offAt = now;
+            ease(wasLat, wasLon, at, now, estimated);
             wide = n.wide;
         } else {
             firstSeen = now;
             showTrack = Float.isNaN(trackDeg) ? 0 : trackDeg;
         }
+        if (!Float.isNaN(speedKt)) wentKt = speedKt;
         top = ground ? -10000 : altFt > top ? altFt : top;
         if (n.wide) { place(now); return; }
         if (trailX == null) { trailX = new double[TRAIL]; trailY = new double[TRAIL]; }
@@ -172,7 +174,31 @@ final class Plane {
         place(now);
     }
 
+    /** Glides there from where it was shown until now, more slowly after an estimate, which can be far off. */
+    private void ease(double wasLat, double wasLon, double[] to, long now, boolean estimated) {
+        offLat = wasLat - to[0];
+        offLon = wasLon - to[1];
+        if (estimated) offLon = (offLon + 540) % 360 - 180;
+        if (Math.abs(offLat) > (estimated ? 4 : 0.2) || Math.abs(offLon) > (estimated ? 6 : 0.3)) offLat = offLon = 0;  // Too far off to glide.
+        offMs = estimated ? 2500 : 900;
+        offAt = now;
+    }
+
+    /** It has gone quiet: moves it on towards there, or straight on for null. intoMs: how long it takes to there, or 0. */
+    void carryOn(Airports.Airport to, long intoMs, long now) {
+        if (Float.isNaN(wentKt) || Float.isNaN(trackDeg)) return;
+        place(now);
+        double wasLat = showLat, wasLon = showLon;
+        onward = new Onward(lat, lon, trackDeg, wentKt, altFt, climbFpm, to, intoMs);
+        ease(wasLat, wasLon, predicted(now), now, true);
+        place(now);
+    }
+
     private double[] predicted(long now) {
+        if (onward != null) {
+            onward.at(now - fixAt);
+            return new double[] {onward.lat, onward.lon};
+        }
         double hours = Math.min(wide ? COAST_WIDE_MS : COAST_MS, Math.max(0, now - fixAt));  // In milliseconds first.
         if (reachMs > 0) hours = Math.min(hours, reachMs);  // Not on beyond the airport.
         hours /= 3600000.0;
@@ -193,13 +219,19 @@ final class Plane {
     boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
 
     /** The same for one that was still far out. */
-    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > VALLEY_MS; }
+    boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > (late() ? intoValleyMs() : VALLEY_MS); }
 
-    /** It has come down to that field, by the shortest way at a usual speed, as far as anybody knows. */
+    /** Whether it still had so far to go that the map doesn't wait for it to be down. */
+    boolean late() { return valley != null && intoValleyMs() > VALLEY_MS + 30000; }
+
+    /** How long it takes to there by the shortest way at a usual speed. */
+    long intoValleyMs() { return (long) (Geo.km(lat, lon, valley.lat, valley.lon) * 1.2 / (170 * 1.852) * 3600000); }
+
+    /** It has come down there, as far as anybody knows. */
     void intoValley() {
+        reachMs = late() ? intoValleyMs() : Math.min(VALLEY_MS, intoValleyMs());
         field = valley;
         guessed = true;
-        reachMs = Math.min(VALLEY_MS, (long) (Geo.km(lat, lon, field.lat, field.lon) * 1.2 / (170 * 1.852) * 3600000));
     }
 
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
@@ -207,10 +239,12 @@ final class Plane {
         place(now);
         downAt = fixAt + reachMs;
         ground = true;
+        onward = null;
         altFt = speedKt = climbFpm = 0;
         lat = field.lat; lon = field.lon;
         offLat = showLat - lat; offLon = showLon - lon;
         offAt = now;
+        offMs = 900;
         stage.touchDown();
         place(now);
     }
@@ -223,7 +257,7 @@ final class Plane {
         settledAt = now;
         urgent = drill || squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
         double[] at = predicted(now);
-        double left = Math.exp(-(now - offAt) / 900.0);
+        double left = Math.exp(-(now - offAt) / (double) offMs);
         showLat = at[0] + offLat * left;
         showLon = at[1] + offLon * left;
         double wasX = mapX, wasY = mapY;
@@ -233,7 +267,7 @@ final class Plane {
         double la = Math.toRadians(showLat), lo = Math.toRadians(showLon), c = Math.cos(la);
         ballX = (float) (c * Math.cos(lo)); ballY = (float) (c * Math.sin(lo)); ballZ = (float) Math.sin(la);
         if (!Float.isNaN(trackDeg)) {
-            float turn = ((trackDeg - showTrack) % 360 + 540) % 360 - 180;
+            float turn = (((onward != null ? (float) onward.course : trackDeg) - showTrack) % 360 + 540) % 360 - 180;
             turn *= 1 - (float) Math.exp(-Math.min(since, 2000) / 625.0);  // The same however often it is drawn.
             showTrack += turn;
             turning = since > 0 ? Math.abs(turn) > 0.5f : turning;

@@ -30,11 +30,13 @@ import org.json.JSONObject;
 /**
  * The map: real satellite imagery. Zoomed far out it is NASA's Blue Marble; closer in it is EOX's cloud-free mosaic of
  * Sentinel-2 photos (10 m a pixel). Pictures are toned down a little so aircraft stand out, given thin borders and
- * runway lines from OpenStreetMap data (OpenFreeMap), then kept in memory and on disk. Names are kept apart from the
+ * runway lines from OpenStreetMap data (OpenFreeMap), then kept in memory and on disk. Closest in, aerial photos of the
+ * US Geological Survey lie on top where there are any: they only add detail, so all else works the same without them. Names are kept apart from the
  * picture and drawn live by MapView, so they stay sharp.
  */
 final class Tiles {
     static final int MIN_Z = 2, MAX_Z = 13;
+    static final int SHARP_Z = 15;  // The last level of the aerial photos, which begin after MAX_Z.
     private static final int SIZE = Geo.TILE;
     private static final String STYLE = "sat1";  // Change when the drawing changes, so old tiles are redrawn.
     private static final int LOW_KB = 28 * 1024;
@@ -45,6 +47,12 @@ final class Tiles {
             + "BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
     private static final String SENTINEL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/"
             + "GoogleMapsCompatible/{z}/{y}/{x}.jpg";
+
+    // Down to 2 m a pixel, but only of the United States: elsewhere, and out at sea, it has nothing.
+    private static final String AERIAL = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}";
+    // Where it is worth asking: south, west, north, east.
+    private static final double[][] COVERED = {{24.3, -125.2, 49.6, -66.8}, {51, -180, 71.6, -129.8}, {18.8, -160.7, 22.4, -154.7},
+            {17.6, -67.5, 18.7, -64.4}, {13.1, 144.5, 15.4, 146}};
 
     // The earth at night, 2016. Shown as it is while zoomed out; it ends at level 8, about 500 m a pixel.
     private static final String BLACK_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
@@ -84,7 +92,26 @@ final class Tiles {
     private volatile long holdUntil;
 
     /** Not fetched now: the map is rushing past, has moved on, or the service has had enough. */
-    private static final class Later extends IOException { Later(String why) { super(why); } }
+    private static final class Later extends IOException {
+        final int wait;
+        Later(String why) { this(why, 250); }
+        Later(String why, int wait) { super(why); this.wait = wait; }
+    }
+
+    private static final class Nothing extends IOException { Nothing() { super("no aerial photo here"); } }
+
+    private final Set<Long> nothing = Collections.synchronizedSet(new HashSet<Long>());  // Places without an aerial photo.
+    private volatile long aerialRest;  // No aerial photos are asked for until then: the last one failed.
+
+    /** Whether there may be an aerial photo of this place. */
+    boolean aerial(int z, int x, int y) {
+        for (int up = 0; z - up > MAX_Z; up++) if (nothing.contains(key(z - up, x >> up, y >> up, false))) return false;
+        double n = 1 << z, lat = Geo.lat((y + 0.5) / n), lon = (x + 0.5) / n * 360 - 180;
+        for (double[] c : COVERED) if (lat > c[0] && lat < c[2] && lon > c[1] && lon < c[3]) return true;
+        return false;
+    }
+
+    private static boolean sharp(long key) { return ((int) (key >> 40) & 0xff) > MAX_Z; }
 
     /** Fetches nothing new for so long. What is on disk still comes. */
     void hold(long ms) { holdUntil = Math.max(holdUntil, SystemClock.elapsedRealtime() + ms); }
@@ -187,7 +214,7 @@ final class Tiles {
                 int z = (int) (key >> 40) & 0xff, x = (int) (key >> 20) & 0xfffff, y = (int) key & 0xfffff;
                 tile = (key & DUSK) != 0 ? mixed(z, x, y, key) : load(z, x, y, key >> 50 != 0, key);
             } catch (Later e) {
-                wait = 250;
+                wait = e.wait;
             } catch (IOException | RuntimeException e) {
                 Log.w("FlightFrame", "tile " + (key >> 40 & 0xff) + ": " + e);
             } catch (OutOfMemoryError e) {
@@ -238,11 +265,17 @@ final class Tiles {
         if (low && room() > memory.maxSize()) memory.resize(room());
     }
 
+    private int sharpBusy() {
+        int n = 0;
+        for (long key : busy) if (sharp(key)) n++;
+        return n;
+    }
+
     private long next() {
         if (paused || closed) return -1;
         long now = SystemClock.elapsedRealtime();
         for (long key : wanted) {
-            if (busy.contains(key)) continue;
+            if (busy.contains(key) || sharp(key) && sharpBusy() > 1) continue;  // One is always free for the map itself.
             Long retry = retryAt.get(key);
             if (retry != null && retry > now) continue;
             Tile t = memory.get(key);
@@ -321,6 +354,21 @@ final class Tiles {
             if (saved != null) return saved;
             throw new Later("on hold");
         }
+        if (z > MAX_Z) {
+            try {
+                Tile t = new Tile();
+                t.bitmap = dark ? lit(z, x, y) : aerialPhoto(z, x, y);
+                t.unsaved = true;
+                return t;
+            } catch (Nothing e) {
+                if (nothing.size() > 5000) nothing.clear();
+                nothing.add(key(z, x, y, false));
+                throw e;
+            } catch (IOException e) {
+                if (saved != null) return saved;
+                throw e;
+            }
+        }
         java.util.concurrent.Future<byte[]> map = FETCH.submit(() -> Net.get(source().replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y)));
         try {
             Bitmap photo = !dark ? photo(z, x, y, z <= 4 ? BLUE_MARBLE : SENTINEL) : z <= LIGHTS_Z ? photo(z, x, y, BLACK_MARBLE) : lit(z, x, y);
@@ -381,7 +429,7 @@ final class Tiles {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inMutable = true;
         Bitmap day = BitmapFactory.decodeFile(new File(folder, z + "_" + x + "_" + y + ".jpg").getPath(), o);
-        if (day == null) day = photo(z, x, y, SENTINEL);
+        if (day == null) day = z > MAX_Z ? aerialPhoto(z, x, y) : photo(z, x, y, SENTINEL);
         Night.paint(day, soft, side, pad, z);
         return day;
     }
@@ -520,13 +568,18 @@ final class Tiles {
 
     // A tile is put together from five requests. One after another they took over a second.
     private static final java.util.concurrent.ThreadPoolExecutor FETCH = new java.util.concurrent.ThreadPoolExecutor(8, 8, 30,
-            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<Runnable>(), r -> {
-                Thread t = new Thread(r, "fetch");
-                t.setPriority(Thread.MIN_PRIORITY);
-                t.setDaemon(true);
-                return t;
-            });
-    static { FETCH.allowCoreThreadTimeOut(true); }
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<Runnable>(), Tiles::fetcher);
+    // The aerial photos have their own, so that the map never waits for them.
+    private static final java.util.concurrent.ThreadPoolExecutor FETCH_AERIAL = new java.util.concurrent.ThreadPoolExecutor(4, 4, 30,
+            java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<Runnable>(), Tiles::fetcher);
+    static { FETCH.allowCoreThreadTimeOut(true); FETCH_AERIAL.allowCoreThreadTimeOut(true); }
+
+    private static Thread fetcher(Runnable r) {
+        Thread t = new Thread(r, "fetch");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.setDaemon(true);
+        return t;
+    }
 
     private static byte[] await(java.util.concurrent.Future<byte[]> f) throws IOException {
         try {
@@ -539,11 +592,7 @@ final class Tiles {
         }
     }
 
-    /** Four 256 px photos from the next zoom level make one sharp 512 px tile. */
-    private static Bitmap photo(int z, int x, int y, String url) throws IOException {
-        Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(out);
-        boolean dark = url.equals(BLACK_MARBLE);
+    private static Paint toning(int z, boolean dark) {
         // Slightly less color and light than the photos have, or bright cities hide the aircraft.
         float sat = 0.88f, k = dark ? 0.8f : z <= 4 ? 0.86f : z >= 11 ? 0.66f : 0.8f;
         ColorMatrix m = new ColorMatrix();
@@ -551,6 +600,65 @@ final class Tiles {
         m.postConcat(new ColorMatrix(new float[] {k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, k * 1.04f, 0, dark ? 6 : 2, 0, 0, 0, 1, 0}));
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         p.setColorFilter(new ColorMatrixColorFilter(m));
+        return p;
+    }
+
+    /** The same from the aerial photos. Water far from land is missing in them, and is filled in from the satellite's. */
+    private Bitmap aerialPhoto(int z, int x, int y) throws IOException {
+        if (SystemClock.elapsedRealtime() < aerialRest) throw new Later("the aerial photos rest", 5000);
+        List<java.util.concurrent.Future<byte[]>> parts = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            final String at = AERIAL.replace("{z}", "" + (z + 1)).replace("{x}", "" + (2 * x + (i & 1))).replace("{y}", "" + (2 * y + (i >> 1)));
+            parts.add(FETCH_AERIAL.submit(() -> {
+                if (SystemClock.elapsedRealtime() < aerialRest) throw new Later("the aerial photos rest", 5000);
+                try {
+                    return Net.small(at);
+                } catch (Net.HttpError e) {
+                    if (e.code == 404) return null;
+                    aerialRest = SystemClock.elapsedRealtime() + Math.max(60000, Math.min(600000, e.waitMs));
+                    throw e;
+                } catch (IOException e) {
+                    aerialRest = SystemClock.elapsedRealtime() + 60000;
+                    throw e;
+                }
+            }));
+        }
+        Bitmap[] photos = new Bitmap[4];
+        boolean any = false, gaps = false;
+        for (int i = 0; i < 4; i++) {
+            byte[] raw = await(parts.get(i));
+            if (raw == null || raw.length < 1000) { gaps = true; continue; }  // Not there, or an empty picture.
+            photos[i] = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (photos[i] == null) throw new IOException("bad picture");
+            any = true;
+            gaps |= photos[i].hasAlpha();
+        }
+        if (!any) throw new Nothing();
+        Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = toning(z, false);
+        if (gaps) {  // One satellite photo of level 14 covers at least the whole.
+            int up = z - 14, side = 256 >> up, left = (x & (1 << up) - 1) * side, top = (y & (1 << up) - 1) * side;
+            byte[] raw = Net.small(SENTINEL.replace("{z}", "14").replace("{x}", "" + (x >> up)).replace("{y}", "" + (y >> up)));
+            Bitmap wide = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            if (wide == null) throw new IOException("bad picture");
+            c.drawBitmap(wide, new Rect(left, top, left + side, top + side), new Rect(0, 0, SIZE, SIZE), p);
+            wide.recycle();
+        }
+        for (int i = 0; i < 4; i++) {
+            if (photos[i] == null) continue;
+            int left = (i & 1) * 256, top = (i >> 1) * 256;
+            c.drawBitmap(photos[i], null, new Rect(left, top, left + 256, top + 256), p);
+            photos[i].recycle();
+        }
+        return out;
+    }
+
+    /** Four 256 px photos from the next zoom level make one sharp 512 px tile. */
+    private static Bitmap photo(int z, int x, int y, String url) throws IOException {
+        Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = toning(z, url.equals(BLACK_MARBLE));
         List<java.util.concurrent.Future<byte[]>> parts = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             final String at = url.replace("{z}", "" + (z + 1)).replace("{x}", "" + (2 * x + (i & 1))).replace("{y}", "" + (2 * y + (i >> 1)));

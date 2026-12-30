@@ -108,6 +108,21 @@ final class Distress {
         for (Case c : cases.values()) if (c.sure) skips.put(c.plane.hex, now);
     }
 
+    /** Whether one that is followed for its code has turned it off for good. Hearing nothing of it says nothing about that. */
+    static final class Watch {
+        private static final long OFF_MS = 10 * 60000;
+        private long since = -1, last;  // When it was first and last heard with an ordinary code, since its last emergency code.
+
+        void heard(Plane p) {
+            if (p.squawk.isEmpty()) return;
+            for (String code : CODES) if (p.squawk.equals(code)) { since = -1; return; }
+            if (since < 0) since = p.fixAt;
+            last = p.fixAt;
+        }
+
+        boolean over() { return since >= 0 && last - since >= OFF_MS; }
+    }
+
     static String title(String name, String code) {
         return name + (code.equals(GENERAL) ? " reports an emergency" : code.equals(RADIO) ? " reports a radio failure" : " sends the hijacking code");
     }

@@ -21,7 +21,7 @@ It always points at the newest published release. Pre-releases don't count, whic
 
 When `version` is higher than the version the frame is running, the frame downloads the app from `url` and installs it.
 
-- **By itself:** between 2 and 5 AM, each frame at its own random time, once nobody has touched the frame for 10 minutes. A frame that is always off at that hour checks after three days instead, whenever it is idle. **Update by itself** under **Settings > Frame** turns this off.
+- **By itself:** between 2 and 5 AM, each frame at its own random time, once nobody has touched the frame for 10 minutes. A check by hand the evening before doesn't change that, and a download that breaks off is tried again the same night. A frame that is always off at that hour checks after three days instead, whenever it is idle. **Update by itself** under **Settings > Frame** turns this off.
 - **By hand:** **Check**, then **Install**, under **Settings > Frame**.
 
 Installing takes about 10 seconds, and the map comes back by itself. A frame only accepts a file signed with the same key as the version it has. Installing without a tap needs a frame set up with `setup.ps1`; on any other, Android asks on the screen.

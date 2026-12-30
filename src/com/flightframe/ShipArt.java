@@ -51,7 +51,7 @@ final class ShipArt {
     private final ExecutorService painter = Executors.newSingleThreadExecutor();
     private final LruCache<String, Bitmap> sides = new LruCache<>(8);
     private final Map<String, Bitmap> tops = new HashMap<>();        // By class. Small.
-    static final float SMALL = 60;                                   // Up to about this long on the map a ship is drawn broader than it is, with a pale edge.
+    static final float SMALL = 100;                                   // Up to about this long on the map a ship is drawn broader than it is, with a pale edge.
     private final Set<String> wanted = new HashSet<>(), failed = new HashSet<>();
     private boolean painting, closed;
     private int version = -1;
@@ -182,7 +182,7 @@ final class ShipArt {
         if (key.startsWith("W")) {
             String l = lines.get(f[0]);
             if (l == null) l = lines.get("W" + Ship.PLAIN);
-            return f.length > 1 ? edged(top(l, 96, 1.8f)) : top(l, 280, 1);
+            return f.length > 1 ? edged(top(l, 112, 1.8f)) : top(l, 320, 1);
         }
         if (key.startsWith("I")) {
             Bitmap b = shore(lines.get(f[0]), Integer.parseInt(f[1]), font, f.length > 2);

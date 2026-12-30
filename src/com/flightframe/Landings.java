@@ -31,7 +31,7 @@ final class Landings {
         long at;           // Clock time in milliseconds.
         long checked;      // Up to here FreeFlightMap has been asked about newer flights.
         boolean own;       // Seen by the frame itself, so the time is right.
-        boolean guess;     // Only gone quiet on the way there. Not kept over a restart.
+        boolean guess;     // Only gone quiet: on the way there, or without an airport anywhere at all.
         Landing before;    // What was known until that guess, or null.
     }
 
@@ -183,9 +183,16 @@ final class Landings {
         l.checked = guessed ? 0 : at;
         l.own = !guessed;
         l.guess = guessed;
-        if (guessed) l.before = known.get(tail);
+        Landing was = known.get(tail);
+        if (guessed) l.before = was != null && was.guess && was.code.isEmpty() ? was.before : was;
         known.put(tail, l);
         save();
+    }
+
+    /** It went quiet in the air at that time, and nobody can tell where it is. Better than to go on showing the landing before that flight. */
+    void lost(String tail, long at) {
+        Landing l = known.get(tail);
+        if (l == null || l.at < at) landed(tail, null, at, true);
     }
 
     /** It is heard in the air again: that guess was wrong. An answer that has come in since stands. */
@@ -203,6 +210,8 @@ final class Landings {
         // The same landing told again, not a short hop to somewhere else.
         boolean there = old != null && (a.code.equals(old.code) || a.code.equals("K" + old.code) || a.code.isEmpty() || old.code.isEmpty());
         boolean same = old != null && Math.abs(a.ended - old.at) < (there ? SAME_MS : 10 * MINUTE);
+        // Gone quiet in the air: a landing long before that was the one before this flight.
+        if (old != null && old.guess && old.code.isEmpty() && a.ended < old.at - 10 * MINUTE) same = false;
         if (a.ended > 0 && (old == null || a.ended > old.at || same)) {
             if (!same) { n.code = a.code; n.at = a.ended; n.own = false; }
             else if (!old.own) { if (!a.code.isEmpty()) n.code = a.code; n.at = a.ended; }
@@ -214,7 +223,7 @@ final class Landings {
         }
         // The list lags: only once it has caught up is there no need to look again.
         if (a.read && !a.flying && (a.ended > a.seen - SAME_MS || now - a.seen > 3 * 60 * MINUTE)) n.checked = Math.max(n.checked, a.seen);
-        if (old != null && n.code.equals(old.code) && n.at == old.at) { n.guess = old.guess; n.before = old.before; }  // It says nothing about that guess.
+        if (old != null && n.code.equals(old.code) && (n.at == old.at || same && a.code.isEmpty())) { n.guess = old.guess; n.before = old.before; }  // It says nothing about that guess.
         return n.at == 0 ? null : n;
     }
 
@@ -230,7 +239,7 @@ final class Landings {
         StringBuilder s = new StringBuilder();
         for (String t : tails) {
             Landing l = all.get(t);
-            if (l != null) s.append(s.length() == 0 ? "" : ",").append(t).append(' ').append(l.code.isEmpty() ? "?" : l.code).append(' ').append(l.at).append(' ').append(l.checked).append(' ').append(l.own ? 1 : 0);
+            if (l != null) s.append(s.length() == 0 ? "" : ",").append(t).append(' ').append(l.code.isEmpty() ? "?" : l.code).append(' ').append(l.at).append(' ').append(l.checked).append(' ').append(l.own ? 1 : l.guess ? 2 : 0);
         }
         return s.toString();
     }
@@ -246,6 +255,7 @@ final class Landings {
                 l.at = Long.parseLong(f[2]);
                 l.checked = Long.parseLong(f[3]);
                 l.own = f[4].equals("1");
+                l.guess = f[4].equals("2");  // Older versions take it for one they were told of.
                 out.put(f[0], l);
             } catch (NumberFormatException e) { }  // Then it is asked about again.
         }
@@ -261,7 +271,7 @@ final class Landings {
     static String brief(Landing l, String code, long now, Route.Clock clock) {
         int days = days(l.at, now);
         String when = days == 0 ? clock.at(l.at / 1000.0) : day(l.at, days, "EEEE");
-        return l.code.isEmpty() ? "Last seen " + when : code + " \u00b7 " + when;
+        return l.code.isEmpty() ? "Last seen " + when : (l.guess ? "Near " : "") + code + " \u00b7 " + when;
     }
 
     /** For the flight log: "Today 2:10 PM", "Mon 9:14 PM". */
@@ -276,7 +286,7 @@ final class Landings {
     static String full(Landing l, String code, long now, Route.Clock clock) {
         int days = days(l.at, now);
         String when = day(l.at, days, "EEE") + (days < 7 ? " " + clock.at(l.at / 1000.0) : "");
-        return l.code.isEmpty() ? "Last seen " + when : "Landed " + code + ", " + when;
+        return l.code.isEmpty() ? "Last seen " + when : (l.guess ? "Probably landed near " : "Landed ") + code + ", " + when;
     }
 
     private static String day(long at, int days, String week) {

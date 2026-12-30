@@ -110,7 +110,7 @@ final class Commands {
     private void found(String number, FlightSearch.Found f) {
         String called = prefs.called(number);
         if (f.plane == null) { if (f.looked) say(called + " isn't in the air", ""); else say("Couldn't look for " + called, "The flight service didn't answer"); return; }
-        if (!tracker.inTheAir(f.plane)) { say(called + " is on the ground", ""); return; }
+        if (!tracker.inTheAir(f.plane)) { say(called + (Stage.taxiing(f.plane) ? " is taxiing" : " is on the ground"), ""); return; }
         answer = "Following " + called;
         map.leaveLog();
         tracker.goTo(number, f.plane);
@@ -135,7 +135,7 @@ final class Commands {
     /** The watched ones that are in the air, by name. */
     List<String> flying() {
         List<String> all = new ArrayList<>();
-        for (Tracker.Watch w : tracker.watches) if (w.flying() && !all.contains(prefs.called(w.tail))) all.add(prefs.called(w.tail));
+        for (Tracker.Watch w : tracker.watches) if ((w.flying() || w.carried) && !all.contains(prefs.called(w.tail))) all.add(prefs.called(w.tail));
         return all;
     }
 

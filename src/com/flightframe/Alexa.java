@@ -185,6 +185,7 @@ final class Alexa {
         StringBuilder b = new StringBuilder("Following ").append(commands.called(p)).append(about(p));
         Route r = p == tracker.shown() ? tracker.route(p) : null;
         if (r != null && r.to != null) b.append(", on the way to ").append(r.to.shown());
+        if (tracker.estimated(p)) b.append(". Its signal is lost for now, so that is an estimate");
         return b.toString();
     }
 
@@ -208,7 +209,7 @@ final class Alexa {
         if (!type.isEmpty() && !type.matches("[A-Z0-9]{2,4}")) b.append(type.matches("(?i)[aeio].*") ? ", an " : ", a ").append(type);
         if (!flight.isEmpty() && !flight.equals(commands.called(p))) b.append(", flight ").append(flight);
         if (prefs.hasHome) {
-            long far = Math.round(Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon) * (prefs.miles ? 0.621371 : 1));
+            long far = Math.round(Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon) * (prefs.miles ? 0.621371 : 1));
             String unit = prefs.miles ? "mile" : "kilometer";
             b.append(far < 1 ? ", less than a " + unit : ", " + String.format(Locale.US, "%,d ", far) + unit + (far == 1 ? "" : "s")).append(" away");
         }

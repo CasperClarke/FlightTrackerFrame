@@ -39,7 +39,7 @@ final class Space {
     private Homecoming lastLanding;
     private long tickAt, shipsAt, guestAt;
     private int shipsFor = -1;
-    private String was = "";
+    private String was = "", trouble = "";                       // trouble: what goes wrong with a practice launch.
     double quick;                                                // The quickest one on the screen, in pixels a millisecond.
 
     Space(MapView m) { this.m = m; source = new Launches(m.prefs, m.tracker.feed::askWeather); }
@@ -48,6 +48,7 @@ final class Space {
     static String word(String typed) {
         String s = typed.trim().toUpperCase(Locale.US);
         if (s.matches("LAUNCH|ROCKET|LIFTOFF")) return "LAUNCH";
+        if (s.matches("LAUNCH (HOLD|FAILURE)")) return s;
         if (s.matches("BOOSTBACK|RTLS|LAUNCH LAND|FALCON HEAVY|STARSHIP|NEW GLENN")) return s.equals("LAUNCH LAND") || s.equals("RTLS") ? "BOOSTBACK" : s;
         if (s.matches("LANDING|SPLASHDOWN|REENTRY")) return "LANDING";
         if (s.matches("ISS|SPACE ?STATION|INTERNATIONAL SPACE STATION")) return "S" + ISS;
@@ -57,11 +58,12 @@ final class Space {
 
     void rehearse(String word) {
         long now = System.currentTimeMillis();
-        int which = java.util.Arrays.asList("LAUNCH", "BOOSTBACK", "FALCON HEAVY", "STARSHIP", "NEW GLENN").indexOf(word);  // As the examples of Launch.
+        int which = java.util.Arrays.asList("LAUNCH", "BOOSTBACK", "FALCON HEAVY", "STARSHIP", "NEW GLENN").indexOf(word.startsWith("LAUNCH") ? "LAUNCH" : word);  // As the examples of Launch.
         if (which >= 0) {
             Launch l = null;
             if (which == 0) for (Launch x : source.list) if (l == null && x.american && !x.times.isEmpty() && x.kind != null) l = x;
             source.practice = (l == null ? Launch.example(which) : l).rehearsal(now + 60000);
+            trouble = word.startsWith("LAUNCH ") ? word.substring(7) : "";
             hidden.remove("Lpractice");
             told.clear();
             seen.clear();
@@ -108,7 +110,11 @@ final class Space {
         tickAt = now / 1000;
         source.tick(now);
         Launch p = source.practice;
-        if (p != null) { if (p.since(now) >= 0) p.status = Launch.FLYING; if (p.since(now) > p.done()) source.practice = null; }
+        if (p != null && trouble.equals("HOLD")) {  // For a quarter of a minute, 15 seconds before the liftoff.
+            if (p.status == Launch.GO && p.since(now) >= -15) p.status = Launch.HOLD;
+            else if (p.status == Launch.HOLD && p.since(now) >= -1.5) { p.status = Launch.GO; p.net = now + 40000; trouble = ""; }
+        } else if (p != null && trouble.equals("FAILURE") && p.since(now) >= 75) { p.status = Launch.FAILURE; source.practice = p = null; }
+        if (p != null && p.status != Launch.HOLD) { if (p.since(now) >= 0) p.status = Launch.FLYING; if (p.since(now) > p.done()) source.practice = null; }
         if (source.practiceLanding != null && source.practiceLanding.left(now) < -Homecoming.AFTER) source.practiceLanding = null;
         sort(now);
         String due = "";
@@ -119,6 +125,7 @@ final class Space {
         }
         for (Homecoming h : coming) if (due.isEmpty() && h.american) due = "R" + h.id;
         follow(due, now);
+        if (m.tracker.sounds != null) { Launch l = launch(m.tracker.guest); m.tracker.sounds.launch(l, l == null ? 0 : time(l, now), l == null ? 0 : l.since(now)); }
         notes(now);
     }
 
@@ -161,7 +168,7 @@ final class Space {
         if (t.guest.startsWith("L")) {
             Launch l = launch(t.guest);
             if (l != null) { last = l; }
-            else { t.guestOver(ending(now)); return; }
+            else { if (t.sounds != null) t.sounds.over(lastWord()); t.guestOver(ending(now)); return; }
         } else if (t.guest.startsWith("R")) {
             Homecoming h = landing(t.guest);
             if (h != null) lastLanding = h;
@@ -212,6 +219,14 @@ final class Space {
         double t = l.since(now);
         if (l.exact && t < -Launch.LEAD) return l.name() + " is put off until " + (t > -12 * 3600 ? "" : android.text.format.DateFormat.format("EEEE", l.net) + ", ") + m.prefs.time(l.net);
         return t >= Launch.WAIT && l.status == Launch.GO ? "No word yet from " + l.name() : l.name() + " is put off";
+    }
+
+    /** The same for the voice, or empty when there is nothing to add. */
+    private String lastWord() {
+        Launch l = last;
+        if (l == null || !m.prefs.launches && !l.practice) return "";
+        for (Launch x : source.list) if (x.id.equals(l.id)) l = x;
+        return l.status == Launch.FAILURE ? "failure" : l.up() ? "" : l.since(System.currentTimeMillis()) >= Launch.WAIT && l.status == Launch.GO ? "noword" : "late";
     }
 
     // ------------------------------------------------------------ passes over home

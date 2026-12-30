@@ -48,6 +48,30 @@ final class Stage {
         return s.now = next;
     }
 
+    static final float TILT = 5;
+
+    /** How far its side view is tilted, in degrees, nose up above 0: by how fast it climbs or comes down. Quick to show at first, never much. */
+    static float tilt(Plane p) {
+        if (p.ground || Float.isNaN(p.climbFpm) || p.type.equals("BALL")) return 0;
+        float fast = Math.abs(p.climbFpm) - 200;  // Less than that is flying level.
+        return fast <= 0 ? 0 : Math.copySign(TILT * (float) Math.sqrt(Math.min(1, fast / 2300)), p.climbFpm);
+    }
+
+    private static final long WAITING_MS = 2 * 60000;
+
+    /**
+     * Whether to call it taxiing. Only one that says itself that it is on the ground, below takeoff speed. In line for the runway many
+     * stand for over a minute, so the words wait longer than the lights. Trucks report like aircraft, in the categories that begin with C.
+     */
+    static boolean taxiing(Plane p, Airports airports, long now) {
+        return aircraftDown(p) && of(p, airports) != RUNWAY && p.stage.movedAt >= 0 && now - p.stage.movedAt < WAITING_MS;
+    }
+
+    /** The same by a single report, for one that a search found: its reports have no time of their own. */
+    static boolean taxiing(Plane p) { return aircraftDown(p) && p.speedKt >= 3 && p.speedKt < 45; }
+
+    private static boolean aircraftDown(Plane p) { return p.ground && !p.guessed && !p.category.startsWith("C"); }
+
     private static int air(Plane p) { return p.altFt < 10000 ? LOW : HIGH; }
 
     static final double SHORT_KM = 6, SHORT_FT = 1000;
@@ -67,12 +91,16 @@ final class Stage {
         return km < 1.5 || km <= SHORT_KM && Math.abs((Geo.bearing(p.lat, p.lon, a.lat, a.lon) - p.trackDeg + 540) % 360 - 180) < 40 ? a : null;
     }
 
-    static final double VALLEY_KM = 45;
+    static final double VALLEY_KM = 45, AHEAD_KM = 70;
+    private static final int HIGH_FT = 3500, STRIP_KT = 170;
 
     /**
      * The field it was coming down to, or null, for one that goes quiet too far out for shortFinal. Among mountains the last that is
      * heard can be 7,000 to 10,000 feet above the field, level, and pointed past it. So this only asks whether it had begun to come down and
      * whether one field is the clear choice, and it counts only after minutes without a word. likely: as above. top: the highest it was.
+     *
+     * In lower country that choice is seldom right: with private flights of 29 December 2026 cut off on the way down, 100 of 161 came
+     * down more than 32 km from the field it named. There the aircraft has to be pointed at the field instead.
      */
     static Airports.Airport valley(Plane p, Airports airports, Airports.Airport likely, float top) {
         if (p.ground || p.wide || Float.isNaN(p.altFt) || !(top - p.altFt > 3000 || p.climbFpm < -300) || p.climbFpm > 500) return null;
@@ -85,12 +113,35 @@ final class Stage {
             if (s < two[0]) { two[1] = two[0]; two[0] = s; } else if (s < two[1]) two[1] = s;
             return s;
         });
-        return two[1] - two[0] < 8 ? null : a;
+        return a == null || two[1] - two[0] < 8 || a.elevation < HIGH_FT ? ahead(p, airports) : a;
+    }
+
+    /**
+     * The only field right ahead of it, or null. With the same flights, 53 of 59 came down within 32 km of it, but only 20 at the field
+     * itself. So this is only good for saying near where.
+     */
+    private static Airports.Airport ahead(Plane p, Airports airports) {
+        if (Float.isNaN(p.trackDeg)) return null;
+        final int[] beside = {0};
+        final boolean fast = !(p.speedKt <= STRIP_KT);  // No strip is long enough. The last report often lacks the speed.
+        Airports.Airport a = airports.best(p.lat, p.lon, AHEAD_KM, true, (b, km) -> {
+            double off = Math.abs((Geo.bearing(p.lat, p.lon, b.lat, b.lon) - p.trackDeg + 540) % 360 - 180), side = km * Math.sin(Math.toRadians(Math.min(90, off)));
+            if (fast && b.small() || !lowEnough(p, b, km) || off > 8 && !(off < 40 && side < 4.5)) return Double.NaN;
+            beside[0]++;
+            return off;
+        });
+        if (beside[0] != 1) return null;
+        double km = Geo.km(p.lat, p.lon, a.lat, a.lon), off = Math.abs((Geo.bearing(p.lat, p.lon, a.lat, a.lon) - p.trackDeg + 540) % 360 - 180);
+        return off <= 3 || off < 30 && km * Math.sin(Math.toRadians(off)) < 1.5 ? a : null;
     }
 
     private static boolean reaches(Plane p, Airports.Airport a, double km) {
+        return km <= VALLEY_KM && lowEnough(p, a, km);
+    }
+
+    private static boolean lowEnough(Plane p, Airports.Airport a, double km) {
         double high = p.altFt - a.elevation;
-        return km <= VALLEY_KM && high > -500 && high < Math.min(11000, 260 * km + 3000);
+        return high > -500 && high < Math.min(11000, 260 * km + 3000);
     }
 
     /** It has landed, though no report says so. */

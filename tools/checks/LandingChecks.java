@@ -67,6 +67,21 @@ public final class LandingChecks {
         is("own time, their name", say(Landings.merge(own("FCI", at), told("2026-12-29T02:14:38.707Z", fci), NOW)), "KFCI \u00b7 yesterday | Landed KFCI, yesterday 9:17 PM");
         is("own sighting isn't undone by an older flight", say(Landings.merge(own("KRIC", at + 2 * H), told("2026-12-29T02:14:38.707Z", fci), NOW)), "KRIC \u00b7 yesterday | Landed KRIC, yesterday 11:17 PM");
         is("a short hop is a new landing", Landings.merge(own("KRIC", l.at - 20 * 60000), told("2026-12-29T02:14:38.707Z", fci), NOW).code, "KFCI");
+
+        // Gone quiet in the air, or taken to be down near some field.
+        Landings.Landing lost = own("", NOW - H), near = own("KSSI", NOW - H);
+        lost.own = near.own = false; lost.guess = near.guess = true; lost.checked = near.checked = 0;
+        String when = " | Last seen today ";
+        is("gone quiet: not the landing before", say(Landings.merge(lost, told("2026-12-29T02:14:38.707Z", fci), NOW)).startsWith("Last seen") && say(lost).contains(when), true);
+        is("a guess reads as one", say(near).replaceAll("[0-9:]+ [AP]M", "T"), "Near KSSI \u00b7 T | Probably landed near KSSI, today T");
+        is("over a restart too", say(Landings.unpack(Landings.pack(map("N565AB", near), Arrays.asList("N565AB"))).get("N565AB")), say(near));
+        Landings.Answer sure = new Landings.Answer();
+        sure.read = true; sure.ended = sure.seen = near.at + 120000;
+        is("they know the time only: still a guess", Landings.merge(near, sure, NOW).guess, true);
+        sure.code = "KSSI";
+        is("they know where: certain", Landings.merge(near, sure, NOW).code + " " + Landings.merge(near, sure, NOW).guess + " " + Landings.merge(lost, sure, NOW).code, "KSSI false KSSI");
+        sure.code = "KBQK";
+        is("it was the field next door", Landings.merge(near, sure, NOW).code + " " + Landings.merge(near, sure, NOW).guess, "KBQK false");
         System.out.println(failed == 0 ? "all right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
     }
