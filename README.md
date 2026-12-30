@@ -16,9 +16,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
   The lights are from 2016, not live. It can be turned off in Settings.
-- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Blue is rain, up to yellow
-  and red where it is heaviest; pale blue is snow. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
-  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. It can be turned off in Settings.
+- **Weather.** Rain, snow and storms from weather radar lie over the map, see-through, with aircraft and names on top. Rain is a veil the color of
+  mist, which thickens to slate, and turns amber and red in storms; snow is white. The radar's picture is coarse, so it is smoothed, and drizzle that hardly reaches the ground is left out. The radar picture is new every 10 minutes, and goes away if it gets older than 30.
+  Most of Africa and the open sea have no radar, so a clear map there says nothing. It isn't shown on the globe. Off until it is turned on in Settings.
 - **Globe.** Zoom all the way out and the map curls into a globe you can spin. It is built into the app, so it works
   offline, and it shows under the flat map until sharper photos arrive.
 - **Wide views.** Zoomed out, traffic comes from everywhere, not just around home, and is thinned to an even spread so it
@@ -118,12 +118,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -134,6 +134,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Rep
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.RadarChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpokenChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
@@ -370,7 +371,7 @@ the listed destination for 191 of 197.
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
-| `Weather.java` | rain and snow from weather radar |
+| `Weather.java`, `Radar.java` | rain and snow from weather radar, and how it is painted |
 | `World.java`, `tools/make_world.py` | the globe, and the script that builds its picture |
 | `Shapes.java`, `Above.java`, `SvgPath.java` | aircraft on the map: from above in their paint, and silhouettes |
 | `Livery.java`, `tools/liveries/` | side views, paint by tail number, airline or maker, flight numbers; after a change run `python tools/make_liveries.py`. A new tail number goes in `TAILS` in `houses.py`, a special livery in `special.py` |

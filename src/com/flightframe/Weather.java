@@ -23,10 +23,11 @@ import org.json.JSONObject;
  * again, the weather comes back without the network.
  */
 final class Weather {
-    static final int MAX_Z = 7;  // RainViewer has nothing sharper. Closer in, this is stretched.
+    static final int MAX_Z = 8;  // Closer in, this is stretched.
+    private static final int THEIRS = 7;  // RainViewer goes no further, but has that one in double size: four pieces of ours.
     static final long OLD_MS = 30 * 60000;  // Weather older than this is taken off the map.
     private static final long CHECK_MS = 5 * 60000;
-    private static final int SIZE = 256, A_MINUTE = 90;  // RainViewer allows 100 requests a minute.
+    private static final int SIZE = 256, SAVED_KB = 2 * 1024, A_MINUTE = 90;  // RainViewer allows 100 requests a minute.
     private static final String[][] SOURCES = {
             {"RainViewer", "https://api.rainviewer.com/public/weather-maps.json"},
             {"LibreWXR", "https://api.librewxr.net/public/weather-maps.json"}};
@@ -36,7 +37,7 @@ final class Weather {
         final String base;
         final long time;
         Moment(String base, long time) { this.base = base; this.time = time; }
-        String url(int z, int x, int y) { return base + "/" + SIZE + "/" + z + "/" + x + "/" + y + "/2/1_1.png"; }  // Blue colors; smooth, snow apart.
+        String url(int size, int z, int x, int y) { return base + "/" + size + "/" + z + "/" + x + "/" + y + "/2/1_1.png"; }  // Blue colors; smooth, snow apart.
     }
 
     static final class Tile {
@@ -48,14 +49,14 @@ final class Weather {
     private final LruCache<Long, Tile> memory = new LruCache<Long, Tile>(8 * 1024) {
         @Override protected int sizeOf(Long key, Tile t) { return t.bitmap == null ? 1 : t.bitmap.getByteCount() / 1024; }
     };
-    /** A picture as it was downloaded: about 10 KB, where it takes 256 to draw from. */
+    /** A picture as it was downloaded: some 10 KB, or 40 in double size, where a piece takes 256 to draw from. */
     private static final class Saved {
         final Moment moment;
         final byte[] raw;  // null where it is dry.
         Saved(Moment moment, byte[] raw) { this.moment = moment; this.raw = raw; }
     }
 
-    private final LruCache<Long, Saved> saved = new LruCache<Long, Saved>(1024) {
+    private final LruCache<Long, Saved> saved = new LruCache<Long, Saved>(SAVED_KB) {
         @Override protected int sizeOf(Long key, Saved s) { return s.raw == null ? 1 : s.raw.length / 1024 + 1; }
     };
     private final Runnable changed;
@@ -83,6 +84,9 @@ final class Weather {
     }
 
     static long key(int z, int x, int y) { return (long) z << 40 | (long) x << 20 | y; }
+
+    /** The picture that a piece is cut from. Those in double size are told apart by a zoom nobody has. */
+    private static long whole(long key) { return key >> 40 <= THEIRS ? key : key(99, ((int) (key >> 20) & 0xfffff) >> 1, ((int) key & 0xfffff) >> 1); }
 
     static boolean old(Moment m, long now) { return now - m.time > OLD_MS; }
 
@@ -113,7 +117,7 @@ final class Weather {
 
     void setPaused(boolean value) { synchronized (lock) { paused = value; lock.notifyAll(); } }
 
-    /** Android is short of memory. The downloaded pictures stay: they are 1 MB at most, and bring back the rest. */
+    /** Android is short of memory. The downloaded pictures stay: they are 2 MB at most, and bring back the rest. */
     void trim(boolean all) {
         synchronized (lock) { all |= wanted.isEmpty(); }
         memory.trimToSize(all ? 0 : 4 * 1024);
@@ -133,7 +137,7 @@ final class Weather {
                     long now = SystemClock.elapsedRealtime();
                     if (!paused && !wanted.isEmpty()) {
                         if (!checking && now >= checkAt) { checking = true; break; }
-                        if (moment != null && (key = next(now)) >= 0) { busy.add(key); break; }
+                        if (moment != null && (key = next(now)) >= 0) { busy.add(whole(key)); break; }
                     }
                     try { lock.wait(paused || wanted.isEmpty() ? 60000 : 2000); } catch (InterruptedException e) { return; }
                 }
@@ -146,7 +150,7 @@ final class Weather {
     private long next(long now) {
         if (old(moment, System.currentTimeMillis())) return -1;
         for (long key : wanted) {
-            if (busy.contains(key)) continue;
+            if (busy.contains(whole(key))) continue;
             if (now >= noRoomUntil && kept(key) != null) return key;
             Long retry = retryAt.get(key);
             if (retry != null && retry > now) continue;
@@ -161,7 +165,7 @@ final class Weather {
         long now = System.currentTimeMillis();
         Tile t = memory.get(key);
         if (t != null && !old(t.moment, now)) return null;
-        Saved s = saved.get(key);
+        Saved s = saved.get(whole(key));
         return s == null || old(s.moment, now) ? null : s;
     }
 
@@ -214,19 +218,23 @@ final class Weather {
 
     private void load(long key, Moment at) {
         Tile tile = null;
-        Saved have = kept(key);  // If there is a newer one, that follows.
+        final long whole = whole(key);
+        final int z = (int) (key >> 40), x = (int) (key >> 20) & 0xfffff, y = (int) key & 0xfffff;
+        final boolean twice = z > THEIRS;
+        Saved have = saved.get(whole);
+        if (have == null || !have.moment.base.equals(at.base)) have = kept(key);  // If there is a newer one, that follows.
         try {
             byte[] raw = have == null ? null : have.raw;
             if (have == null) {
                 pace();
-                raw = Net.get(at.url((int) (key >> 40), (int) (key >> 20) & 0xfffff, (int) key & 0xfffff));
+                raw = Net.get(twice ? at.url(2 * SIZE, THEIRS, x >> 1, y >> 1) : at.url(SIZE, z, x, y));
             }
-            Bitmap b = raw == null ? null : BitmapFactory.decodeByteArray(raw, 0, raw.length);
-            if (b == null && raw != null) throw new IOException("bad picture");
+            int[] all = raw == null ? null : pixels(raw, twice ? 2 * SIZE : SIZE);
             tile = new Tile();
             tile.moment = have == null ? at : have.moment;
-            if (b != null && (have != null || wet(b))) tile.bitmap = b; else if (b != null) b.recycle();
-            if (have == null) saved.put(key, new Saved(at, tile.bitmap == null ? null : raw));
+            if (have == null) saved.put(whole, new Saved(at, wet(all) ? raw : null));
+            int[] p = all == null ? null : twice ? Radar.paint(all, 2 * SIZE, (x & 1) * SIZE, (y & 1) * SIZE, SIZE, 1.6f) : Radar.paint(all, SIZE, 0, 0, SIZE, 1);
+            if (p != null) tile.bitmap = Bitmap.createBitmap(p, SIZE, SIZE, Bitmap.Config.ARGB_8888);
         } catch (IOException | RuntimeException e) {
             tile = null;
             Log.w("FlightFrame", "weather: " + e);
@@ -236,7 +244,7 @@ final class Weather {
             synchronized (lock) { noRoomUntil = SystemClock.elapsedRealtime() + 5000; }
         }
         synchronized (lock) {
-            busy.remove(key);
+            busy.remove(whole);
             if (tile == null) {
                 if (have != null) { noRoomUntil = SystemClock.elapsedRealtime() + 5000; return; }
                 retryAt.put(key, SystemClock.elapsedRealtime() + 5000 * Math.min(6, failures + 1));
@@ -254,14 +262,24 @@ final class Weather {
         if (tile != null) changed.run();
     }
 
-    /** Most pieces are dry: those needn't be kept or drawn. */
-    private static boolean wet(Bitmap b) {
-        int w = b.getWidth(), h = b.getHeight();
-        int[] row = new int[w];
-        for (int y = 0; y < h; y++) {
-            b.getPixels(row, 0, w, 0, y, w, 1);
-            for (int p : row) if (p >>> 24 != 0) return true;
+    private static int[] pixels(byte[] raw, int size) throws IOException {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inPremultiplied = false;  // The exact colors are needed, to know what they mean.
+        Bitmap b = BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+        if (b == null) throw new IOException("bad picture");
+        try {
+            if (b.getWidth() != size || b.getHeight() != size) throw new IOException("a picture of " + b.getWidth() + " by " + b.getHeight());
+            int[] p = new int[size * size];
+            b.getPixels(p, 0, size, 0, 0, size, size);
+            return p;
+        } finally {
+            b.recycle();
         }
+    }
+
+    /** Most pieces are dry: those needn't be kept or drawn. */
+    private static boolean wet(int[] pixels) {
+        for (int p : pixels) if (p >>> 24 != 0) return true;
         return false;
     }
 

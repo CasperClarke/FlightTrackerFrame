@@ -1379,7 +1379,7 @@ final class MapView extends View {
         return fading;
     }
 
-    private static final float WEATHER = 0.6f;  // How solid it is: the map stays readable underneath.
+    private static final float WEATHER = 0.85f;  // How solid it is: the map stays readable underneath.
     private final android.graphics.Rect piece = new android.graphics.Rect();
 
     /** Rain and snow over the photos, under names and aircraft. Not on the globe. */
