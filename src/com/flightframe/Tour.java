@@ -18,7 +18,7 @@ import java.util.TreeSet;
 final class Tour {
     static final long STAY_MS = 15 * 60000;
     private static final long HOUR_MS = 3600000, FRESH_MS = 3 * 60000, LIST_MS = HOUR_MS, AGAIN_MS = 24 * HOUR_MS, KIND_MS = 3 * HOUR_MS, OLD_MS = 60000;
-    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 90, DRAWS = 4, SHIP_EVERY = 3;
+    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 90, MOST_TAILS = 300, DRAWS = 4, SHIP_EVERY = 3;
 
     static final class Stop {
         final Plane plane;   // One of these two.
@@ -51,9 +51,9 @@ final class Tour {
         return all;
     }
 
-    /** Aircraft in a paint of their own that has a name, or in one of the rare ones. */
+    /** Aircraft in a paint of their own that has a name, or in one of the rare ones. Not all at once when there are many: others each time. */
     List<String> tails(Livery.Book book, Rare rare) {
-        if (tailsOf == book) return new ArrayList<>(tails);
+        if (tailsOf == book) return part(rare);
         tailsOf = book;
         tails.clear();
         Map<String, Integer> many = new HashMap<>();
@@ -63,8 +63,17 @@ final class Tour {
             // What is on dozens of aircraft is a fleet's ordinary look.
             if (e.getKey().matches("[A-Z0-9-]+") && (!v[1].isEmpty() && many.get(v[0]) <= FEW || rare.paints().contains(v[0]))) tails.add(e.getKey());
         }
+        tails.removeAll(rare.tails());
         tails.addAll(rare.tails());
-        return new ArrayList<>(tails);
+        return part(rare);
+    }
+
+    private List<String> part(Rare rare) {
+        List<String> out = new ArrayList<>(tails);
+        out.removeAll(rare.tails());
+        Collections.shuffle(out, random);
+        out.addAll(0, rare.tails());
+        return new ArrayList<>(out.subList(0, Math.min(MOST_TAILS, out.size())));
     }
 
     /** What adsb.lol said, while that still holds, or null. */
@@ -178,6 +187,9 @@ final class Tour {
         sinceShip++;
         return take(best, best.plane.hex, best.plane.lat, best.plane.lon, now);
     }
+
+    /** Whether there is an aircraft that it hasn't been to. */
+    boolean any(long now) { return !left(now).isEmpty(); }
 
     /** Those it may go to: rare ones if there are any, else of kinds that it hasn't been to for hours, else of any. */
     private List<Stop> left(long now) {

@@ -88,7 +88,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **World tour.** Off until **Settings > Map > World tour** is on. While there is nothing to follow and nobody has touched the screen for 3 minutes, the map goes to a cool aircraft
   somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. With cruise ships
   switched on, every third stop is a ship. It goes on early when the aircraft has landed or its signal is lost, and doesn't come back to the same one within a day. Everything else goes first: aircraft
-  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. **Stop following** goes home for 3 minutes.
+  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Stop following** goes home for 3 minutes.
   With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
   for each stop where they are.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
@@ -266,7 +266,7 @@ Optional. A frame without it works just the same, and nothing of this runs. With
 | Home view | a button that stops following and goes home |
 | Follow | text: a tail or flight number, or the name of a watched aircraft. The map goes there if it is in the air; it isn't added to the list. Empty goes home |
 | Follow ... | a button for each watched tail and flight |
-| Following, Closest aircraft | with type, altitude, speed and distance as attributes. The closest is only known while the map is at home |
+| Following, Closest aircraft | with type, altitude, speed and distance as attributes. The closest is only known while the map is at home, so not during a world tour |
 | Watched in the air | the names of the watched aircraft that are flying, or Nobody. For automations, like a light when Dad's plane takes off |
 | Answer | what came of the last thing to follow, for reading out |
 

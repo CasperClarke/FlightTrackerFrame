@@ -72,6 +72,10 @@ public class TourChecks {
             boolean good = kinds.get(0).equals("A Dreamlifter") && new HashSet<>(kinds.subList(0, 4)).size() == 4 && !twice;
             if (!good || seed == 0) is("the rare one first, then one of each kind, never one twice " + kinds, good, true);
             if (seed > 0) continue;
+            is("knows of one more", tour.any(t), true);
+            tour.offer(Collections.singletonList(dream), t);
+            is("nothing new", tour.any(t), false);
+            t += 4 * 60000;
             is("old finds don't count", tour.next(t, Collections.<Ship>emptyList(), false), null);
         }
         System.out.println(failed == 0 ? "All right" : failed + " wrong");

@@ -385,7 +385,7 @@ final class MapView extends View {
     boolean busyNow() { return still || fingers || SystemClock.uptimeMillis() - touchedAt < 20000 && (tracker.selected != null || tracker.open != null || log != null); }
 
     /** Goes to a launch or station that was picked. */
-    void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest)) tracker.followGuest(guest); }
+    void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest) || tracker.touring) tracker.followGuest(guest); }
 
     /** Tries out what happens in an emergency, with an aircraft that has none. */
     void drill() {
@@ -2570,6 +2570,7 @@ final class MapView extends View {
             } else prefs.tails.add(p.reg);
             prefs.save();
             tracker.tailsChanged();
+            if (!watched && tracker.touring && p == tracker.followed) tracker.follow(p);  // The tour doesn't leave it now.
             message(watched ? "No longer watching " + p.reg : "Watching for " + p.reg,
                     watched ? "Its flights won't be followed automatically" : "The map will follow it whenever it flies", false);
         });
@@ -2764,7 +2765,7 @@ final class MapView extends View {
         if (it != null) buttons.add(new Button(new RectF(rect), () -> {
             messageTitle = null;
             if (tracker.planes.get(it.hex) != it) message("It is out of range now", "The map can't show it any more", false);
-            else if (tracker.followed == null) tracker.follow(it);
+            else if (tracker.followed == null || tracker.touring) tracker.follow(it);
             else look(it);  // Closing its card leads back to the followed one.
         }));
         text.setTextAlign(Paint.Align.CENTER);

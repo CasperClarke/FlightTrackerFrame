@@ -156,7 +156,7 @@ final class Tracker implements Feed.Listener {
             return;
         }
         Plane known = take(p);
-        if (!known.airborne() || known == followed) return;
+        if (!known.airborne() || known == followed && !touring) return;  // One that the tour only visits is there to stay now.
         follow(known);
         inTheAir(name, known);
     }
@@ -681,7 +681,8 @@ final class Tracker implements Feed.Listener {
         boolean go = w.go;
         w.go = false;
         if (!p.airborne()) { if (!p.guessed) w.skip = w.passed = false; return; }
-        if (go && p != followed) { follow(p); inTheAir(w.tail, p); return; }
+        if (go && (p != followed || touring)) { follow(p); inTheAir(w.tail, p); return; }
+        if (touring && p == followed && wanted(w)) { start(p); inTheAir(w.tail, p); return; }  // Put on the list during the visit.
         if (!wanted(w) || boat() && w.passed || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
         inTheAir(w.tail, p);
@@ -879,7 +880,7 @@ final class Tracker implements Feed.Listener {
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
             moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
-        }
+        } else tourOver = 0;  // It was heard again.
     }
 
     // ------------------------------------------------------------ emergencies
@@ -1018,7 +1019,8 @@ final class Tracker implements Feed.Listener {
         if (tour.stale(now)) lookAround(now);
         if (touring && now < tourUntil && tourOver == 0 || host.onBusy() || touring && now - touchedAt < (selected != null ? IDLE_MS : READING_MS)) return;
         Tour.Stop s = tour.next(now, prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), tourAsking);
-        if (s != null) visit(s, now); else lookAround(now);  // None of those that are known is new.
+        if (s == null) lookAround(now);  // None of those that are known is new.
+        else if (s.plane == null || watchFor(s.plane) == null) visit(s, now);  // Else it came onto the list since, and the next one follows in a second.
     }
 
     private void visit(Tour.Stop s, long now) {
@@ -1046,8 +1048,10 @@ final class Tracker implements Feed.Listener {
             tourAsking = false;
             long at = SystemClock.elapsedRealtime();
             tourRest = flying == null ? Math.min(15 * 60000, Math.max(30000, tourRest * 2)) : 60000;
-            tourAskAt = at + tourRest;
+            if (flying != null) for (Iterator<Plane> it = flying.iterator(); it.hasNext(); ) if (watchFor(it.next()) != null) it.remove();  // Those have rules of their own.
             tour.found(listed, flying, livery, rare, at);
+            if (flying != null && !tour.any(at)) tourRest = 5 * 60000;
+            tourAskAt = at + tourRest;
         });
     }
 
