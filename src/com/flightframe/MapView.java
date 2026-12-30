@@ -35,25 +35,25 @@ final class MapView extends View {
     // Between these the flat map curls into a globe. Just above, the map photos fade into the built-in world picture.
     private static final float BALL_ZOOM = 2.9f, FLAT_ZOOM = 3.5f, PHOTO_ZOOM = 3.6f;
     private static final float CIRCLE_ZOOM = 4.6f;  // Wider than this, single circles would take too long to fill the view.
-    private static final float GONE = -9999;  // Screen position of anything on the far side of the globe.
+    static final float GONE = -9999;  // Screen position of anything on the far side of the globe.
     private static final long HOME_AFTER_MS = 120000, RESUME_AFTER_MS = 45000;
-    private static final int LINE = 0x33ffffff, TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410;
+    static final int LINE = 0x33ffffff, TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410;
 
-    private final Prefs prefs;
-    private final Tracker tracker;
+    final Prefs prefs;
+    final Tracker tracker;
     private final Tiles tiles;
     private final Weather weather;
     private final World world;
     private final Shapes shapes;
     private final Actions actions;
-    private final Typeface regular, medium, light;
-    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Typeface regular, medium, light;
+    final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint image = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
-    private final List<RectF> taken = new ArrayList<>();
+    final List<RectF> taken = new ArrayList<>();
     private List<RectF> covered = new ArrayList<>();  // Where aircraft and their tags were in the last frame.
-    private final List<Button> buttons = new ArrayList<>();
+    final List<Button> buttons = new ArrayList<>();
     private final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
     private final Path jet = new Path();
     private RectF pressed;
@@ -66,15 +66,17 @@ final class MapView extends View {
      */
     final android.view.View panels;
     final Lamps lamps;
+    final Space space;
+    final Scene scene;  // Likewise, the moving picture of a rocket on its card.
     private final Lights lights = new Lights();
     final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
     private long panelsAt, panelsFor;
     private float panelsZoom;
     private Runnable onGlass;        // Told when the glass has changed, while settings are open on top.
-    private int tint = 0xffffffff;   // Highlights: the color of the aircraft on the card, as on the map; white without one.
+    int tint = 0xffffffff;   // Highlights: the color of the aircraft on the card, as on the map; white without one.
     private boolean tinting;
 
-    private float unit = 1, w = 1280, h = 800;
+    float unit = 1, w = 1280, h = 800;
     private double cx, cy;
     private float zoom, targetZoom;
     private boolean moved;           // Dragged away from where the map would sit by itself.
@@ -87,6 +89,7 @@ final class MapView extends View {
     private String messageTitle, messageDetail;
     private long messageAt = -100000;
     private boolean messageImportant;
+    private String messageGuest = "";          // Of a launch or station, for a tap.
 
     private Airports.Airport messageAirport;   // Where a tap on the message leads, or null.
     private Plane messagePlane;                // Likewise.
@@ -109,7 +112,7 @@ final class MapView extends View {
     private long placedAt, fieldsAt;
     private String placedFor = "";
 
-    private static final class Button {
+    static final class Button {
         final RectF area; final Runnable action; final boolean shows;
         Button(RectF area, Runnable action) { this(area, action, true); }
         Button(RectF area, Runnable action, boolean shows) { this.area = area; this.action = action; this.shows = shows; }
@@ -130,6 +133,8 @@ final class MapView extends View {
         SvgPath.append(jet, "M11 0C11 .9 9.800 1.500 8.200 1.500L3.800 1.500L-.8 9L-2.800 9L-.5 1.500L-5.100 1.500L-6.800 3.700L-8.300 3.700L-7.400 0L-8.300 -3.700L-6.800 -3.700L-5.100 -1.500L-.5 -1.500L-2.800 -9L-.8 -9L3.800 -1.500L8.200 -1.500C9.800 -1.500 11 -.9 11 0Z");
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
         lamps = new Lamps(context);
+        space = new Space(this);
+        scene = new Scene(context, this);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
         tracker.livery.colored = this::refresh;
@@ -177,7 +182,7 @@ final class MapView extends View {
 
     // ------------------------------------------------------------ camera
 
-    private double scale() { aim(); return scale; }
+    double scale() { aim(); return scale; }
 
     // The camera's numbers, worked out once per position: every aircraft on the screen needs them several times.
     private double scale, sinLat, cosLat, atX, atY, atCx = -1, atCy;
@@ -243,8 +248,8 @@ final class MapView extends View {
     }
     private boolean put(Plane p) { return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
 
-    private float sx(double x, double y) { place(x, y); return px; }
-    private float sy(double x, double y) { place(x, y); return py; }
+    float sx(double x, double y) { place(x, y); return px; }
+    float sy(double x, double y) { place(x, y); return py; }
 
     private void pan(float dx, float dy) {
         double k = round(), lat = Math.toRadians(Geo.lat(cy));
@@ -275,11 +280,11 @@ final class MapView extends View {
 
     private void markZoomed() {
         logGo = false;
-        if (tracker.followed != null || tracker.santa) zoomedByHand = true; else moved = true;
+        if (tracker.followed != null || tracker.santa || !tracker.guest.isEmpty()) zoomedByHand = true; else moved = true;
     }
 
     /** Opens an airport's card. With go, the map moves there and stays. */
-    private void visit(Airports.Airport a, boolean go) {
+    void visit(Airports.Airport a, boolean go) {
         tracker.openAirport(a);
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
@@ -332,6 +337,7 @@ final class MapView extends View {
         messageAirport = null;
         messagePlane = null;
         messageSanta = false;
+        messageGuest = "";
         refresh();
         panels.postInvalidate();
     }
@@ -350,7 +356,24 @@ final class MapView extends View {
         return true;
     }
 
-    private long stay() { return messagePlane != null || messageSanta ? 25000 : messageImportant ? 9000 : 4000; }
+    /** About a launch or a station, unless there is something else to read. A tap goes to it. now: whatever else is there. */
+    boolean tell(String guest, String title, String detail, boolean now) {
+        if (still || !now && messageTitle != null && SystemClock.uptimeMillis() - messageAt < stay()) return false;
+        message(title, detail, true);
+        messageGuest = guest;
+        return true;
+    }
+
+    /** Whether somebody is reading a card or has just touched the map. */
+    boolean busyNow() { return still || fingers || SystemClock.uptimeMillis() - touchedAt < 20000 && (tracker.selected != null || tracker.open != null || log != null); }
+
+    /** Goes to a launch or station that was picked. */
+    void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest)) tracker.followGuest(guest); }
+
+    /** What a search word asked for. */
+    void rehearse(String word) { space.rehearse(word); refresh(); panels.invalidate(); }
+
+    private long stay() { return messagePlane != null || messageSanta || !messageGuest.isEmpty() ? 25000 : messageImportant ? 9000 : 4000; }
 
     /** Seen again after the night. */
     void awake() {
@@ -674,7 +697,8 @@ final class MapView extends View {
     private boolean drive(float dt, float gone, long now) {
         if (still) return false;
         Plane f = tracker.followed;
-        boolean fast = false, leader = f != null || tracker.santa;
+        boolean fast = false, leader = f != null || tracker.santa || !tracker.guest.isEmpty();
+        double[] guest = tracker.guest.isEmpty() ? null : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
                 && (leader || tracker.selected == null && (tracker.open == null || visiting))) goHome(false);
         if (peek != tracker.selected) peek = null;
@@ -699,6 +723,10 @@ final class MapView extends View {
                 if (peek == null && !zoomedByHand) targetZoom = 9.2f;
                 tx = (peek != null ? Geo.x(peek.showLon) : Geo.x(tracker.open.airport.lon)) - (w > h ? 170 : 0) / scale();
                 ty = (peek != null ? Geo.y(peek.showLat) : Geo.y(tracker.open.airport.lat)) + (w > h ? 10 : 200) / scale();
+            } else if (guest != null) {
+                if (!zoomedByHand) targetZoom = (float) guest[2];
+                tx = guest[0];
+                ty = guest[1];
             } else if (tracker.santa && santa() != null) {
                 if (!zoomedByHand) targetZoom = SANTA_ZOOM;
                 double[] at = santa.at(santaTime());
@@ -764,6 +792,8 @@ final class MapView extends View {
         Santa s = santa();
         double[] at = s == null ? null : s.at(santaTime());
         if (at != null && Math.abs(sx(at[0], at[1]) - x) < 60 && Math.abs(sy(at[0], at[1]) - y) < 34) { tracker.select(null); visit(null, false); if (!tracker.santa) tracker.followSanta(); return; }
+        String guest = space.at(x, y);
+        if (guest != null) { pick(guest); return; }
         Plane best = null;
         double near = 44;
         for (Plane p : shown) {
@@ -808,6 +838,7 @@ final class MapView extends View {
         tracker.feed.setSlow(drowsy);
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
+        space.tick(System.currentTimeMillis());
         santaTick();
         boolean fast = drive(dt, gone, now) || fingers;
         // While it rushes past, no new pictures are fetched: there would be fifty requests a second for places already gone.
@@ -846,6 +877,7 @@ final class MapView extends View {
         drawPlanes(c, now, real);
         if (prefs.hasHome) drawCodes(c);
         drawSanta(c);
+        space.draw(c);
         c.restore();
         shadeEdge(c);
         final long at = now;
@@ -920,6 +952,7 @@ final class MapView extends View {
         k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode() + tracker.reports.version);
         Santa s = santa();
         k = k * 31 + (s == null ? 0 : s.next(santaTime()).at + (tracker.santa ? now / 1000 : 0));  // The presents count up.
+        k = k * 31 + space.showing();
         k = k * 31 + (log == null ? 0 : log.hashCode() + logOf + tracker.log.version);
         for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
@@ -938,7 +971,7 @@ final class MapView extends View {
     private static final long DROWSY_MS = 5 * 60000, DROWSY_REST_MS = 1000;
 
     private boolean drowsy(long now) {
-        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && tracker.open == null && !tracker.santa && log == null;
+        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && tracker.open == null && !tracker.santa && tracker.guest.isEmpty() && log == null;
     }
 
     private boolean easing;   // A name is fading, or an aircraft turning.
@@ -950,7 +983,7 @@ final class MapView extends View {
      */
     private long rest() {
         if (easing || !prefs.hasHome) return 80;
-        return (long) Math.max(80, Math.min(drowsy ? DROWSY_REST_MS : tracker.santa ? 200 : 300, 0.35 / Math.max(1e-6, quickest)));
+        return (long) Math.max(80, Math.min(drowsy ? DROWSY_REST_MS : tracker.santa ? 200 : 300, 0.35 / Math.max(1e-6, Math.max(quickest, space.quick))));
     }
 
     private void drawPanels(Canvas c) {
@@ -966,8 +999,10 @@ final class MapView extends View {
         hud.clear();
         hud.addAll(taken);
         lamps.wanted = false;
+        scene.wanted = false;
         layoutHud(c, true);
         if (!lamps.wanted) lamps.setVisibility(INVISIBLE);
+        if (!scene.wanted) scene.setVisibility(INVISIBLE);
         boolean sliding = drawMessage(c, panelsAt);
         taken.clear();
         taken.addAll(aircraft);
@@ -1027,8 +1062,8 @@ final class MapView extends View {
         tracker.feed.look(lat, lon, radius);
         tracker.wideView = radius > 250;
         tracker.view(round() > 0, cx, cy, w / 2 / scale(), h / 2 / scale());
-        // Behind Santa the view is wide for a day, and nobody looks for aircraft in it: they aren't asked for until the screen is touched.
-        boolean wide = tracker.wideView && !(tracker.santa && now - touchedAt > HOME_AFTER_MS);
+        // Behind Santa or a rocket the view is wide for a day, and nobody looks for aircraft in it: they aren't asked for until the screen is touched.
+        boolean wide = tracker.wideView && !((tracker.santa || !tracker.guest.isEmpty()) && now - touchedAt > HOME_AFTER_MS);
         tracker.feed.wide(wide, wide ? circles(lat, lon) : Collections.<double[]>emptyList());
     }
 
@@ -1502,7 +1537,7 @@ final class MapView extends View {
      * turned, so plain text would twitch against the aircraft and photos under it. Kept as a picture it moves with them,
      * and the glow is only worked out once.
      */
-    private void word(Canvas c, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) { word(c, s, x, y, size, face, color, spacing, shown, centered, true); }
+    void word(Canvas c, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) { word(c, s, x, y, size, face, color, spacing, shown, centered, true); }
 
     private void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
         if (keep.made == null || keep.color != color || keep.unit != unit || !s.equals(keep.s)) {
@@ -1663,6 +1698,7 @@ final class MapView extends View {
     private void drawTrack(Canvas c) {
         if (log != null) { drawLog(c); return; }
         if (tracker.santa) drawSantaWay(c);
+        space.drawWays(c);
         if (tracker.followed != null) drawTrack(c, tracker.followed);
         if (tracker.selected != tracker.followed) drawTrack(c, tracker.selected);
     }
@@ -1943,7 +1979,7 @@ final class MapView extends View {
     private Bitmap thread;  // Solid along the middle, clear at both edges, which smooths them.
 
     /** One see-through line through all the points. Separate lines would show a darker tick wherever two of them meet. */
-    private void ribbon(Canvas c, float[] at, int[] colors, int n, float wide) {
+    void ribbon(Canvas c, float[] at, int[] colors, int n, float wide) {
         if (thread == null) {
             thread = Bitmap.createBitmap(2, 8, Bitmap.Config.ARGB_8888);
             for (int y = 1; y < 7; y++) { thread.setPixel(0, y, 0xffffffff); thread.setPixel(1, y, 0xffffffff); }
@@ -2041,26 +2077,26 @@ final class MapView extends View {
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
-        airportList(c, watchList(c, santaRow(c, 94, draw), draw), draw);
+        airportList(c, watchList(c, space.rows(c, santaRow(c, 94, draw), draw), draw), draw);
         Plane p = tracker.shown();
-        if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (tracker.santa) santaCard(c, draw);
+        if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (!tracker.guest.isEmpty()) space.card(c, draw); else if (tracker.santa) santaCard(c, draw);
         if (draw) { legend(c); zoomButtons(c); }
     }
 
-    private void say(Canvas c, String s, float x, float y, float size, int color, Typeface face) {
+    void say(Canvas c, String s, float x, float y, float size, int color, Typeface face) {
         text.setTypeface(face);
         text.setTextSize(size);
         text.setColor(color);
         c.drawText(s, x, y, text);
     }
 
-    private String fit(String s, float size, Typeface face, float wide) {
+    String fit(String s, float size, Typeface face, float wide) {
         text.setTypeface(face);
         text.setTextSize(size);
         return TextUtils.ellipsize(s, text, wide, TextUtils.TruncateAt.END).toString();
     }
 
-    private void panel(Canvas c, RectF r, float radius) {
+    void panel(Canvas c, RectF r, float radius) {
         glass.panel(c, r, radius, 0, 0, 1);
         buttons.add(new Button(new RectF(r), () -> { }, false));  // Taps on a panel don't reach the map.
     }
@@ -2093,14 +2129,14 @@ final class MapView extends View {
         say(c, state, x, 135, 14, lost ? 0xffffc070 : SOFT, regular);
     }
 
-    private float measure(String s, float size, Typeface face) {
+    float measure(String s, float size, Typeface face) {
         text.setTypeface(face);
         text.setTextSize(size);
         return text.measureText(s);
     }
 
     /** True while a finger is on this button, so it can light up. */
-    private boolean held(float x, float y) { return fingers && pressed != null && pressed.contains(x, y); }
+    boolean held(float x, float y) { return fingers && pressed != null && pressed.contains(x, y); }
 
     private void roundButton(Canvas c, float x, float y, Runnable action) {
         glass.panel(c, new RectF(x - 28, y - 28, x + 28, y + 28), 28, 0, 0, 1);
@@ -2256,7 +2292,7 @@ final class MapView extends View {
     private void cross(Canvas c, float bx, float by, Runnable action) { cross(c, bx, by, false, action); }
 
     /** white: what it is on. */
-    private void cross(Canvas c, float bx, float by, boolean white, Runnable action) {
+    void cross(Canvas c, float bx, float by, boolean white, Runnable action) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(white ? held(bx, by) ? 0x33000000 : 0x14000000 : held(bx, by) ? 0x66ffffff : 0x33ffffff);
         c.drawCircle(bx, by, 18, paint);
@@ -2370,7 +2406,7 @@ final class MapView extends View {
         }
     }
 
-    private void textButton(Canvas c, String label, RectF r, boolean strong, Runnable action) {
+    void textButton(Canvas c, String label, RectF r, boolean strong, Runnable action) {
         paint.setStyle(Paint.Style.FILL);
         boolean down = held(r.centerX(), r.centerY());
         paint.setColor(strong ? tint : down ? 0x66ffffff : 0x33ffffff);
@@ -2655,7 +2691,7 @@ final class MapView extends View {
         int z = Math.round(zoom);
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
         String radar = prefs.weather && round() == 0 ? weather.credit() : "";
-        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);
@@ -2681,6 +2717,8 @@ final class MapView extends View {
         final Airports.Airport to = messageAirport;
         if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
+        final String guest = messageGuest;
+        if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;
         if (it != null) buttons.add(new Button(new RectF(rect), () -> {
             messageTitle = null;
