@@ -4,7 +4,7 @@ Read [the start page](README.md) first. Formats: the port lines in LIVERIES.md, 
 
 A port has up to six parts, and maybe a calendar (part 8). Each may be missing: then a ship nobody hears lies at the port's place, comes in straight, or shows open water behind it.
 
-All 308 ports have berths or an anchorage and ways in since December 2026, and a turning basin where there is room. 15 in the USA were measured and made by hand. The others were worked out from a map by `tools/ports/`, looked at one by one, and corrected where a real ship was seen lying elsewhere. Nobody expects them to be exact, but they must look right. Parts 2 to 5 say what is wanted, "Making them with the tools" how to do it.
+All 309 ports have berths or an anchorage and ways in since December 2026, and a turning basin where there is room. 15 in the USA were measured and made by hand. The others were worked out from a map by `tools/ports/`, looked at one by one, and corrected where a real ship was seen lying elsewhere. Nobody expects them to be exact, but they must look right. Parts 2 to 5 say what is wanted, "Making them with the tools" how to do it.
 
 ## 1. The port itself
 
@@ -28,6 +28,8 @@ A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.
 
+**Dry docks and repair piers** are rows of `ship_berths.py` with the line `dock`. No ship has that line, so apps up to 1.13.0 never send one there. From 1.14.0 on a ship that can't still be at the pier where it was last heard, because another one has been heard there since, goes to a dock if the port has one: ships in dry dock switch their radio off. Freeport (three), Cadiz, Marseille, Brest, Hamburg, Palermo and Malta have them.
+
 ## Making them with the tools
 
 `tools/ports/` needs Python with `pyarrow shapely scikit-image rasterio scipy opencv-python-headless pillow`, and what `look.sh` needs. What it fetches and works out goes to `/tmp/flightframe-ports` (or `$PORTS`). Run the steps with the codes of the ports you work on. Everything is in meters east and north of the port's place.
@@ -43,8 +45,9 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
 5. `lines.txt`: which lines use which berth, `CODE|berth numbers|lines`. Without a line it is `*`.
 6. `final.py CODE`, `turn.py CODE` (basins; delete `b/CODE.pkl` first to make one again), `wide.py` to look at it.
 7. `ships.py` asks where big passenger ships lie now, 17 minutes for all ports. At most 20 questions a minute, and never two programs at once. `real.py` compares them with the berths. A real ship always wins over the map: put its place into `fixes.txt` with `!`.
+   `sat.py OUT.png CODE,x,y,R 3` shows the place on the three clearest Sentinel-2 satellite pictures of the last two months, 10 m a pixel, without a key. **Use it for every new pier, private island and dock**: ships lying there can be measured, and it is weeks old where the map is years behind.
 8. `check.py CODE`: the way, 46 m wide, and the hull at the berth, against land and piers. A few percent of the hull on the quay is the map's own error.
-9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
+9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). `cross.py` finds ways that go through a ship at the next berth; `tail=` leads them around. Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
 
 The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
@@ -52,11 +55,12 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 - A breakwater can be thinner than a square of the grid, and the way then goes right through it. The edge of the water is drawn as solid for that reason.
 - The nearest gap in a breakwater isn't always the ships' entrance (Barcelona, Toulon). Amsterdam lies behind a sea lock, Geiranger far up a fjord. All need a hand in `fixes.txt`.
 - The numbers in `fixes.txt` count from the port's place. Whoever moves a port in `ship_ports.py` has to move them too, or keep the old place in `MOVE`.
+- Never estimate a pier from memory. Celebration Key was first put 16 km from where it is, and Great Stirrup Cay's ships lay across their pier.
 - A port's place can be kilometers off. If nothing is found, look at a wider map first.
 - Overture's `physical` waters, such as seas and bays, run across islands. They are left out.
 - Checking only the middle of a ship isn't enough. Its stern swings over a pier in a turn.
 
-**Known to be rough:** the piers of Celebration Key and Great Stirrup Cay are newer than the map and were estimated. Half Moon Cay's new pier isn't in, it has an anchorage. In seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there.
+**Known to be rough:** in seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in.
 
 **How good it is:** of 48 cruise ships in port on one day in December 2026, half lay within 33 m of the worked out berth, nine of ten within 143 m, before the berths were corrected with them.
 

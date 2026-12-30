@@ -4,7 +4,10 @@ where its bow points. The first row of a port is taken first. The app uses it fo
 The 15 ports from Miami to San Juan were made by hand: which line uses which terminal is from the ports' own pages and port guides, December 2026;
 an "m" means measured from ships lying there (reported place, moved from the antenna to the middle). The others came from the tool described in
 docs/drawings/ports.md: a hull laid along the quays of OpenStreetMap's map (Overture Maps, December 2026), chosen by eye, moved to where ships really
-lay on December 30, 2026 wherever one was seen. Celebration Key and Great Stirrup Cay are estimates, their piers are newer than the map.
+lay on December 30, 2026 wherever one was seen. Celebration Key, Great Stirrup Cay, Half Moon Cay
+and all dry docks were measured on satellite pictures (Sentinel-2, 10 m a pixel, 2026) from ships lying there.
+The line "dock" is for shipyards, dry docks and repair piers: no ship has that line, so apps up to 1.13.0 never send one there. From 1.14.0 on a ship
+that can't be at the pier where it was last heard, because another one is there now, goes to one.
 Rows that end in "a" are anchorages. A port with several cruise piers has berths at each (Saint Thomas, Cozumel, Roatan, Puerto Plata, Ketchikan)."""
 from ship_tracks import basins, track
 
@@ -123,19 +126,24 @@ BSNAS|5|*|25.08007,-77.34191,102|
 BSFPO|1|*|26.52140,-78.77206,69|
 BSFPO|2|*|26.52081,-78.76936,127|
 BSFPO|3|*|26.51971,-78.77430,141|
+BSFPO|4|dock|26.52903,-78.75732,86|
+BSFPO|5|dock|26.52732,-78.75729,84|
+BSFPO|6|dock|26.53026,-78.75695,91|
+BSFPO|7|dock|26.52814,-78.75704,87|
 BSCOC|1|*|25.82122,-77.93731,0|
 BSCOC|2|*|25.82283,-77.93638,21|
 BSOCE|1|*|25.42127,-79.20917,152|
+BSHMC|1|*|24.58523,-75.97175,133|
+BSHMC|2|*|24.58312,-75.96935,133|
 BSHMC|anchorage|*|24.57430,-75.96690,-1|a
-BSHMC|anchorage 2|*|24.58240,-75.96987,-1|a
 BSPCC|anchorage|*|24.63640,-76.18484,-1|a
 BSPCC|anchorage 2|*|24.64270,-76.18682,-1|a
-BSCEL|1|*|26.50644,-78.63784,148|
-BSCEL|2|*|26.50669,-78.63738,148|
-BSCEL|3|*|26.50378,-78.63597,148|
-BSCEL|4|*|26.50403,-78.63551,148|
-BSGSC|1|*|25.82836,-77.90732,8|
-BSGSC|2|*|25.82829,-77.90678,8|
+BSCEL|1|*|26.56800,-78.48986,34|
+BSCEL|2|*|26.56771,-78.48917,34|
+BSCEL|3|*|26.56547,-78.48774,30|
+BSCEL|4|*|26.56562,-78.48839,30|
+BSGSC|1|*|25.82924,-77.90905,102|
+BSGSC|2|*|25.82864,-77.90902,102|
 BSGOC|1|*|26.07999,-77.53736,209|
 BSELE|1|*|24.61317,-76.16464,122|
 BSBIM|1|*|25.75137,-79.28844,129|
@@ -311,6 +319,7 @@ FRCER|1|*|49.64704,-1.61592,173|
 DEHAM|1|*|53.53815,9.99688,88|
 DEHAM|2|*|53.54295,9.93776,90|
 DEHAM|3|*|53.52785,9.95955,127|
+DEHAM|4|dock|53.54165,9.96292,47|
 DEKEL|1|*|54.32137,10.14339,35|
 DEKEL|2|*|54.31834,10.13778,51|
 DEWAR|1|*|54.17840,12.09265,160|
@@ -358,6 +367,8 @@ ESALC|2|*|38.33240,-0.48510,46|
 ESMLG|1|*|36.70858,-4.41500,40|
 ESCAD|1|*|36.53497,-6.28999,43|
 ESCAD|2|*|36.53199,-6.29107,139|
+ESCAD|3|dock|36.52768,-6.27864,101|
+ESCAD|4|dock|36.52894,-6.27538,110|
 ESCAR|1|*|37.59525,-0.98208,87|
 ESLCG|1|*|43.36691,-8.39072,120|
 ESVGO|1|*|42.24262,-8.72726,53|
@@ -376,6 +387,7 @@ GIGIB|2|*|36.14052,-5.36606,159|
 MACAS|1|*|33.60950,-7.60498,152|
 FRMRS|1|*|43.34315,5.33091,127|
 FRMRS|2|*|43.34145,5.33399,127|
+FRMRS|3|dock|43.33957,5.34108,92|
 FRVFM|anchorage|*|43.69610,7.31200,-1|a
 FRVFM|anchorage 2|*|43.68891,7.31324,-1|a
 FRCEQ|anchorage|*|43.53421,7.01128,-1|a
@@ -397,6 +409,7 @@ ITNAP|2|*|40.83716,14.25983,107|
 ITSAL|1|*|40.67427,14.75152,161|
 ITPMO|1|*|38.12655,13.36632,86|
 ITPMO|2|*|38.12753,13.36632,86|
+ITPMO|3|dock|38.13896,13.37046,166|
 ITMSN|1|*|38.19452,15.55820,2|
 ITMSN|2|*|38.19173,15.55798,6|
 ITCTA|1|*|37.49694,15.09389,154|
@@ -415,6 +428,7 @@ ITRAN|2|*|44.49446,12.28711,80|
 ITAOI|1|*|43.62461,13.50246,77|
 MTMLA|1|*|35.88993,14.50917,36|
 MTMLA|2|*|35.88832,14.50773,38|
+MTMLA|3|dock|35.88457,14.51405,154|
 TNLGN|1|*|36.80439,10.30082,120|
 HRDBV|1|*|42.66192,18.08306,141|
 HRDBV|2|*|42.65948,18.08481,158|
@@ -573,6 +587,9 @@ MQLTI|anchorage|*|14.55750,-61.06415,-1|a
 VGJVD|anchorage|*|18.43381,-64.75116,-1|a
 MXZLO|1|*|19.05747,-104.31318,48|
 MXZLO|2|*|19.05712,-104.31285,48|
+FRBES|1|*|48.38175,-4.46630,36|
+FRBES|2|*|48.38404,-4.46386,35|
+FRBES|3|dock|48.38399,-4.45330,37|
 '''
 
 def _rows(code, anchor): return [f for f in (l.split('|') for l in BERTHS.strip().split('\n')) if f[0] == code and (f[4] == 'a') == anchor]

@@ -35,6 +35,7 @@ public class Ways {
                     double[] end = b.track[b.track.length - 1];
                     is(p.code + " " + p.berths.indexOf(b), "the way ends too far from the berth", Geo.km(b.lat, b.lon, end[0], end[1]) < 0.45);
                     is(p.code + " " + p.berths.indexOf(b), "the way begins too near", Geo.km(b.lat, b.lon, b.track[0][0], b.track[0][1]) > 5);
+                    if (b.anchor) continue;   // Swings with the wind.
                     for (int round = 0; round < 2; round++) { sail(sea, p, b, (b.course + 180 * round) % 360, true, out); sail(sea, p, b, (b.course + 180 * round) % 360, false, out); }
                 }
             }
