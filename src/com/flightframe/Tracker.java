@@ -3,9 +3,11 @@ package com.flightframe;
 import android.os.SystemClock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Keeps the aircraft list, and decides when to follow a watched tail number. Main thread only. */
 final class Tracker implements Feed.Listener {
@@ -280,6 +282,7 @@ final class Tracker implements Feed.Listener {
     }
 
     private boolean wanted(Watch w) {
+        if (!guest.isEmpty() || waits()) return false;  // A launch comes before them too, but not before one picked by hand.
         if (santa || santaDue()) return false;  // He comes before all others, and a hand-picked one stands until it lands.
         if (w.trip != null) return (prefs.autoFollow || w.trip.picked) && !w.skip && w.flying();  // However far away.
         return prefs.autoFollow && !w.skip && w.flying()
@@ -433,6 +436,7 @@ final class Tracker implements Feed.Listener {
     void follow(Plane p) {
         for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
         santa = false;
+        if (!guest.isEmpty()) guestSkips.add(guest);
         start(p);
         byHand = true;
     }
@@ -440,6 +444,7 @@ final class Tracker implements Feed.Listener {
     private void start(Plane p) {
         keep(p);
         byHand = false;
+        guest = "";
         followed = p;
         selected = null;
         sortPaths();
@@ -492,7 +497,7 @@ final class Tracker implements Feed.Listener {
             santaSkip = 0;
             if (eve == 0 && santa) { santa = false; host.onFollowChanged(); }
         }
-        if (santa || !santaDue() || followed != null && byHand) return false;
+        if (santa || !santaDue() || followed != null && byHand || !guest.isEmpty() || waits()) return false;
         followSanta();
         return true;
     }
@@ -507,11 +512,53 @@ final class Tracker implements Feed.Listener {
         if (followed != null) stopFollowing(false);
         if (!practising && prefs.santaOff != 0) { prefs.santaOff = 0; prefs.save(); }
         santaSkip = 0;
+        if (!guest.isEmpty()) { guestSkips.add(guest); guest = ""; }
         select(null);
         open = null;  // The map leaves for him.
         listen();
         santa = true;
         host.onFollowChanged();
+    }
+
+    // A rocket, a crew on its way home or a space station: what the map follows when it is neither an aircraft nor Santa.
+    String guest = "";                      // Which one, by its name in Space; empty for none.
+    private String guestDue = "";  // The one that should be followed now by itself.
+    private final Set<String> guestSkips = new HashSet<>();  // Sent away by hand.
+
+    private boolean waits() { return !guestDue.isEmpty() && !guestSkips.contains(guestDue); }
+
+    /** Called often. due: the one that is so important just now, or empty. busy: somebody is looking at something else. True when the map has just begun to follow it. */
+    boolean guests(String due, boolean busy) {
+        guestDue = due;
+        if (due.isEmpty()) guestSkips.clear();
+        if (!guest.isEmpty() || !waits() || busy || followed != null && byHand) return false;
+        followGuest(due);
+        return true;
+    }
+
+    void followGuest(String id) {
+        if (followed != null) stopFollowing(false);
+        santa = false;
+        guestSkips.remove(id);
+        select(null);
+        open = null;  // The map leaves for it.
+        listen();
+        guest = id;
+        host.onFollowChanged();
+    }
+
+    /** Sent away by hand: the watched aircraft have the map again. */
+    void stopGuest() {
+        guestSkips.add(guest);
+        guest = "";
+        host.onFollowChanged();
+        for (Watch w : watches) if (wanted(w)) { start(w.plane); return; }
+    }
+
+    /** It is over: on to the next on the list that is up, else home. */
+    void guestOver(String title) {
+        guest = guestDue = "";
+        moveOn(title, "Back to the home view");
     }
 
     /** The followed one has landed or gone quiet: on to the next on the list that is up, else home. */

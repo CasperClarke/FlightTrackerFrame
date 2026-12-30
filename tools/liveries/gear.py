@@ -81,6 +81,7 @@ LAMPS = {
  'b429': dict(tip=[485, 209]), 'huey': dict(tip=[467, 202]), 'bell47': dict(tail=[948, 180]), 'gyro': dict(tail=[956, 373]),
  'b407': dict(tip=[455, 185], land=[165, 232], taxi=[165, 232]), 'twinheli': dict(tip=[410, 205], land=[148, 268], taxi=[148, 268]),
  **{s: {k: [-900, -900] for k in ('tip', 'tail', 'beacon', 'land', 'taxi')} for s in ('glider', 'balloon')},  # Have none: out of the picture, because the app wants a place for each.
+ 'airship': dict(tip=[398, 179], tail=[972, 121], beacon=[871, 8, 518, 205], land=[203, 230], taxi=[203, 230]),  # On the engine, the tail, the fin and the belly, and under the cabin.
  'mu2': dict(beacon=[687, 118, 480, 279]),
  'r44': dict(tip=[400, 185], land=[255, 225], taxi=[255, 225]), 'ec35': dict(tip=[410, 190]),
 }

@@ -31,6 +31,19 @@ The side views also know their wheels, lights and propellers. `tools/liveries/ge
 
 Whether the wheels are down and which lights are on is up to the app: `Stage.java`. Versions 1.3.0 and older skip these lines, so there the wheels stay up and propellers stand still. A file without them leaves the app's own in use.
 
+## Rockets and launch pads
+
+`tools/liveries/rockets.py` has a line for each kind of rocket: sizes, colors, what is on top, boosters, flame, rough times, whether it lands, and its launch pad. The top of that file explains the lines, which start with `K` and `J` in the livery file.
+
+- **A new rocket** gets one line in `ROCKETS`, with the name that [Launch Library](https://ll.thespacedevs.com/2.3.0/launches/upcoming/?mode=detailed) uses. Without one the frame draws a plain white rocket.
+- **A changed rocket or pad** needs only its line changed: which kind of pad, when it starts to move, how far and how fast.
+- **Something that isn't there yet,** such as a new arm, a tower or a stripe, goes into `PIECES`: a shape, a color, and how it turns or moves at which second.
+- **For the monthly update:** compare the list with the coming launches, and look for rockets that fly for the first time, new pads and changed ones.
+
+Only the app itself can change these, with a new version: how stages, flames, smoke, legs, capsules and stations are drawn, the landing places (drone ship, landing pad, Mechazilla's catching arms), and the built-in kinds of pads apart from their numbers. A new kind of pad can be put together with `none` and `PIECES`.
+
+Versions 1.7.0 and older skip these lines; they don't show launches. A file without them leaves the app's own rockets in use, and a line that is no good is left out by itself.
+
 ## What a frame checks
 
 It takes a file only when all of this holds, and otherwise keeps the one it has:
