@@ -236,7 +236,8 @@ final class Tracker implements Feed.Listener {
         prefs.save();
         tailsChanged();
         version++;
-        if (here) moveOn(called + down(p), "Back to the home view");
+        if (here && p.ground) moveOn(called + down(p), "Back to the home view");
+        else if (here) moveOn(called + " has landed", a == null ? "Back to the home view" : "At " + place(a));  // Known from elsewhere: its signal was lost before.
         else host.onMessage(called + " has landed" + (a == null ? "" : " at " + a.shown()), "Taken off the list", false);
     }
 
