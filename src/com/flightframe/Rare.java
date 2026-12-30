@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** The few aircraft worth calling people to the frame for, from assets/rare.txt. */
 final class Rare {
@@ -25,6 +26,10 @@ final class Rare {
             }
         }
     }
+
+    Set<String> types() { return types.keySet(); }
+    Set<String> tails() { return tails.keySet(); }
+    Set<String> paints() { return paints.keySet(); }
 
     /** paint: the name of its paint in the livery file, or "". Null for nearly all aircraft. */
     Kind of(Plane p, String paint) {

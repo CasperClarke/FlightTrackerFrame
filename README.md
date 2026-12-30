@@ -61,7 +61,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   or a tail number. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
   can wait at the top of the list, ahead of the watched tails and however far from home. Each leaves the list
-  two minutes after it lands, or when FreeFlightMap knows of the landing if nobody heard it here; else the day after. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
+  two minutes after it lands, or when FreeFlightMap knows of the landing if nobody heard it here; else the day after. For a flight sold by one airline and flown by
+  another, like AA6780 on a British Airways plane, **Operated by another airline?** asks for that airline and the two airports
+  ("British Airways JFK LHR") and lists its planes in the air on that route with their landing times, to pick from. No free source
+  says who flies such a number, so this works only while the plane is in the air. An aircraft chosen here that is in the air is followed at once, whatever is followed then and also
   with **Follow automatically** off or beyond **Only near home**. The list also says when the number of a waiting
   flight last left, or usually leaves once two days agree, and in the air when it should land. The departure is left out when the number left at quite another
   time on another day or flies several ways a day. In a sample of 14 flights, yesterday's time was within half an hour for 7. Limits: there is no timetable behind it, so it can't tell of a cancellation or today's departure
@@ -82,6 +85,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
   `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.
+- **World tour.** Off until **Settings > Map > World tour** is on. While there is nothing to follow and nobody has touched the screen for 3 minutes, the map goes to a cool aircraft
+  somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. With cruise ships
+  switched on, every third stop is a ship. It goes on early when the aircraft has landed or its signal is lost, and doesn't come back to the same one within a day. Everything else goes first: aircraft
+  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Stop following** goes home for 3 minutes.
+  With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
+  for each stop where they are.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
@@ -116,7 +125,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
+- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -142,12 +151,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -164,6 +173,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Mqt
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
 ```
 
 ## Install on a frame
@@ -256,7 +266,7 @@ Optional. A frame without it works just the same, and nothing of this runs. With
 | Home view | a button that stops following and goes home |
 | Follow | text: a tail or flight number, or the name of a watched aircraft. The map goes there if it is in the air; it isn't added to the list. Empty goes home |
 | Follow ... | a button for each watched tail and flight |
-| Following, Closest aircraft | with type, altitude, speed and distance as attributes. The closest is only known while the map is at home |
+| Following, Closest aircraft | with type, altitude, speed and distance as attributes. The closest is only known while the map is at home, so not during a world tour |
 | Watched in the air | the names of the watched aircraft that are flying, or Nobody. For automations, like a light when Dad's plane takes off |
 | Answer | what came of the last thing to follow, for reading out |
 
@@ -288,7 +298,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Aircraft, when adsb.fi refuses or takes more than a few seconds, and outside the lower 48 states as well as adsb.fi | [adsb.lol](https://adsb.lol) | ODbL; 500 requests a day. As well as adsb.fi: once a minute, after 10 minutes where it had nothing to add, and not once 200 requests are left |
 | US ZIP codes, when setting home | [Zippopotam.us](https://api.zippopotam.us) | only the ZIP is sent |
 | Airline names, whose paint a regional jet wears, flight and tail numbers that are looked up | [adsbdb](https://www.adsbdb.com) | |
-| Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, the whole list (4.5 MB) is fetched once a week |
+| Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, or a search by airline and route, the whole list (4.5 MB) is fetched, at most once a week |
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
@@ -312,7 +322,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
@@ -397,6 +407,7 @@ the listed destination for 191 of 197.
 | `Landings.java`, `FlightLog.java` | where watched tails last landed, and their flights of the last 3 days |
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
+| `Tour.java`, `assets/tour.txt` | where the world tour goes |
 | `NightClock.java` | the dim clock |
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |
