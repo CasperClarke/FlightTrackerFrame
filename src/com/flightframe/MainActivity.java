@@ -350,6 +350,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
     @Override public boolean onRare(Plane p, String title, String detail) { return map != null && map.rare(p, title, detail); }
 
+    @Override public boolean onBusy() { return map == null || map.busyNow(); }
+
     // Commands from elsewhere
     @Override public void told() { settingsChanged(); if (panel != null) panel.told(); }
     @Override public void wake() { if (clock != null) { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); } }
@@ -401,6 +403,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public Livery livery() { return tracker.livery; }
     @Override public String clockTime(double unixSeconds) { return map.clockTime(unixSeconds); }
     @Override public void santa() { map.practice(); }
+    @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public String shipState(Ship s) { return map.harbor.state(s, true); }

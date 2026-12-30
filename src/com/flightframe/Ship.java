@@ -16,11 +16,12 @@ import java.util.TimeZone;
 final class Ship {
     /** A place where cruise ships call. */
     static final class Port {
-        final String code, name;
+        final String code, name, shore;  // shore: which drawing stands behind the ships there, or "".
         final double lat, lon;
         private final String[] words;  // What crews type for it, without spaces.
 
-        Port(String code, String name, double lat, double lon, String more) {
+        Port(String code, String name, double lat, double lon, String more, String shore) {
+            this.shore = shore;
             this.code = code; this.name = name; this.lat = lat; this.lon = lon;
             List<String> w = new ArrayList<>();
             w.add(code);
@@ -58,7 +59,7 @@ final class Ship {
         List<Port> p = new ArrayList<>();
         for (String l : lines) {
             String[] f = l.split("\t", -1);
-            try { p.add(new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "")); } catch (RuntimeException e) { }
+            try { p.add(new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "")); } catch (RuntimeException e) { }
         }
         return p;
     }

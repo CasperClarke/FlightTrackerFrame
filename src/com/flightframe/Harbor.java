@@ -27,6 +27,7 @@ final class Harbor {
     private final MapView m;
     final Ships source;
     final ShipArt art;
+    private final SeaArt sea = new SeaArt();  // For the cards of ports.
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Matrix turn = new Matrix();
     private final Map<Ship, Ship.Place> places = new HashMap<>();
@@ -378,7 +379,9 @@ final class Harbor {
         m.taken.add(new RectF(box));
         if (!draw) return;
         m.panel(c, box, 36);
-        m.scene.show(s, p, art.side(s, Math.round(336 * m.unit)), left + (wide - Scene.WIDE) / 2, top + 18);
+        int across = Math.round(336 * m.unit), shore = Math.round(Scene.WIDE * m.unit);
+        Ship.Port in = p.how == Ship.DOCKED || p.how == Ship.LATE ? p.in : null;
+        m.scene.show(s, p, art.side(s, across), art.lit(s, across), art.shore(in, shore, false), art.shore(in, shore, true), left + (wide - Scene.WIDE) / 2, top + 18);
         float x = left + 24, inner = wide - 48, y = top + 18 + Scene.TALL + 28;
         m.say(c, m.fit(s.name, 28, m.medium, inner), x, y, 28, TEXT, m.medium);
         int length = Ship.length(s.kind);
@@ -410,15 +413,23 @@ final class Harbor {
         Collections.sort(in, (a, b) -> place(a).how - place(b).how);
         for (Ship s : Ship.all) if (s.to == p && place(s).how == Ship.SAILING) due.add(s);
         Collections.sort(due, (a, b) -> Long.compare(place(a).lands, place(b).lands));
-        int most = 5, ins = Math.min(most, in.size()), dues = Math.min(most, due.size());
-        float row = 40, wide = Math.min(404, m.w - 44), left = 22, tall = 88 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, dues) * row + 24, top = m.h - tall - 40;
+        float picture = p.shore.isEmpty() ? 0 : 158;
+        int ins = Math.min(5, in.size()), dues = Math.min(5, due.size());
+        // On a screen this low, more than six rows would reach the clock. The longer list gives way.
+        if (picture > 0 && m.h < 860) while (Math.max(1, ins) + Math.max(1, dues) > 6) { if (ins > dues) ins--; else dues--; }
+        float row = 40, wide = Math.min(404, m.w - 44), left = 22, tall = picture + 88 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, dues) * row + 24, top = m.h - tall - 40;
         RectF box = new RectF(left, top, left + wide, top + tall);
         m.taken.add(new RectF(box));
         if (!draw) return;
         m.panel(c, box, 36);
-        float x = left + 24, inner = wide - 48, y = top + 88;
-        m.say(c, m.fit(p.name, 30, m.medium, inner - 44), x, top + 52, 30, TEXT, m.medium);
-        m.cross(c, left + wide - 40, top + 40, false, m.tracker::stopGuest);
+        if (picture > 0) {
+            RectF room = new RectF(left + 18, top + 18, left + wide - 18, top + 18 + picture - 8);
+            int shore = Math.round(room.width() * m.unit);
+            sea.port(c, room, art.shore(p, shore, false), art.shore(p, shore, true), m.scene.dark(p.lat, p.lon, System.currentTimeMillis()));
+        }
+        float x = left + 24, inner = wide - 48, y = top + picture + 88;
+        m.say(c, m.fit(p.name, 30, m.medium, inner - 44), x, top + picture + 52, 30, TEXT, m.medium);
+        m.cross(c, left + wide - 40, top + picture + 40, false, m.tracker::stopGuest);
         y = part(c, "In port", in, ins, x, y, inner, row, true) + 14;
         part(c, "On the way", due, dues, x, y, inner, row, false);
     }

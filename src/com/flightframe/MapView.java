@@ -319,6 +319,7 @@ final class MapView extends View {
     void leave() {
         if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
+        tracker.hush();
         tracker.select(null);
         visit(null, false);
         goHome(false);
@@ -385,6 +386,14 @@ final class MapView extends View {
 
     /** Goes to a launch or station that was picked. */
     void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest)) tracker.followGuest(guest); }
+
+    /** Tries out what happens in an emergency, with an aircraft that has none. */
+    void drill() {
+        visit(null, false);
+        String not = tracker.drill();
+        if (not != null) message("No practice now", not, false);
+        refresh();
+    }
 
     /** What a search word asked for. */
     void rehearse(String word) { space.rehearse(word); refresh(); panels.invalidate(); }
@@ -2489,7 +2498,7 @@ final class MapView extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xffd63a3a);
             c.drawRoundRect(rect, 24, 24, paint);
-            say(c, p.squawk.equals("7600") ? "Radio failure reported" : p.squawk.equals("7500") ? "Hijacking code reported" : "Emergency reported", x, y + 37, 16, 0xffffffff, medium);
+            say(c, p.drill ? "Practice. It has no emergency" : p.squawk.equals("7600") ? "Radio failure reported" : p.squawk.equals("7500") ? "Hijacking code reported" : "Emergency reported", x, y + 37, 16, 0xffffffff, medium);
             y += 46;
         }
         String title = p.reg.isEmpty() ? p.label() : p.reg, nick = tracker.nickname(p);

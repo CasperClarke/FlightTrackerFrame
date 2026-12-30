@@ -29,7 +29,8 @@ final class LiveryFile {
      */
     static final String FROM = "https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/";
     private static final String TAG = "FlightFrame";
-    private static final int MAX_BYTES = 6 * 1024 * 1024, TRIES = 3;
+    /** Unpacked. A frame keeps what it read twice while it tries a new one out: about 2 bytes for each byte of planes, next to nothing for ships. */
+    private static final int MAX_BYTES = 12 * 1024 * 1024, TRIES = 3;
 
     private static final AtomicBoolean busy = new AtomicBoolean();
     private static volatile long retryAt;

@@ -42,6 +42,7 @@ final class Plane {
     private int shade, shadeKind;
     private float shadeAlt;
     boolean urgent;
+    boolean drill;     // Only shown as if it sent an emergency code, to try that out.
 
     /** The color it is drawn in. */
     int color() {
@@ -220,7 +221,7 @@ final class Plane {
     private void place(long now) {
         long since = now - settledAt;
         settledAt = now;
-        urgent = squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
+        urgent = drill || squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
         double[] at = predicted(now);
         double left = Math.exp(-(now - offAt) / 900.0);
         showLat = at[0] + offLat * left;

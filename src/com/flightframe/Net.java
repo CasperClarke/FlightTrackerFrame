@@ -277,6 +277,22 @@ final class Net {
         return backup(path);
     }
 
+    /**
+     * Aircraft anywhere that send this emergency code. Only from adsb.fi, and when that doesn't answer this it says
+     * nothing about the rest: the map must not move to adsb.lol for it.
+     */
+    static byte[] sending(String code) throws IOException {
+        FI.pass();
+        try {
+            byte[] s = soon("https://opendata.adsb.fi/api/v2/sqk/" + code);
+            TURNS.answered();
+            return s;
+        } catch (HttpError e) {
+            if (e.code == 429 || e.code == 403) TURNS.refused(SystemClock.elapsedRealtime(), e.waitMs);
+            throw e;
+        }
+    }
+
     /** The same from adsb.lol, which answers in the same format. Its 500 requests a day are for the whole house too. */
     static byte[] backup(String path) throws IOException {
         // Past the first couple of hundred, spread them out.

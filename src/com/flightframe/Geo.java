@@ -64,5 +64,15 @@ final class Geo {
         return !in;
     }
 
+    // The rest of the US, roughly: {south, north, west, east}.
+    private static final double[][] FURTHER = {{54.5, 72, -169, -141}, {51, 56, -180, -160}, {55.5, 60, -141, -134}, {54.7, 58, -134, -130.5}, {18, 23, -161, -154}, {17.5, 18.8, -67.8, -64.4}};
+
+    /** Whether a place is in or just off the US: the lower 48 states, Alaska, Hawaii or Puerto Rico. */
+    static boolean american(double lat, double lon) {
+        if (!abroad(lat, lon)) return true;
+        for (double[] b : FURTHER) if (lat > b[0] && lat < b[1] && lon > b[2] && lon < b[3]) return true;
+        return false;
+    }
+
     private Geo() {}
 }

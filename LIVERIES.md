@@ -51,13 +51,16 @@ Versions 1.7.0 and older skip these lines; they don't show launches. Version 1.8
 
 ## Cruise ships and ports
 
-`tools/liveries/ships.py` explains how a ship is drawn, 1000 units long whatever its real length. The file has a line `W` for each class, a line `B` for each ship and a line `D` for each port.
+`tools/liveries/ships.py` explains how a ship is drawn, 1000 units long whatever its real length. The file has a line `W` for each class, a line `B` for each ship, a line `D` for each port and a line `I` for what stands behind the ships there.
 
 - **A new ship of a known class** gets one entry in `ship_fleet.py`: its MMSI number, name, class and year, and its own paint. Ships are looked up by their number, because the names they send are cut short and vary.
-- **A new class** is a pair of functions, from the side and from above, in the file of its line (`ship_carnival.py` and so on), and an entry in `CLASSES` with its real length and width.
+- **A new class** is a pair of functions, from the side and from above, in the file of its line (`ship_carnival.py`, `ship_lines.py` for Celebrity, Princess and Holland America, `ship_more.py` for Disney and Margaritaville at Sea, and so on), and an entry in `CLASSES` with its real length and width.
 - **A sister that differs** gets the difference as a switch of the class, or in her own paint, which is drawn on top where the class says `own`.
 - **Trace from several photos.** One photo can show parts of another ship behind it. Everything on deck has to stand on something: use `dome()`, `tower()`, `cage()` and `slidetower()`, which are given the height of the deck under them.
+- **A ship that was lengthened** is `longer()`, and a shorter sister of the same height is `tall()`. Every class needs a name of its own in `CLASSES`: a second one with the same name silently replaces the first.
+- **Painted hulls:** look at bow and stern of every new ship for windows that the paint or a dark hull hides, and put them on top with `bowports()`.
 - **A port** is a line in `ship_ports.py`: its code, name, place, and other ways that ships write it.
+- **What stands behind a port** is a function in `ship_shores.py`, entered under the port's code in the table at the end of its part: one thing people know the place by, not a whole city. It is 1000 units wide, heights count up from the water, and there is room up to 330. The quay and the ship hide the lowest 60 or so, so the landmark has to stand higher than that. Everything stands on something, a bird sits on a branch of a tree, and lettering has to fit. A port without one shows open water. Versions 1.10.0 and older skip these lines.
 
 - **Own paint, name and details.** A class drawing has two places for what only one ship has: `["paint"]` right after the hull, for hull art, and `["own"]` at the end, for the name and what differs from the sisters. In a ship's own steps, those before `SPLIT` (`["-"]`) go to the first and the rest to the second. So windows stay visible on top of the paint. `["clip", path]` to `["unclip"]` keeps art inside the hull.
 - **Names and signs** have to stay clear of windows, doors and the hull's edge: `fit()` picks the size for the room there is.
@@ -73,7 +76,8 @@ It takes a file only when all of this holds, and otherwise keeps the one it has:
 
 - Its number is higher than that of the app's own file and of the last download.
 - The download matches the checksum in `latest.json`, and the file carries the same number.
-- It has at least 80% as many shapes, paints, tail numbers and names as the frame has now, and everything it refers to is there.
+- It has at least 80% as many shapes, paints, tail numbers, names, rockets, spacecraft, ships and ports as the frame has now, and everything it refers to is there. So a few can go, but not a whole kind. (Version 1.10.0 doesn't count rockets and spacecraft, and takes a file without any ships.)
+- It is at most 12 MB unpacked. Version 1.10.0 and older take 6 MB and otherwise keep the file they have.
 - The frame can draw every shape, from the side and from above, and every paint in it. This happens in the background, at a small size.
 
 A file that fails three times is left alone. An app release with a higher number replaces the download.

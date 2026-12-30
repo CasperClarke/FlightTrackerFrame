@@ -56,6 +56,7 @@ final class SettingsPanel extends FrameLayout {
         String shipState(Ship s);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
+        void drill();
         void close();
     }
 
@@ -557,6 +558,8 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Clouds", "As satellites last saw them, once an hour", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
+
+        toggle(g, "Emergencies", "US ones take the map, others get a note. To try it, search EMERGENCY", prefs.distress, () -> prefs.distress = !prefs.distress);
 
         toggle(g, "Rocket launches", "US launches take the map until orbit. To try it, search LAUNCH", prefs.launches, () -> prefs.launches = !prefs.launches);
 
@@ -1209,6 +1212,7 @@ final class SettingsPanel extends FrameLayout {
         final Livery livery = host.livery();
         if (livery == null || livery.book() == null) { warn("Still starting up. Try again in a moment."); return; }
         if (s.trim().equalsIgnoreCase("SANTA")) { host.close(); host.santa(); return; }  // Not told anywhere on the frame.
+        if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
         if (word != null) { host.close(); host.space(word); return; }
         final Ship sails = prefs.ships ? Ship.called(s) : null;

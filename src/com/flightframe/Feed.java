@@ -23,6 +23,8 @@ import org.json.JSONObject;
 final class Feed {
     interface Listener {
         void onNearby(List<Plane> planes);
+        /** Every aircraft anywhere that sends this emergency code. True when one is to be looked at again soon. */
+        boolean onDistress(String code, List<Plane> planes);
         void onSky(Sky sky);
         /** plane is null when the aircraft isn't transmitting. Not called when the request itself failed. */
         void onLookup(String id, Plane plane);
@@ -53,6 +55,9 @@ final class Feed {
     private final Question view = new Question(NEARBY_MS, VIEW_SPARE_MS, SystemClock.elapsedRealtime());
     private Question follow;
     private List<Question> watch = Collections.emptyList(), stations = Collections.emptyList();  // Airports being watched.
+    // Emergency codes, asked for one by one: adsb.fi takes no list of them. Never at the cost of adsb.lol's few requests.
+    private static final long GENERAL_MS = 2 * 60000, OTHER_MS = 6 * 60000, CONFIRM_MS = 40000;
+    private List<Question> codes = Collections.emptyList();
     private final Object lock = new Object();
     private double lat, lon, radiusNm;
     private boolean ready, paused;
@@ -235,6 +240,21 @@ final class Feed {
         synchronized (lock) { stations = all; lock.notifyAll(); }
     }
 
+    /** Whether to look out for emergency codes, wherever they are sent. */
+    void distress(boolean on) {
+        synchronized (lock) {
+            if (on != codes.isEmpty()) return;
+            List<Question> all = new ArrayList<>();
+            if (on) for (String code : Distress.CODES) {
+                Question q = new Question(code.equals(Distress.GENERAL) ? GENERAL_MS : OTHER_MS, 0, SystemClock.elapsedRealtime());
+                q.code = code;
+                q.at(SystemClock.elapsedRealtime() + 10000 + (int) (Math.random() * 20000));  // The map comes first.
+                all.add(q);
+            }
+            codes = all;
+        }
+    }
+
     /** Everything that may be asked now. Those that another answer covers are left out. */
     private List<Question> open(long now) {
         List<Question> all = new ArrayList<>();
@@ -242,6 +262,7 @@ final class Feed {
         if (follow != null) if (followInView) follow.answered(now); else all.add(follow);
         for (Question q : watch) if (follow == null || !q.batch.only(follow.id)) all.add(q);
         for (Question q : stations) if (!ready || Geo.km(lat, lon, q.station[0], q.station[1]) / 1.852 + Board.REACH_KM / 1.852 > radiusNm) all.add(q);
+        if (!Net.onBackup()) all.addAll(codes);
         return all;
     }
 
@@ -335,6 +356,7 @@ final class Feed {
                 ask(sweeps, () -> sweep(at));
                 continue;
             }
+            if (q.code != null) { distress(q); continue; }
             boolean answered = false;
             try {
                 String path = q.batch != null ? q.batch.path : q.id != null ? (q.id.startsWith("r:") ? "registration/" : "hex/") + q.id.substring(2) : place(qLat, qLon, qRadius);
@@ -378,6 +400,23 @@ final class Feed {
                 limited = e instanceof Net.Saving;
             }
             synchronized (lock) { if (answered) q.answered(SystemClock.elapsedRealtime()); else if (!spare && (Net.waiting() || Net.stuck())) q.refused(); }
+        }
+    }
+
+    /** Asks for one emergency code. Whatever goes wrong with that, the map's own questions go on as before. */
+    private void distress(final Question q) {
+        try {
+            final List<Plane> found = parse(Net.sending(q.code), null, 0);
+            synchronized (lock) { q.answered(SystemClock.elapsedRealtime()); }
+            tell(() -> {
+                if (!listener.onDistress(q.code, found)) return;
+                synchronized (lock) { q.confirm(SystemClock.elapsedRealtime(), CONFIRM_MS); }
+            });
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.w("FlightFrame", "code " + q.code + ": " + e);
+            long now = SystemClock.elapsedRealtime();
+            boolean enough = e instanceof Net.HttpError && ((Net.HttpError) e).code == 429;
+            synchronized (lock) { if (enough) q.putOff(now); else q.gaveUp(now, q.code.equals(Distress.GENERAL) ? 10 * 60000 : 60 * 60000); }
         }
     }
 
