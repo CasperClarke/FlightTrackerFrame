@@ -36,12 +36,13 @@ import org.json.JSONObject;
 final class Updates {
     private static final String MANIFEST = "https://github.com/CasperClarke/FlightTrackerFrame/releases/latest/download/manifest.json";
     private static final String SECURE = "https://", TAG = "FlightFrame";
-    private static final long HOUR = 3600000L, DAY = 24 * HOUR, SETTLED_MS = 120000;
+    private static final long HOUR = 3600000L, DAY = 24 * HOUR, SETTLED_MS = 120000, INSTALL_MS = 5 * 60000;
     private static final int STARTS = 3;  // This many without lasting SETTLED_MS, and the version before comes back.
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static String status;      // What the settings page says; null for the usual line.
     private static boolean busy;
+    private static volatile int installing;  // The session Android is working on, 0 for none. It restarts the app when done, or tells Result why not.
     private static String readyName, readyUrl;
     private static Runnable watcher;   // Told on the main thread when any of these change.
     private static long retryAt;
@@ -49,7 +50,7 @@ final class Updates {
     // ------------------------------------------------------------ for the settings page, main thread
 
     static void watch(Runnable r) { watcher = r; }
-    static boolean busy() { return busy; }
+    static boolean busy() { return busy || installing != 0; }
     static String ready() { return readyName; }
 
     static String detail(Context c) {
@@ -69,7 +70,7 @@ final class Updates {
 
     /** Called every minute. Updates overnight, or whenever nobody is using it if three days have gone by. */
     static void tick(Context c, boolean idle) {
-        if (!idle || busy || LiveryFile.busy() || SystemClock.elapsedRealtime() < retryAt || !Admin.owner(c)) return;
+        if (!idle || busy() || LiveryFile.busy() || SystemClock.elapsedRealtime() < retryAt || !Admin.owner(c)) return;
         if (!Overnight.due(c, store(c).getLong("checked", 0), true)) return;
         retryAt = Overnight.again();
         final Context app = c.getApplicationContext();
@@ -79,7 +80,7 @@ final class Updates {
     private interface Work { void run() throws IOException, JSONException; }
 
     private static void run(Context app, final Work work) {
-        if (busy) return;
+        if (busy()) return;
         busy = true;
         new Thread(() -> {
             try {
@@ -165,8 +166,19 @@ final class Updates {
                 s.fsync(out);
             }
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0);  // FLAG_MUTABLE: Android adds the outcome.
-            s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags).getIntentSender());
+            installing = id;
+            try {
+                s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags).getIntentSender());
+            } catch (RuntimeException e) {
+                installing = 0;
+                throw e;
+            }
         }
+        MAIN.postDelayed(() -> {  // In case Android never says anything.
+            if (installing != id) return;
+            installing = 0;
+            say("The update didn't finish. Try again");
+        }, INSTALL_MS);
     }
 
     /** What Android says about an install. After a successful one this version is no longer running to hear it. */
@@ -174,11 +186,14 @@ final class Updates {
         @Override public void onReceive(Context c, Intent i) {
             int code = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
             Log.i(TAG, "install: " + code + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            int id = i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, installing);
+            if (installing != 0 && id != installing) return;  // An older try, given up for the one under way.
             if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (ask != null) c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 say("Waiting for a yes on the screen");
             } else if (code != PackageInstaller.STATUS_SUCCESS) {
+                installing = 0;
                 say(code == PackageInstaller.STATUS_FAILURE_ABORTED ? "Not installed" : "The frame refused the update");
             }
         }
