@@ -102,6 +102,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   7600 (radio failure) and 7500 (hijacking). Codes are sometimes set by mistake, so only one named in two answers in a row counts, and none on the ground. A 7700 over the US
   takes the map until the aircraft has landed, or has flown on for 10 minutes with an ordinary code: then it was a mistake or is over. Losing its signal doesn't count as that. It takes it from a cruise ship or a port too, unless that was picked after the emergency was known. An aircraft picked by hand, a launch, Santa and what is on the list go first; then, and for a 7700 elsewhere and the other two codes,
   a line at the top tells of it, and a tap goes there. Those of the other two codes come at most three in an hour. **Stop following** leaves an aircraft alone for 12 hours. With **Follow automatically** off there is only the line, and **Only near home** counts here too.
+  The card says what is known. The red line has what the aircraft reports and for how long: some send a status beside the code, such as medical or low fuel, but nearly all only say "general",
+  and then it says **reason not known**. The line **On the map** is what the frame sees in its path: a fast descent (4,000 ft a minute or more), circling, turning back, a new course, coming in to land, or where it landed and how long after the code.
+  Nothing guesses at a reason, and no news is looked up.
   Nothing of this wakes the night clock. **Settings > Map > Emergencies** turns it off. Type EMERGENCY in the search to try it: the map follows the nearest aircraft for 5 minutes as if it had one, marked as practice. Not during a launch or a real emergency.
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
@@ -201,12 +204,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -224,6 +227,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Mqt
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TroubleChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MovesChecks

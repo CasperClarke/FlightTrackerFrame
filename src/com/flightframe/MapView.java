@@ -3093,6 +3093,20 @@ final class MapView extends View {
 
     private Route noted;  // Which one the note is for.
     private String note = "";
+    private Track troubled;  // Whose emergency the line below is about.
+    private double troubledAt;
+    private Route troubledOn;
+    private String trouble = "";
+
+    /** What the path of one with an emergency shows, or "". */
+    private String trouble(Plane p, Track track, Route route) {
+        if (track == null || !p.urgent() || tracker.estimated(p)) return "";
+        if (track != troubled || track.lastT != troubledAt || route != troubledOn) {
+            troubled = track; troubledAt = track.lastT; troubledOn = route;
+            trouble = Trouble.seen(track.fixes, route, track.alarmAt);
+        }
+        return trouble;
+    }
 
     private void card(Canvas c, final Plane p, boolean draw) {
         final Track track = tracker.path(p);
@@ -3100,12 +3114,14 @@ final class MapView extends View {
         final Route route = tracker.route(p);
         boolean ways = route != null && (route.from != null || route.to != null);
         if (route != noted) { noted = route; note = !ways ? "" : route.note(t -> clockTime(t, route.to)); }
+        // When it is due where it was going says little in an emergency, so what it does now takes that line.
+        String trouble = trouble(p, track, route), note = !trouble.isEmpty() && (route == null || !route.odd()) ? "" : this.note;
         int cut = note.lastIndexOf(" \u00b7 ");  // With two times in it, how late it usually is goes on a line of its own.
         String below = cut > 0 && measure(note, 15, medium) > Math.min(404, w - 44) - 48 ? note.substring(cut + 3) : null;
         final List<GoArounds.One> rounds = tracker.goArounds(p);
         final String around = GoArounds.note(rounds, t -> roundTime(rounds.get(rounds.size() - 1)));
         final String[] twice = measure(around, 15, medium) > Math.min(404, w - 44) - 48 ? Times.halves(around) : new String[] {around, null};
-        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : below == null ? 26 : 46) + (around.isEmpty() ? 0 : twice[1] == null ? 26 : 46) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
+        float wide = Math.min(404, w - 44), tall = (chart ? 324 : 252) + (p.urgent() ? 46 : 0) + (ways ? 92 : 0) + (note.isEmpty() ? 0 : below == null ? 26 : 46) + (around.isEmpty() ? 0 : twice[1] == null ? 26 : 46) + (trouble.isEmpty() ? 0 : 26) + (tracker.estimated(p) ? 26 : 0), left = 22, top = h - tall - 40;
         // The card grows upwards for the side view, as far as the clock, so its buttons stay where they are.
         int stage = Stage.of(p, tracker.airports);
         Livery.Side view = tracker.livery.picture(p, Stage.down(stage), Stage.running(stage), Math.round((wide - 36) * unit));
@@ -3137,7 +3153,10 @@ final class MapView extends View {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xffd63a3a);
             c.drawRoundRect(rect, 24, 24, paint);
-            say(c, p.drill ? "Practice. It has no emergency" : p.squawk.equals("7600") ? "Radio failure reported" : p.squawk.equals("7500") ? "Hijacking code reported" : "Emergency reported", x, y + 37, 16, 0xffffffff, medium);
+            say(c, p.drill ? "Practice. It has no emergency" : Trouble.reported(p.squawk, p.emergency), x, y + 37, 16, 0xffffffff, medium);
+            text.setTextAlign(Paint.Align.RIGHT);
+            say(c, track == null ? "" : Trouble.lasted(track.alarmAt, p.ground ? track.lastAirborne() : System.currentTimeMillis() / 1000.0), x + inner, y + 37, 16, 0xffffffff, medium);
+            text.setTextAlign(Paint.Align.LEFT);
             y += 46;
         }
         String title = p.reg.isEmpty() ? p.label() : p.reg, nick = tracker.nickname(p);
@@ -3178,6 +3197,10 @@ final class MapView extends View {
         if (!who.isEmpty()) say(c, fit(who, 15, regular, room), x, y + 102, 15, SOFT, regular);
 
         if (ways) { route(c, route, x, y + 122, inner); y += 92; }
+        if (!trouble.isEmpty()) {
+            say(c, fit("On the map: " + trouble, 15, medium, inner), x, y + 119, 15, TEXT, medium);
+            y += 26;
+        }
         if (!note.isEmpty()) {
             say(c, fit(below == null ? note : note.substring(0, cut), 15, medium, inner), x, y + 119, 15, route.odd() ? 0xffffb84d : TEXT, medium);
             if (below != null) { say(c, fit(Character.toUpperCase(below.charAt(0)) + below.substring(1), 15, medium, inner), x, y + 139, 15, TEXT, medium); y += 20; }
