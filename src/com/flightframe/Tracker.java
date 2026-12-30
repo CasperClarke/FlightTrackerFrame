@@ -198,7 +198,9 @@ final class Tracker implements Feed.Listener {
         if (t.landed > 0) return now - t.landed > LANDED_MS;
         for (Watch w : watches) if (w.trip == t) {
             if (w.live()) return false;
-            if (w.guessedAt >= 0 && SystemClock.elapsedRealtime() - w.guessedAt > GUESSED_MS) return true;
+            // It would have been heard: somebody was listening all that time.
+            long up = SystemClock.elapsedRealtime();
+            if (w.guessedAt >= 0 && up - w.guessedAt > GUESSED_MS && up - answeredAt <= GAP_MS && steadySince <= w.guessedAt) return true;
         }
         Landings.Landing l = landings.of(t.number);
         // Without an airport it may only have gone out of hearing, over an ocean for one.
@@ -543,7 +545,7 @@ final class Tracker implements Feed.Listener {
         for (Watch w : watches) if (is(w, p)) { report(w, p); chosen = true; }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
             Airports.Airport a = Stage.shortFinal(p, airports, p == (selected != null ? selected : followed) && route != null && routeFor.startsWith(p.hex + p.callsign) ? route.to : null);
-            if (a != null) p.approaching(a); else p.valley = Stage.valley(p, airports, bound(p), top(p));
+            if (a != null) p.approaching(a); else if (looksFor(p)) p.valley = Stage.valley(p, airports, bound(p), top(p));
         }
         if (chosen && airports != null) p.above = airports.above(p.lat, p.lon, p.altFt);
         if (p == followed) followReport(p);
@@ -557,6 +559,9 @@ final class Tracker implements Feed.Listener {
                 || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
         return p;
     }
+
+    /** Whether it is asked for wherever it is. One that is only tapped may go quiet because the map has moved away. */
+    private boolean looksFor(Plane p) { return p == followed || watchFor(p) != null; }
 
     /** Where its flight goes, as far as that is known, or null. */
     private Airports.Airport bound(Plane p) {
@@ -579,7 +584,8 @@ final class Tracker implements Feed.Listener {
         if (p.age(now) > 120000 && p.downAt == 0) return;
         w.plane = p;
         w.seenAt = p.fixAt;
-        if (w.trip != null) sighted(w.trip, p);
+        if (w.trip != null && !p.guessed) sighted(w.trip, p);
+        if (w.guessedAt >= 0 && p.airborne()) landings.takeBack(w.tail);
         if (p.airborne()) w.upAt = p.fixAt;
         else if (p.ground && w.upAt >= 0) {
             // Unless it was out of sight for long: then it may have landed elsewhere in between.
@@ -594,7 +600,7 @@ final class Tracker implements Feed.Listener {
         if (w.trip != null && !p.airborne() && !p.guessed && w.trip.first > 0 && w.trip.landed == 0) { w.trip.landed = System.currentTimeMillis(); prefs.save(); }
         boolean go = w.go;
         w.go = false;
-        if (!p.airborne()) { w.skip = w.passed = false; return; }
+        if (!p.airborne()) { if (!p.guessed) w.skip = w.passed = false; return; }
         if (go && p != followed) { follow(p); inTheAir(w.tail, p); return; }
         if (!wanted(w) || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
@@ -646,7 +652,7 @@ final class Tracker implements Feed.Listener {
         if (p == null || !p.airborne() || p.wide) return;
         if (!p.due(now)) {
             // Only when answers kept coming all that time: else it isn't the aircraft that went quiet.
-            if (!p.overdue(now) || now - answeredAt > GAP_MS || steadySince - p.fixAt > GAP_MS) return;
+            if (!p.overdue(now) || !looksFor(p) || now - answeredAt > GAP_MS || steadySince - p.fixAt > GAP_MS) return;
             p.intoValley();
         }
         p.touchDown(now);
@@ -663,7 +669,7 @@ final class Tracker implements Feed.Listener {
         if (selected.airborne()) { readFlew = true; readDown = 0; }
         else if (readDown == 0) readDown = downSince(selected, now);
         if (now - touchedAt <= LANDED_MS || !readFlew) return;
-        if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide) select(null);
+        if (readDown > 0 && now - readDown > LANDED_MS || selected.age(now) > LOST_MS && !selected.wide && !selected.guessed) select(null);
     }
 
     private static final long GAP_MS = 90000;
@@ -782,7 +788,7 @@ final class Tracker implements Feed.Listener {
             Trip over = null;
             for (Watch w : watches) if (w.plane == followed && w.trip != null && w.trip.landed > 0) over = w.trip;
             if (over != null) finish(over); else moveOn(called(followed) + " is on the ground", "Back to the home view");
-        } else if (followed != null && now - followSeen > LOST_MS) {
+        } else if (followed != null && now - followSeen > LOST_MS && !followed.guessed) {  // Else it says shortly that it is on the ground.
             String name = called(followed);
             boolean watched = watchFor(followed) != null;
             moveOn("Lost the signal from " + name, watched ? "It will be followed again when it reappears" : "Back to the home view");
