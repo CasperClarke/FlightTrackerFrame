@@ -1027,6 +1027,33 @@ paint('NAVTR', 'Navy trainer', '''N703SH N705SH N706SH N808ST N810ST N811ST N823
 A['CSS'].update(body=[_b('#e0262e', 'M.12 1.02 C.4 .86 .55 .72 .7 .52 C.82 .36 .92 .22 1.05 .1 L1.05 .4 L.6 1.1 Z')] + [_b('#17191c', f('M', .3 + i * .07, 1.02 + i * .0, 'C', .5 + i * .04, .92, .66 + i * .04, .66 + i * .06, 1.05, .14 + i * .12, 'L 1.05', .2 + i * .12, 'C', .7 + i * .04, .74 + i * .06, .56 + i * .04, .96, .4 + i * .07, 1.02, 'Z')) for i in range(3)] + [_b('#17191c', 'M.55 1.3 C.7 .96 .84 .7 1.05 .4 L1.05 1.3 Z')])
 A['SWT'].update(fin=fin(W) + [['f', 'M-3 -.6 L-.1 -.6 C.1 .2 .1 .6 -.25 1.3 L-3 1.3 Z', '#23418f'], ['f', 'M-.1 -.6 L.26 -.6 C.44 .2 .4 .7 -.02 1.3 L-.25 1.3 C.1 .6 .1 .2 -.1 -.6 Z', '#c8202c']])
 
+# ---- Blimps and airships. All of them fly under the type code SHIP, so they share one shape; the paint goes by the tail number.
+_gb, _gy, _gs = '#233a8c', '#ffd400', '#c3c8ce'
+def _band(c, t, b, edge=None, w=.035):
+    """A band along the hull: t and b are its upper and lower edge at the nose, in the middle and at the tail, in parts of the hull's height."""
+    o = [['b', f('M-.05', t[0], 'C.1', t[0], '.2', t[1], '.42', t[1], 'C.66', t[1], '.86', t[2], '1.05', t[2], 'L1.05', b[2], 'C.86', b[2], '.66', b[1], '.42', b[1], 'C.2', b[1], '.1', b[0], '-.05', b[0], 'Z'), c]]
+    if not edge: return o
+    return _band(edge, [v - w for v in t], [v + w for v in b]) + o
+_foot = [['r', 'M-2.84 .76 C-2.78 .66 -2.74 .6 -2.72 .5 C-2.71 .44 -2.7 .4 -2.66 .36 L-2.56 .4 C-2.56 .46 -2.55 .5 -2.52 .54 L-2.55 .62 C-2.6 .62 -2.63 .6 -2.65 .58 C-2.68 .66 -2.72 .72 -2.79 .79 Z M-2.66 .38 C-2.66 .28 -2.56 .18 -2.36 .15 L-2.4 .21 L-2.32 .21 L-2.38 .27 L-2.32 .28 L-2.39 .33 L-2.35 .35 C-2.42 .43 -2.5 .45 -2.56 .42 Z', _gy]]
+_goodyear = letters('GOOD', _gy, .34, -3.34, .57, 'r', slant=.22, bold=.055) + _foot + letters('YEAR', _gy, .34, -1.93, .57, 'r', slant=.22, bold=.055)
+paint('GDYR', 'Goodyear', 'N1A N2A N4A N10A', 'PLAIN', reg=[_gb, 'fin'], base=_gs, eng='#d9dde2', wl=_gy, win=_gb, text=None, body=_band(_gb, (.3, .22, .42), (.72, .68, .62), _gy) + _goodyear, fin=fin(_gy))
+paint('GDYE', 'Goodyear Europe', 'D-LZFN', 'PLAIN', base='#f3f4f2', eng='#eef1f4', wl='#eef1f4', win=_gb, text=None,
+      body=_band(_gb, (.1, .2, .42), (1.1, .72, .62), _gy) + [_b(_gy, 'M-.05 .44 C.02 .46 .06 .56 .15 .98 L.13 1.2 L-.05 1.2 Z')] + _goodyear, fin=fin('#f3f4f2'))
+_vp = 'M-3.72 .24 C-3.66 .34 -3.6 .5 -3.56 .66 C-3.5 .46 -3.42 .28 -3.32 .16 M-3.28 .4 L-3.32 .64 M-3.0 .42 C-3.12 .36 -3.2 .48 -3.18 .58 C-3.16 .68 -3.04 .66 -2.98 .58 M-2.88 .52 C-2.76 .52 -2.72 .4 -2.8 .38 C-2.9 .38 -2.94 .52 -2.9 .6 C-2.86 .68 -2.76 .64 -2.7 .56 M-2.26 .36 C-2.38 .26 -2.52 .4 -2.5 .54 C-2.48 .68 -2.34 .66 -2.26 .56 M-2.12 .4 L-2.16 .64 M-1.9 .22 L-1.98 .58 C-1.98 .66 -1.9 .64 -1.86 .6 M-2.04 .38 L-1.8 .34 M-1.74 .38 C-1.78 .5 -1.74 .6 -1.66 .54 C-1.6 .5 -1.56 .42 -1.54 .36 M-1.54 .36 C-1.56 .56 -1.62 .76 -1.74 .84'
+paint('GDYV', 'Vice City', 'N3A', 'PLAIN', reg=[_gb, 'fin'], base=_gs, eng='#d9dde2', wl=_gy, win='#17181c', text=None,
+      body=_band('#17181c', (-.2, .14, .4), (.8, .74, .62)) + [['r', _vp, '#ffffff', .13], ['r', circle(.07, -3.22, .24) + ' ' + circle(.07, -2.06, .24), '#ffffff'], ['r', _vp, '#f0569b', .08], ['r', circle(.045, -3.22, .24) + ' ' + circle(.045, -2.06, .24), '#f0569b']] + letters('GOODYEAR', W, .17, -.95, .55, 'r', slant=.22, bold=.04)
+      + [['r', 'M-4.62 .4 L-4.5 .4 L-4.42 .56 L-4.34 .4 L-4.1 .4 L-4.1 .68 L-4.22 .68 L-4.22 .52 L-4.36 .72 L-4.46 .72 Z', '#e9e2b4']], fin=fin(_gy))
+paint('ZFNGM', 'ZF Next Generation Mobility', 'D-LZNT', 'PLAIN', base='#f4f6f7', eng='#eef1f4', wl='#eef1f4', win='#1a4f9c', text=None,
+      body=[_b('#1b66bd', 'M-.05 .24 C.12 .2 .4 .16 .62 .26 C.78 .32 .9 .44 1.05 .5 C.86 .62 .66 .72 .46 .74 C.26 .76 .1 .74 -.05 .72 Z'), ['r', circle(.21, -3.75, .46), W, .035]] + letters('ZF', W, .24, -3.75, .55, 'r', bold=.05) + letters('Next Generation Mobility.', W, .2, -2.1, .52, 'r', bold=.02)
+      + [['r', 'M-2.3 .66 L-1.72 .62 L-1.72 .84 L-2.3 .88 Z', '#d8232e']] + letters('NOW.', W, .17, -2.01, .82, 'r', bold=.03), fin=fin('#f4f6f7'))
+paint('ZEPN', 'Zeppelin NT', 'D-LZBW', 'PLAIN', base='#e3e7ea', eng='#eef1f4', wl='#eef1f4', win='#1b3d6d', text=None, body=_band('#1b3d6d', (.5, .72, .56), (.53, .75, .585)) + letters('ZEPPELIN', '#1b3d6d', .34, -2.7, .56, 'r', bold=.05), fin=fin('#f4f6f7'))
+paint('PATHF', 'Pathfinder 1', 'N125LT', 'PLAIN', base='#dfe3e6', eng='#c3cad1', wl='#eef1f4', win='#5c6773', text=None, body=[['r', ' '.join('M%.2f -.2 L%.2f 1.2' % (x, x) for x in [-4.4 + i * .5 for i in range(8)]), '#c9d0d6', .02]] + letters('LTA', '#3a5a78', .2, -3.5, .5, 'r', bold=.04), fin=fin('#eef1f4'))
+paint('A7CN', 'AVIC AS700', 'B-92EK', 'PLAIN', base='#f4f6f7', eng='#eef1f4', wl='#eef1f4', win='#173f7a', text=None,
+      body=[_b('#173f7a', 'M.02 .66 C.2 .9 .5 .92 .74 .72 C.86 .62 .94 .54 1.05 .5 L1.05 .56 C.9 .64 .8 .8 .62 .9 C.4 1.0 .16 .94 .02 .66 Z'), _b('#d3242f', 'M.1 .9 C.34 1.06 .6 1.0 .8 .78 C.9 .68 .96 .62 1.05 .6 L1.05 .64 C.94 .7 .88 .8 .76 .9 C.56 1.06 .3 1.1 .1 .9 Z')] + letters('AS700', '#173f7a', .36, -2.7, .56, 'r', slant=.15, bold=.05), fin=fin('#f4f6f7') + [['f', 'M-3 .3 L3 .3 L3 .44 L-3 .44 Z', '#d3242f']])
+paint('BLNVY', 'U.S. Navy', 'N157LG', 'PLAIN', base='#c5cbd1', eng='#aab2ba', wl='#c5cbd1', win='#2c3440', text=None, body=letters('U.S. NAVY', '#1c2f5c', .36, -2.85, .54, 'r', bold=.05) + [['r', circle(.15, -1.4, .42), '#1c2f5c'], ['r', star(W, .14, -1.4, .42)[0][1], W]], fin=fin('#c5cbd1'))
+
+for _p in ('GDYR', 'GDYV'): A[_p]['top'] = {'wing': _gy}  # The fins at the tail.
+
 # ---- Outsize freighters
 def _beluga(code, name, band, words, top):
     air(code, '', name, None, [['r', band, '#0b3a94'], *words], fin('#0b3a94') + [
@@ -1057,6 +1084,7 @@ for _c, _h in dict(
         CFSGE=[_k9, _w] * 5, EWBVB=[_k9], AFJON=[_w], ITOLY=['#0a63bd'], GIPIK=[_w], GIPKM=[_w],
         JBMAR=[_mb], JBISL=['#1d3fc4'] * 5 + ['#e2402c', '#f7cf2e', '#1fa5b8', '#f59a23', '#1fa5b8'], MUTOY=['#a9dff2'],
         USAF1=[_sb] * 3 + ['#f4f7f9'] * 7, USAFN=['#f7f9fb'], USAF2=['#f7f9fb'], USVIP=['#f7f9fb'], USVIG=['#f7f9fb'], USE4B=['#f4f6f8'], USMC1=[_mw],
+        GDYR=[_gb] * 3 + [_gs] * 7, GDYE=[_gb] * 3 + ['#f3f4f2'] * 7, GDYV=['#17181c'] * 7 + [_gs] * 3, ZFNGM=['#1b66bd'] * 3 + [_w] * 7,
         DAHFX=[_fl, _fg, '#c8202c'] + [_w] * 5 + [_fg] * 2, KENEW=[_kn], CEBDR=['#2ba9dc'], GBCHK=['#f1efe6'] + [_tl] * 9, VYATH=[_w, _w, _ar] + [_w] * 3 + [_ar] * 2 + [_w] * 2, VYBAR=[_w, _bl, _bl] + [_bg] * 7, TTNAT=[_w], ERNEW=[_w] * 8 + [_er] * 2, TWB=[_w] * 6 + ['#d8232e'] * 4, TRNTY=[_w] * 6 + ['#d8232e'] * 4, JSSCO=[_w] + [_sk] * 9, JSVAN=[_w], JSVDG=[_w], CSS=[_w] * 7 + ['#17191c'] * 3, SRR=[_w], SWT=[_w], AAH=[_w], NAVTR=['#17191c'] + ['#e23a22'] * 5 + [_w] * 4,
         UAMTN=[_w] * 6 + ['#8fd6ea'] * 4, JSJON=[_w] + ['#15171c'] * 9, JSRET=[_w], JS250=['#1c2f86'], JSPET=[_w, '#35b04a'] + ['#1d4a8f'] * 8, VYEIP=[_w, _w] + ['#d9737a'] * 6 + [_w, _w], KEBFM=[_mid], XQCPL=[_w] * 8 + [_cp] * 2, NHCHI=[_w], QRAER=[_mq], WSMAW=[_w] * 9 + ['#0b2f52'], ZTSAN=[_w], EKRUG=[_w] * 5 + ['#e2452f'] * 2 + [_w] * 3,
         QRUCL=[_ub] * 5 + [_ubd] * 3 + [_um] * 2, NHEEV=[_w]).items():

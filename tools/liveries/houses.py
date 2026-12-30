@@ -205,6 +205,8 @@ FLEETS = {k: k for k in ('EJA', 'LXJ', 'CXK', 'WUP', 'CNS', 'NDU', 'CAP', 'ERAU'
 def _cloth(xs, cs): return [['c', 'M%s -3 L%s -3 L%s 3 L%s 3 Z' % (a, b, b, a), c] for a, b, c in zip(xs, xs[1:], cs)]
 house('ULTR', 'Ultralight', [], up=_cloth([-6, -2.6, -1.4, 1.2, 6], ['#c4202e', '#f2b81f', W, '#1f55a5']), base='#1f55a5')
 house('JOBY', 'Joby Aviation', [['b', 'M-.2 .5 C.1 .6 .4 .74 .7 .6 C.85 .5 .95 .3 1.1 .2 L1.1 2 L-.2 2 Z', '#17191c']], up=fin('#eef1f4') + [['f', 'M-3 -1 L3 -1 L3 .16 L-3 .16 Z', '#17191c']], base='#eef1f4')
+house('BLMP', 'Airship', [['b', 'M-.05 .5 C.2 .6 .6 .62 1.05 .5 L1.05 .53 C.6 .66 .2 .64 -.05 .54 Z', '#5f7fa6']], up=[], base='#f1f3f5')
+MAKERS[:0] = [('BLMP', 'SHIP')]
 house('DRNE', 'Drone', [], base='#e6eaee')
 MAKERS[:0] = [('JOBY', 'JAS4'), ('DRNE', 'DRON'), ('PIPE', 'M[67]00')]
 house('CANO', 'Powered parachute', [], up=_cloth([-6, -1.63, -.46, .75, 1.9, 6], ['#c4202e', '#f08a1d', '#f2d21f', '#2f9e4f', '#1f55a5']), base='#c4202e')

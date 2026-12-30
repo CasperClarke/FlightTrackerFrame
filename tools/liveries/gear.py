@@ -74,7 +74,7 @@ GEAR = {
  'navajo': (9.94, .75, (1.1, .42), [(3.8, .55, 1, 0)], ''), 'bonanza': (8.4, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'vtail': (8.0, .6, (.95, .36), [(3.0, .44, 1, 0)], ''), 'mooney': (7.9, .55, (.95, .36), [(2.95, .4, 1, 0)], ''),
 }
 # Wheels, floats or skids are in the drawing already.
-FIXED = 'drone joby trike parachute apache cornell b429 huey s92 chinook icon lake gyro bell47 longez balloon biplane pitts cropduster aerobat ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
+FIXED = 'airship drone joby trike parachute apache cornell b429 huey s92 chinook icon lake gyro bell47 longez balloon biplane pitts cropduster aerobat ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350'.split()
 
 # Lights that would land in the wrong place by themselves. See place().
 LAMPS = {
@@ -89,7 +89,7 @@ LAMPS = {
 # Airbus strobes flash twice in a row, Boeing's once.
 ONE, TWO = [1100, 0], [1150, 0, 170]
 AIRBUS = 'a319 a320 a321 bcs a332 a333 a359 a35k a346 a388 a400 beluga belugaxl atr'.split()
-LIGHT = 'drone joby c310 trike parachute apache mitchell goose cornell b429 a109 huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
+LIGHT = 'airship drone joby c310 trike parachute apache mitchell goose cornell b429 a109 huey s92 chinook icon lake gyro bell47 dc3 beech18 mustang texan albatros mu2 avanti longez balloon biplane pitts cropduster aerobat skymaster ercoupe glider c150 c172 c206 taildragger caravan cub pa28 cirrus vision diamond rv otter courier r44 b407 ec35 twinheli h60 as350 aw139 tecnam baron seminole navajo bonanza vtail mooney tbm pc12 kingair king350 king90'.split()
 RED = [1250, 550]
 
 # Blades of a propeller or main rotor, where there aren't three. A tail rotor's are counted off the drawing.

@@ -1432,6 +1432,24 @@ def joby():
     a.prop(5.28, 3.24, .62, .16).prop(1.28, 2.42, 1.4, .2)
     return a.done(body, fin, (0, 6.7, .58, 2.2), (5.4, 6.8, 1.9), (6.3, 3.44), (4.9, 1.66, .24))
 
+def airship():
+    """An airship after the Zeppelin NT, Goodyear's too: a long hull, the cabin under its front third, a propeller on each side and one at the tail."""
+    a = Draw(77.2, 19.2)
+    body = 'M0 10.3 C.5 13.6 8 17.5 28 17.5 C46 17.5 62 14.4 75 10.9 L75 9.7 C62 6.2 46 3.3 28 3.3 C8 3.3 .5 7.0 0 10.3 Z'
+    low = 'M57.6 9.5 L66.4 4.9 L71.2 5.0 L70.6 9.6 Z'
+    fin = 'M58.5 14.4 L65.6 19.0 L70.4 19.0 L70.4 11.6 L64 12.9 Z ' + low
+    cabin = 'M14.6 3.0 C14.3 1.9 15.0 1.0 16.4 .9 L24.4 .9 C25.6 1.0 26.2 1.8 26.0 3.9 L15.6 4.9 Z'
+    a.p(cabin, '#e9edf1').p('M14.6 1.7 L26.0 1.7 L25.4 1.0 L16.0 .9 Z', '#30101820')
+    a.p('M14.62 2.9 C14.6 2.3 14.9 1.9 15.3 1.8 L16.6 1.8 L16.6 3.1 Z', '#1d2834')
+    for i in range(6): a.p('M%.2f 3.1 L%.2f 3.1 L%.2f 1.9 L%.2f 1.9 Z' % (17.0 + i * 1.4, 18.1 + i * 1.4, 18.1 + i * 1.4, 17.0 + i * 1.4), '#1d2834')
+    a.line('M21.6 1.0 L21.6 .5', '#5c6773', 3).circle(21.6, .42, .42, '#1d2834')
+    a.add('body').line('M3.2 14.0 C16 15.2 50 14.6 71 11.4 M3.2 6.6 C16 5.6 50 6.2 71 9.2', '#20101820', 1.2)
+    a.add('text').add('fin').add('reg').line(low + ' M67.6 18.8 L67.6 12.3 M68.6 5.1 L68.2 9.5', '#50303c4a', 1.1)
+    a.p('M74.4 11.2 L76.2 11.0 L76.2 9.6 L74.4 9.4 Z', '#5c6773').line('M76.7 12.2 L76.7 8.4', '#e0dfe6ec', 3).line('M76.7 12.2 L76.7 8.4', '#80303c4a', 1)
+    n = 'M27.4 5.6 C27.6 6.2 28.4 6.4 29.6 6.3 L31.6 6.0 L31.6 5.3 L29.4 4.9 C28.2 4.8 27.5 5.0 27.4 5.6 Z'
+    a.add('eng', a.path(n), a.x(27.4), a.y(6.4), a.x(31.6), a.y(4.8), 1).line(n, '#60303c4a', 1.2).prop(27.3, 5.6, 1.5, .4)
+    return a.done(body, fin, (0, 75, 3.3, 17.5), (58.5, 70.4, 11.0), (65.6, 19.0), (64, 7.4, .1), nf=(67.2, 16.0, 1.6, 0))
+
 def trike():
     """An ultralight that hangs under a cloth wing and is steered by shifting weight."""
     a = Draw(5.2, 3.6, .1)
@@ -1516,7 +1534,7 @@ def warthog():
     return a.done(body, fin, (0, 15.8, .84, 2.5), (13.5, 15.9, 2.1), (14.1, 3.86), (12.4, 1.76, .3))
 
 PRIVATE = {
- 'c310': c310, 'trike': trike, 'drone': drone, 'joby': joby, 'parachute': parachute, 'apache': apache, 'osprey': osprey, 'mitchell': mitchell, 'warthog': warthog,
+ 'c310': c310, 'trike': trike, 'airship': airship, 'drone': drone, 'joby': joby, 'parachute': parachute, 'apache': apache, 'osprey': osprey, 'mitchell': mitchell, 'warthog': warthog,
  'goose': goose, 'cornell': cornell, 'b429': b429, 'a109': a109,
  'huey': huey, 's92': s92, 'chinook': chinook, 'icon': icon, 'lake': lake, 'gyro': gyro, 'bell47': bell47,
  'dc3': dc3, 'beech18': beech18, 'mustang': mustang, 'texan': texan, 'albatros': albatros, 'mu2': mu2, 'avanti': avanti, 'longez': longez, 'balloon': balloon,
