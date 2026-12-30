@@ -44,6 +44,7 @@ final class Tracker implements Feed.Listener {
 
     interface Host {
         void onFollowChanged();
+        void onClosed();  // Somebody closed what the map was at.
         void onAirportNews(Airports.Airport airport, String title, String detail);
         void onMessage(String title, String detail, boolean important);
         /** Points out a rare aircraft. False when there is something else to read just now. */
@@ -588,7 +589,8 @@ final class Tracker implements Feed.Listener {
         guestSkips.add(guest);
         guest = "";
         host.onFollowChanged();
-        for (Watch w : watches) if (wanted(w)) { start(w.plane); return; }
+        for (Watch w : watches) if (wanted(w)) { start(w.plane); break; }
+        host.onClosed();
     }
 
     /** It is over: on to the next on the list that is up, else home. */

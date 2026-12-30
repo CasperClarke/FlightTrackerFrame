@@ -11,7 +11,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 ## What it does
 
 - **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways. Drag, pinch,
-  double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch.
+  double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch,
+  or to what it follows after 45 seconds. Closing a card leaves the map where it is until then; the round button with the crosshair goes back at once.
 - **Night map.** The map shows day and night where they are right now, with a soft line of dusk between them and city lights on the dark side. On the globe the ground fades out towards the night, the
   cities glow gold, and the air shines along the sunlit edge. Zoomed out it is NASA's picture of the
   earth at night. That ends at about 500 m a pixel, so closer in its light is laid over the darkened satellite photo.
@@ -58,7 +59,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   landed there after five and a half minutes without a word. A flight that was looked up stays on the list for another 15 minutes, in case it is heard again. The list in Settings is in order of
   priority: with several in the air, the map follows the highest, moves to a higher one when it takes off, and goes on to the
   next when one lands. Change it with the arrows beside each one. Flights that were looked up have an order of their own, ahead of the tails. Tap another in the list on the map to switch by hand; that choice
-  stands until one higher up takes off. **Stop following** goes home and leaves the
+  stands until one higher up takes off. **Stop following** goes home two minutes later and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
 - **Finding a flight.** The magnifying glass beside the settings button looks up a flight number, typed as AA123 or Delta 456,

@@ -315,7 +315,20 @@ final class MapView extends View {
         }
     }
 
-    /** Lets go of everything and goes home, as if every card had been closed by hand. */
+    /** Somebody closed what they were looking at: the map stays where it is, and goes on by itself once the screen hasn't been touched for a while. */
+    void linger() {
+        targetZoom = zoom;  // It may have been on its way.
+        moved = true;
+    }
+
+    private void closeHere(Runnable close) { close.run(); linger(); }
+    private void stopFollowing() { closeHere(() -> tracker.stopFollowing(true)); }
+    private void closeAirport() { closeHere(() -> visit(null, false)); }
+
+    /** One that the map went to from an airport's card leads back to that card. */
+    private void closePlane() { if (peek != null && tracker.open == null) closeHere(() -> tracker.select(null)); else tracker.select(null); }
+
+    /** Lets go of everything and goes home. */
     void leave() {
         if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
@@ -421,8 +434,7 @@ final class MapView extends View {
 
     private void closeLog() {
         if (log == null) return;
-        log = null;
-        goHome(false);
+        closeHere(() -> log = null);
         panels.invalidate();
     }
 
@@ -576,7 +588,7 @@ final class MapView extends View {
     private void dismissSanta() {
         if (practice == 0 && santa() != null) { prefs.santaGone = santa.eve; prefs.save(); }
         practice = 0;
-        tracker.dismissSanta();
+        if (tracker.santa) closeHere(tracker::dismissSanta); else tracker.dismissSanta();
         if (messageSanta) messageTitle = null;
         refresh();
         panels.invalidate();
@@ -686,7 +698,7 @@ final class MapView extends View {
             say(c, r[1], x + inner, y, 17, TEXT, medium);
             text.setTextAlign(Paint.Align.LEFT);
         }
-        textButton(c, "Stop following", new RectF(x, top + tall - 72, x + inner, top + tall - 22), true, () -> tracker.stopFollowing(true));
+        textButton(c, "Stop following", new RectF(x, top + tall - 72, x + inner, top + tall - 22), true, this::stopFollowing);
     }
 
     private void drawFlight(Canvas c, FlightLog.Flight f, boolean strong) {
@@ -734,7 +746,7 @@ final class MapView extends View {
             flingX *= slow; flingY *= slow;
             fast = true;
         }
-        if (log != null && now - touchedAt > HOME_AFTER_MS) closeLog();
+        if (log != null && now - touchedAt > HOME_AFTER_MS) { goHome(false); panels.invalidate(); }
         if (log != null && (tracker.selected != null || tracker.open != null)) log = null;  // Another card took its place.
         FlightLog.Flight old = log == null || !logGo ? null : flight();
         double[] around = old == null ? null : around(old);
@@ -838,7 +850,8 @@ final class MapView extends View {
         }
         if (field != null) { visit(field.airport, false); return; }
         if (best == null && log != null) { closeLog(); return; }
-        if (best == null && tracker.selected == null && tracker.open != null) { visit(null, false); return; }
+        if (best == null && tracker.selected == null && tracker.open != null) { closeAirport(); return; }
+        if (peek != null && best != peek) closePlane();  // It isn't what led the map here any more.
         tracker.select(best == tracker.followed ? null : best);
     }
 
@@ -1056,6 +1069,7 @@ final class MapView extends View {
      */
     void onGlass(Runnable r) {
         onGlass = r;
+        if (still && r == null && moved) touchedAt = SystemClock.uptimeMillis();  // Settings and the search were in front meanwhile: the map waits as if just touched.
         still = r != null;
         awaited = false;
         setLayerType(still ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
@@ -2332,7 +2346,7 @@ final class MapView extends View {
             say(c, in == 0 && out == 0 ? "Quiet" : in + " in \u00b7 " + out + " out", box.right - (on ? 22 : 38), y + 29, 14, on ? INK : SOFT, regular);
             text.setTextAlign(Paint.Align.LEFT);
             if (!on) chevron(c, box.right - 24, y + row / 2);
-            buttons.add(new Button(area, () -> { if (on) { visit(null, false); goHome(false); } else visit(b.airport, true); }));
+            buttons.add(new Button(area, () -> { if (on) closeAirport(); else visit(b.airport, true); }));
             y += row;
         }
     }
@@ -2377,7 +2391,7 @@ final class MapView extends View {
         say(c, a.shown(), x, top + 53, 34, TEXT, medium);
         float after = x + text.measureText(a.shown()) + 12;
         say(c, fit(a.place, 18, regular, left + wide - 66 - after), after, top + 52, 18, SOFT, regular);
-        cross(c, left + wide - 40, top + 40, () -> visit(null, false));
+        cross(c, left + wide - 40, top + 40, this::closeAirport);
         String[] sky = tracker.reports.of(a, prefs.miles);
         long measured = tracker.reports.at(a);
         String told = measured == 0 ? "" : prefs.time(measured);
@@ -2565,7 +2579,7 @@ final class MapView extends View {
         }
         if (!flight.isEmpty() && fits) say(c, fit(flight, 22, medium, left + wide - 60 - after), after, y + 53, 22, tint, medium);
         else if (flight.isEmpty() && nick.isEmpty() && !p.callsign.isEmpty() && !p.callsign.equals(title)) say(c, fit(p.callsign, 18, regular, left + wide - 60 - after), after, y + 52, 18, SOFT, regular);
-        if (!following) cross(c, left + wide - 40, y + 40, () -> tracker.select(null));
+        if (!following) cross(c, left + wide - 40, y + 40, this::closePlane);
         String kind = p.desc.isEmpty() ? p.type.isEmpty() ? "Aircraft type not known" : p.type : calm(p.desc);
         String special = tracker.livery.special(p);
         if (!special.isEmpty()) kind += " \u00b7 " + special;
@@ -2605,7 +2619,7 @@ final class MapView extends View {
         float part = watched ? inner * 0.38f : inner / 2 - 5, rest = (inner - part - 20) / 2;
         RectF one = new RectF(x, by, x + part, by + 50), other = watched ? new RectF(x + part + 10, by, x + part + 10 + rest, by + 50) : new RectF(x + inner / 2 + 5, by, x + inner, by + 50);
         if (watched) textButton(c, "Flights", new RectF(x + inner - rest, by, x + inner, by + 50), false, () -> { for (String t : prefs.tails) if (Prefs.sameTail(t, p.reg)) { openLog(t); return; } });
-        if (following) textButton(c, "Stop following", one, true, () -> tracker.stopFollowing(true));
+        if (following) textButton(c, "Stop following", one, true, this::stopFollowing);
         else textButton(c, "Follow", one, true, () -> tracker.follow(p));
         if (p.reg.isEmpty()) return;
         if (!watched && prefs.tails.size() >= Prefs.MAX_TAILS) return;
