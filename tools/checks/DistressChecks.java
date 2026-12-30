@@ -103,6 +103,17 @@ public class DistressChecks {
         map.asked(0, 8000); map.answered(0); q.confirm(0, 0); q.putOff(0);
         is("the map goes before it", Question.next(both, 15000) == map, true);
 
+        String[] codes = {"7700 1200 1200", "7700 1200 7700 1200 1200", "7700 7600", "7700 1200 -", "7700 - 1200", "7700 1200"};
+        long[][] when = {{0, 60, 660}, {0, 60, 600, 660, 1200}, {0, 900}, {0, 60, 900}, {0, 600, 900}, {0, 60}};
+        String over = "";
+        for (int i = 0; i < codes.length; i++) {
+            Distress.Watch w = new Distress.Watch();
+            String[] each = codes[i].split(" ");
+            for (int k = 0; k < each.length; k++) w.heard(plane("a00006", each[k].equals("-") ? "" : each[k], 40, -90, 5000 + when[i][k] * 1000));
+            over += w.over() + " ";
+        }
+        is("over once it was heard for 10 minutes with an ordinary code", over, "true false false false false false ");
+
         d = new Distress();
         Plane parked = plane("a00003", "7700", 40, -90, t), odd = plane("~a0004", "7700", 40, -90, t), old = plane("a00005", "7700", 40, -90, t - 100000);
         parked.ground = true;

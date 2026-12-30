@@ -156,7 +156,7 @@ final class Tracker implements Feed.Listener {
             return;
         }
         Plane known = take(p);
-        if (!known.airborne() || known == followed && !touring) return;  // One that the tour only visits is there to stay now.
+        if (!known.airborne() || known == followed && !touring && rushed == null) return;  // One that the tour only visits, or that is there for its emergency, is there to stay now.
         follow(known);
         inTheAir(name, known);
     }
@@ -450,6 +450,7 @@ final class Tracker implements Feed.Listener {
 
     private void start(Plane p) {
         if (p != followed) endDrill();
+        rushed = null;
         touring(false);
         keep(p);
         byHand = false;
@@ -481,6 +482,7 @@ final class Tracker implements Feed.Listener {
         }
         if (byHand && !(followed != null && followed.drill)) hush();
         endDrill();
+        rushed = null;
         // Stopping means going home, not on to the next watched aircraft that is already up.
         if (byHand) for (Watch other : watches) if (other.flying()) other.skip = true;
         for (Watch other : watches) { other.passed = false; if (byHand) other.go = false; }
@@ -682,7 +684,7 @@ final class Tracker implements Feed.Listener {
         boolean go = w.go;
         w.go = false;
         if (!p.airborne()) { if (!p.guessed) w.skip = w.passed = false; return; }
-        if (go && (p != followed || touring)) { follow(p); inTheAir(w.tail, p); return; }
+        if (go && (p != followed || touring || rushed != null)) { follow(p); inTheAir(w.tail, p); return; }
         if (touring && p == followed && wanted(w)) { start(p); inTheAir(w.tail, p); return; }  // Put on the list during the visit.
         if (!wanted(w) || boat() && w.passed || followed != null && (w.passed || rank(p) >= rank(followed))) return;
         start(p);
@@ -712,6 +714,7 @@ final class Tracker implements Feed.Listener {
     private void followReport(Plane p) {
         long now = SystemClock.elapsedRealtime();
         followSeen = Math.max(followSeen, p.fixAt);  // Not when it was told: the services repeat old positions for a minute.
+        if (rushed != null) rushed.heard(p);
         if (p.airborne()) { groundSince = 0; flown = true; }
         else if (groundSince == 0) groundSince = downSince(p, now);
     }
@@ -894,6 +897,7 @@ final class Tracker implements Feed.Listener {
     private static final long DRILL_MS = 5 * 60000, POINTED_MS = 40000;
     final Distress distress = new Distress();
     private Plane pointed;      // The one a note is about, kept on the map until the note has gone.
+    private Distress.Watch rushed;  // Of the followed one, when the map went to it by itself for its code. Else null.
     private long pointedAt, drillAt, alarmedAt;
     private boolean listening;
 
@@ -928,6 +932,7 @@ final class Tracker implements Feed.Listener {
         Plane p = bring(c);
         distress.told(c, SystemClock.elapsedRealtime());
         start(p);
+        rushed = new Distress.Watch();
         host.onMessage(Distress.title(named(p), c.code), "Now following. A code can also be set by mistake", true);
     }
 
@@ -938,6 +943,7 @@ final class Tracker implements Feed.Listener {
         boolean on = prefs.distress && prefs.hasHome;
         if (on != listening) feed.distress(listening = on);
         if (followed != null && followed.drill && now - drillAt > DRILL_MS) moveOn("The practice is over", "Back to the home view");
+        if (followed != null && rushed != null && rushed.over() && watchFor(followed) == null && !host.onBusy()) moveOn(named(followed) + " turned its emergency code off", "Back to the home view");
         if (!prefs.distress) { distress.forget(); return; }
         Distress.Case c = emergency(now);
         if (c != null) { if (!host.onBusy()) rush(c); return; }
