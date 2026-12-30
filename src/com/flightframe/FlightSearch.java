@@ -148,22 +148,32 @@ final class FlightSearch {
 
     /** An airline and a route, as on the ticket beside "operated by". */
     static final class Operated {
-        String code = "", name = "", from = "", to = "";
+        String name = "", from = "", to = "";
+        List<String> callers = new ArrayList<>();  // How its callsigns begin. None when the airline isn't known.
     }
 
-    /** "British Airways JFK LHR", or null when that isn't an airline and two codes. */
+    /** Airlines the book only has as part of a larger one, or of several, but that a ticket names. */
+    private static final String[][] REGIONAL = {{"SkyWest", "SKW"}, {"Republic", "RPA"}, {"Endeavor", "EDV"}, {"Envoy", "ENY"}, {"Piedmont", "PDT"}, {"PSA", "JIA"},
+        {"Mesa", "ASH"}, {"GoJet", "GJS"}, {"Air Wisconsin", "AWI"}, {"CommuteAir", "UCA"}, {"CommutAir", "UCA"}, {"Horizon", "QXE"}, {"Iberia Express", "IBS"}};
+
+    /** "British Airways JFK LHR", or null when that isn't a name and two codes. */
     static Operated operated(String typed, Livery.Book book) {
         Matcher m = Pattern.compile("(.+?)[ -]+([A-Z]{3,4})[ -]+(?:TO[ -]+)?([A-Z]{3,4})").matcher(typed.trim().toUpperCase(Locale.US).replaceAll("\\s+", " "));
         if (!m.matches()) return null;
         String said = m.group(1).trim();
         Operated o = new Operated();
-        String[] airline = book.airlineCalled(said);
-        if (airline != null) { o.code = airline[0]; o.name = airline[1]; }
-        else if (said.length() == 2 && book.codeKnown(said)) { o.code = said; o.name = book.airlineName(said); }
-        else return null;
-        if (o.name.isEmpty()) o.name = said;
         o.from = m.group(2);
         o.to = m.group(3);
+        for (String[] r : REGIONAL) if (said.equals(r[1]) || (said + " ").startsWith(r[0].toUpperCase(Locale.US) + " ")) {
+            o.name = r[0];
+            o.callers.add(r[1]);
+            return o;
+        }
+        String[] airline = book.airlineCalled(said);
+        if (airline == null && said.length() == 2 && book.codeKnown(said)) airline = new String[] {said, book.airlineName(said)};
+        if (airline == null) return o;
+        o.callers.addAll(book.callers(airline[0]));
+        o.name = airline[1].isEmpty() ? said : airline[1];
         return o;
     }
 
@@ -175,18 +185,22 @@ final class FlightSearch {
         } catch (IOException | JSONException | RuntimeException e) { missing(e); return null; }
     }
 
-    private static final int AT_ONCE = 40;  // Callsigns in one request.
+    private static final int AT_ONCE = 100, REQUESTS = 4;  // Callsigns in one request: both services took 200. The longest list, Air France's from Nice to Orly, has 320.
 
     /**
-     * This airline's aircraft in the air under a number that is listed from one airport to the other. No free source says
-     * who flies AA6780, but the list has nearly every number that is really flown, those with letters too.
-     * null when the list couldn't be had. list: see Feed.routeList.
+     * The callsigns this airline is listed with from one airport to the other. No free source says who flies AA6780, but
+     * the list has nearly every number that is really flown, those with letters too. null when there is no list, or a
+     * damaged one, which is then fetched again next time. list: see Feed.routeList.
      */
-    static List<Plane> between(java.io.File list, List<String> callers, String from, String to) throws IOException {
+    static List<String> listed(java.io.File list, List<String> callers, String from, String to) {
         if (!list.exists()) return null;
         java.util.Map<String, String[]> all;
         try (java.io.InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(list), 65536)) {
             all = Routes.naming(in, java.util.Arrays.asList(from)).get(0);
+        } catch (IOException | RuntimeException e) {
+            Log.w("FlightFrame", "route list: " + e);
+            list.delete();
+            return null;
         }
         List<String> calls = new ArrayList<>();
         for (java.util.Map.Entry<String, String[]> e : all.entrySet()) {
@@ -195,12 +209,32 @@ final class FlightSearch {
             List<String> stops = java.util.Arrays.asList(e.getValue());
             if (stops.indexOf(from) < stops.lastIndexOf(to)) calls.add(call);
         }
-        List<Plane> out = new ArrayList<>();
-        for (int i = 0; i < calls.size(); i += AT_ONCE) {
+        return calls;
+    }
+
+    /** Who is asked which of these are flying. */
+    interface Service {
+        byte[] ask(List<String> calls) throws IOException;
+        /** false once nobody waits for the answer any more. */
+        boolean wanted();
+    }
+
+    static final class Flying {
+        final List<Plane> planes = new ArrayList<>();
+        boolean missed;  // Some couldn't be asked about.
+    }
+
+    /** Those in the air. */
+    static Flying flying(List<String> calls, Service service) {
+        Flying f = new Flying();
+        f.missed = calls.size() > AT_ONCE * REQUESTS;
+        for (int i = 0; i < Math.min(calls.size(), AT_ONCE * REQUESTS) && service.wanted(); i += AT_ONCE) {
             List<String> some = calls.subList(i, Math.min(calls.size(), i + AT_ONCE));
-            for (Plane p : all(Net.find("callsign", some))) if (some.contains(p.callsign) && p.airborne()) out.add(p);
+            try {
+                for (Plane p : all(service.ask(some))) if (some.contains(p.callsign) && p.airborne()) f.planes.add(p);
+            } catch (IOException | RuntimeException e) { missing(e); f.missed = true; }
         }
-        return out;
+        return f;
     }
 
     /** Says so in the log. True when the answer was that there is none. */

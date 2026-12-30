@@ -82,7 +82,7 @@ final class SettingsPanel extends FrameLayout {
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
-    private int search;  // Goes up with each search, so late answers to old ones are ignored.
+    private volatile int search;  // Goes up with each search, so late answers to old ones are ignored. Changed on the main thread only.
     private String operated;  // The flight number for which it asks who really flies it, or null.
     private boolean typing, finding;  // finding: the search for a flight, which was opened from the map and goes back there.
     private int at;  // Which of these is on the screen.
@@ -212,7 +212,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); }
+    void closed() { at = OTHER; search++; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -1212,7 +1212,7 @@ final class SettingsPanel extends FrameLayout {
     private String meaning() {
         if (operated != null) {
             FlightSearch.Operated o = host.livery() == null || host.livery().book() == null ? null : FlightSearch.operated(typed, host.livery().book());
-            return o == null ? hint : o.name + ", " + place("", o.from) + " to " + place("", o.to);
+            return o == null || o.callers.isEmpty() ? hint : o.name + ", " + place("", o.from) + " to " + place("", o.to);
         }
         FlightSearch.Asked a = host.livery() == null || host.livery().book() == null || typed.isEmpty() ? null : FlightSearch.read(typed, host.livery().book());
         if (a == null) return hint;
@@ -1331,7 +1331,7 @@ final class SettingsPanel extends FrameLayout {
             host.watch(t, live ? f.plane : null);
             host.close();
         }), spaced(18));
-        if (!up) page.addView(button("Operated by another airline?", false, v -> showOperated(a.number())), spaced(10));
+        if (!up || !f.sure) page.addView(button("Operated by another airline?", false, v -> showOperated(a.number())), spaced(10));
     }
 
     /** For a number like AA6780 on a plane of British Airways, which flies under a number of its own. */
@@ -1347,21 +1347,29 @@ final class SettingsPanel extends FrameLayout {
         if (o == null) { warn("Type the airline, then both airport codes, like British Airways JFK LHR."); return; }
         final Airports.Airport from = host.airport(o.from), to = host.airport(o.to);
         if (from == null || to == null) { warn("No airport with the code " + (from == null ? o.from : o.to) + "."); return; }
-        final List<String> callers = livery.book().callers(o.code);
-        if (callers.isEmpty()) { warn("That airline isn't known here. The aircraft's tail number always works."); return; }
+        if (o.callers.isEmpty()) { warn("That airline isn't known here. The aircraft's tail number always works."); return; }
         final int mine = ++search;
         note.setTextColor(SOFT);
         note.setText("Looking it up\u2026");
         final java.io.File folder = activity.getFilesDir();
         new Thread(() -> {
-            List<Plane> planes = null;
-            try { planes = FlightSearch.between(Feed.routeList(folder), callers, from.code, to.code); }
-            catch (IOException | RuntimeException | OutOfMemoryError e) { android.util.Log.i("FlightFrame", "search: " + e); }
-            final List<Plane> found = planes;
-            final java.util.TimeZone there = found == null || found.isEmpty() ? null : FlightSearch.clockAt(to.lat, to.lon);
+            FlightSearch.Flying all = null;
+            List<String> calls = null;
+            try {
+                calls = FlightSearch.listed(Feed.routeList(folder), o.callers, from.code, to.code);
+                if (calls != null) all = FlightSearch.flying(calls, new FlightSearch.Service() {
+                    @Override public byte[] ask(List<String> some) throws IOException { return Net.find("callsign", some); }
+                    @Override public boolean wanted() { return mine == search; }
+                });
+            } catch (RuntimeException | OutOfMemoryError e) { android.util.Log.i("FlightFrame", "search: " + e); }
+            if (mine != search) return;
+            final boolean none = calls != null && calls.isEmpty();  // Then waiting for it to take off is no use.
+            final FlightSearch.Flying found = all == null || all.planes.isEmpty() && all.missed ? null : all;
+            final java.util.TimeZone there = found == null || found.planes.isEmpty() ? null : FlightSearch.clockAt(to.lat, to.lon);
             main.post(() -> {
                 if (mine != search || !isAttachedToWindow()) return;
-                if (found == null) warn("The flight service didn't answer. Try again in a moment.");
+                if (none) warn("No " + o.name + " flights are listed on that route. The aircraft's tail number always works.");
+                else if (found == null) warn("The flight service didn't answer. Try again in a moment.");
                 else showBetween(number, o.name, from, to, found, there, 0);
             });
         }).start();
@@ -1370,7 +1378,7 @@ final class SettingsPanel extends FrameLayout {
     private static final int MOST = 5;  // Rows that fit.
 
     /** The flights to choose from. The landing time tells them apart, as the ticket has that too. there: the clock where they land, or null. skip: how many went before on the last page. */
-    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final List<Plane> found, final java.util.TimeZone there, final int skip) {
+    private void showBetween(final String number, final String name, final Airports.Airport from, final Airports.Airport to, final FlightSearch.Flying found, final java.util.TimeZone there, final int skip) {
         typing = false;
         box.removeAllViews();
         header(number, "Search again", v -> showOperated(number));
@@ -1383,13 +1391,14 @@ final class SettingsPanel extends FrameLayout {
 
         final double now = System.currentTimeMillis() / 1000.0;
         final java.util.Map<Plane, Double> lands = new java.util.HashMap<>();
-        List<Plane> up = new ArrayList<>();
-        for (Plane p : found) if (Geo.onWay(from.lat, from.lon, p.lat, p.lon, to.lat, to.lon)) {
+        final java.util.Set<Plane> round = new java.util.HashSet<>();  // Far from the straight way: around Russia it is much longer. Or the list is wrong about it.
+        final List<Plane> up = new ArrayList<>(found.planes);
+        for (Plane p : up) {
             p.showLat = p.lat; p.showLon = p.lon;  // It isn't on the map yet, so nothing has moved it to its place.
-            up.add(p);
             lands.put(p, Route.due(p, from, to, now));
+            if (!Geo.onWay(from.lat, from.lon, p.lat, p.lon, to.lat, to.lon)) round.add(p);
         }
-        java.util.Collections.sort(up, (a, b) -> Double.compare(lands.get(a), lands.get(b)));
+        java.util.Collections.sort(up, (a, b) -> round.contains(a) != round.contains(b) ? round.contains(a) ? 1 : -1 : Double.compare(lands.get(a), lands.get(b)));
         LinearLayout g = group(page);
         row(g, name, from.place + " (" + from.shown() + ") to " + to.place + " (" + to.shown() + ")");
         if (up.isEmpty()) {
@@ -1401,7 +1410,9 @@ final class SettingsPanel extends FrameLayout {
         for (Trip t : prefs.trips) if (t.number.equals(number)) full = false;  // It takes that one's place.
         for (final Plane p : up.subList(skip, Math.min(skip + MOST, up.size()))) {
             double at = lands.get(p);
-            LinearLayout r = row(g, at > 0 ? "Lands about " + (there == null ? host.clockTime(at) : prefs.time((long) (at * 1000), there)) : "In the air now", "Flies as " + p.callsign + (p.reg.isEmpty() ? "" : ", aircraft " + p.reg));
+            boolean far = round.contains(p);
+            String time = at == 0 ? "" : there == null ? host.clockTime(at) : prefs.time((long) (at * 1000), there);
+            LinearLayout r = row(g, at == 0 ? "In the air now" : far ? "Lands " + time + " or later" : "Lands about " + time, (far ? "Far off the straight way. " : "") + "Flies as " + p.callsign + (p.reg.isEmpty() ? "" : ", aircraft " + p.reg));
             if (!full) r.addView(button("Watch", true, v -> {
                 Trip t = Trip.now(number, p, System.currentTimeMillis());
                 t.start = from.code;
@@ -1412,8 +1423,9 @@ final class SettingsPanel extends FrameLayout {
         }
         String whose = there == null ? "this frame's" : "local there, as on the ticket";
         say(page, full ? "You are watching " + Prefs.MAX_TRIPS + " flights already. Remove one in Settings first."
-                : up.size() == 1 ? "This is the only one in the air on that route now. The time is " + whose + "."
+                : up.size() == 1 && !found.missed ? "This is the only one in the air on that route now. The time is " + whose + "."
                 : "Pick the one that lands when the ticket says. The time is " + whose + ".");
+        if (found.missed) say(page, "Not all could be checked. If yours isn't here, search again in a moment.");
         final int next = skip + MOST < up.size() ? skip + MOST : 0;
         if (up.size() > MOST) page.addView(button(next > 0 ? "Later ones" : "Back to the first", false, v -> showBetween(number, name, from, to, found, there, next)), spaced(10));
     }
