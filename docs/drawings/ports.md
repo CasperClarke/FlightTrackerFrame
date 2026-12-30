@@ -30,7 +30,11 @@ A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the
 
 In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. Where is `*`, a code, or a code and the middle of a berth: `USMIA 25.77926,-80.17498`. Apps read them from 1.15.0 on, older ones skip them, and a line that makes no sense is left out. The app keeps the usual ones for a file without.
 
-`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute): it prints the speeds of all calls together. Give a port its own line only from several real calls there, and only when it differs clearly from the usual ones, by a quarter or more. Ports without a receiver nearby have no such tracks; those keep the usual speeds, or get those of a port with a similar way in.
+`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute; never beside another program that asks there). It prints the speeds of all calls together and writes `MEASURED` in `ship_paces.py`: every port with 3 calls, or 2 of different ships, gets its own lines. The fewer calls, the closer they stay to the usual speeds. Keep FOLDER from month to month, so that more and more calls count; `-n` asks for nothing and only works out the lines again. Do that after every new or corrected way too, because the length of the way counts. Then build the file.
+
+At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 13 against 16 % of the time in and out, with 38 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
+
+Ports without a receiver nearby have no such tracks and keep the usual speeds. A line in `PACES` made by hand goes before a measured one.
 
 ## 5. Anchorages
 
@@ -56,6 +60,7 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
    `sat.py OUT.png CODE,x,y,R 3` shows the place on the three clearest Sentinel-2 satellite pictures of the last two months, 10 m a pixel, without a key. **Use it for every new pier, private island and dock**: ships lying there can be measured, and it is weeks old where the map is years behind.
 8. `check.py CODE`: the way, 46 m wide, and the hull at the berth, against land and piers. A few percent of the hull on the quay is the map's own error.
 9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). `cross.py` finds ways that go through a ship at the next berth; `tail=` leads them around. Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
+10. Speeds: `tempo.py FOLDER`, see "Speeds in and out".
 
 The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
