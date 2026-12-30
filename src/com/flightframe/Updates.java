@@ -74,7 +74,21 @@ final class Updates {
         if (!Overnight.due(c, store(c).getLong("checked", 0), true)) return;
         retryAt = Overnight.again();
         final Context app = c.getApplicationContext();
-        run(app, () -> { look(app, false); if (readyName != null) fetch(app); });
+        run(app, () -> {
+            long before = store(app).getLong("checked", 0);
+            look(app, false);
+            if (readyName == null) return;
+            boolean settled = false;
+            try {
+                fetch(app);
+                settled = true;
+            } catch (Refused e) {
+                settled = true;  // The same file would be refused again.
+                throw e;
+            } finally {
+                if (!settled) store(app).edit().putLong("checked", before).commit();  // So that it is tried again tonight.
+            }
+        });
     }
 
     private interface Work { void run() throws IOException, JSONException; }
