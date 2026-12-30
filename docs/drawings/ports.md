@@ -73,6 +73,8 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 - A port's place can be kilometers off. If nothing is found, look at a wider map first.
 - Overture's `physical` waters, such as seas and bays, run across islands. They are left out.
 - Checking only the middle of a ship isn't enough. Its stern swings over a pier in a turn.
+- More ships than berths: ships then lie at places that aren't in the data. Compare the calls of one day with the number of berths, and look for ships at the quay on satellite pictures. An `anchor` only where ships were really seen at anchor; Roatan's are off Coxen Hole.
+- Some ships turn the long way round. Virgin's at Miami's Terminal V lie bow out, go ahead and then turn left through 260 degrees. The app takes the shorter way round in a basin, so there the way itself is drawn as the loop, wide enough that the bow follows it, and the pier has slow speeds of its own in `ship_paces.py`. Read the reported headings of a few real departures before drawing such a way: `.../vessels/NUMBER/track?from=&to=` has them.
 
 **Known to be rough:** in seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in.
 

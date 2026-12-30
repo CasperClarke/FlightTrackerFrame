@@ -4,7 +4,7 @@ MXCZM|0,1|Royal Caribbean,Celebrity,*
 MXCZM|2,3,4|Carnival,Princess,Holland America,Norwegian,*
 MXCZM|5,6|MSC,Norwegian,Disney,*
 HNRTB|0,1|Royal Caribbean,Celebrity,Norwegian,MSC,*
-HNRTB|2|Carnival,Princess,Holland America,*
+HNRTB|2,3|Carnival,Princess,Holland America,*
 DOPOP|0,1,2|Norwegian,Royal Caribbean,MSC,*
 DOPOP|3,4|Carnival,Princess,Holland America,*
 USKTN|3,4|Norwegian,*
