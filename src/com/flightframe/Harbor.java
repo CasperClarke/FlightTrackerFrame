@@ -414,7 +414,9 @@ final class Harbor {
         for (Ship s : Ship.all) if (s.to == p && place(s).how == Ship.SAILING) due.add(s);
         Collections.sort(due, (a, b) -> Long.compare(place(a).lands, place(b).lands));
         float picture = p.shore.isEmpty() ? 0 : 158;
-        int most = picture > 0 && m.h < 860 ? 4 : 5, ins = Math.min(most, in.size()), dues = Math.min(most, due.size());
+        int ins = Math.min(5, in.size()), dues = Math.min(5, due.size());
+        // On a screen this low, more than six rows would reach the clock. The longer list gives way.
+        if (picture > 0 && m.h < 860) while (Math.max(1, ins) + Math.max(1, dues) > 6) { if (ins > dues) ins--; else dues--; }
         float row = 40, wide = Math.min(404, m.w - 44), left = 22, tall = picture + 88 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, dues) * row + 24, top = m.h - tall - 40;
         RectF box = new RectF(left, top, left + wide, top + tall);
         m.taken.add(new RectF(box));

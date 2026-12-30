@@ -51,7 +51,7 @@ Versions 1.7.0 and older skip these lines; they don't show launches. Version 1.8
 
 ## Cruise ships and ports
 
-`tools/liveries/ships.py` explains how a ship is drawn, 1000 units long whatever its real length. The file has a line `W` for each class, a line `B` for each ship a line `D` for each port and a line `I` for what stands behind the ships there.
+`tools/liveries/ships.py` explains how a ship is drawn, 1000 units long whatever its real length. The file has a line `W` for each class, a line `B` for each ship, a line `D` for each port and a line `I` for what stands behind the ships there.
 
 - **A new ship of a known class** gets one entry in `ship_fleet.py`: its MMSI number, name, class and year, and its own paint. Ships are looked up by their number, because the names they send are cut short and vary.
 - **A new class** is a pair of functions, from the side and from above, in the file of its line (`ship_carnival.py`, `ship_lines.py` for Celebrity, Princess and Holland America, `ship_more.py` for Disney and Margaritaville at Sea, and so on), and an entry in `CLASSES` with its real length and width.
