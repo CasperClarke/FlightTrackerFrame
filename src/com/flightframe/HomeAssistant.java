@@ -160,11 +160,11 @@ final class HomeAssistant {
             if (!o.toString().equals(said)) line.send(base() + "/state", said = o.toString());
             // Heights and distances always change, so those are only told now and then.
             long now = SystemClock.elapsedRealtime();
-            String k = following() + "\n" + flying() + "\n" + commands.answer;
+            String k = following() + "\n" + commands.flying() + "\n" + commands.answer;
             if (k.equals(key) && now - skyAt < SKY_MS) return;
             key = k;
             skyAt = now;
-            String s = sky(now).toString();
+            String s = sky().toString();
             if (!s.equals(sky)) line.send(base() + "/sky", sky = s);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -173,23 +173,11 @@ final class HomeAssistant {
 
     // ------------------------------------------------------------ what there is to tell
 
-    private static String called(Tracker tracker, Plane p) {
-        String n = tracker.nickname(p);
-        return !n.isEmpty() ? n : p.reg.isEmpty() ? p.label() : p.reg;
-    }
+    private String following() { return tracker.followed == null ? "" : commands.called(tracker.followed); }
 
-    private String following() { return tracker.followed == null ? "" : called(tracker, tracker.followed); }
-
-    /** The watched ones that are in the air, by name. */
-    private List<String> flying() {
-        List<String> all = new ArrayList<>();
-        for (Tracker.Watch w : tracker.watches) if (w.flying() && !all.contains(prefs.called(w.tail))) all.add(prefs.called(w.tail));
-        return all;
-    }
-
-    private JSONObject sky(long now) throws JSONException {
-        List<String> up = flying();
-        Plane p = tracker.followed, near = closest(now);
+    private JSONObject sky() throws JSONException {
+        List<String> up = commands.flying();
+        Plane p = tracker.followed, near = commands.closest();
         JSONObject about = about(p);
         if (p != null && p == tracker.shown()) {
             Route r = tracker.route(p);
@@ -197,26 +185,13 @@ final class HomeAssistant {
             if (r != null && r.to != null) about.put("to", r.to.shown());
         }
         return new JSONObject().put("following", following()).put("following_about", about)
-                .put("closest", near == null ? "None" : called(tracker, near)).put("closest_about", about(near))  // Home Assistant shows "None" as unknown.
+                .put("closest", near == null ? "None" : commands.called(near)).put("closest_about", about(near))  // Home Assistant shows "None" as unknown.
                 .put("watched", up.isEmpty() ? "Nobody" : shorter(android.text.TextUtils.join(", ", up))).put("watched_about", new JSONObject().put("aircraft", new JSONArray(up)))
                 .put("answer", commands.answer.isEmpty() ? "None" : shorter(commands.answer));
     }
 
     /** Home Assistant drops anything longer. */
     private static String shorter(String s) { return s.length() > 250 ? s.substring(0, 249) + "\u2026" : s; }
-
-    /** The one nearest home, or null when the map isn't there to see it. */
-    private Plane closest(long now) {
-        if (!prefs.hasHome || tracker.followed != null || tracker.santa || tracker.open != null) return null;
-        Plane best = null;
-        double least = 160;
-        for (Plane p : tracker.planes.values()) {
-            if (!p.airborne() || p.wide || p.age(now) > 60000) continue;
-            double km = Geo.km(prefs.homeLat, prefs.homeLon, p.lat, p.lon);
-            if (km < least) { least = km; best = p; }
-        }
-        return best;
-    }
 
     private JSONObject about(Plane p) throws JSONException {
         JSONObject o = new JSONObject();

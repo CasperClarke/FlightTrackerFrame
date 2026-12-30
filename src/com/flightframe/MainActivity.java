@@ -20,6 +20,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     private World world;
     private MapView map;
     private HomeAssistant assistant;
+    private Alexa alexa;
     private FrameLayout root;
     private SettingsPanel panel;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -74,12 +75,16 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panels);
         root.addView(map.lamps);
-        assistant = new HomeAssistant(this, prefs, tracker, new Commands(prefs, tracker, map, this));
+        Commands commands = new Commands(prefs, tracker, map, this);
+        assistant = new HomeAssistant(this, prefs, tracker, commands);
         assistant.start();
+        alexa = new Alexa(prefs, tracker, commands);
+        alexa.start();
     }
 
     private void stop() {
         assistant.stop();
+        alexa.stop();
         tracker.feed.close();
         tracker.log.close();
         tiles.close();
@@ -92,6 +97,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void startOver(boolean wifiToo) {
         close();
         assistant.leave();
+        alexa.leave();
         stop();
         tracker.log.forget();
         tiles.trim(true);  // Makes room for the new ones.
@@ -340,6 +346,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void wake() { if (clock != null) { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); } }
     @Override public float systemBrightness() { return Prefs.eye(system()); }
     @Override public HomeAssistant assistant() { return assistant; }
+    @Override public Alexa alexa() { return alexa; }
 
     // Settings
     @Override public void openSettings() { open(SettingsPanel.WATCHING); }

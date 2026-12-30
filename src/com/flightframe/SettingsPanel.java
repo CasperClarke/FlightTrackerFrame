@@ -44,6 +44,7 @@ final class SettingsPanel extends FrameLayout {
         void goTo(String tail, Plane p);
         void unwatch(Trip t);
         HomeAssistant assistant();
+        Alexa alexa();
         void zoneChanged();
         /** Forgets all settings and shows the welcome again. */
         void startOver(boolean wifiToo);
@@ -77,7 +78,7 @@ final class SettingsPanel extends FrameLayout {
     private int search;  // Goes up with each search, so late answers to old ones are ignored.
     private boolean typing, finding;  // finding: the search for a flight, which was opened from the map and goes back there.
     private int at;  // Which of these is on the screen.
-    private static final int TABS = 0, NETWORKS = 1, NETWORK = 2, ZONES = 3, RESET = 4, OTHER = 5, NAMING = 6, ASSISTANT = 7, ASSISTING = 8;
+    private static final int TABS = 0, NETWORKS = 1, NETWORK = 2, ZONES = 3, RESET = 4, OTHER = 5, NAMING = 6, ASSISTANT = 7, ASSISTING = 8, ALEXA = 9;
     private Networks networks;  // While the Wi-Fi pages are open.
     private List<Networks.Spot> spots = new ArrayList<>();
     private boolean listed = true, direct;  // direct: Wi-Fi was opened from the welcome and goes back there.
@@ -175,8 +176,8 @@ final class SettingsPanel extends FrameLayout {
     boolean back() {
         if (at == NETWORK) { showWifi(); return true; }
         if (at == NETWORKS && direct) return false;
-        if (at == NETWORKS || at == ZONES || at == RESET || at == NAMING || at == ASSISTANT) { showMain(); return true; }
-        if (at == ASSISTING) { showAssistant(); return true; }
+        if (at == NETWORKS || at == ZONES || at == RESET || at == NAMING || at == ASSISTANT || at == ALEXA) { showMain(); return true; }
+        if (at == ASSISTING) { asker.run(); return true; }
         if (finding) {
             if (typing) return false;
             showFind(typed);
@@ -197,7 +198,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; wifiOff(); host.assistant().watch(null); }
+    void closed() { at = OTHER; wifiOff(); host.assistant().watch(null); host.alexa().watch(null); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -508,7 +509,10 @@ final class SettingsPanel extends FrameLayout {
         hours.addView(pick, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
         row(t, "Time zone", prefs.zone.isEmpty() ? "Automatic" + (prefs.zoneFor.isEmpty() ? "" : ": " + Zones.name(prefs.zoneName)) : Zones.name(prefs.zone)).addView(button("Change", false, v -> showZones()));
 
-        row(group(page), "Home Assistant", prefs.broker.isEmpty() ? "For smart homes that have it" : host.assistant().status()).addView(button(prefs.broker.isEmpty() ? "Set up" : "Change", false, v -> showAssistant()));
+        LinearLayout from = group(page);
+        row(from, "Alexa", !prefs.alexa && prefs.relay.isEmpty() ? "Control it by voice with an Echo" : host.alexa().status()).addView(button(!prefs.alexa && prefs.relay.isEmpty() ? "Set up" : "Change", false, v -> showAlexa()));
+        host.alexa().watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
+        row(from, "Home Assistant", prefs.broker.isEmpty() ? "For smart homes that have it" : host.assistant().status()).addView(button(prefs.broker.isEmpty() ? "Set up" : "Change", false, v -> showAssistant()));
         host.assistant().watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
 
         LinearLayout u = group(page);
@@ -614,7 +618,10 @@ final class SettingsPanel extends FrameLayout {
 
     // ------------------------------------------------------------ Home Assistant
 
+    private Runnable asker = this::showMain;  // The page that a question was asked from.
+
     private void showAssistant() {
+        asker = this::showAssistant;
         page(ASSISTANT, "Home Assistant", "Back", v -> showMain());
         final HomeAssistant a = host.assistant();
         a.watch(() -> { if (at == ASSISTANT) showAssistant(); });
@@ -664,7 +671,8 @@ final class SettingsPanel extends FrameLayout {
             if (name.length() > Prefs.MAX_NAME) { warn("Names have " + Prefs.MAX_NAME + " characters at most."); return; }
             prefs.frameName = name.isEmpty() ? Prefs.FRAME : name;
             prefs.save();
-            showAssistant();
+            host.alexa().renamed();
+            asker.run();
         });
     }
 
@@ -692,6 +700,58 @@ final class SettingsPanel extends FrameLayout {
         typed = now;
         caret = now.length();
         showTyped();
+    }
+
+    // ------------------------------------------------------------ Alexa
+
+    private void showAlexa() {
+        asker = this::showAlexa;
+        page(ALEXA, "Alexa", "Back", v -> showMain());
+        final Alexa a = host.alexa();
+        a.watch(() -> { if (at == ALEXA) showAlexa(); });
+        LinearLayout page = scroller(18, 0);
+        final boolean known = !Alexa.RELAY.isEmpty();
+        if (prefs.relay.isEmpty() && !(known && prefs.alexa)) {
+            say(page, "Ask an Echo to change the brightness, turn the weather on and off, or follow an aircraft.");
+            say(page, known ? "Your Alexa account needs the Flight Frame skill. The frame then shows four digits to say to an Echo, once."
+                    : "This needs a Flight Frame skill in your Amazon account, and the address of its relay. The steps are with the app's source, under alexa.");
+            page.addView(button(known ? "Turn on" : "Start", true, v -> { if (known) useRelay(""); else askRelay(); }), spaced(20));
+            return;
+        }
+        LinearLayout g = group(page);
+        toggle(g, "Connect", a.status(), prefs.alexa, true, () -> {
+            a.leave();
+            prefs.alexa = !prefs.alexa;
+            prefs.save();
+            a.start();
+        });
+        row(g, "Frame name", prefs.frameName).addView(button("Change", false, v -> askFrameName()));
+        if (!prefs.relay.isEmpty()) row(g, "Relay address", prefs.relay).addView(button("Change", false, v -> askRelay()));
+        if (!a.code().isEmpty()) {
+            LinearLayout c = group(page);
+            row(c, "Say to an Echo", "\u201cAlexa, ask Flight Frame to pair " + a.code().replaceAll("(?<=.)(?=.)", " ") + "\u201d").addView(label(a.code(), 40, accent, medium));
+        } else if (prefs.alexa && a.status().equals("Linked")) {
+            say(page, "Say \u201cAlexa, ask Flight Frame\u2026\u201d and then:");
+            say(page, "\u2026to follow November five six five Alpha Bravo\n\u2026to set the brightness to forty percent\n\u2026to turn the weather off\n\u2026what\u2019s overhead\n\u2026to go home");
+        }
+    }
+
+    private void askRelay() {
+        asking("Relay address", "Like flight-frame.yourname.workers.dev", "Save", SMALL, prefs.relay, s -> {
+            String address = Alexa.address(s);
+            if (address == null) { warn("That doesn't look like an address."); return; }
+            useRelay(address);
+        });
+    }
+
+    /** "" is the one that is built in. */
+    private void useRelay(String address) {
+        host.alexa().leave();
+        prefs.relay = address;
+        prefs.alexa = true;
+        prefs.save();
+        host.alexa().start();
+        showAlexa();
     }
 
     // ------------------------------------------------------------ Wi-Fi
@@ -859,7 +919,7 @@ final class SettingsPanel extends FrameLayout {
         }
     }
 
-    private void changed() { prefs.save(); host.settingsChanged(); if (at == ASSISTANT) showAssistant(); else showMain(); }
+    private void changed() { prefs.save(); host.settingsChanged(); if (at == ASSISTANT) showAssistant(); else if (at == ALEXA) showAlexa(); else showMain(); }
 
     private interface Pick { void run(int index); }
 

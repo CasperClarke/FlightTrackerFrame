@@ -109,6 +109,25 @@ final class Net {
         return ssl.getSocketFactory();
     }
 
+    /** A connection that stays open, and for that isn't a web request. Encrypted ones are checked as the web requests are. */
+    static java.net.Socket socket(String host, int port, boolean safe, int waitMs) throws IOException {
+        java.net.Socket s = new java.net.Socket();
+        try {
+            s.connect(new java.net.InetSocketAddress(host, port), waitMs);
+            s.setTcpNoDelay(true);
+            if (!safe) return s;
+            s.setSoTimeout(waitMs);
+            SSLSocketFactory f = sockets != null ? sockets : (SSLSocketFactory) SSLSocketFactory.getDefault();
+            javax.net.ssl.SSLSocket t = (javax.net.ssl.SSLSocket) f.createSocket(s, host, port, true);
+            t.startHandshake();
+            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, t.getSession())) throw new javax.net.ssl.SSLPeerUnverifiedException("another server than " + host);
+            return t;
+        } catch (IOException | RuntimeException e) {
+            s.close();
+            throw e;
+        }
+    }
+
     private static X509TrustManager manager(KeyStore store) throws Exception {
         TrustManagerFactory f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         f.init(store);
