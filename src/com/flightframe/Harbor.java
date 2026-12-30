@@ -71,8 +71,8 @@ final class Harbor {
 
     private boolean on() { return m.prefs.ships && m.prefs.hasHome; }
 
-    Ship ship(String id) { try { return id.startsWith("B") && on() ? Ship.of(Long.parseLong(id.substring(1))) : null; } catch (NumberFormatException e) { return null; } }
-    Ship.Port port(String id) { return id.startsWith("D") && on() ? Ship.port(id.substring(1)) : null; }
+    Ship ship(String id) { try { return id != null && id.startsWith("B") && on() ? Ship.of(Long.parseLong(id.substring(1))) : null; } catch (NumberFormatException e) { return null; } }
+    Ship.Port port(String id) { return id != null && id.startsWith("D") && on() ? Ship.port(id.substring(1)) : null; }
 
     Ship.Place place(Ship s) {
         Ship.Place p = places.get(s);
