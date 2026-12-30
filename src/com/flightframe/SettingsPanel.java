@@ -563,6 +563,8 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Weather", "Rain, snow and storms, where there is radar", prefs.weather, () -> prefs.weather = !prefs.weather);
         toggle(g, "Clouds", "As satellites last saw them, once an hour", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
+        toggle(g, "World tour", "While nothing is followed: cool airplanes" + (prefs.ships ? " and ships" : "") + ", 15 minutes each", prefs.tour, () -> prefs.tour = !prefs.tour);
+
         toggle(g, "Rare aircraft", "A note when a really special one is near where the map is", prefs.rare, () -> prefs.rare = !prefs.rare);
 
         toggle(g, "Emergencies", "US ones take the map, others get a note. To try it, search EMERGENCY", prefs.distress, () -> prefs.distress = !prefs.distress);

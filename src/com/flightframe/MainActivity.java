@@ -64,7 +64,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tracker.feed.folder = getFilesDir();
         tracker.feed.airports(getAssets());
         tracker.log.open(new java.io.File(getFilesDir(), "flights.json"), 60 + Overnight.slot(this, false));
-        try { tracker.rare = new Rare(getAssets().open("rare.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
+        try { tracker.rare = new Rare(getAssets().open("rare.txt")); tracker.tour.more = new Rare(getAssets().open("tour.txt")); } catch (java.io.IOException e) { Log.w("FlightFrame", "rare aircraft: " + e); }
         world = new World(getAssets(), () -> { if (map != null) map.refresh(); });
         tiles = new Tiles(this, () -> { if (map != null) map.refresh(); });
         weather = new Weather(false, () -> { if (map != null) map.refresh(); });
@@ -350,6 +350,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
     @Override public boolean onRare(Plane p, String title, String detail) { return map != null && map.rare(p, title, detail); }
 
+    @Override public boolean onDim() { return map != null && map.dim; }
     @Override public boolean onBusy() { return map == null || map.busyNow(); }
 
     // Commands from elsewhere

@@ -68,6 +68,7 @@ final class Feed {
     private double askedLat, askedLon, askedNm;
     volatile long lastOk;
     volatile boolean limited;  // The services have had enough requests for now.
+    volatile boolean touring;  // The map only visits, all day long: then adsb.lol isn't asked for more around it.
     volatile Keep keep;  // What to take from an answer about a place; null takes all.
 
     // Wide views: circles still to ask about, nearest the middle first, and the worldwide picture.
@@ -150,7 +151,7 @@ final class Feed {
 
     /** Whether to ask adsb.lol about the view too. */
     private boolean wantsMore(long now) {
-        if (!ready || moreBusy || world || !circles.isEmpty() || now - movedAt < 700 || nearbyAt < movedAt || near == null || Net.onBackup() || Net.busy()) return false;
+        if (!ready || moreBusy || touring || world || !circles.isEmpty() || now - movedAt < 700 || nearbyAt < movedAt || near == null || Net.onBackup() || Net.busy()) return false;
         if (moreAt >= 0) {
             // A followed aircraft takes the map along slowly; only a view of somewhere else is worth asking about sooner.
             boolean elsewhere = far(lat, lon, radiusNm, moreLat, moreLon, moreNm, 1);
@@ -417,6 +418,47 @@ final class Feed {
             long now = SystemClock.elapsedRealtime();
             boolean enough = e instanceof Net.HttpError && ((Net.HttpError) e).code == 429;
             synchronized (lock) { if (enough) q.putOff(now); else q.gaveUp(now, q.code.equals(Distress.GENERAL) ? 10 * 60000 : 60 * 60000); }
+        }
+    }
+
+    interface Found {
+        /** listed: every aircraft of the types asked for, or null without that answer. now: those worth a visit, as they fly now; null when nothing could be asked. */
+        void on(List<Plane> listed, List<Plane> now);
+    }
+
+    /**
+     * Looks all over the world for aircraft that the tour can go to. Only adsb.lol knows who flies a type, so it is asked
+     * for that now and then; adsb.fi, which the map goes by, then says where some of them are, and which special paints fly.
+     * known: what adsb.lol said last, or null to ask it again.
+     */
+    void tour(final java.util.Set<String> types, final List<Plane> known, final List<String> tails, final java.util.Set<String> seen, final Found then) {
+        ask(sweeps, () -> {
+            List<Plane> listed = null, now = null;
+            if (!Net.waiting() && !Net.onBackup()) {
+                if (known == null) {
+                    listed = aside(true, "type/" + android.text.TextUtils.join(",", types));
+                    if (listed == null) listed = aside(false, "mil");  // At least the military ones.
+                }
+                List<Plane> from = listed != null ? listed : known;
+                String some = from == null ? "" : Tour.some(from, types, seen);
+                for (String path : new String[] {some.isEmpty() ? "" : "hex/" + some, tails.isEmpty() ? "" : "registration/" + android.text.TextUtils.join(",", tails)}) {
+                    List<Plane> got = path.isEmpty() || Net.waiting() ? null : aside(false, path);
+                    if (got == null) continue;
+                    if (now == null) now = new ArrayList<>();
+                    now.addAll(got);
+                }
+            }
+            final List<Plane> all = listed, flying = now;
+            tell(() -> then.on(all, flying));
+        });
+    }
+
+    private static List<Plane> aside(boolean lol, String path) {
+        try {
+            return parse(lol ? Net.more(path) : Net.aside(path), null, 0);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Log.i("FlightFrame", "tour: " + e);
+            return null;
         }
     }
 

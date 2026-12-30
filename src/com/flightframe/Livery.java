@@ -442,6 +442,12 @@ final class Livery {
         return own == null ? "" : own[0];
     }
 
+    /** The name of the airline that its flight number stands for, or "". */
+    String airline(Plane p) {
+        String code = book == null ? null : book.codes.get(prefix(p));
+        return code == null ? "" : book.airlineName(code);
+    }
+
     /** The maker's own colors, for when nothing better is known. */
     private String maker(Plane p) {
         String known = houses.get(p.type);

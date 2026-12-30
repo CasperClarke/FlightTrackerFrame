@@ -85,6 +85,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Rare aircraft.** A line at the top points out one that is really worth a look, such as a Dreamlifter, a B-29 or an airship, when it is on the map or
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
   `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.
+- **World tour.** Off until **Settings > Map > World tour** is on. While there is nothing to follow and nobody has touched the screen for 3 minutes, the map goes to a cool aircraft
+  somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. With cruise ships
+  switched on, every third stop is a ship. It goes on early when the aircraft has landed or its signal is lost, and doesn't come back to the same one within a day. Everything else goes first: aircraft
+  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. **Stop following** goes home for 3 minutes.
+  With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
+  for each stop where they are.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
@@ -119,7 +125,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
+- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, rocket launches, space stations, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -145,12 +151,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes, the world tour, the look of radar, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TourChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -167,6 +173,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Mqt
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
 ```
 
 ## Install on a frame
@@ -400,6 +407,7 @@ the listed destination for 191 of 197.
 | `Landings.java`, `FlightLog.java` | where watched tails last landed, and their flights of the last 3 days |
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
+| `Tour.java`, `assets/tour.txt` | where the world tour goes |
 | `NightClock.java` | the dim clock |
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |

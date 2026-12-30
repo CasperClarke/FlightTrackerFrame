@@ -1,0 +1,49 @@
+# Aircraft the world tour also goes to, besides those in rare.txt. Same form: types (ICAO), a title and a sentence, with tabs in between.
+T	A388	An Airbus A380	The largest airliner in the world, with two full decks
+T	B748	A Boeing 747-8	The last and longest of the jumbo jets
+T	B744	A Boeing 747-400	The jumbo jet, now mostly at work as a freighter
+T	B742 B743 B741	A classic 747	One of the few early jumbo jets that still fly
+T	MD11	An MD-11	Three engines, one of them in the tail
+T	DC10	A DC-10	A three-engined jet from the 1970s
+T	DC87 DC86	A DC-8	A four-engined jet from the 1960s
+T	B703 B701 B720	A Boeing 707	The jet that made flying over oceans ordinary
+T	A342 A343	An Airbus A340	A long-range jet with four slim engines
+T	A345 A346	A long-range Airbus A340	Four engines, for the longest flights of its time
+T	C919	A Comac C919	The airliner that China built to rival the 737
+T	AJ27	A Comac C909	A small Chinese jet with its engines at the tail
+T	SU95	A Sukhoi Superjet	A regional jet from Russia
+T	IL96 IL62	An Ilyushin airliner	A Russian long-range jet with four engines
+T	T154 T204	A Tupolev airliner	A Russian jet that is seldom seen these days
+T	YK40 YK42	A Yakovlev jet	A Russian jet with three engines at the tail
+T	B778 B779	A Boeing 777X	The new big twin jet, with wing tips that fold
+T	IL76	An Ilyushin 76	A Russian cargo jet made for rough runways
+T	AN12	An Antonov 12	A Soviet cargo plane with four propellers, from the 1950s
+T	AN72	An Antonov 72	A cargo plane with its engines on top of the wings
+T	AN2	An Antonov 2	The big biplane that has flown since the 1940s
+T	C5M	A C-5 Galaxy	The largest plane of the US Air Force
+T	C17	A C-17 Globemaster	A military cargo jet that can land on short dirt runways
+T	A400	An Airbus A400M	A military cargo plane with eight-bladed propellers
+T	E390	An Embraer C-390	A new military cargo jet from Brazil
+T	E3CF E3TF	An AWACS plane	A flying radar station, with a disk on its back
+T	E6	An E-6 Mercury	The US Navy talks to its submarines through this one
+T	Q4	A Global Hawk	A spy drone with the wingspan of an airliner. Nobody is on board
+T	P3	A P-3 Orion	It hunts submarines, and some chase hurricanes
+T	E2	An E-2 Hawkeye	A flying radar station that lands on aircraft carriers
+T	V22	A V-22 Osprey	It takes off like a helicopter and flies like a plane
+T	A10	An A-10 Warthog	An attack plane built around a giant gun
+T	F35	An F-35 Lightning	A stealth fighter
+T	F15	An F-15 Eagle	A fighter that flies at more than twice the speed of sound
+T	F16	An F-16	A fighter that many countries fly
+T	F18S F18H	An F-18 Hornet	A fighter made for aircraft carriers
+T	EUFI	A Eurofighter Typhoon	A fighter that four European countries built together
+T	RFAL	A Dassault Rafale	A French fighter
+T	T38	A T-38 Talon	The supersonic trainer that astronauts fly
+T	CL2T CL2P	A water bomber	It scoops water from lakes to put out forest fires
+T	H47	A Chinook helicopter	A big helicopter with two rotors
+T	S64	A Skycrane helicopter	It carries heavy loads below its thin body
+T	G159	A Gulfstream I	The first Gulfstream, with two propellers
+T	GLF2 GLF3	A classic Gulfstream	One of the early Gulfstream jets
+T	P180	A Piaggio Avanti	Its propellers point backward
+T	STAR	A Beech Starship	Only a few of these futuristic planes are left
+T	DHC7	A Dash 7	Four propellers, for very short runways
+T	BALL	A hot-air balloon	It goes where the wind goes

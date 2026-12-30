@@ -281,10 +281,13 @@ final class Net {
      * Aircraft anywhere that send this emergency code. Only from adsb.fi, and when that doesn't answer this it says
      * nothing about the rest: the map must not move to adsb.lol for it.
      */
-    static byte[] sending(String code) throws IOException {
+    static byte[] sending(String code) throws IOException { return aside("sqk/" + code); }
+
+    /** Something besides the map's own questions, likewise only from adsb.fi. */
+    static byte[] aside(String path) throws IOException {
         FI.pass();
         try {
-            byte[] s = soon("https://opendata.adsb.fi/api/v2/sqk/" + code);
+            byte[] s = soon("https://opendata.adsb.fi/api/v2/" + path);
             TURNS.answered();
             return s;
         } catch (HttpError e) {
