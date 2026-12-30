@@ -439,7 +439,7 @@ final class Space {
             boolean on = m.tracker.guest.equals("S" + o.number);
             c.save();
             c.translate(x, y);
-            art.satellite(c, o.number, on ? 74 : 46);
+            art.satellite(c, o.number, name(o), on ? 74 : 46);
             c.restore();
             m.word(c, name(o), x, y + (on ? 46 : 32), 15, m.medium, TEXT, 0, 1, true);
             quick = Math.max(quick, 0.0072 * perKm);

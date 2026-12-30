@@ -130,7 +130,7 @@ final class Livery {
             return out;
         }
 
-        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>();  // For Rocket.
+        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>();  // For Rocket and Craft.
 
         Book(InputStream from) throws IOException {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
@@ -157,6 +157,7 @@ final class Livery {
                 case 'G': gears.put(first, then); break;
                 case 'K': rockets.add(rest); break;
                 case 'J': pieces.add(rest); break;
+                case 'E': crafts.add(rest); break;
                 case 'A': paints.put(first, then); break;
             }
         }
@@ -273,7 +274,7 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); Craft.take(b.crafts); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */

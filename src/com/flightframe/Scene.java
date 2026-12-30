@@ -167,7 +167,7 @@ final class Scene extends View {
             if (t > r.apart && t < r.lands + 22 && (next == null || r.lands < next.lands)) next = r;
         }
         if (down != null) landing(c, l, down, t, beat);
-        else if (next == null || t < l.split) climb(c, l, t, beat, 0, W);
+        else if (next == null) climb(c, l, t, beat, 0, W);
         else {
             c.save();
             c.clipRect(0, 0, W / 2f - 1, H);
@@ -178,7 +178,7 @@ final class Scene extends View {
             climb(c, l, t, beat, W / 2f, W);
             c.restore();
             label(c, next.side ? "Side booster" : l.kind.nose == Rocket.SHIP ? "Booster" : "First stage", W / 4f);
-            label(c, l.kind.nose == Rocket.SHIP ? "Ship" : l.ship ? "Capsule" : "Second stage", W * 3 / 4f);
+            label(c, t < l.split ? "Main stage" : l.kind.nose == Rocket.SHIP ? "Ship" : l.ship ? "Capsule" : "Second stage", W * 3 / 4f);
         }
         return t > -4;
     }
@@ -322,7 +322,7 @@ final class Scene extends View {
         c.save();
         c.translate(W / 2f, H * 0.43f);
         c.rotate(-12);
-        art.satellite(c, o.number, 168);
+        art.satellite(c, o.number, Space.name(o), 168);
         c.restore();
     }
 }

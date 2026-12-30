@@ -87,7 +87,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   An aircraft picked by hand stays; then a line at the top tells of the launch, and a tap on it or on the rocket's line in the list goes there. Launches abroad are drawn on the map but never move it.
   The rocket only leaves the pad once the launch list says it has, a minute or so after it did; the picture then catches up. Holds and new times show too.
   Way, height and speed are estimates from the planned times: nobody publishes live positions of rockets. Nothing of this wakes the night clock.
-  Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them.
+  Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them, or BOOSTBACK, FALCON HEAVY, STARSHIP or NEW GLENN for other ways boosters come back.
 - **In orbit.** The Space Station, Tiangong, Hubble and ships with crews are on the map where they are now, worked out on the frame from orbits it gets once a day.
   They never move the map: tap one or type ISS, TIANGONG or HUBBLE in the search to follow it. Its card says when it can next be seen from home, and a line at the top says so a few minutes before.
   **Settings > Map** has a switch for launches and one for orbits.

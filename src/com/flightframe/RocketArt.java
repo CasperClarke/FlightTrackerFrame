@@ -3,6 +3,8 @@ package com.flightframe;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 
 /**
  * Draws rockets from the side, their launch pads and landing places. One unit is a meter; 0, 0 is the middle of the
@@ -11,7 +13,7 @@ import android.graphics.Path;
 final class RocketArt {
     static final float WIDER = 1.25f;
     private static final int STEEL = 0xff8b939c, DARK = 0xff3a4149, LIGHT = 0xffb4bbc2, BLACK = 0xff1d1f23, CONCRETE = 0xff777c80;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), hot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
 
     RocketArt() { line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); }
@@ -81,7 +83,14 @@ final class RocketArt {
         if (k.nose == Rocket.SHIP) { ship(c, foot, t); c.save(); c.translate(0, foot); pieces(c, k, '2', 0); c.restore(); return; }
         tube(c, 0, foot, s.wide, s.tall, s.color);
         float at = foot - s.tall, h = t.wide * WIDER / 2;
-        if (k.nose == Rocket.DRAGON) {
+        Craft real = k.nose == Rocket.DRAGON ? Craft.of("Crew Dragon up") : k.nose == Rocket.STARLINER ? Craft.of("Starliner up") : k.nose == Rocket.ORION ? Craft.of("Orion up") : null;
+        if (real != null) {
+            c.save();
+            c.translate(0, at);
+            c.scale(WIDER, 1);
+            real.draw(c);
+            c.restore();
+        } else if (k.nose == Rocket.DRAGON) {
             tube(c, 0, at, t.wide * 0.92f, t.tall * 0.45f, 0xffe9ebed);
             rect(c, 0, at - t.tall * 0.45f, h * 0.92f, at, 0xff26292f);  // Solar cells on one side of its trunk.
             float y = at - t.tall * 0.45f;
@@ -431,16 +440,38 @@ final class RocketArt {
 
     void capsule(Canvas c, String ship, float foot, float chutes, float glow, int beat) {
         float w = 4 * WIDER / 2 * 1.3f;
-        if (chutes > 0) for (int i = 0; i < 4; i++) {
+        Craft real = Craft.of(ship), above = Craft.of(ship + " chutes");
+        if (chutes > 0 && above != null) {
+            c.save();
+            c.translate(0, foot);
+            c.scale(chutes, 0.35f + 0.65f * chutes);  // They unfold.
+            above.draw(c);
+            c.restore();
+        } else if (chutes > 0) for (int i = 0; i < 4; i++) {
             float x = (i - 1.5f) * 7.2f * chutes, y = foot - 24 - (i == 1 || i == 2 ? 3 : 0), r = 5.4f * chutes;
             bar(c, 0, foot - 5, x - r * 0.8f, y, 0.16f, 0xc0e8e8e8); bar(c, 0, foot - 5, x + r * 0.8f, y, 0.16f, 0xc0e8e8e8);
             path.rewind(); path.moveTo(x - r, y); path.cubicTo(x - r, y - r * 1.5f, x + r, y - r * 1.5f, x + r, y); path.quadTo(x + r * 0.5f, y - r * 0.35f, x, y); path.quadTo(x - r * 0.5f, y - r * 0.35f, x - r, y); path.close();
             fill.setColor(i % 2 == 0 ? 0xfff3f1ec : 0xffe2703a); c.drawPath(path, fill);
         }
-        if (glow > 0) for (int i = 3; i > 0; i--) {
-            float r = w * (0.9f + i * 0.5f) * (1 + 0.05f * (float) Math.sin(beat * 2.1 + i));
-            fill.setColor((int) (glow * (i == 1 ? 210 : 70)) << 24 | (i == 1 ? 0xffe9b0 : 0xff7a2e));
-            c.drawOval(-r, foot - r * 0.55f, r, foot + r * 0.8f, fill);
+        if (glow > 0) {  // Glowing air under its heat shield, streaming up past it.
+            if (hot.getShader() == null) hot.setShader(new RadialGradient(0, 0, 1, new int[] {0xfffff4d6, 0xffffcf7d, 0xc8ff8436, 0x50ff5a1e, 0x00ff4a10}, new float[] {0, 0.3f, 0.55f, 0.78f, 1}, Shader.TileMode.CLAMP));
+            float flick = 1 + 0.05f * (float) Math.sin(beat * 2.1) + 0.03f * (float) Math.sin(beat * 5.3);
+            for (int i = 0; i < 2; i++) {
+                hot.setAlpha((int) (glow * (i == 0 ? 120 : 255)));
+                c.save();
+                c.translate(0, foot - (i == 0 ? w * 1.5f : -w * 0.1f));
+                c.scale(w * (i == 0 ? 1.7f : 2.1f * flick), w * (i == 0 ? 3.4f * flick : 1.15f));
+                c.drawCircle(0, 0, 1, hot);
+                c.restore();
+            }
+        }
+        if (real != null) {
+            c.save();
+            c.translate(0, foot);
+            c.scale(1.6f, 1.6f);
+            real.draw(c);
+            c.restore();
+            return;
         }
         boolean round = ship.equals("Soyuz") || ship.equals("Shenzhou");
         if (round) {
@@ -455,8 +486,18 @@ final class RocketArt {
     }
 
     /** Something in orbit, seen from above; about size wide. */
-    void satellite(Canvas c, int number, float size) {
+    /** name: of a ship on its own, such as Crew Dragon. */
+    void satellite(Canvas c, int number, String name, float size) {
+        Craft station = Craft.of(String.valueOf(number)), ship = station == null ? Craft.of(name.replaceFirst("[ -]*(MS)?[ -]*\\d+$", "") + " up") : null;
         c.save();
+        if (station != null || ship != null) {
+            float k = station != null ? size / station.across : size / ship.across / 1.7f;
+            c.scale(k, k);
+            if (ship != null) c.translate(0, ship.across * 0.7f);  // Its middle, not its foot.
+            (station != null ? station : ship).draw(c);
+            c.restore();
+            return;
+        }
         if (number == 25544) {
             c.scale(size / 68, size / 68);
             for (float x : new float[] {-30, -22, 22, 30}) for (int s = -1; s <= 1; s += 2) { rect(c, x - 3, s > 0 ? 2 : -17, x + 3, s > 0 ? 17 : -2, 0xffd9a441); bar(c, x, s * 2, x, s * 17, 0.5f, 0xff8c6420); }
