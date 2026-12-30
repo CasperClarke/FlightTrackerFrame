@@ -352,6 +352,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void onClosed() { if (map != null) map.linger(); }
     @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
+    @Override public boolean onReading() { return map != null && map.reading(); }
     @Override public boolean onRare(Plane p, String title, String detail) { return map != null && map.rare(p, title, detail); }
 
     @Override public boolean onDim() { return map != null && map.dim; }

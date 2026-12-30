@@ -54,6 +54,8 @@ final class Tracker implements Feed.Listener {
         void onMessage(String title, String detail, boolean important);
         /** Points out a rare aircraft. False when there is something else to read just now. */
         boolean onRare(Plane p, String title, String detail);
+        /** Whether there is a message that airport news should wait for. */
+        default boolean onReading() { return false; }
         /** Whether somebody is reading a card or has just touched the map. */
         boolean onBusy();
         /** Whether these are the night hours in which the screen is nearly dark. */
@@ -420,7 +422,7 @@ final class Tracker implements Feed.Listener {
     /** One announcement at a time, with a rest in between: what comes in meanwhile is told together. */
     private void announce(long now) {
         for (Iterator<News> it = news.iterator(); it.hasNext(); ) if (now - it.next().at > NEWS_OLD_MS) it.remove();
-        if (news.isEmpty() || now - newsAt < NEWS_GAP_MS) return;
+        if (news.isEmpty() || now - newsAt < NEWS_GAP_MS || host.onReading()) return;
         newsAt = now;
         Board b = news.get(0).board;
         List<Board.Move> landing = new ArrayList<>(), left = new ArrayList<>();
@@ -1005,7 +1007,7 @@ final class Tracker implements Feed.Listener {
 
     // ------------------------------------------------------------ emergencies
 
-    private static final long DRILL_MS = 5 * 60000, POINTED_MS = 40000;
+    private static final long DRILL_MS = 5 * 60000, POINTED_MS = MapView.NOTE_MS + 15000;
     final Distress distress = new Distress();
     private Plane pointed;      // The one a note is about, kept on the map until the note has gone.
     private Distress.Watch rushed;  // Of the followed one, when the map went to it by itself for its code. Else null.

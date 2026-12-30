@@ -90,6 +90,7 @@ final class MapView extends View {
 
     private String messageTitle, messageDetail;
     private long messageAt = -100000;
+    static final long NOTE_MS = 40000, NEWS_MS = 15000;
     private boolean messageImportant;
     private String messageGuest = "";          // Of a launch or station, for a tap.
 
@@ -377,7 +378,7 @@ final class MapView extends View {
     }
 
     void news(Airports.Airport a, String title, String detail) {
-        if (messageImportant && messageAirport == null && SystemClock.uptimeMillis() - messageAt < 9000) return;
+        if (messageAirport == null && reading()) return;
         message(title, detail, true);
         messageAirport = a;
     }
@@ -415,7 +416,11 @@ final class MapView extends View {
     /** What a search word asked for. */
     void rehearse(String word) { space.rehearse(word); refresh(); panels.invalidate(); }
 
-    private long stay() { return messagePlane != null || messageSanta || !messageGuest.isEmpty() ? 25000 : messageImportant ? 9000 : 4000; }
+    /** How long the message stays: longest where a tap leads somewhere people have to come and look at. */
+    private long stay() { return messagePlane != null || messageSanta || !messageGuest.isEmpty() ? NOTE_MS : messageImportant ? NEWS_MS : 7000; }
+
+    /** Whether something is up that mustn't be cut short by what can wait. */
+    boolean reading() { return messageTitle != null && messageImportant && SystemClock.uptimeMillis() - messageAt < stay(); }
 
     /** Seen again after the night. */
     void awake() {
@@ -3102,6 +3107,7 @@ final class MapView extends View {
         final Airports.Airport to = messageAirport;
         if (to != null) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; visit(to, true); }));
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
+        if (to == null && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
         final String guest = messageGuest;
         if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;

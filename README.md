@@ -140,7 +140,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
-  airport announcements come at most every 45 seconds, grouped. They can be turned off in Settings.
+  airport announcements come at most every 45 seconds, grouped, and wait while another message is up. They can be turned off in Settings.
   The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
 - **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
   less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
