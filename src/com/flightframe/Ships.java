@@ -131,6 +131,12 @@ final class Ships {
             long when = LaunchReader.when(p.getString("position_at"));
             if (when <= 0 || when > System.currentTimeMillis() + 10 * MINUTE) return null;
             double course = p.optDouble("cog", -1), heading = p.optDouble("heading", -1), speed = p.optDouble("sog", 0);
+            double bow = p.optDouble("to_bow", 0), stern = p.optDouble("to_stern", 0);
+            if (heading >= 0 && heading < 360 && bow > 0 && stern > 0 && bow + stern < 420) {  // What it reports is where its antenna is, often 100 m from the middle.
+                double km = (bow - stern) / 2000, a = Math.toRadians(heading);
+                lat += km * Math.cos(a) / 111.2;
+                lon += km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
+            }
             s.report(lat, lon, speed >= 0 && speed < 60 ? (float) speed : 0, course >= 0 && course < 360 ? (float) course : -1, heading >= 0 && heading < 360 ? (float) heading : -1,
                     p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination").trim(), Ship.due(p.optString("eta"), when), when, null);
             return s;

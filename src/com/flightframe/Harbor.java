@@ -21,7 +21,7 @@ import java.util.Map;
  */
 final class Harbor {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK, SEA = 0xff8fd3e8;
-    private static final float GONE = MapView.GONE, NEAR = 12.5f;  // From this zoom on ships in a port lie at their piers, large, and not in a list beside it.
+    private static final float GONE = MapView.GONE, NEAR = 14.3f;  // From this zoom on ships in a port lie at their piers in their real size, and not in a list beside it.
     private static final float NAMED = 7;      // From this zoom on the ships in a port are listed beside it with their names.
     private static final int LISTED = 6;       // At most so many, the last line then stands for the rest.
     private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000;
@@ -107,6 +107,7 @@ final class Harbor {
                 if (l == null) lying.put(p.in, l = new ArrayList<>());
                 l.add(s);
             }
+            for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
         }
         if (!t.guest.equals(was)) {
             was = t.guest;
@@ -124,7 +125,13 @@ final class Harbor {
 
     private double zoom() { return Math.log(m.scale() / Geo.TILE) / Math.log(2); }
 
-    private static final float OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
+    private static final float PIER = 15.5f, OPEN = 7.6f, COAST = 10.3f, HARBOR = 12.3f;
+    /** Whether there is something to see closer than the map otherwise goes: a port near its middle. x and y as in Geo. */
+    boolean near(double x, double y) {
+        if (on()) for (Ship.Port p : Ship.ports) if (Math.abs(Geo.y(p.lat) - y) < 0.0003 && Math.abs(Geo.x(p.lon) - x) < 0.0003) return true;
+        return false;
+    }
+
     private static final int BESIDE = 250;    // Pixels from the ship to the nearest land.
 
     /** How close to look at a ship under way: so that the nearest land is in view, and wide on the open sea. */
@@ -151,7 +158,7 @@ final class Harbor {
         if (s == null && d == null) return null;
         Ship.Place p = s == null ? null : place(s);
         double lat = p == null ? d.lat : p.lat, lon = p == null ? d.lon : p.lon;
-        float zoom = p == null ? 9.5f : p.in != null ? 13f : sailing(s, p.lat, p.lon);
+        float zoom = p == null ? 9.5f : p.in != null ? p.tied ? PIER : 13f : sailing(s, p.lat, p.lon);
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
         return new double[] {Geo.x(lon) - (wide ? 90 : 0) / scale, Geo.y(lat) + (wide ? 10 : 150) / scale, zoom};
@@ -242,6 +249,7 @@ final class Harbor {
             int n = in == null ? 0 : in.size();
             boolean picked = guest.equals("D" + p.code);
             if (n > 0 || picked ? first == 0 : first == 1) continue;
+            if (n > 0 && zoom >= NEAR) in = berth(in, perKm);  // Also when the port's own place is out of view.
             if (n == 0 && !picked && zoom < 6.5 || zoom < 3.2 || !put(p.lat, p.lon)) continue;
             float at = x, top = y;
             for (Object[] o : spots) if (((String) o[0]).startsWith("D") && Math.abs((Float) o[1] - at) < 22 && Math.abs((Float) o[2] - top) < 20) { at = (Float) o[1] + 24; top = (Float) o[2]; }  // Side by side when they are too close.
@@ -254,30 +262,15 @@ final class Harbor {
                 if (!name(c, p.name, at, top + 27, size, 1, false) && !name(c, p.name, at + beside, top + 5, size, 1, false) && !name(c, p.name, at - beside, top + 5, size, 1, false) && picked) name(c, p.name, at, top + 27, size, 1, true);
             }
             if (n == 0) continue;
-            if (zoom >= NEAR) { berth(p, in, zoom, perKm); continue; }
+            if (in.isEmpty()) continue;
             if (zoom < NAMED) { stack(c, p, in, at, top, zoom); continue; }
             Board b = new Board();
             b.port = p; b.in = in; b.x = at; b.y = top;
             boards.add(b);
         }
-        paint.setColor(0x99ffffff);
-        paint.setStrokeWidth(1.4f);
-        for (Berth b : berths) if (b.moved) {  // Pushed aside, so that nobody is covered: a line to where it lies.
-            c.drawLine(b.x, b.y, b.fromX, b.fromY, paint);
-            c.drawCircle(b.fromX, b.fromY, 3, paint);
-        }
-        for (Berth b : berths) {
-            ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, guest.equals(b.ship.id()));
-            float lean = (b.course + 90) % 180;  // The name runs along the hull, never upside down.
-            lean = lean > 90 ? lean - 180 : lean;
-            c.save();
-            c.rotate(lean, b.x, b.y);
-            m.word(c, b.ship.name, b.x, b.y + b.size * 0.065f + 17, 15, m.medium, TEXT, 0, b.place.guess ? 0.8f : 1, true);
-            c.restore();
-            double a = Math.toRadians(lean);
-            float dx = -(float) Math.sin(a), dy = (float) Math.cos(a), by = b.size * 0.065f + 12, half = width(b.ship.name, 15) / 2;
-            for (int i = -4; i <= 4; i++) { float px = b.x + dx * by + dy * half * i / 4, py = b.y + dy * by - dx * half * i / 4; m.taken.add(new RectF(px - 8, py - 8, px + 8, py + 8)); }
-        }
+        for (Berth b : berths) ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, guest.equals(b.ship.id()));
+        List<float[]> written = new ArrayList<>();
+        for (Berth b : berths) along(c, b, guest.equals(b.ship.id()), written);
         for (Object[] o : later) {  // The port's name, where the ships leave room for it.
             Ship.Port p = (Ship.Port) o[0];
             float at = (Float) o[1], top = (Float) o[2], beside = width(p.name, 15) / 2 + 17;
@@ -318,58 +311,69 @@ final class Harbor {
         if (in.size() == 1 && zoom >= 5.5) name(c, s.id(), s.name, at, top - 28, 13, place(s).guess ? 0.75f : 1, false);
     }
 
-    private static final float[][] LONG = {{4.5f, 26}, {6, 38}, {7, 52}, {9, 78}, {11, 125}, {12.5f, 190}, {14, 260}};
+    private static final float[][] LONG = {{4.5f, 26}, {6, 38}, {7, 52}, {9, 78}, {11, 110}, {14, 130}};
 
     /** How long a ship is drawn. Far more than it is, but at least as long as it really is; the closer, the larger, and a large ship larger than a small one. */
     private static float large(Ship s, double zoom, double perKm) {
         float k = LONG[LONG.length - 1][1];
         if (zoom <= LONG[0][0]) k = LONG[0][1];
         else for (int i = 1; i < LONG.length; i++) if (zoom < LONG[i][0]) { k = LONG[i - 1][1] + (LONG[i][1] - LONG[i - 1][1]) * (float) (zoom - LONG[i - 1][0]) / (LONG[i][0] - LONG[i - 1][0]); break; }
-        return (float) Math.max(k * Math.max(0.75f, Math.min(1.15f, 0.5f + metres(s) / 620)), metres(s) / 1000 * perKm);
+        k *= Math.max(0.75f, Math.min(1.15f, 0.5f + metres(s) / 620));
+        float real = (float) (metres(s) / 1000 * perKm);
+        return Math.max(k, real);
     }
 
     /** A ship at its pier. */
     private static final class Berth {
         Ship ship;
         Ship.Place place;
-        float x, y, fromX, fromY, size, course;
-        boolean moved;
+        float x, y, size, course;
     }
     private final List<Berth> berths = new ArrayList<>();
 
-    /** Where the ships of a port lie. They are drawn longer than they are, so one that would cover another moves aside, away from its pier. */
-    private void berth(Ship.Port port, List<Ship> in, double zoom, double perKm) {
-        List<Ship> all = new ArrayList<>(in);
-        Collections.sort(all, (s, t) -> Boolean.compare(place(s).guess, place(t).guess));  // Those that were heard have the first choice.
-        for (Ship s : all) {
-            Berth b = new Berth();
-            b.ship = s;
-            b.place = place(s);
-            b.size = large(s, zoom, perKm);
-            b.course = b.place.guess ? 270 : b.place.course;
-            put(b.place.lat, b.place.lon);
-            if (x == GONE) continue;
-            b.fromX = x; b.fromY = y;
-            double a = Math.toRadians(b.course);
-            float dx = (float) Math.cos(a), dy = (float) Math.sin(a), step = 12 + b.size * 0.065f;
-            for (int i = 0; i < 40; i++) {
-                float off = (i + 1) / 2 * (i % 2 == 0 ? -step : step);
-                b.x = b.fromX + dx * off; b.y = b.fromY + dy * off;
-                b.moved = i > 0 && !b.place.guess;
-                boolean clear = true;
-                for (Berth o : berths) if (touch(b, o)) { clear = false; break; }
-                if (clear) break;
+    /** The name runs along the hull, never upside down: below it, or above where the next ship's name is in the way. */
+    private void along(Canvas c, Berth b, boolean chosen, List<float[]> written) {
+        float lean = (b.course + 90) % 180;
+        lean = lean > 90 ? lean - 180 : lean;
+        double a = Math.toRadians(lean);
+        float dx = -(float) Math.sin(a), dy = (float) Math.cos(a), out = chosen ? ring(b.size, 270) : b.size * 0.065f, half = width(b.ship.name, 15) / 2;
+        int side = 1;
+        for (int n = 0; n < 2; n++, side = -side) {
+            boolean clear = true;
+            for (int i = -4; i <= 4 && clear; i++) {
+                float px = b.x + side * dx * (out + 12) + dy * half * i / 4, py = b.y + side * dy * (out + 12) - dx * half * i / 4;
+                for (float[] w : written) if (Math.hypot(w[0] - px, w[1] - py) < 17) clear = false;
+                for (Berth o : berths) if (o != b && off(o, px, py) < o.size * 0.06f + 8) clear = false;
             }
-            berths.add(b);
+            if (clear) break;
+        }
+        c.save();
+        c.rotate(lean, b.x, b.y);
+        m.word(c, b.ship.name, b.x, b.y + (side > 0 ? out + 17 : -out - 7), 15, m.medium, TEXT, 0, b.place.guess ? 0.8f : 1, true);
+        c.restore();
+        for (int i = -6; i <= 6; i++) {
+            float px = b.x + side * dx * (out + 12) + dy * half * i / 6, py = b.y + side * dy * (out + 12) - dx * half * i / 6;
+            written.add(new float[] {px, py});
+            m.taken.add(new RectF(px - 8, py - 8, px + 8, py + 8));
         }
     }
 
-    /** Whether two ships are too close to tell apart and to read their names. */
-    private static boolean touch(Berth a, Berth b) {
-        if (Math.hypot(a.x - b.x, a.y - b.y) > (a.size + b.size) / 2 + 20) return false;
-        float room = (a.size + b.size) * 0.065f + 23;
-        for (int i = -4; i <= 4; i++) if (off(b, a.x + a.size * i / 8 * (float) Math.sin(Math.toRadians(a.course)), a.y - a.size * i / 8 * (float) Math.cos(Math.toRadians(a.course))) < room) return true;
-        return false;
+    /** Where the ships of a port lie, as long as they really are. The rest, whose berth nobody knows, is returned. */
+    private List<Ship> berth(List<Ship> in, double perKm) {
+        List<Ship> rest = new ArrayList<>();
+        for (Ship s : in) {
+            Berth b = new Berth();
+            b.ship = s;
+            b.place = place(s);
+            if (!b.place.tied) { rest.add(s); continue; }
+            put(b.place.lat, b.place.lon);
+            if (x == GONE || x < -250 || x > m.w + 250 || y < -250 || y > m.h + 250) continue;
+            b.size = Math.max(60, (float) (metres(s) / 1000 * perKm));
+            b.course = b.place.course;
+            b.x = x; b.y = y;
+            berths.add(b);
+        }
+        return rest;
     }
 
     private static double off(Berth b, float x, float y) { return off(b.x, b.y, b.size, b.course, x, y); }

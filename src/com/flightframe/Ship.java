@@ -19,6 +19,7 @@ final class Ship {
         final String code, name, shore;  // shore: which drawing stands behind the ships there, or "".
         final double lat, lon;
         private final String[] words;  // What crews type for it, without spaces.
+        List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first. Few ports have them.
 
         Port(String code, String name, double lat, double lon, String more, String shore) {
             this.shore = shore;
@@ -28,6 +29,55 @@ final class Ship {
             w.add(plain(name));
             for (String s : more.split(",")) if (!s.isEmpty()) w.add(plain(s));
             words = w.toArray(new String[0]);
+        }
+    }
+
+    /** Where a ship lies at a terminal: its middle, and where the bow points. */
+    static final class Berth {
+        final List<String> lines;  // "*" is any line.
+        final double lat, lon;
+        final float course;
+
+        Berth(String s) {
+            int cut = s.indexOf(':');
+            String[] at = s.substring(cut + 1).split(",");
+            lines = java.util.Arrays.asList(s.substring(0, cut).split(","));
+            lat = Double.parseDouble(at[0]); lon = Double.parseDouble(at[1]); course = Float.parseFloat(at[2]);
+        }
+
+        /** "Carnival:25.77926,-80.17498,115;*:..." What makes no sense is left out. */
+        static List<Berth> read(String all) {
+            List<Berth> b = new ArrayList<>();
+            for (String s : all.split(";")) if (!s.isEmpty()) try { b.add(new Berth(s)); } catch (RuntimeException e) { }
+            return b;
+        }
+    }
+
+    /**
+     * Gives those of a port's ships that nobody heard there a berth: one their line uses, or any that is free. Those that
+     * reported from their pier stay where they are. One that finds none stays at the port's own place.
+     */
+    static void tie(Port port, List<Ship> in, Map<Ship, Place> places) {
+        if (port.berths.isEmpty()) return;
+        List<Berth> free = new ArrayList<>(port.berths);
+        for (Ship s : in) {
+            Place p = places.get(s);
+            if (!p.tied) continue;
+            Berth near = null;
+            double to = 0.2;
+            for (Berth b : free) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < to) { to = km; near = b; } }
+            if (near == null) continue;
+            free.remove(near);
+            if (s.heading < 0) p.course = near.course;
+        }
+        for (int pass = 0; pass < 2; pass++) for (Ship s : in) {
+            Place p = places.get(s);
+            if (p.tied) continue;
+            for (Berth b : free) if (b.lines.contains(pass == 0 ? s.line : "*")) {
+                p.lat = b.lat; p.lon = b.lon; p.course = b.course; p.tied = true;
+                free.remove(b);
+                break;
+            }
         }
     }
 
@@ -59,7 +109,11 @@ final class Ship {
         List<Port> p = new ArrayList<>();
         for (String l : lines) {
             String[] f = l.split("\t", -1);
-            try { p.add(new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "")); } catch (RuntimeException e) { }
+            try {
+                Port x = new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "");
+                if (f.length > 6) x.berths = Berth.read(f[6]);
+                p.add(x);
+            } catch (RuntimeException e) { }
         }
         return p;
     }
@@ -256,6 +310,7 @@ final class Ship {
         Port in;
         long lands;           // When it should reach the port ahead, 0 when not known.
         boolean guess;        // Not heard for a while: an estimate.
+        boolean tied;         // In port, and lat and lon are those of its berth, not of the port.
     }
 
     Place place(long now) {
@@ -279,6 +334,7 @@ final class Ship {
         if (in != null && (now < leaves || age <= HEARD)) {  // Tied up, until it should have left or is heard again.
             p.how = age > 4 * 24 * HOUR ? LOST : DOCKED;
             p.in = in;
+            p.tied = true;                     // It was heard there, so that is where it lies, however long ago.
             return p;
         }
         if (to == null) {
