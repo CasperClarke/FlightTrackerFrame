@@ -112,5 +112,5 @@ def lines():
     out += ['\t'.join(('B' + i, a, l, k, y, js(whole(own)))) for i, a, l, k, y, own in fleet()]
     from ship_shores import SHORES
     out += ['I' + k + '\t' + js(whole(f())) for k, f in SHORES.items()]
-    from ship_berths import berths
-    return out + ['\t'.join(['D' + p[0]] + p[1:] + [p[0] if p[0] in SHORES else '', berths(p[0])]).rstrip('\t') for p in harbors()]
+    from ship_berths import berths, turning, anchors
+    return out + ['\t'.join(['D' + p[0]] + p[1:] + [p[0] if p[0] in SHORES else '', berths(p[0]), turning(p[0]), anchors(p[0])]).rstrip('\t') for p in harbors()]

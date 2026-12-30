@@ -4,7 +4,7 @@ of a ship there, and where its bow points. The app uses it for ships in port tha
 Which line uses which terminal: the ports' own pages and port guides, looked up December 2026. Terminals with an "m" were measured from
 ships lying there (reported place, moved from the antenna to the middle); the others are laid along the quay on OpenStreetMap's
 map (Overture Maps, December 2026). A ship is about 330 m long, so neighbors have to be that far apart."""
-from ship_tracks import track
+from ship_tracks import basins, track
 
 BERTHS = '''
 USMIA|V|Virgin|25.78070,-80.18065,21|m
@@ -56,4 +56,10 @@ USSJU|4 west|*|18.46223,-66.11030,354|
 USSJU|Pan Am|Royal Caribbean,Celebrity|18.45940,-66.09869,98|
 '''
 
-def berths(code): return ';'.join('%s:%s' % (f[2], f[3] + track(code, f[1])) for f in (l.split('|') for l in BERTHS.strip().split('\n')) if f[0] == code)
+def _rows(code, anchor): return [f for f in (l.split('|') for l in BERTHS.strip().split('\n')) if f[0] == code and (f[4] == 'a') == anchor]
+def _text(code, anchor): return ';'.join('%s:%s' % (f[2], f[3] + track(code, f[1])) for f in _rows(code, anchor))
+def berths(code): return _text(code, False)
+def turning(code): return basins(code, [f[1] for f in _rows(code, False)])
+def anchors(code):
+    """Where ships lie at anchor and send their boats ashore: rows that end in "a", with the course -1. Read from app 1.14.0 on, passed over before."""
+    return _text(code, True)

@@ -54,7 +54,9 @@ final class Sea {
 
         private final double out, in;        // How much of it is a channel, at its start and at its end, in km.
         private final float first, last;     // How the ship lies at its berths there, or -1.
-        private static final double CHANNEL = 15, SLOW = 1.2, DOCK = 0.6, CRAWL = 7;  // Up to so far from a berth it takes that much longer, and close to it that much more.
+        private static final double CHANNEL = 15, SLOW = 1.2, DOCK = 0.6, CRAWL = 7, ROUND = 0.15, SPIN = 20;  // Up to so far from a berth it takes that much longer, and close to it that much more; and so near a basin it turns, which takes long.
+        private double turns = -1, turns2 = -1;   // Where it turns in a basin, on the way out and on the way in, in km. 0: it already has.
+        private boolean astern, astern2;          // Whether it goes backwards between the berth and the basin.
 
         Way(List<double[]> places) { this(places, 0, 0, -1, -1); }
 
@@ -63,6 +65,13 @@ final class Sea {
             at = places.toArray(new double[0][]);
             far = new double[at.length];
             for (int i = 1; i < at.length; i++) far[i] = far[i - 1] + Geo.km(at[i - 1][0], at[i - 1][1], at[i][0], at[i][1]);
+        }
+
+        Way(List<double[]> places, double out, double in, float first, float last, double turns, double turns2) {
+            this(places, out, in, first, last);
+            this.turns = turns; this.turns2 = turns2;
+            if (turns >= 0) astern = Math.abs(turn(between(0.13, Math.max(0.2, Math.min(turns, 0.6))), first)) > 90;
+            if (turns2 >= 0) astern2 = Math.abs(turn(between(Math.min(length() - 0.2, Math.max(turns2, length() - 0.6)), length() - 0.13), last)) > 90;
         }
 
         double length() { return far[far.length - 1]; }
@@ -82,6 +91,8 @@ final class Sea {
             if (first >= 0) w += CRAWL * Math.min(km, DOCK);
             if (in > 0) { double c = Math.min(in, CHANNEL); w += SLOW * Math.max(0, c - rest); }
             if (last >= 0) w += CRAWL * Math.max(0, DOCK - rest);
+            if (turns > 0) w += SPIN * Math.max(0, Math.min(2 * ROUND, km - turns + ROUND));
+            if (turns2 > 0) w += SPIN * Math.max(0, Math.min(2 * ROUND, km - turns2 + ROUND));
             return w;
         }
 
@@ -90,7 +101,7 @@ final class Sea {
             List<double[]> all = new ArrayList<>();
             all.add(before.at[0]);
             all.addAll(Arrays.asList(at));
-            Way w = new Way(all, 0, in, -1, last);
+            Way w = new Way(all, 0, in, -1, last, -1, turns2 < 0 ? -1 : before.length() + turns2);
             w.bend = before.length();
             return w;
         }
@@ -109,23 +120,42 @@ final class Sea {
             return share >= 1 ? length() : (a + b) / 2;
         }
 
-        /** Latitude, longitude and course after so many km. In a channel it turns gradually, and at a berth to how it lies there. */
+        /** Latitude, longitude and course after so many km. In a channel it turns gradually, in a basin round, and at a berth to how it lies there. */
         double[] after(double km) {
             double[] p = on(km);
             double end = length(), rest = end - km;
             boolean leaving = out > 0 && km < out, coming = in > 0 && rest < in;
             if (!leaving && !coming) return p;
-            double a = Math.max(first >= 0 ? 0.13 : 0, km - 0.2), b = Math.min(last >= 0 ? end - 0.13 : end, km + 0.2);
-            if (a >= b) { a = Math.max(0, Math.min(a, b) - 0.1); b = Math.min(end, a + 0.2); }
-            double[] back = on(a), ahead = on(b);
-            double course = Geo.km(back[0], back[1], ahead[0], ahead[1]) < 0.01 ? p[2] : Geo.bearing(back[0], back[1], ahead[0], ahead[1]);
-            float berth = leaving && km < DOCK ? first : coming && rest < DOCK ? last : -1;
-            if (berth >= 0) {  // Turned before it slides over to the pier.
-                double k = Math.max(0, Math.min(1, (DOCK - (leaving && km < DOCK ? km : rest)) / (DOCK - 0.12)));
-                course += turn(course, berth) * k * k * (3 - 2 * k);
-            }
+            double course, basin = leaving && turns > 0 && Math.abs(km - turns) < ROUND ? turns : coming && turns2 > 0 && Math.abs(km - turns2) < ROUND ? turns2 : -1;
+            if (basin >= 0) {
+                double before = Math.min(ROUND, basin * 0.4), then = Math.min(ROUND, (end - basin) * 0.4), k = Math.max(0, Math.min(1, (km - basin + before) / (before + then)));
+                course = course(basin - before);
+                course += turn(course, course(basin + then)) * k * k * (3 - 2 * k);
+            } else course = course(km);
             p[2] = (course % 360 + 360) % 360;
             return p;
+        }
+
+        private double between(double a, double b) { double[] p = on(a), q = on(b); return Geo.bearing(p[0], p[1], q[0], q[1]); }
+
+        /** Where the bow points there, but for the turn in a basin. */
+        private double course(double km) {
+            double end = length(), rest = end - km, low = first >= 0 ? 0.13 : 0, high = last >= 0 ? end - 0.13 : end;
+            boolean out = turns > 0 && km < turns, in = turns2 >= 0 && km >= turns2;  // Between a berth and its basin.
+            if (out && turns < 0.45) return first;  // The basin is right beside the pier: it turns, and slides over.
+            if (in && turns2 > 0 && end - turns2 < 0.45) return last;
+            if (out) high = turns; else if (turns > 0) low = turns;
+            if (in) low = Math.max(low, turns2); else if (turns2 >= 0) high = turns2;
+            double a = Math.max(low, km - 0.2), b = Math.min(high, km + 0.2);
+            if (b - a < 0.05) { a = Math.max(0, Math.min(a, b) - 0.1); b = Math.min(end, a + 0.2); }
+            double course = between(a, b) + (out && astern || in && astern2 ? 180 : 0);
+            // Turned to how it lies before it slides over to the pier, but only after the basin.
+            double zone = Math.min(DOCK, turns > 0 ? turns * 0.6 : DOCK), zone2 = Math.min(DOCK, turns2 > 0 ? (end - turns2) * 0.6 : DOCK), k = -1;
+            float berth = -1;
+            if (first >= 0 && this.out > 0 && km < zone) { berth = first; k = (zone - km) / Math.max(0.05, zone - 0.12); }
+            else if (last >= 0 && this.in > 0 && rest < zone2) { berth = last; k = (zone2 - rest) / Math.max(0.05, zone2 - 0.12); }
+            if (berth >= 0) { k = Math.max(0, Math.min(1, k)); course += turn(course, berth) * k * k * (3 - 2 * k); }
+            return course;
         }
 
         private double[] on(double km) {
@@ -137,7 +167,7 @@ final class Sea {
         }
     }
 
-    private static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
+    static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
     private static double wrap(double lon) { return lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon; }
 
     /** The way between two places. Always finds one. */

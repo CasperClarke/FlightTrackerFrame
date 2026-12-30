@@ -20,10 +20,10 @@ import org.json.JSONObject;
  * Positions come from Open Waters, which gathers what volunteers' receivers hear; no key, free for uses like this one,
  * at most 120 questions a minute from one connection. Ten ships fit in one question, so a round of all takes about a dozen, a
  * few seconds apart. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
- * fleet. Waves are from Open-Meteo. Main thread, but for the asking.
+ * fleet. Waves are from Open-Meteo, and the wind in a port where a ship arrives soon. Main thread, but for the asking.
  */
 final class Ships {
-    static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine";
+    static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
     private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10;
 
@@ -41,7 +41,7 @@ final class Ships {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
-    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest, weatherAt, weatherRest;
+    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
@@ -77,6 +77,7 @@ final class Ships {
         }
         if (fresh && next == 0 && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
         for (Ship s : Ship.all) if (s.needsWay(now, false)) { work(s); return; }
+        if (real >= windRest && now / 1000 % 10 == 0) for (Ship s : Ship.all) { Ship.Port p = s.wind(now); if (p != null) { wind(p, now); return; } }
     }
 
     private void work(final Ship s) {
@@ -201,6 +202,30 @@ final class Ships {
                 asking = false;
                 if (!done) { waveRest = SystemClock.elapsedRealtime() + 5 * MINUTE; return; }
                 s.wave = wave; s.period = period; s.waveAt = now;
+                version++;
+            });
+        });
+    }
+
+    /** Which way round a ship ties up depends on it. */
+    private void wind(final Ship.Port p, final long now) {
+        asking = true;
+        final String url = WIND + String.format(java.util.Locale.US, "?latitude=%.2f&longitude=%.2f&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn", p.lat, p.lon);
+        worker.execute(() -> {
+            double strong = 0, from = -1;
+            boolean ok = false;
+            try {
+                JSONObject c = new JSONObject(new String(source.get(url), "UTF-8")).getJSONObject("current");
+                strong = c.getDouble("wind_speed_10m"); from = c.getDouble("wind_direction_10m");
+                ok = from >= 0 && from <= 360;
+            } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "wind: " + e); }
+            final float knots = (float) strong, degrees = (float) from;
+            final boolean done = ok;
+            main.post(() -> {
+                asking = false;
+                if (!done) { windRest = SystemClock.elapsedRealtime() + 15 * MINUTE; return; }
+                p.wind = knots; p.windFrom = degrees; p.windAt = now;
+                for (Ship s : Ship.all) s.blows(p, now);
                 version++;
             });
         });

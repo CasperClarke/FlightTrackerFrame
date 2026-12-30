@@ -21,6 +21,8 @@ final class Ship {
         final String id;             // On the map.
         final double lat, lon, x, y;  // x and y: as in Geo.
         private final String[] words;  // What crews type for it, without spaces.
+        float wind, windFrom = -1;     // In knots, and where it comes from; -1 when not known.
+        long windAt;
         List<Berth> berths = Collections.emptyList();  // Where which line usually ties up, the likeliest first. Few ports have them.
 
         Port(String code, String name, double lat, double lon, String more, String shore) {
@@ -40,6 +42,7 @@ final class Ship {
         final List<String> lines;  // "*" is any line.
         final double lat, lon;
         final float course;
+        double[] basin;            // Where ships turn that lie there, or null.
         final double[][] track;    // How ships come in to it: places from the open sea to beside it. Empty when that isn't known.
 
         Berth(String s) {
@@ -50,6 +53,12 @@ final class Ship {
             track = new double[(at.length - 3) / 2][];
             for (int i = 0; i < track.length; i++) track[i] = new double[] {Double.parseDouble(at[3 + 2 * i]), Double.parseDouble(at[4 + 2 * i])};
         }
+
+        /** The way round that comes closer to this heading. */
+        float like(float heading) { return Math.abs(Sea.turn(course, heading)) > 90 ? (course + 180) % 360 : course; }
+
+        /** Where the bow points there in this wind: as usual, but not with a strong one from behind. */
+        float lies(Port p) { return p.windFrom >= 0 && p.wind >= STRONG && Math.abs(Sea.turn(course, p.windFrom)) > 120 ? (course + 180) % 360 : course; }
 
         /** "Carnival:25.77926,-80.17498,115;*:...", maybe with a track: "...,115,25.7681,-80.0701,25.7611,-80.1270". What makes no sense is left out. */
         static List<Berth> read(String all) {
@@ -80,7 +89,7 @@ final class Ship {
             Place p = places.get(s);
             if (p.tied) continue;
             for (Berth b : free) if (pass == 0 ? b == s.goal : b.lines.contains(pass == 1 ? s.line : "*")) {
-                p.lat = b.lat; p.lon = b.lon; p.course = b.course; p.tied = true;
+                p.lat = b.lat; p.lon = b.lon; p.course = pass == 0 ? s.lies : b.course; p.tied = true;
                 free.remove(b);
                 break;
             }
@@ -118,10 +127,20 @@ final class Ship {
             try {
                 Port x = new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "");
                 if (f.length > 6) x.berths = Berth.read(f[6]);
+                if (f.length > 7) basins(x.berths, f[7]);
                 p.add(x);
             } catch (RuntimeException e) { }
         }
         return p;
+    }
+
+    /** "25.7826,-80.1808,0 1 2;...": a place, and which of the port's berths use it, from 0. */
+    private static void basins(List<Berth> berths, String all) {
+        for (String s : all.split(";")) if (!s.isEmpty()) {
+            String[] f = s.split(",");
+            double[] at = {Double.parseDouble(f[0]), Double.parseDouble(f[1])};
+            for (String n : f[2].split(" ")) berths.get(Integer.parseInt(n)).basin = at;
+        }
     }
 
     /** Lines B. Any thread. */
@@ -415,12 +434,33 @@ final class Ship {
     }
 
     Berth goal;           // Where in the port ahead it is thought to tie up.
+    float lies = -1;      // And where its bow will point there.
+    private String liesFor = "";
+    private static final float STRONG = 15;  // Knots.
+    private static final long WIND = 3 * HOUR;
+
+    /** The port whose wind should be asked for, because it gets there soon, or null. */
+    Port wind(long now) {
+        if (to == null || to.berths.isEmpty() || now - to.windAt < WIND || (to.code + leftAt).equals(liesFor)) return null;
+        Place p = place(now);
+        return p.how == SAILING && p.lands > 0 && p.lands - now < 6 * HOUR ? to : null;
+    }
+
+    /** The wind there is known: is it another way round then? Settled once for each call, or it would turn for every gust. */
+    void blows(Port p, long now) {
+        if (to != p || goal == null || (p.code + leftAt).equals(liesFor) || p.windAt == 0) return;
+        Place at = place(now);
+        if (at.how != SAILING || at.lands - now > 6 * HOUR) return;
+        liesFor = p.code + leftAt;
+        if (goal.lies(p) != lies && !at.inside) wayFor = "";
+    }
 
     /** What its way is worked out from. */
     static final class Leg {
         double lat, lon, lat2, lon2, lat3, lon3;
         boolean on, then;      // Straight on to the second place; and from there to the third.
         Berth out, goal;
+        float heading = -1, lies, lies2;  // Where the bow points now, at the one and at the other.
     }
 
     /** Any thread. */
@@ -428,7 +468,7 @@ final class Ship {
         Sea.Way ahead = e.on ? sea.straight(e.lat, e.lon, e.lat2, e.lon2) : null;
         if (e.on && !e.then) return ahead;
         double[] from = e.on ? ahead.at[1] : new double[] {e.lat, e.lon};
-        Sea.Way w = Approach.way(sea, from[0], from[1], e.on ? null : e.out, e.goal, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2);
+        Sea.Way w = Approach.way(sea, from[0], from[1], e.heading, e.on ? null : e.out, e.lies, e.goal, e.lies2, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2);
         return e.on ? w.after(ahead) : w;
     }
 
@@ -438,6 +478,8 @@ final class Ship {
         e.lat = lat; e.lon = lon;
         goal = to == null ? null : berth(to);
         e.goal = goal;
+        e.heading = heading;
+        e.lies2 = lies = goal == null ? -1 : (to.code + leftAt).equals(liesFor) ? goal.lies(to) : goal.course;
         double km = speed * 1.852 * ALONG / HOUR, a = Math.toRadians(course);
         double lat2 = lat + km * Math.cos(a) / 111.2, lon2 = lon + km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
         if (to != null && (!rough || in != null || speed < 1.5 || course < 0 || Geo.km(lat, lon, to.lat, to.lon) < km * 1.3)) {
@@ -445,6 +487,7 @@ final class Ship {
                 e.out = berth(in);
                 if (e.out != null) { e.lat = e.out.lat; e.lon = e.out.lon; if (e.out.track.length < 2) e.out = null; } else { e.lat = in.lat; e.lon = in.lon; }
             } else if (!rough) e.out = Approach.from(lat, lon, to);
+            if (e.out != null) e.lies = !rough && heading >= 0 ? e.out.like(heading) : e.out.course;
             e.lat2 = to.lat; e.lon2 = to.lon;
             return e;
         }
