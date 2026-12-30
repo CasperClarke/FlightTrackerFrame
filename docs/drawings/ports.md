@@ -53,6 +53,7 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
 **What went wrong before:**
 - A breakwater can be thinner than a square of the grid, and the way then goes right through it. The edge of the water is drawn as solid for that reason.
+- A pier with a bend: the part that leads to land is only a walkway, but the tools put a ship along it (Cozumel's Puerta Maya, CocoCay). Look at a satellite picture where ships really lie.
 - The nearest gap in a breakwater isn't always the ships' entrance (Barcelona, Toulon). Amsterdam lies behind a sea lock, Geiranger far up a fjord. All need a hand in `fixes.txt`.
 - The numbers in `fixes.txt` count from the port's place. Whoever moves a port in `ship_ports.py` has to move them too, or keep the old place in `MOVE`.
 - Never estimate a pier from memory. Celebration Key was first put 16 km from where it is, and Great Stirrup Cay's ships lay across their pier.
