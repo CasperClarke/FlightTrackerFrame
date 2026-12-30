@@ -400,6 +400,12 @@ final class Ship {
         settle();
     }
 
+    /** Whether its crew says that it is at anchor or tied up. */
+    boolean moored() { return status == 1 || status == 5; }
+
+    /** Whether it is worth asking for often: in a port, or so close to one that it soon ties up or has just left. */
+    boolean calls(long now) { return at > 0 && (in != null ? now - at < 24 * HOUR : !rough && now - at < HOUR && near(lat, lon, 20) != null); }
+
     /** Puts together what the radio and the weather reports say. The later one counts, but a berth stays exact while weather reports only confirm it. */
     private void settle() {
         in = to = null;
@@ -408,7 +414,7 @@ final class Ship {
         Radio r = radio;
         if (r != null) {
             lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
-            in = speed < 1.5 && (speed < 0.7 || status == 1 || status == 5) ? near(lat, lon, 14) : null;
+            in = speed < 1.5 && (speed < 0.7 || moored()) ? near(lat, lon, 14) : null;
             if (in != null) left(in, at);
             else if (said.indexOf('>') > 0) left(bound(said.substring(0, said.indexOf('>')), lat, lon), at);  // "USMIA>BSCOC"
             to = bound(said, lat, lon);

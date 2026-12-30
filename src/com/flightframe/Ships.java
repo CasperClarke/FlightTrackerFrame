@@ -19,12 +19,13 @@ import org.json.JSONObject;
  *
  * Positions come from Open Waters, which gathers what volunteers' receivers hear; no key, free for uses like this one,
  * at most 120 questions a minute from one connection. Ten ships fit in one question, so a round of all takes about a dozen, a
- * few seconds apart. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
+ * few seconds apart. The one on the card is asked for every 3 minutes, and those that are watched every 2 while they are in or near a
+ * port, all in one question, so that their leaving is known soon. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
  * fleet. Waves are from Open-Meteo, and the wind in a port where a ship arrives soon. Main thread, but for the asking.
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -41,7 +42,7 @@ final class Ships {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
-    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
+    private long roundAt, askAt, nearAt, pierAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
@@ -56,6 +57,14 @@ final class Ships {
         if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
         if (looked != null && looked.needsWay(now, true)) { work(looked); return; }
         if (real >= restUntil && real >= askAt) {
+            if (real >= pierAt) {
+                pierAt = real + PIER;
+                List<Ship> some = new ArrayList<>();
+                int ids = 0;
+                for (Ship s : Ship.all) if ((s == looked || prefs.sails(s)) && now - s.at > MINUTE && s.calls(now) && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                if (some.contains(looked)) { nearFor = looked.id(); nearAt = real + NEAR; }
+                if (!some.isEmpty()) { ask(some, -1); return; }
+            }
             if (looked != null && (!looked.id().equals(nearFor) || real >= nearAt)) {
                 nearFor = looked.id();
                 nearAt = real + NEAR;

@@ -49,7 +49,7 @@ final class PortNews {
     boolean heard(Ship s, long now, boolean sounded) {
         long id = s.ids[0];
         String before = lay.get(id);
-        int did = moves.ship(id, s.in != null, s.lat, s.lon, s.speed, s.at, now);
+        int did = moves.ship(id, s.in != null, s.moored(), s.lat, s.lon, s.speed, s.at, now);
         if (s.in == null) { if (s.from != null) from.put(id, s.from.code); } else lay.put(id, s.in.code);
         if (did == Moves.CAME) add(s.in.code, CAME, s, from.get(id), !sounded, now);
         if (did == Moves.LEFT) add(before, LEFT, s, s.to == null ? null : s.to.code, !sounded, now);
