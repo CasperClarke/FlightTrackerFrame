@@ -37,6 +37,8 @@ final class Prefs {
     String broker, brokerUser, brokerPassword;  // this address, "" until it is set up.
     String frameName;            // What the frame is called there.
     String remoteButtons;        // The buttons Home Assistant was told of last, so that those of aircraft taken off the list can go.
+    boolean alexa;               // Whether Alexa's relay is connected, at
+    String relay, relayKey;      // this address, "" until it is set up. The key is how the relay knows the frame, and secret.
     private String remoteId;     // Tells this frame from others: those of one model can have the same serial number.
     static final String FRAME = "Flight Frame";
     String landings;             // Where watched tails last landed, as Landings packs it.
@@ -78,6 +80,9 @@ final class Prefs {
         frameName = store.getString("frameName", FRAME);
         remoteButtons = store.getString("remoteButtons", "");
         remoteId = store.getString("remoteId", "");
+        alexa = store.getBoolean("alexa", false);
+        relay = store.getString("relay", "");
+        relayKey = store.getString("relayKey", "");
         blink = store.getBoolean("blink", true);
         santaOff = store.getLong("santaOff", 0);
         santaGone = store.getLong("santaGone", 0);
@@ -189,7 +194,7 @@ final class Prefs {
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
-                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
     }
 
     /** Made the first time it is needed. */
@@ -199,6 +204,19 @@ final class Prefs {
             save();
         }
         return remoteId;
+    }
+
+    /** Made when it is needed, and anew after the frame left. */
+    String relayKey() {
+        if (relayKey.isEmpty()) {
+            byte[] b = new byte[32];
+            new java.security.SecureRandom().nextBytes(b);
+            StringBuilder s = new StringBuilder();
+            for (byte x : b) s.append(String.format(Locale.US, "%02x", x & 255));
+            relayKey = s.toString();
+            save();
+        }
+        return relayKey;
     }
 
     void setHome(double lat, double lon, String name) {

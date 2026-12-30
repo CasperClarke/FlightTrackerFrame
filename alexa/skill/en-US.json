@@ -1,0 +1,498 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "flight frame",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "PairIntent",
+          "slots": [
+            {
+              "name": "code",
+              "type": "AMAZON.FOUR_DIGIT_NUMBER"
+            }
+          ],
+          "samples": [
+            "pair {code}",
+            "pair with {code}",
+            "pair the frame {code}",
+            "pair code {code}",
+            "link {code}",
+            "link the frame {code}",
+            "connect {code}",
+            "my code is {code}",
+            "the code is {code}"
+          ]
+        },
+        {
+          "name": "BrightnessIntent",
+          "slots": [
+            {
+              "name": "level",
+              "type": "AMAZON.NUMBER"
+            },
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "set the brightness to {level}",
+            "set the brightness to {level} on the {frame}",
+            "set the brightness to {level} on the {frame} frame",
+            "set the brightness to {level} percent",
+            "set the brightness to {level} percent on the {frame}",
+            "set the brightness to {level} percent on the {frame} frame",
+            "set brightness to {level}",
+            "set brightness to {level} on the {frame}",
+            "set brightness to {level} on the {frame} frame",
+            "set brightness to {level} percent",
+            "set brightness to {level} percent on the {frame}",
+            "set brightness to {level} percent on the {frame} frame",
+            "brightness {level}",
+            "brightness {level} on the {frame}",
+            "brightness {level} on the {frame} frame",
+            "brightness {level} percent",
+            "brightness {level} percent on the {frame}",
+            "brightness {level} percent on the {frame} frame",
+            "change the brightness to {level} percent",
+            "change the brightness to {level} percent on the {frame}",
+            "change the brightness to {level} percent on the {frame} frame",
+            "dim the {frame} to {level} percent",
+            "set the {frame} to {level} percent"
+          ]
+        },
+        {
+          "name": "BrighterIntent",
+          "slots": [
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "brighter",
+            "brighter on the {frame}",
+            "brighter on the {frame} frame",
+            "make it brighter",
+            "make it brighter on the {frame}",
+            "make it brighter on the {frame} frame",
+            "turn the brightness up",
+            "turn the brightness up on the {frame}",
+            "turn the brightness up on the {frame} frame",
+            "turn up the brightness",
+            "turn up the brightness on the {frame}",
+            "turn up the brightness on the {frame} frame",
+            "increase the brightness",
+            "increase the brightness on the {frame}",
+            "increase the brightness on the {frame} frame"
+          ]
+        },
+        {
+          "name": "DimmerIntent",
+          "slots": [
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "dimmer",
+            "dimmer on the {frame}",
+            "dimmer on the {frame} frame",
+            "darker",
+            "darker on the {frame}",
+            "darker on the {frame} frame",
+            "make it dimmer",
+            "make it dimmer on the {frame}",
+            "make it dimmer on the {frame} frame",
+            "make it darker",
+            "make it darker on the {frame}",
+            "make it darker on the {frame} frame",
+            "turn the brightness down",
+            "turn the brightness down on the {frame}",
+            "turn the brightness down on the {frame} frame",
+            "turn down the brightness",
+            "turn down the brightness on the {frame}",
+            "turn down the brightness on the {frame} frame",
+            "lower the brightness",
+            "lower the brightness on the {frame}",
+            "lower the brightness on the {frame} frame"
+          ]
+        },
+        {
+          "name": "SwitchIntent",
+          "slots": [
+            {
+              "name": "state",
+              "type": "STATE"
+            },
+            {
+              "name": "feature",
+              "type": "FEATURE"
+            },
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "turn {state} the {feature}",
+            "turn {state} the {feature} on the {frame}",
+            "turn {state} the {feature} on the {frame} frame",
+            "turn {state} {feature}",
+            "turn {state} {feature} on the {frame}",
+            "turn {state} {feature} on the {frame} frame",
+            "turn the {feature} {state}",
+            "turn the {feature} {state} on the {frame}",
+            "turn the {feature} {state} on the {frame} frame",
+            "turn {feature} {state}",
+            "turn {feature} {state} on the {frame}",
+            "turn {feature} {state} on the {frame} frame",
+            "switch {state} the {feature}",
+            "switch {state} the {feature} on the {frame}",
+            "switch {state} the {feature} on the {frame} frame",
+            "switch the {feature} {state}",
+            "switch the {feature} {state} on the {frame}",
+            "switch the {feature} {state} on the {frame} frame",
+            "{feature} {state}",
+            "{feature} {state} on the {frame}",
+            "{feature} {state} on the {frame} frame"
+          ]
+        },
+        {
+          "name": "NightIntent",
+          "slots": [
+            {
+              "name": "mode",
+              "type": "NIGHT"
+            },
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "set the night mode to {mode}",
+            "set the night mode to {mode} on the {frame}",
+            "set the night mode to {mode} on the {frame} frame",
+            "set night mode to {mode}",
+            "set night mode to {mode} on the {frame}",
+            "set night mode to {mode} on the {frame} frame",
+            "night mode {mode}",
+            "night mode {mode} on the {frame}",
+            "night mode {mode} on the {frame} frame",
+            "show the {mode} at night",
+            "show the {mode} at night on the {frame}",
+            "show the {mode} at night on the {frame} frame",
+            "be {mode} at night",
+            "be {mode} at night on the {frame}",
+            "be {mode} at night on the {frame} frame"
+          ]
+        },
+        {
+          "name": "HomeIntent",
+          "slots": [
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "go home",
+            "go home on the {frame}",
+            "go home on the {frame} frame",
+            "go back",
+            "go back on the {frame}",
+            "go back on the {frame} frame",
+            "home view",
+            "home view on the {frame}",
+            "home view on the {frame} frame",
+            "show the home view",
+            "show the home view on the {frame}",
+            "show the home view on the {frame} frame",
+            "stop following",
+            "stop following on the {frame}",
+            "stop following on the {frame} frame",
+            "stop following it",
+            "stop following it on the {frame}",
+            "stop following it on the {frame} frame",
+            "stop tracking",
+            "stop tracking on the {frame}",
+            "stop tracking on the {frame} frame"
+          ]
+        },
+        {
+          "name": "FollowTailIntent",
+          "slots": [
+            {
+              "name": "tail",
+              "type": "AMAZON.AlphaNumeric"
+            },
+            {
+              "name": "frame",
+              "type": "FRAME"
+            }
+          ],
+          "samples": [
+            "follow tail {tail}",
+            "follow tail {tail} on the {frame}",
+            "follow tail {tail} on the {frame} frame",
+            "follow tail number {tail}",
+            "follow tail number {tail} on the {frame}",
+            "follow tail number {tail} on the {frame} frame",
+            "track tail {tail}",
+            "track tail {tail} on the {frame}",
+            "track tail {tail} on the {frame} frame",
+            "track tail number {tail}",
+            "track tail number {tail} on the {frame}",
+            "track tail number {tail} on the {frame} frame",
+            "find tail number {tail}",
+            "find tail number {tail} on the {frame}",
+            "find tail number {tail} on the {frame} frame",
+            "show tail number {tail}",
+            "show tail number {tail} on the {frame}",
+            "show tail number {tail} on the {frame} frame",
+            "tail number {tail}",
+            "tail number {tail} on the {frame}",
+            "tail number {tail} on the {frame} frame"
+          ]
+        },
+        {
+          "name": "FollowIntent",
+          "slots": [
+            {
+              "name": "aircraft",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "follow {aircraft}",
+            "track {aircraft}",
+            "find {aircraft}",
+            "focus on {aircraft}",
+            "zoom in on {aircraft}",
+            "go to {aircraft}",
+            "where is {aircraft}",
+            "follow flight {aircraft}",
+            "track flight {aircraft}"
+          ]
+        },
+        {
+          "name": "ClosestIntent",
+          "samples": [
+            "what's overhead",
+            "what is overhead",
+            "what's flying overhead",
+            "what plane is that",
+            "what plane is overhead",
+            "what's the closest plane",
+            "what is the closest aircraft",
+            "which plane is closest"
+          ]
+        },
+        {
+          "name": "FollowingIntent",
+          "samples": [
+            "what are you following",
+            "what is it following",
+            "what am I looking at",
+            "which plane are you following",
+            "where is it going"
+          ]
+        },
+        {
+          "name": "WatchedIntent",
+          "samples": [
+            "who is flying",
+            "who's in the air",
+            "who is in the air",
+            "is anyone flying",
+            "is anybody in the air",
+            "are my planes flying",
+            "are any of my planes in the air"
+          ]
+        }
+      ],
+      "types": [
+        {
+          "name": "FRAME",
+          "values": [
+            {
+              "name": {
+                "value": "kitchen"
+              }
+            },
+            {
+              "name": {
+                "value": "living room"
+              }
+            },
+            {
+              "name": {
+                "value": "bedroom"
+              }
+            },
+            {
+              "name": {
+                "value": "office"
+              }
+            },
+            {
+              "name": {
+                "value": "den"
+              }
+            },
+            {
+              "name": {
+                "value": "hallway"
+              }
+            },
+            {
+              "name": {
+                "value": "dining room"
+              }
+            },
+            {
+              "name": {
+                "value": "basement"
+              }
+            },
+            {
+              "name": {
+                "value": "garage"
+              }
+            },
+            {
+              "name": {
+                "value": "hangar"
+              }
+            },
+            {
+              "name": {
+                "value": "upstairs"
+              }
+            },
+            {
+              "name": {
+                "value": "downstairs"
+              }
+            }
+          ]
+        },
+        {
+          "name": "STATE",
+          "values": [
+            {
+              "id": "on",
+              "name": {
+                "value": "on"
+              }
+            },
+            {
+              "id": "off",
+              "name": {
+                "value": "off"
+              }
+            }
+          ]
+        },
+        {
+          "name": "FEATURE",
+          "values": [
+            {
+              "id": "weather",
+              "name": {
+                "value": "weather",
+                "synonyms": [
+                  "weather radar",
+                  "radar",
+                  "rain"
+                ]
+              }
+            },
+            {
+              "id": "night_map",
+              "name": {
+                "value": "night map",
+                "synonyms": [
+                  "city lights",
+                  "night lights"
+                ]
+              }
+            },
+            {
+              "id": "auto_follow",
+              "name": {
+                "value": "automatic follow",
+                "synonyms": [
+                  "auto follow",
+                  "automatic following",
+                  "follow automatically"
+                ]
+              }
+            },
+            {
+              "id": "airport_news",
+              "name": {
+                "value": "airport news",
+                "synonyms": [
+                  "airport alerts",
+                  "airport notifications"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NIGHT",
+          "values": [
+            {
+              "id": "Normal",
+              "name": {
+                "value": "normal",
+                "synonyms": [
+                  "usual"
+                ]
+              }
+            },
+            {
+              "id": "Dim",
+              "name": {
+                "value": "dim",
+                "synonyms": [
+                  "dimmed"
+                ]
+              }
+            },
+            {
+              "id": "Clock",
+              "name": {
+                "value": "clock"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -9,3 +9,5 @@ debug.keystore
 boot/saved/
 boot/frameo-original.zip
 boot/preview.gif
+# The relay's own scratch folder.
+.wrangler/

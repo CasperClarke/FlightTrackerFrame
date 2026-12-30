@@ -102,7 +102,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, rare aircraft, rocket launches, space stations, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -111,6 +111,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   The version, the liveries and the saved map stay. On a frame set up with `setup.ps1` it can forget the Wi-Fi too, and then also deletes the saved map.
 - **Time.** The time zone is that of the location, or one picked from a list, and holds for the whole frame. All times are in it, those of landings
   elsewhere too, with 12 hours unless 24 is chosen. Because an old Android has old rules for when clocks change, it is checked once a day, and every hour while Android has it wrong.
+- **Alexa.** Ask an Echo to follow a tail number, change the brightness, or say what's overhead. Off unless it is set up; see [alexa/README.md](alexa/README.md).
 - **Home Assistant.** For homes that have it, the frame can be a device there. Off unless it is set up; see [Home Assistant](#home-assistant).
 - **Updates.** New versions install by themselves overnight, and one that keeps crashing is undone. See [RELEASING.md](RELEASING.md).
 
@@ -126,12 +127,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, spoken numbers and the connection to an MQTT broker on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, landing gear, landings nobody heard, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, spoken numbers and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\SpaceChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -144,6 +145,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.San
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpokenChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
 ```
 
@@ -394,6 +396,7 @@ the listed destination for 191 of 197.
 | `Zones.java` | the time zone |
 | `Commands.java`, `Spoken.java` | what the frame can be told from elsewhere, and numbers as they are said |
 | `HomeAssistant.java`, `Mqtt.java` | the frame as a device in Home Assistant |
+| `Alexa.java`, `Line.java`, `alexa/` | what Alexa is asked: on the frame, the connection to the relay, and the relay and the skill themselves |
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
 | `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |
