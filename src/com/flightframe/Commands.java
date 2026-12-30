@@ -140,7 +140,7 @@ final class Commands {
     }
 
     /** Whether the map is where the closest one can be seen. */
-    boolean atHome() { return prefs.hasHome && tracker.followed == null && !tracker.santa && tracker.open == null; }
+    boolean atHome() { return prefs.hasHome && tracker.followed == null && !tracker.santa && tracker.open == null && tracker.guest.isEmpty(); }
 
     /** The one nearest home, or null when there is none or the map isn't there to see it. */
     Plane closest() {

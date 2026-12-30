@@ -67,6 +67,7 @@ final class MapView extends View {
     final android.view.View panels;
     final Lamps lamps;
     final Space space;
+    final Harbor harbor;
     final Scene scene;  // Likewise, the moving picture of a rocket on its card.
     private final Lights lights = new Lights();
     final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
@@ -134,6 +135,7 @@ final class MapView extends View {
         panels = new android.view.View(context) { @Override protected void onDraw(Canvas c) { drawPanels(c); } };
         lamps = new Lamps(context);
         space = new Space(this);
+        harbor = new Harbor(context, this);
         scene = new Scene(context, this);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
@@ -315,6 +317,7 @@ final class MapView extends View {
 
     /** Lets go of everything and goes home, as if every card had been closed by hand. */
     void leave() {
+        if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
         tracker.select(null);
         visit(null, false);
@@ -711,7 +714,7 @@ final class MapView extends View {
         if (still) return false;
         Plane f = tracker.followed;
         boolean fast = false, leader = f != null || tracker.santa || !tracker.guest.isEmpty();
-        double[] guest = tracker.guest.isEmpty() ? null : space.aim();
+        double[] guest = tracker.guest.isEmpty() ? null : Harbor.mine(tracker.guest) ? harbor.aim() : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
                 && (leader || tracker.selected == null && (tracker.open == null || visiting))) goHome(false);
         if (peek != tracker.selected) peek = null;
@@ -814,6 +817,8 @@ final class MapView extends View {
             double d = Math.hypot(sx(p.mapX(), p.mapY()) - x, sy(p.mapX(), p.mapY()) - y);
             if (d < near) { near = d; best = p; }
         }
+        String boat = harbor.at(x, y, near);
+        if (boat != null) { pick(boat); return; }
         // An airport's name is its own target, however many aircraft stand on the field.
         Field field = null;
         double to = 30;
@@ -852,6 +857,7 @@ final class MapView extends View {
         sun.on = prefs.nightMap;
         sun.set(System.currentTimeMillis());
         space.tick(System.currentTimeMillis());
+        harbor.tick(System.currentTimeMillis());
         santaTick();
         boolean fast = drive(dt, gone, now) || fingers;
         // While it rushes past, no new pictures are fetched: there would be fifty requests a second for places already gone.
@@ -886,6 +892,7 @@ final class MapView extends View {
         fast |= tinting;
         if (prefs.hasHome) { if (round() > 0) drawCountries(c); else drawNames(c); drawAirports(c); }
         drawHome(c);
+        harbor.draw(c);
         drawTrack(c);
         drawPlanes(c, now, real);
         if (prefs.hasHome) drawCodes(c);
@@ -966,6 +973,7 @@ final class MapView extends View {
         Santa s = santa();
         k = k * 31 + (s == null ? 0 : s.next(santaTime()).at + (tracker.santa ? now / 1000 : 0));  // The presents count up.
         k = k * 31 + space.showing();
+        k = k * 31 + harbor.showing();
         k = k * 31 + (log == null ? 0 : log.hashCode() + logOf + tracker.log.version);
         for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.live() ? t.plane.airborne() ? 2 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
@@ -1027,6 +1035,7 @@ final class MapView extends View {
 
     /** Android is short of memory: what isn't on the screen can be made again. */
     void trim() {
+        harbor.art.trim();
         words.trimToSize(1024);
         shapes.trim();
         if (round() == 0) stars = null;
@@ -1720,6 +1729,7 @@ final class MapView extends View {
         if (log != null) { drawLog(c); return; }
         if (tracker.santa) drawSantaWay(c);
         space.drawWays(c);
+        harbor.drawWay(c);
         if (tracker.followed != null) drawTrack(c, tracker.followed);
         if (tracker.selected != tracker.followed) drawTrack(c, tracker.selected);
     }
@@ -2098,9 +2108,9 @@ final class MapView extends View {
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
-        airportList(c, watchList(c, space.rows(c, santaRow(c, 94, draw), draw), draw), draw);
+        airportList(c, harbor.rows(c, watchList(c, space.rows(c, santaRow(c, 94, draw), draw), draw), draw), draw);
         Plane p = tracker.shown();
-        if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (!tracker.guest.isEmpty()) space.card(c, draw); else if (tracker.santa) santaCard(c, draw);
+        if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (Harbor.mine(tracker.guest)) harbor.card(c, draw); else if (!tracker.guest.isEmpty()) space.card(c, draw); else if (tracker.santa) santaCard(c, draw);
         if (draw) { legend(c); zoomButtons(c); }
     }
 
@@ -2713,7 +2723,7 @@ final class MapView extends View {
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
-        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + harbor.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);

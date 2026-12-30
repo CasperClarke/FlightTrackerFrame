@@ -130,7 +130,8 @@ final class Livery {
             return out;
         }
 
-        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>();  // For Rocket.
+        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>();  // For Rocket and Craft.
+        List<String> ships = new ArrayList<>(), ports = new ArrayList<>(), hulls = new ArrayList<>();  // For Ship.
 
         Book(InputStream from) throws IOException {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
@@ -139,6 +140,9 @@ final class Livery {
         }
 
         private void line(String l) {
+            if (l.charAt(0) == 'W') { hulls.add(l.substring(1, Math.min(l.length(), 60)).split("\t\\[")[0]); return; }  // ShipArt reads the rest when it needs it.
+            if (l.charAt(0) == 'B') { ships.add(l.substring(1, l.lastIndexOf('\t'))); return; }
+            if (l.charAt(0) == 'D') { ports.add(l.substring(1)); return; }
             String rest = l.substring(2);
             int cut = rest.indexOf(' ');
             String first = cut < 0 ? rest : rest.substring(0, cut), then = cut < 0 ? "" : rest.substring(cut + 1);
@@ -157,6 +161,7 @@ final class Livery {
                 case 'G': gears.put(first, then); break;
                 case 'K': rockets.add(rest); break;
                 case 'J': pieces.add(rest); break;
+                case 'E': crafts.add(rest); break;
                 case 'A': paints.put(first, then); break;
             }
         }
@@ -265,6 +270,7 @@ final class Livery {
             if (b == null) b = new Book(context.getAssets().open("liveries.txt"));
             if (b.above.isEmpty()) b.above = Book.ownAbove(context);  // Published before there were any.
             if (b.gears.isEmpty()) b.gears = Book.ownGears(context);
+            ownShips(b);
         } catch (IOException | RuntimeException e) {
             Log.e("FlightFrame", "liveries", e);
             return;
@@ -272,8 +278,16 @@ final class Livery {
         use(b);
     }
 
+    private void ownShips(Book b) throws IOException {
+        if (!b.ships.isEmpty() && !b.ports.isEmpty() && !b.hulls.isEmpty()) return;
+        List<List<String>> own = ShipArt.own(context);
+        b.ships = own.get(0);
+        b.ports = own.get(1);
+        b.hulls = own.get(2);
+    }
+
     private void use(final Book b) {
-        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); Craft.take(b.crafts); Ship.take(b.ships, b.ports, b.hulls); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -311,6 +325,11 @@ final class Livery {
         for (String s : b.paints.values()) draw(usual, null, new JSONObject(s), "N1", 40).recycle();
         for (Above.Form f : new HashSet<>(b.above.values())) Above.body(f, 28, Above.PLAIN, true).recycle();
         for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
+        if (b.ships.isEmpty() || b.ports.isEmpty() || b.hulls.isEmpty()) ownShips(b); else {
+            whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
+            whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");
+            ShipArt.check(new FileInputStream(file), font);
+        }
         keep.run();
         use(b);
     }

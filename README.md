@@ -87,10 +87,17 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   An aircraft picked by hand stays; then a line at the top tells of the launch, and a tap on it or on the rocket's line in the list goes there. Launches abroad are drawn on the map but never move it.
   The rocket only leaves the pad once the launch list says it has, a minute or so after it did; the picture then catches up. Holds and new times show too.
   Way, height and speed are estimates from the planned times: nobody publishes live positions of rockets. Nothing of this wakes the night clock.
-  Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them.
-- **In orbit.** The Space Station, Tiangong, Hubble and ships with crews are on the map where they are now, worked out on the frame from orbits it gets once a day.
+  Crews coming home to the US are shown the same way, from 20 minutes before the landing. Type LAUNCH or LANDING in the search to try them, or BOOSTBACK, FALCON HEAVY, STARSHIP or NEW GLENN for other ways boosters come back.
+- **In orbit.** The Space Station, Tiangong, Hubble and crew and cargo ships on their way are on the map where they are now, worked out on the frame from orbits it gets once a day.
   They never move the map: tap one or type ISS, TIANGONG or HUBBLE in the search to follow it. Its card says when it can next be seen from home, and a line at the top says so a few minutes before.
   **Settings > Map** has a switch for launches and one for orbits.
+- **Cruise ships.** Off until **Settings > Ships > Cruise ships** is on; then the ships and their ports are on the map, and nothing about ships is asked for while it is off.
+  Every ship of Carnival, MSC, Norwegian, Royal Caribbean and Virgin has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
+  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it.
+  Ships are only heard near a coast. In between, the frame moves a ship along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
+  Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
+  Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
+  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -104,7 +111,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Four pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Map* (home, home view, night map, weather, clouds, rare aircraft, rocket launches, space stations, units) and *Frame*
+- **Settings.** Five pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Map* (home, home view, night map, weather, clouds, rare aircraft, rocket launches, space stations, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -279,8 +286,10 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
 | Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most |
-| Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
+| Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
+| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3. A beta service: when it fails, the frame goes on from what it last heard |
+| Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
@@ -289,7 +298,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
-| Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Country names and borders on the globe, land and sea for the ways of ships | [Natural Earth](https://www.naturalearthdata.com) | public domain |
 | Place search | Open-Meteo, freeairportdb | |
 | Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
 | Updates | GitHub releases | asked once a night |
@@ -297,7 +306,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
@@ -386,7 +395,10 @@ the listed destination for 191 of 197.
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
 | `Space.java`, `Launches.java`, `LaunchReader.java` | launches, crews' landings and orbits on the map; when they are asked for, and reading the answers |
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
-| `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py`, see [LIVERIES.md](LIVERIES.md) |
+| `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
+| `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea |
+| `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |

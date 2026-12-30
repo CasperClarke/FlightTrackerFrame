@@ -48,6 +48,7 @@ final class Space {
     static String word(String typed) {
         String s = typed.trim().toUpperCase(Locale.US);
         if (s.matches("LAUNCH|ROCKET|LIFTOFF")) return "LAUNCH";
+        if (s.matches("BOOSTBACK|RTLS|LAUNCH LAND|FALCON HEAVY|STARSHIP|NEW GLENN")) return s.equals("LAUNCH LAND") || s.equals("RTLS") ? "BOOSTBACK" : s;
         if (s.matches("LANDING|SPLASHDOWN|REENTRY")) return "LANDING";
         if (s.matches("ISS|SPACE ?STATION|INTERNATIONAL SPACE STATION")) return "S" + ISS;
         if (s.matches("TIANGONG|CSS")) return "S" + TIANGONG;
@@ -56,10 +57,11 @@ final class Space {
 
     void rehearse(String word) {
         long now = System.currentTimeMillis();
-        if (word.equals("LAUNCH")) {
+        int which = java.util.Arrays.asList("LAUNCH", "BOOSTBACK", "FALCON HEAVY", "STARSHIP", "NEW GLENN").indexOf(word);  // As the examples of Launch.
+        if (which >= 0) {
             Launch l = null;
-            for (Launch x : source.list) if (l == null && x.american && !x.times.isEmpty() && x.kind != null) l = x;
-            source.practice = (l == null ? Launch.example() : l).rehearsal(now + 60000);
+            if (which == 0) for (Launch x : source.list) if (l == null && x.american && !x.times.isEmpty() && x.kind != null) l = x;
+            source.practice = (l == null ? Launch.example(which) : l).rehearsal(now + 60000);
             hidden.remove("Lpractice");
             told.clear();
             seen.clear();
@@ -137,19 +139,18 @@ final class Space {
         shipsAt = now;
         List<Orbit> o = new ArrayList<>();
         docked.clear();
-        for (Orbit s : source.orbits) if ((s.number == ISS || s.number == TIANGONG || s.number == HUBBLE) && !Launches.old(s, now) && s.at(now) != null) { o.add(s); docked.put(s.number, new ArrayList<>()); }
+        for (Orbit s : source.orbits) if ((station(s.number) || s.number == HUBBLE) && !Launches.old(s, now) && s.at(now) != null) { o.add(s); docked.put(s.number, new ArrayList<>()); }
         for (Orbit s : source.orbits) {
-            if (!s.name.matches("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*") || Launches.old(s, now)) continue;
+            if (station(s.number) || !s.name.matches("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*") && Craft.named(s.name, "up", false).isEmpty() || Launches.old(s, now)) continue;
             double[] at = s.at(now);
             if (at == null) continue;
             Orbit to = null;
-            for (int home : new int[] {ISS, TIANGONG}) {
-                Orbit h2 = source.orbit(home);
-                double[] b = h2 == null ? null : h2.at(now);
+            for (Orbit h2 : source.orbits) if (station(h2.number)) {
+                double[] b = h2.at(now);
                 if (b != null && Math.hypot(Math.hypot(at[0] - b[0], at[1] - b[1]), at[2] - b[2]) < 50) to = h2;
             }
             if (to != null && docked.containsKey(to.number)) docked.get(to.number).add(Launches.called(s.name));
-            else if (to == null && s.name.matches("(CREW DRAGON|SOYUZ|SHENZHOU|STARLINER|ORION).*")) o.add(s);  // A crew on its own.
+            else if (to == null && !s.name.contains(" DEB") && !s.name.contains(" R/B")) o.add(s);  // One on its own.
         }
         ships = o;
     }
@@ -171,6 +172,7 @@ final class Space {
         }
         if (t.guests(due, m.busyNow())) {
             told.add(due);
+            if (due.startsWith("R")) lastLanding = landing(due);
             say(due, now, true);
         } else if (!due.isEmpty() && !t.guest.equals(due) && !told.contains(due) && !hidden.contains(due)) {
             if (t.followed != null && say(due, now, false)) told.add(due);
@@ -225,9 +227,9 @@ final class Space {
         passesAt = SystemClock.elapsedRealtime();
         String key = source.version + " " + m.prefs.homeLat + " " + m.prefs.homeLon;
         if (!key.equals(passesFor)) { passesFor = key; passes.clear(); }
-        for (int n : new int[] {ISS, TIANGONG}) {
-            Orbit o = source.orbit(n);
-            if (o == null || Launches.old(o, now)) continue;
+        for (Orbit o : source.orbits) {
+            final int n = o.number;
+            if (!station(n) || Launches.old(o, now)) continue;
             Orbit.Pass p = passes.get(n);
             if (!passes.containsKey(n) || p != null && p.sets < now) {
                 if (!asked.isEmpty()) continue;
@@ -246,6 +248,9 @@ final class Space {
     private static String direction(String d) {
         return d.replace("N", "north").replace("S", "south").replace("E", "east").replace("W", "west");
     }
+
+    /** Also one that only the livery file knows, by a drawing with its number. */
+    private static boolean station(int number) { return number == ISS || number == TIANGONG || number != HUBBLE && Craft.of(String.valueOf(number)) != null; }
 
     static String name(Orbit o) {
         return o.number == ISS ? "The Space Station" : o.number == TIANGONG ? "Tiangong" : o.number == HUBBLE ? "Hubble" : Launches.called(o.name);
@@ -267,7 +272,7 @@ final class Space {
             all.add(new double[] {l.lat, l.lon});
             Launch.Spot s = l.first(Math.max(0, t));
             all.add(new double[] {s.lat, s.lon});
-            if (t < l.burnt) all.add(l.ahead(l.returns.isEmpty() ? 420 : 160));
+            if (t < l.split) all.add(l.ahead(l.returns.isEmpty() ? 420 : 160));
             for (Launch.Return r : l.returns) if (t < r.lands + 20) all.add(l.target(r));
         } else if (h != null) {
             all.add(new double[] {h.lat, h.lon});
@@ -418,6 +423,12 @@ final class Space {
         if (!says.isEmpty()) m.word(c, says, x, y + 26, 14, m.medium, TEXT, 0, 1, true);
     }
 
+    /** How far to turn something on the map that leans this much along its course: upright it is seen from the side, level it points where its nose does. */
+    private static float turn(double course, float lean) {
+        double to = Math.IEEEremainder(course + (lean < 0 ? 180 : 0), 360);
+        return (float) to * RocketArt.ease(Math.abs(lean) / 45);
+    }
+
     /** The rockets themselves, and what is in orbit. */
     void draw(Canvas c) {
         quick = 0;
@@ -431,7 +442,7 @@ final class Space {
             boolean on = m.tracker.guest.equals("S" + o.number);
             c.save();
             c.translate(x, y);
-            art.satellite(c, o.number, on ? 74 : 46);
+            art.satellite(c, o.number, name(o), on ? 74 : 46);
             c.restore();
             m.word(c, name(o), x, y + (on ? 46 : 32), 15, m.medium, TEXT, 0, 1, true);
             quick = Math.max(quick, 0.0072 * perKm);
@@ -444,29 +455,32 @@ final class Space {
                 if (t < r.apart) continue;
                 Launch.Spot s = l.back(r, t);
                 if (!put(s.lat, s.lon)) continue;
-                float size = 34 / l.kind.first.tall;
+                float size = 34 / l.kind.first.tall, lean = (float) l.lean(r, t);
                 c.save();
                 c.translate(x, y);
+                c.rotate(turn(l.course, lean));
                 c.scale(size, size);
+                c.translate(0, l.kind.first.tall / 2 * RocketArt.ease(Math.abs(lean) / 45));
                 if (l.burning(r, t)) art.flame(c, 0, 0, l.kind.first.wide * 0.7f, l.kind.first.tall * 0.55f, l.kind.fuel, beat, 0);
-                art.first(c, l.kind, 0, t > r.lands - 6 && !l.kind.caught ? 1 : 0, true);
+                float legs = t > r.lands - 6 && !l.kind.caught ? 1 : 0;
+                if (r.side) art.sideAlone(c, l.kind, 0, legs, true); else art.first(c, l.kind, 0, legs, true);
                 c.restore();
                 if (t < r.lands) quick = Math.max(quick, s.fast * perKm / 1000);
             }
             Launch.Spot s = l.first(Math.max(0, t));
             if (!put(s.lat, s.lon)) continue;
             Rocket k = l.kind;
-            float all = k.tall(), size = 58 / all;
+            float all = k.tall(), size = 58 / all, lean = (float) l.lean(t);
             c.save();
             c.translate(x, y);
-            if (t > 0) c.rotate((float) s.course * RocketArt.ease(t / 40));
+            c.rotate(turn(s.course, lean));
             c.scale(size, size);
-            boolean one = t < l.burnt;
-            if (t > 0) c.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(t / 40));
-            if (t > -3 && one) art.flames(c, k, t < l.apart, all * 0.45f, beat, 0);
-            else if (t > l.burnt && t < l.inOrbit) art.flame(c, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
+            boolean one = t < l.split;
+            c.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(lean / 45));
+            if (!l.burning(t)) { } else if (one) art.flames(c, k, t < l.apart, all * 0.45f, beat, 0);
+            else art.flame(c, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
             if (one) art.whole(c, k, k.boosters > 0 && (l.apart <= 0 || t < l.apart), true);
-            else art.upper(c, k, 0, t < l.burnt + 40);
+            else art.upper(c, k, 0, t < l.open);
             c.restore();
             if (t > 0 && t < l.inOrbit) quick = Math.max(quick, s.fast * perKm / 1000);
         }
@@ -560,7 +574,7 @@ final class Space {
     static String docks(List<String> there) {
         List<String> crews = new ArrayList<>();
         int cargo = 0;
-        for (String s : there) if (s.matches("(Crew|Soyuz|Shenzhou|Starliner|Orion).*")) crews.add(s); else cargo++;
+        for (String s : there) if (s.matches("(Crew|Soyuz|Shenzhou|Starliner|Orion).*") || !Craft.named(s, "chutes", false).isEmpty()) crews.add(s); else cargo++;
         if (cargo > 0) crews.add(cargo == 1 ? "a cargo ship" : cargo + " cargo ships");
         StringBuilder b = new StringBuilder(crews.isEmpty() ? "" : "Docked: ");
         for (int i = 0; i < crews.size(); i++) b.append(i == 0 ? "" : i == crews.size() - 1 ? " and " : ", ").append(crews.get(i));
@@ -604,7 +618,7 @@ final class Space {
             if (m.measure(ships, 15, m.regular) > inner) for (int i = ships.indexOf(", "); i > 0 && m.measure(ships.substring(0, i + 1), 15, m.regular) <= inner; i = ships.indexOf(", ", i + 1)) cut = i;
             m.say(c, cut < 0 ? m.fit(ships, 15, m.regular, inner) : ships.substring(0, cut + 1), x, y, 15, SOFT, m.regular);
             if (cut > 0) m.say(c, m.fit(ships.substring(cut + 2), 15, m.regular, inner), x, y + 21, 15, SOFT, m.regular);
-            if (o.number == ISS || o.number == TIANGONG) {
+            if (station(o.number)) {
                 Orbit.Pass p = passes.get(o.number);
                 boolean known = passes.containsKey(o.number);
                 m.say(c, "Next seen from home", x, y + 56, 16, SOFT, m.regular);

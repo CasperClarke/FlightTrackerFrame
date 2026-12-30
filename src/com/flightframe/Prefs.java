@@ -19,6 +19,9 @@ final class Prefs {
     long santaGone;              // The one on which he was taken off the list.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
+    boolean ships;               // Whether cruise ships and their ports are shown.
+    static final int MAX_SHIPS = 6;
+    final List<String> fleet = new ArrayList<>();  // Those that are watched: number and name.
     boolean launches, orbits;    // Whether rocket launches and crew landings, and space stations, are shown.
     String zone;                 // The time zone picked, or "" for the one of the location.
     String zoneFor, zoneName;    // What was last asked about, and its zone. For Zones.
@@ -61,6 +64,8 @@ final class Prefs {
         rare = store.getBoolean("rare", true);
         launches = store.getBoolean("launches", true);
         orbits = store.getBoolean("orbits", true);
+        ships = store.getBoolean("ships", false);
+        for (String s : store.getString("fleet", "").split("\n")) if (!s.isEmpty()) fleet.add(s);
         night = Math.max(USUAL, Math.min(CLOCK, store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL)));
         nightFrom = store.getInt("nightFrom", 22 * 60);
         nightUntil = store.getInt("nightUntil", 7 * 60);
@@ -195,7 +200,7 @@ final class Prefs {
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
-                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putString("fleet", android.text.TextUtils.join("\n", fleet)).apply();
     }
 
     /** Made the first time it is needed. */
@@ -242,6 +247,22 @@ final class Prefs {
     }
 
     static boolean sameTail(String a, String b) { return a.replace("-", "").equalsIgnoreCase(b.replace("-", "")); }
+
+    /** Where a ship is on the list of those that are watched, or -1. */
+    int sail(Ship s) {
+        for (int i = 0; i < fleet.size(); i++) for (long id : s.ids) if (fleet.get(i).startsWith(id + " ")) return i;
+        return -1;
+    }
+
+    boolean sails(Ship s) { return sail(s) >= 0; }
+
+    void sail(Ship s, boolean on) {
+        int at = sail(s);
+        if (at >= 0) fleet.remove(at);
+        if (!on) Ship.drop(s);
+        if (on && fleet.size() < MAX_SHIPS) fleet.add(s.ids[0] + " " + s.name.replaceAll("\\s+", " "));
+        save();
+    }
 
     boolean watches(String reg) {
         for (String t : tails) if (sameTail(t, reg)) return true;
