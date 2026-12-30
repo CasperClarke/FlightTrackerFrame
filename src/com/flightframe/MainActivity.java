@@ -352,6 +352,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     // Tracker
     @Override public void onFollowChanged() { if (map != null) map.followChanged(); }
+    @Override public boolean onRest(Airports.Airport a) { return map != null && map.rest(a); }
+    @Override public void onMakeRoom() { if (map != null) map.visit(null, false); }
     @Override public void onClosed() { if (map != null) map.linger(); }
     @Override public void onAirportNews(Airports.Airport a, String title, String detail) { if (map != null) map.news(a, title, detail); }
     @Override public void onMessage(String title, String detail, boolean important) { if (map != null) map.message(title, detail, important); }
@@ -418,6 +420,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public void port(Ship.Port p) { map.pick(p.id); map.panels.invalidate(); }
     @Override public String portState(Ship.Port p) { return map.harbor.state(p); }
+    @Override public String watchedPort(Ship.Port p) { String s = map.harbor.state(p); return s.isEmpty() ? map.harbor.busy(p) : s; }
     @Override public String shipState(Ship s) { return map.harbor.state(s, true); }
     @Override public void watch(Trip t, Plane p) { tracker.add(t, p); }
     @Override public void goTo(String tail, Plane p) { tracker.goTo(tail, p); }

@@ -229,7 +229,7 @@ final class Harbor {
         long real = SystemClock.elapsedRealtime(), since = real - t.guestAt;
         if (s == null && port(t.guest) == null) t.guestOver("It isn't on the list any more");
         else if (s != null && place(s).how == Ship.LOST) t.guestOver(s.name + " hasn't been heard for a while");
-        else if (since > (s != null ? SHIP_MS : PORT_MS) || since > LOOK_MS && real - t.touchedAt > LOOK_MS && t.watchedUp()) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
+        else if (since > (s != null ? SHIP_MS : PORT_MS) && !t.resting() || since > LOOK_MS && real - t.touchedAt > LOOK_MS && t.watchedUp()) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
     }
 
     // ------------------------------------------------------------ the map
@@ -745,7 +745,7 @@ final class Harbor {
     }
 
     /** "3 in port", for the list. */
-    private String busy(Ship.Port p) {
+    String busy(Ship.Port p) {
         List<Ship> in = lying.get(p);
         if (in != null && !in.isEmpty()) return in.size() + " in port";
         int due = 0;
@@ -980,11 +980,12 @@ final class Harbor {
     }
 
     private void watch(Ship.Port p, boolean on) {
-        if (on && m.prefs.ports.size() >= Prefs.MAX_PORTS) { m.message("Already watching " + Prefs.MAX_PORTS + " ports", "Take one off in Settings, under Ships", false); return; }
+        if (on && m.prefs.ports.size() >= Prefs.MAX_PORTS) { m.message("Already watching " + Prefs.MAX_PORTS + " ports", "Remove one in Settings, under Ships", false); return; }
         m.prefs.ports.remove(p.code);
         if (on) m.prefs.ports.add(p.code);
         m.prefs.save();
-        m.message(on ? "Watching " + p.name : "No longer watching " + p.name, !on ? "It is off the list" : m.prefs.portAlerts ? "Ships that come and go will show up here" : "Notifications are off in settings", false);
+        if (on) m.tracker.hold(p.id); else m.tracker.unwatched(p.id);
+        m.message(on ? "Watching " + p.name : "No longer watching " + p.name, !on ? "It's off your list" : m.prefs.portAlerts ? "Ships that come and go will show up here" : "Notifications are off in settings", false);
     }
 
     private final int[] turned = new int[2];  // Which ships of the two lists come first, when there are more than fit.

@@ -58,6 +58,8 @@ final class SettingsPanel extends FrameLayout {
         void port(Ship.Port p);
         /** Which ships are there, in a few words, or "". */
         String portState(Ship.Port p);
+        /** The same for a watched one, where it also counts who is on the way. */
+        String watchedPort(Ship.Port p);
         /** Shows a practice launch or landing, or goes to a space station. word: what was typed. */
         void space(String word);
         /** The launches that are coming, among others. */
@@ -386,13 +388,13 @@ final class SettingsPanel extends FrameLayout {
                 host.settingsChanged();
             });
         }
-        if (n > 0) toggle(group(page), "Notify on the map", "When a ship has come into a watched port or left it", prefs.portAlerts, () -> prefs.portAlerts = !prefs.portAlerts);
+        if (n > 0) toggle(group(page), "Notify on the map", "Show a message when a ship arrives at a watched port or leaves it", prefs.portAlerts, () -> prefs.portAlerts = !prefs.portAlerts);
     }
 
     private View port(final String code) {
         final Ship.Port p = Ship.port(code);
-        String name = p == null ? code : p.name;
-        LinearLayout t = chip(name, p == null ? "" : host.portState(p), "Remove " + name, () -> {
+        String name = p == null ? code : p.name, there = p == null ? "" : host.watchedPort(p);
+        LinearLayout t = chip(name, there.isEmpty() ? "Quiet" : there, "Remove " + name, () -> {
             prefs.ports.remove(code);
             prefs.save();
             removed = code;
@@ -405,14 +407,14 @@ final class SettingsPanel extends FrameLayout {
 
     private void showPort() {
         at = OTHER;
-        keyboard("Add a port", "The port's name, like Miami or Cozumel", true, "Search", this::findPort);
+        keyboard("Add a port", "Enter the port name, like Miami or Cozumel", true, "Search", this::findPort);
     }
 
     private void findPort(String s) {
         results.removeAllViews();
         List<Named.Hit> found = new ArrayList<>();
         for (Named.Hit h : Named.find(s, true)) if (h.port != null) found.add(h);
-        if (found.isEmpty()) { warn(s.trim().length() < 2 ? "Type a name first." : "No cruise port with that name."); return; }
+        if (found.isEmpty()) { warn(s.trim().length() < 2 ? "Enter a name first." : "No cruise port with that name. Check the spelling."); return; }
         Named.Hit sure = Named.meant(found, false);
         if (sure != null) { addPort(sure.port); return; }
         note.setTextColor(SOFT);
@@ -427,8 +429,8 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void addPort(Ship.Port p) {
-        if (prefs.ports.contains(p.code)) { warn(p.name + " is already on the list."); return; }
-        if (prefs.ports.size() < Prefs.MAX_PORTS) prefs.ports.add(p.code);
+        if (prefs.ports.contains(p.code)) { warn(p.name + " is already on your list."); return; }
+        if (prefs.ports.size() < Prefs.MAX_PORTS) { prefs.ports.add(p.code); prefs.held = p.id; }  // The map goes there, as after Watch on its card.
         prefs.save();
         removed = null;
         host.settingsChanged();
@@ -1815,6 +1817,7 @@ final class SettingsPanel extends FrameLayout {
             if (a == null) { warn("No airport with that code."); return; }
             if (prefs.airports.contains(a.code)) { warn(a.shown() + " is already on the list."); return; }
             prefs.airports.add(a.code);
+            prefs.held = "A" + a.code;  // The map goes there, as after Watch on its card.
             prefs.save();
             removed = null;
             host.airportsChanged();

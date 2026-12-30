@@ -295,11 +295,19 @@ final class MapView extends View {
 
     /** Opens an airport's card. With go, the map moves there and stays. */
     void visit(Airports.Airport a, boolean go) {
+        if (a != null && go) tracker.hold("A" + a.code);
         tracker.openAirport(a);
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
         peek = null;
         if (go || a == null) { moved = false; zoomedByHand = false; flingX = flingY = 0; }
+    }
+
+    /** The map goes back to where it rests, unless somebody has moved it or reads something. a: the airport, or null when it is a port, which the tracker opens. */
+    boolean rest(Airports.Airport a) {
+        if (still || fingers || moved || log != null) return false;
+        if (a != null) { visit(a, true); panels.invalidate(); }
+        return true;
     }
 
     private void look(Plane p) {
@@ -331,13 +339,17 @@ final class MapView extends View {
 
     private void closeHere(Runnable close) { close.run(); linger(); }
     private void stopFollowing() { closeHere(() -> tracker.stopFollowing(true)); }
-    private void closeAirport() { closeHere(() -> visit(null, false)); }
+    private void closeAirport() {
+        if (tracker.open != null) tracker.letGo("A" + tracker.open.airport.code);
+        closeHere(() -> visit(null, false));
+    }
 
     /** One that the map went to from an airport's card leads back to that card. */
     private void closePlane() { if (peek != null && tracker.open == null) closeHere(() -> tracker.select(null)); else tracker.select(null); }
 
     /** Lets go of everything and goes home. */
     void leave() {
+        tracker.letGo(prefs.held);
         if (!tracker.guest.isEmpty()) tracker.stopGuest();  // May start following a watched aircraft, which is let go next.
         if (tracker.followed != null || tracker.santa) tracker.stopFollowing(true);
         tracker.hush();
@@ -414,7 +426,7 @@ final class MapView extends View {
     boolean busyNow() { return still || fingers || SystemClock.uptimeMillis() - touchedAt < 20000 && (tracker.selected != null || tracker.open != null || log != null); }
 
     /** Goes to a launch or station that was picked. */
-    void pick(String guest) { tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest) || tracker.touring) tracker.followGuest(guest); }
+    void pick(String guest) { tracker.hold(guest); tracker.select(null); visit(null, false); if (!tracker.guest.equals(guest) || tracker.touring) tracker.followGuest(guest); }
 
     /** Tries out what happens in an emergency, with an aircraft that has none. */
     void drill() {
@@ -948,7 +960,7 @@ final class MapView extends View {
         }
         if (field != null) { visit(field.airport, false); return; }
         if (best == null && log != null) { closeLog(); return; }
-        if (best == null && tracker.selected == null && tracker.open != null) { closeAirport(); return; }
+        if (best == null && tracker.selected == null && tracker.open != null) { if (!tracker.resting()) closeAirport(); return; }  // The one where the map rests has a button for that.
         if (peek != null && best != peek) closePlane();  // It isn't what led the map here any more.
         tracker.select(best == tracker.followed ? null : best);
     }
@@ -1121,7 +1133,7 @@ final class MapView extends View {
     private static final long DROWSY_MS = 5 * 60000, DROWSY_REST_MS = 1000;
 
     private boolean drowsy(long now) {
-        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && tracker.open == null && !tracker.santa && tracker.guest.isEmpty() && log == null;
+        return dim && !still && !fingers && now - touchedAt > DROWSY_MS && tracker.followed == null && tracker.selected == null && (tracker.open == null && tracker.guest.isEmpty() || tracker.resting()) && !tracker.santa && log == null;
     }
 
     private boolean easing;   // A country's name is fading, or an aircraft turning that somebody follows, watches or has opened.
@@ -2680,7 +2692,7 @@ final class MapView extends View {
         buttons.add(new Button(new RectF(x - 32, y - 32, x + 32, y + 32), action));
     }
 
-    private boolean away() { return moved || zoomedByHand || visiting; }
+    private boolean away() { return moved || zoomedByHand || visiting && !tracker.resting(); }
 
     private void corner(Canvas c) {
         float x = w - 50, y = 50;
@@ -2715,7 +2727,7 @@ final class MapView extends View {
         c.drawLine(x - 12, y, x + 12, y, paint);
         if (away()) {
             x -= 68;
-            roundButton(c, x, y, () -> { tracker.select(null); visit(null, false); goHome(false); });
+            roundButton(c, x, y, () -> { tracker.select(null); if (!tracker.resting()) visit(null, false); goHome(false); });
             paint.setStrokeCap(Paint.Cap.ROUND);
             c.drawCircle(x, y, 7, paint);
             for (int i = 0; i < 4; i++) {
@@ -2900,6 +2912,7 @@ final class MapView extends View {
             if (watched) prefs.airports.remove(a.code); else prefs.airports.add(a.code);
             prefs.save();
             tracker.airportsChanged();
+            if (watched) tracker.unwatched("A" + a.code); else visit(a, true);
             message(watched ? "No longer watching " + a.shown() : "Watching " + a.shown(),
                     watched ? "It is off the list" : prefs.airportAlerts ? "Landings and departures will show up here" : "Notifications are off in settings", false);
         });

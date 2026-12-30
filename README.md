@@ -141,7 +141,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   When a real position comes, the ship glides over to it.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
-  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
+  one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port, unless it is a [watched one](#where-the-map-stays).
+  **Watch** on a port's card, or **Settings > Ships > Add a port**, puts up to 4 ports in the list at the top right, with how many ships are in port. The map says when a ship has just come in or left, as far as it was heard,
+  and when one is due by the port's own calendar, each once and at most every 45 seconds, several at one port together. What happened while the frame was off isn't told later. This can be turned off there too.
 - **Sounds.** Off until **Settings > Frame > Sounds** is on. The bing bong heard on board when an aircraft that is watched or followed takes off or lands, and a ship's horn when a
   watched or followed cruise ship leaves port or comes in. They go by what was really heard: an aircraft that only turns up low and climbing has just taken off, but one that is first heard high up, or a ship whose
   report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
@@ -153,6 +155,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
   airport announcements come at most every 45 seconds, grouped, and wait while another message is up. They can be turned off in Settings.
   The card also has the weather there: temperature, rain or fog, wind and clouds, from the airport's own report. Small fields often have none.
+- <a id="where-the-map-stays"></a>**Where the map stays.** A watched airport or port keeps the map until you close its card or stop watching it: tap it in the list, press **Watch** on its card, find it with the search or add it in Settings. With several, the last one chosen has it.
+  What moves goes first: aircraft on the list that take off, launches, Santa, emergencies and whatever is picked by hand. When that is over, the map comes back, also after a restart. An aircraft that was already flying when the place was picked
+  gets the map after 5 minutes without a touch. Messages never move the map, and the world tour doesn't start by itself meanwhile, but its button works, and the map comes back when the tour is ended.
+  Taken off the list, a place stays on the map for another two minutes without a touch.
 - **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
   less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
   before them and out over the half hour after. **Settings > Frame > At night** has *Normal* for no dimming at all, *Dim*, and *Clock*, which shows only
@@ -161,7 +167,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, and those you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, starting over; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Another network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -463,6 +469,7 @@ the listed destination for 191 of 197.
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `PortNews.java` | which ships have come into a watched port or left it, and when that is told |
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |

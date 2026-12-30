@@ -50,6 +50,10 @@ final class Tracker implements Feed.Listener {
 
     interface Host {
         void onFollowChanged();
+        /** Nothing else has the map: back to the watched airport where it rests. False when that can't be done just now. */
+        default boolean onRest(Airports.Airport a) { return false; }
+        /** The watched airport has had the map long enough while something else is followed. */
+        default void onMakeRoom() { }
         void onClosed();  // Somebody closed what the map was at.
         void onAirportNews(Airports.Airport airport, String title, String detail);
         void onMessage(String title, String detail, boolean important);
@@ -107,6 +111,7 @@ final class Tracker implements Feed.Listener {
         this.host = host;
         feed = new Feed(this);
         toured = prefs.tour;
+        heldBefore = held();
         tourFrom = SystemClock.elapsedRealtime() + 2 * 60000;  // First the map itself.
         flights = new Flights(feed::ask, () -> routeFor = "");
         landings = new Landings(prefs, flights, feed::ask);
@@ -360,6 +365,84 @@ final class Tracker implements Feed.Listener {
 
     /** The aircraft whose card is open: the tapped one, else the followed one unless an airport's card is in its place. */
     Plane shown() { return selected != null ? selected : open != null ? null : followed; }
+
+    // ------------------------------------------------------------ where the map rests
+
+    // The watched airport or port that was chosen last keeps the map as an aircraft does, but everything that moves goes first, and
+    // afterwards the map comes back to it. It is let go when it is closed by hand or taken off the list.
+    private static final long ROOM_MS = 5 * 60000;
+    private long restedAt;
+    private String heldBefore = "", leaving = "";  // leaving: a place that was taken off the list while the map was there. It stays for a moment, for somebody who changes their mind.
+
+    private boolean listed(String place) {
+        return place.length() > 1 && (place.charAt(0) == 'A' ? prefs.airports : prefs.ports).contains(place.substring(1));
+    }
+
+    /** Chosen by hand. One that isn't watched is only looked at. */
+    void hold(String place) {
+        if (!listed(place)) return;
+        exploring = false;
+        if (place.equals(prefs.held)) return;
+        prefs.held = heldBefore = place;
+        prefs.save();
+    }
+
+    void unwatched(String place) { letGo(place); leaving = place; }
+
+    /** Closed by hand, or taken off the list. */
+    void letGo(String place) {
+        if (prefs.held.isEmpty() || !prefs.held.equals(place)) return;
+        prefs.held = "";
+        prefs.save();
+    }
+
+    /** The place that keeps the map, or "" when there is none, also while ships are switched off. */
+    String held() { return listed(prefs.held) && (prefs.held.charAt(0) == 'A' || prefs.ships) ? prefs.held : ""; }
+
+    /** Whether the map is there now. */
+    boolean resting() { String h = held(); return !h.isEmpty() && h.equals(where()); }
+
+    private String where() { return open != null ? "A" + open.airport.code : guest; }
+
+    /** "Miami", or "". */
+    private String placeName(String h) {
+        if (h.isEmpty()) return "";
+        Ship.Port p = h.charAt(0) == 'D' ? Ship.port(h.substring(1)) : null;
+        Airports.Airport a = h.charAt(0) == 'A' && airports != null ? airports.find(h.substring(1)) : null;
+        return p != null ? p.name : a != null ? a.shown() : h.substring(1);
+    }
+
+    /** About once a second: to that place when nothing else has the map, and away from an airport for an aircraft that was followed before. */
+    private void rest(long now) {
+        if (now - restedAt < 1000) return;
+        restedAt = now;
+        if (!prefs.held.isEmpty() && !listed(prefs.held)) unwatched(prefs.held);
+        if (!leaving.isEmpty()) {
+            if (listed(leaving) || !leaving.equals(where())) leaving = "";
+            else if (now - touchedAt > LANDED_MS && !host.onBusy()) {
+                String title = "No longer watching " + placeName(leaving);
+                if (open != null) { host.onMakeRoom(); if (followed == null) host.onMessage(title, "Back to the home view", true); } else guestOver(title);
+                leaving = "";
+            }
+        }
+        String h = held();
+        if (h.isEmpty() || !prefs.hasHome) { heldBefore = h; return; }
+        if (touring && !exploring && !host.onBusy()) { guest = ""; stopFollowing(false); }  // The tour is for when the map has nowhere else to be.
+        if (!h.equals(heldBefore)) {  // Added in the settings: from another place it goes there once they are closed.
+            if (host.onBusy()) return;
+            heldBefore = h;
+            if (followed == null && !resting() && where().length() > 1 && "AD".indexOf(where().charAt(0)) >= 0) { if (open != null) host.onMakeRoom(); else guest = ""; }
+        }
+        if (open != null) {
+            if (followed != null && !touring && selected == null && resting() && now - touchedAt > ROOM_MS) host.onMakeRoom();
+            return;
+        }
+        if (followed != null || selected != null || !guest.isEmpty() || santa || santaDue() || waits() || exploring || touring || watchedUp() || host.onBusy()) return;
+        if (h.charAt(0) == 'A') {
+            Airports.Airport a = airports == null ? null : airports.find(h.substring(1));
+            if (a != null) host.onRest(a);
+        } else if (Ship.port(h.substring(1)) != null && host.onRest(null)) followGuest(h, false);
+    }
 
     // ------------------------------------------------------------ airports
 
@@ -619,6 +702,7 @@ final class Tracker implements Feed.Listener {
         touring(false);
         tourFrom = SystemClock.elapsedRealtime() + IDLE_MS;
         guestSkips.add(guest);
+        letGo(guest);
         guest = "";
         host.onFollowChanged();
         for (Watch w : watches) if (wanted(w)) { start(w.plane); break; }
@@ -634,6 +718,8 @@ final class Tracker implements Feed.Listener {
 
     /** The followed one has landed or gone quiet: on to the next on the list that is up, else home. */
     private void moveOn(String title, String home) {
+        String rest = placeName(held());
+        if (!rest.isEmpty() && home.equals("Back to the home view")) home = "Back to " + rest;
         stopFollowing(false);
         tourFrom = Math.max(tourFrom, SystemClock.elapsedRealtime() + 60000);  // Home for a moment, so that this can be read.
         for (Watch w : watches) {
@@ -1035,6 +1121,7 @@ final class Tracker implements Feed.Listener {
         dues(now);
         lookOut(now);
         alarm(now);
+        rest(now);
         roam(now);
         landQuiet(now);
         carryOn(now);
