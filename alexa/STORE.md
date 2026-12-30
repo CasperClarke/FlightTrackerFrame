@@ -34,5 +34,5 @@ For the **Distribution** tab of the Alexa developer console.
 ## Before it is submitted
 
 - The privacy policy's address works only once this is on `main`.
-- The release that the testers download must have Alexa in it, so not 1.7.0 or older.
+- The release that the testers download must have Alexa in it: 1.9.0 or newer.
 - Everybody's frames then use the relay of this repository. Its free plan allows 100,000 requests a day, and at most 20 frames can wait for their code at the same time.
