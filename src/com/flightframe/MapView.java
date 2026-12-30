@@ -3040,10 +3040,15 @@ final class MapView extends View {
         c.drawCircle(x, y, 5, paint);
     }
 
-    /** Appear with a touch and leave again, so the resting map stays clean. */
+    /**
+     * Appear with a touch and leave again, so the resting map stays clean. Beside the lists on the right when those reach down
+     * here. Nothing to press at w - 50, h - 146: minus was there until 1.14.0, and on one real frame no touch at that spot
+     * reached the map. Something else took it.
+     */
     private void zoomButtons(Canvas c) {
         if (SystemClock.uptimeMillis() - touchedAt > 8000) return;
-        float x = w - 50, y = h - 214;
+        float x = w - 50, y = h - 308;
+        for (RectF r : hud) if (r.left > w / 2 - 60 && r.top < y && r.bottom > y - 40) x = w - 334;
         for (int i = 0; i < 2; i++) {
             final int by = i == 0 ? 1 : -1;
             roundButton(c, x, y + i * 68, () -> step(by));
