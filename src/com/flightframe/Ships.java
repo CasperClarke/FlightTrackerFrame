@@ -19,11 +19,12 @@ import org.json.JSONObject;
  *
  * Positions come from Open Waters, which gathers what volunteers' receivers hear; no key, free for uses like this one,
  * at most 120 questions a minute from one connection. Ten ships fit in one question, so a round of all takes about a dozen, a
- * few seconds apart. Waves are from Open-Meteo. Main thread, but for the asking.
+ * few seconds apart. Many ships also send weather reports, which NOAA gathers (Sightings): one question every half hour for the whole
+ * fleet. Waves are from Open-Meteo. Main thread, but for the asking.
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE;
+    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10;
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -36,11 +37,13 @@ final class Ships {
     long answeredAt;             // Clock milliseconds of the last answer.
     private final Prefs prefs;
     private final Executor worker;
-    private final Chart sea;
+    final Chart sea;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
-    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest;
+    private long roundAt, askAt, nearAt, restUntil, rest, keptAt, waveRest, weatherAt, weatherRest;
+    private int part;             // How many call signs of the fleet the weather reports have been asked for.
+    private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
 
     Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
@@ -62,11 +65,12 @@ final class Ships {
                 List<Ship> some = new ArrayList<>();
                 int ids = 0, first = next;
                 for (; next < Ship.all.size() && ids + Ship.all.get(next).ids.length <= MANY; next++) { some.add(Ship.all.get(next)); ids += Ship.all.get(next).ids.length; }
-                if (next >= Ship.all.size()) { next = 0; roundAt = real + ROUND; }
+                if (next >= Ship.all.size()) { next = 0; roundAt = real + ROUND; round = true; }
                 ask(some, first);
                 return;
             }
         }
+        if (round && next == 0 && real >= weatherAt && weather(now)) return;
         if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
@@ -77,7 +81,7 @@ final class Ships {
 
     private void work(final Ship s) {
         asking = true;
-        final double[] ends = s.ends();
+        final Ship.Leg ends = s.ends();
         final long at = s.at;
         worker.execute(() -> {
             Sea.Way w = null;
@@ -120,6 +124,38 @@ final class Ships {
         });
     }
 
+    /** Asks for the weather reports of the fleet. False when no call sign is known. */
+    private boolean weather(final long now) {
+        List<String> all = new ArrayList<>();
+        for (Ship s : Ship.all) if (!s.call.isEmpty() && !all.contains(s.call)) all.add(s.call);
+        if (part >= all.size()) part = 0;
+        if (all.isEmpty()) return false;
+        final int to = Math.min(all.size(), part + Sightings.MANY);
+        final boolean done = to == all.size();
+        final String url = Sightings.question(all.subList(part, to));
+        asking = true;
+        worker.execute(() -> {
+            java.util.Map<String, List<Sightings.Fix>> got = null;
+            try {
+                got = Sightings.read(new String(source.get(url), "UTF-8"), now);
+            } catch (Net.HttpError e) {
+                if (e.code == 404) got = new java.util.HashMap<>(); else Log.i("FlightFrame", "ships' weather: " + e);  // That is how it says that there is none.
+            } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "ships' weather: " + e); }
+            final java.util.Map<String, List<Sightings.Fix>> fixes = got;
+            main.post(() -> {
+                asking = false;
+                long real = SystemClock.elapsedRealtime();
+                if (fixes == null) { weatherRest = Math.min(4 * WEATHER, Math.max(5 * MINUTE, weatherRest * 2)); weatherAt = real + weatherRest; return; }
+                weatherRest = 0;
+                part = done ? 0 : to;
+                weatherAt = real + (done ? WEATHER : GAP);
+                for (Ship s : Ship.all) { List<Sightings.Fix> f = fixes.get(s.call); if (f != null) s.sighted(f); }
+                version++;
+            });
+        });
+        return true;
+    }
+
     /** One ship of an answer. Anything odd about it leaves it out. */
     static Ship take(JSONObject f) {
         try {
@@ -130,7 +166,15 @@ final class Ships {
             if (s == null || !(Math.abs(lat) < 85) || !(Math.abs(lon) <= 180)) return null;
             long when = LaunchReader.when(p.getString("position_at"));
             if (when <= 0 || when > System.currentTimeMillis() + 10 * MINUTE) return null;
+            String call = p.isNull("callsign") ? "" : Sightings.clean(p.optString("callsign"));
+            if (!call.isEmpty()) s.call = call;
             double course = p.optDouble("cog", -1), heading = p.optDouble("heading", -1), speed = p.optDouble("sog", 0);
+            double bow = p.optDouble("to_bow", 0), stern = p.optDouble("to_stern", 0);
+            if (heading >= 0 && heading < 360 && bow > 0 && stern > 0 && bow + stern < 420) {  // What it reports is where its antenna is, often 100 m from the middle.
+                double km = (bow - stern) / 2000, a = Math.toRadians(heading);
+                lat += km * Math.cos(a) / 111.2;
+                lon += km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
+            }
             s.report(lat, lon, speed >= 0 && speed < 60 ? (float) speed : 0, course >= 0 && course < 360 ? (float) course : -1, heading >= 0 && heading < 360 ? (float) heading : -1,
                     p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination").trim(), Ship.due(p.optString("eta"), when), when, null);
             return s;
@@ -168,7 +212,11 @@ final class Ships {
         if (folder == null) return;
         JSONArray all = new JSONArray();
         try {
-            for (Ship s : Ship.all) if (s.at > 0) all.put(new JSONArray().put(s.ids[0]).put(s.lat).put(s.lon).put((double) s.speed).put((double) s.course).put((double) s.heading).put(s.status).put(s.said).put(s.due).put(s.at).put(s.from == null ? "" : s.from.code));
+            for (Ship s : Ship.all) {
+                Ship.Radio r = s.radio();  // Weather reports are asked for again.
+                if (r != null) all.put(new JSONArray().put(s.ids[0]).put(r.lat).put(r.lon).put((double) r.speed).put((double) r.course).put((double) r.heading).put(r.status).put(r.said).put(r.due).put(r.at)
+                        .put(s.from == null ? "" : s.from.code).put(s.leftAt).put(s.call));
+            }
         } catch (JSONException e) { return; }
         final String text = all.toString();
         worker.execute(() -> {
@@ -193,7 +241,11 @@ final class Ships {
             for (int i = 0; all != null && i < all.length(); i++) try {
                 JSONArray a = all.getJSONArray(i);
                 Ship s = Ship.of(a.getLong(0));
-                if (s != null) s.report(a.getDouble(1), a.getDouble(2), (float) a.getDouble(3), (float) a.getDouble(4), (float) a.getDouble(5), a.getInt(6), a.getString(7), a.getLong(8), a.getLong(9), Ship.port(a.getString(10)));
+                if (s == null) continue;
+                s.call = Sightings.clean(a.optString(12));
+                round |= !s.call.isEmpty();
+                s.left(Ship.port(a.getString(10)), a.optLong(11));
+                s.report(a.getDouble(1), a.getDouble(2), (float) a.getDouble(3), (float) a.getDouble(4), (float) a.getDouble(5), a.getInt(6), a.getString(7), a.getLong(8), a.getLong(9), null);
             } catch (JSONException e) { return; }
             version++;
         });

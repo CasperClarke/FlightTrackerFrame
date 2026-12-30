@@ -54,7 +54,7 @@ final class MapView extends View {
     final List<RectF> taken = new ArrayList<>();
     private List<RectF> covered = new ArrayList<>();  // Where aircraft and their tags were in the last frame.
     final List<Button> buttons = new ArrayList<>();
-    private final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
+    final List<RectF> hud = new ArrayList<>();  // Where information sits; aircraft fade out behind it.
     private final Path jet = new Path();
     private RectF pressed;
     private boolean tapUsed;
@@ -264,8 +264,11 @@ final class MapView extends View {
         cy = Math.max(edge, Math.min(1 - edge, cy));
     }
 
+    /** How close the map goes. Closer in a port, where ships in their real size have to fit their piers. */
+    private float most() { return harbor.near(cx, cy) ? 16 : MAX_ZOOM; }
+
     private void zoomAt(float by, float x, float y) {
-        float next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom + by));
+        float next = Math.max(MIN_ZOOM, Math.min(most(), zoom + by));
         double before = scale();
         zoom = targetZoom = next;
         double keep = (1 / before - 1 / scale()) * (1 - round());
@@ -276,7 +279,7 @@ final class MapView extends View {
     }
 
     private void step(float by) {
-        targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round((targetZoom + by) * 2) / 2f));
+        targetZoom = Math.max(MIN_ZOOM, Math.min(most(), Math.round((targetZoom + by) * 2) / 2f));
         markZoomed();
     }
 
@@ -921,6 +924,7 @@ final class MapView extends View {
         if (prefs.hasHome) { if (round() > 0) drawCountries(c); else drawNames(c); drawAirports(c); }
         drawHome(c);
         harbor.draw(c);
+        easing |= harbor.gliding();
         drawTrack(c);
         drawPlanes(c, now, real);
         if (prefs.hasHome) drawCodes(c);

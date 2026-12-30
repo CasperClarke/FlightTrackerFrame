@@ -119,8 +119,15 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   **Settings > Map** has a switch for launches and one for orbits.
 - **Cruise ships.** Off until **Settings > Ships > Cruise ships** is on; then the ships and their ports are on the map, and nothing about ships is asked for while it is off.
   Every ship of Carnival, MSC, Norwegian, Royal Caribbean and Virgin has its own drawing, from the side and from above; any other passenger ship can be added by name there and gets a plain one.
+  Ships in a port are listed beside it with their names; tap one, or *more* for the rest on the port's card. Seen from far away a tap on them opens the port. Close up they lie at their piers in their real size:
+  where they reported from, or, if nobody hears them, at the terminal their line usually takes there (big US ports so far). In a port the map can go closer than elsewhere.
+  The map goes closer to a ship the nearer it is to land, so that the coast is in view, and stays wide on the open sea. A zoom set by hand stays.
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it.
-  Ships are only heard near a coast. In between, the frame moves a ship along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
+  Receivers hear ships only near a coast. Far from it many can be placed by the weather reports they send to NOAA, about once an hour and up to 10 km off: many ships of Royal Caribbean, Celebrity, Disney and Holland America,
+  some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
+  In between, the frame moves a ship on at its speed and along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
+  At 15 big US ports it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
+  When a real position comes, the ship glides over to it.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
   one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port.
@@ -318,6 +325,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
 | Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3. A beta service: when it fails, the frame goes on from what it last heard |
+| Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
@@ -427,6 +435,7 @@ the listed destination for 191 of 197.
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/sea.bin`, `tools/make_sea.py` | the way by sea between two places, and the script that makes its map of land and sea |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
