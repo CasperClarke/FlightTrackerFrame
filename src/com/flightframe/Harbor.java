@@ -299,6 +299,29 @@ final class Harbor {
         return x != GONE && x > -80 && x < m.w + 80 && y > -80 && y < m.h + 80;
     }
 
+    private double[] wentX = new double[0], wentY = new double[0];
+    private boolean[] guessed = new boolean[0];
+
+    /** The way behind it, as it was heard, up to where it is drawn now. */
+    private void drawVoyage(Canvas c, Ship s, Ship.Place p) {
+        Voyage.Line l = s.past == null ? null : s.past.line;
+        if (l == null || l.n == 0) return;
+        int most = l.n + 2 + (s.way == null ? 0 : s.way.at.length);
+        if (wentX.length < most) { wentX = new double[most + 50]; wentY = new double[most + 50]; guessed = new boolean[most + 50]; }
+        System.arraycopy(l.x, 0, wentX, 0, l.n);
+        System.arraycopy(l.y, 0, wentY, 0, l.n);
+        System.arraycopy(l.guess, 0, guessed, 0, l.n);
+        int n = l.n;
+        if (p.how != Ship.STILL || !p.guess) {
+            guessed[n - 1] = p.guess;
+            // Since the last report along the way it is thought to take.
+            double gone = !p.guess || s.way == null ? 0 : p.gone >= 0 ? p.gone : p.in == s.to && s.to != null ? s.way.length() : 0;
+            for (int i = 0; gone > 0 && i < s.way.at.length && s.way.far[i] < gone; i++) { wentX[n] = Geo.x(s.way.at[i][1]); wentY[n] = Geo.y(s.way.at[i][0]); guessed[n++] = true; }
+            wentX[n] = p.x(); wentY[n] = p.y(); guessed[n++] = p.guess;
+        }
+        m.drawVoyage(c, wentX, wentY, guessed, n, Math.min(l.leg, n - 1), put(p) ? Math.max(90, large(s, zoom(), 1 / Geo.kmPerPx(m.centerLat(), zoom()))) * 0.5f : 0);
+    }
+
     /** The way ahead of the followed ship, dotted. */
     void drawWay(Canvas c) {
         Ship s = ship(m.tracker.guest);
@@ -358,6 +381,8 @@ final class Harbor {
         if (!on()) return;
         double zoom = zoom(), perKm = 1 / Geo.kmPerPx(m.centerLat(), zoom);
         String guest = m.tracker.guest;
+        Ship looked = ship(guest);
+        if (looked != null) drawVoyage(c, looked, place(looked));  // Below the ships and names.
         berths.clear();
         List<Object[]> later = new ArrayList<>();
         for (int first = 1; first >= 0; first--) for (Ship.Port p : Ship.ports) {
@@ -810,21 +835,26 @@ final class Harbor {
     private void shipCard(Canvas c, final Ship s, boolean draw) {
         final Ship.Place p = place(s);
         List<Stop> week = week(s, p, System.currentTimeMillis());
-        boolean listed = !week.isEmpty();
+        boolean listed = !week.isEmpty(), docked = p.how == Ship.DOCKED || p.how == Ship.LATE;
+        final Ship.Port origin = docked ? null : s.origin();  // Without it there is no such line.
         float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, body = 226;
-        boolean docked = p.how == Ship.DOCKED || p.how == Ship.LATE;
         String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands, s.to) : "");
-        String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : new String[] {"From", s.from == null ? "Not known yet" : s.from.name},
+        String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : origin == null ? null : new String[] {"From", origin.name},
             {docked ? "Next" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
         float tight = 1;
         if (listed) {
-            float days = 0;
-            for (Stop o : week) days += STEP + o.more();
             body -= 46;
-            tight = Math.max(0.78f, Math.min(1, (m.h - 18 - Scene.TALL + 90 - body - 40 - 168) / days));  // Many second lines move closer together instead of reaching the clock.
+            float days = 0, room = m.h - 18 - Scene.TALL + 90 - body - 40 - 168;
+            for (Stop o : week) days += STEP + o.more();
+            if (origin != null) {
+                while (week.size() > 1 && (days + STEP) * 0.78f > room) days -= STEP + week.remove(week.size() - 1).more();  // The last day makes way for it.
+                week.add(0, new Stop("From", origin.name, "", false));
+                days += STEP;
+            }
+            tight = Math.max(0.78f, Math.min(1, room / days));  // Many second lines move closer together instead of reaching the clock.
             body += days * tight;
         }
-        else for (String[] l : lines) body += more(l[0], l[1], inner);
+        else for (String[] l : lines) body += l == null ? -26 : more(l[0], l[1], inner);
         float less = Math.max(0, Math.min(90, 18 + Scene.TALL + body + 40 + 168 - m.h));  // The clock is above.
         float high = Scene.TALL - less, tall = 18 + high + body, top = m.h - tall - 40;
         RectF box = new RectF(left, top, left + wide, top + tall);
@@ -840,11 +870,13 @@ final class Harbor {
         y += 60;
         if (listed) week(c, week, x, y - 4, inner, tight);
         else {
-            line(c, lines[0][0], lines[0][1], x, y, inner);
-            y += 26 + more(lines[0][0], lines[0][1], inner);
+            if (lines[0] != null) {
+                line(c, lines[0][0], lines[0][1], x, y, inner);
+                y += 26 + more(lines[0][0], lines[0][1], inner);
+            }
             line(c, lines[1][0], lines[1][1], x, y, inner);
         }
-        m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Its weather report came " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (listed ? ". Port times, can change" : p.guess && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
+        m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (listed ? ". Port times, can change" : p.guess && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);
         float half = (inner - 10) / 2, foot = top + tall - 68;
         m.textButton(c, watched ? "Watching \u2713" : "Watch", new RectF(x, foot, x + half, foot + 48), false, () -> watch(s, !watched));

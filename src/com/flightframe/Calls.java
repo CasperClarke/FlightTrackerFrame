@@ -100,6 +100,16 @@ final class Calls {
         return null;
     }
 
+    /** The port it left last by its calendar, not long before it was last heard, or null. */
+    static Call last(Ship s) {
+        Call best = null;
+        for (Call c : of(s)) {
+            if (c.likely || c.leaves == 0 || c.port == s.in || c.leaves > s.at || s.at - c.leaves > DAY * 3 / 2) continue;
+            if (Geo.km(s.lat, s.lon, c.port.lat, c.port.lon) / FAST * Ship.HOUR <= s.at - c.leaves + Ship.HOUR) best = c;
+        }
+        return best;
+    }
+
     /** The call it is on, lying in that port, or null. */
     static Call here(Ship s) {
         if (s.in != null) for (Call c : of(s)) if (c.port == s.in && c.begins() - 6 * Ship.HOUR <= s.at && s.at < c.over() + 6 * Ship.HOUR) return c;

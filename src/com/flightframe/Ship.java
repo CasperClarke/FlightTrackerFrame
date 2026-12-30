@@ -325,11 +325,13 @@ final class Ship {
     long sails;           // When it leaves "in" by the port's calendar, 0 when that isn't known.
     boolean listed;       // "to" comes from a port's calendar, not from the ship.
     private List<Sightings.Fix> track = Collections.emptyList();
+    long sends;           // Which of its numbers was heard last.
     private Radio radio;
+    Voyage past;          // Where it has been, once somebody looked at it, or null.
     float wave = -1, period;  // In meters and seconds; -1 when not known.
     long waveAt;
 
-    Ship(long[] ids, String name, String line, String kind, int year) { this.ids = ids; this.name = name; this.line = line; this.kind = kind; this.year = year; id = "B" + ids[0]; }
+    Ship(long[] ids, String name, String line, String kind, int year) { this.ids = ids; this.name = name; this.line = line; this.kind = kind; this.year = year; id = "B" + ids[0]; sends = ids[0]; }
 
     /** Short enough for a list: "Icon" of the Seas. */
     String brief() { return name.replaceFirst(" of the Seas$", ""); }
@@ -354,6 +356,8 @@ final class Ship {
         if (o.at == 0 || o.at < at) return;
         radio = o.radio;
         track = o.track;
+        past = o.past; sends = o.sends;
+        if (past != null) { past.changed = true; past.builtAt = 0; }  // Its ports are other objects now.
         left(o.from == null ? null : port(o.from.code), o.leftAt);
         settle();
         if (o.way != null && o.wayFor.equals(leg()) && (to == null ? o.to == null : o.to != null && o.to.lat == to.lat && o.to.lon == to.lon)) { way = o.way; wayFor = o.wayFor; }
@@ -367,6 +371,13 @@ final class Ship {
         settle();
     }
 
+    /** The port it came from, or null when nobody knows. */
+    Port origin() {
+        Calls.Call c = Calls.last(this);
+        if (c != null && c.leaves > leftAt && (past == null || past.line == null || past.agrees(c))) return c.port;
+        return past != null && past.line != null && past.line.hidden > leftAt ? null : from;
+    }
+
     /** Where it lay at that time. */
     void left(Port p, long at) { if (p != null && at >= leftAt) { from = p; leftAt = at; } }
 
@@ -377,6 +388,7 @@ final class Ship {
         r.lat = lat; r.lon = lon; r.speed = speed; r.course = course; r.heading = heading; r.status = status; r.said = said; r.due = due; r.at = at;
         radio = r;
         if (from != null) left(from, Math.max(leftAt, 1));
+        if (past != null) past.hear(at, lat, lon);
         settle();
         return true;
     }
@@ -384,6 +396,7 @@ final class Ship {
     /** Weather reports, in any order. */
     void sighted(List<Sightings.Fix> more) {
         track = Sightings.join(track, more);
+        if (past != null) past.see(more);
         settle();
     }
 

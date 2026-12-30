@@ -51,6 +51,15 @@ final class Approach {
         return best;
     }
 
+    /** The rest of the way from there out to sea, along the track of this berth. */
+    static List<double[]> rest(Ship.Berth b, double lat, double lon) {
+        List<double[]> all = new ArrayList<>();
+        Spot s = nearest(b.track, lat, lon);
+        if (s.km > 0.05) all.add(new double[] {s.lat, s.lon});
+        for (int i = s.next - 1; i >= 0; i--) all.add(b.track[i]);
+        return all;
+    }
+
     /** The place on a track after so many km. */
     private static double[] on(double[][] track, double km) {
         for (int i = 1; i < track.length; i++) {

@@ -131,6 +131,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
   The map goes closer to a ship the nearer it is to land, so that the coast is in view, and stays wide on the open sea. A zoom set by hand stays.
   Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
+  A light blue line shows where the tapped ship has been in the last 10 days, brighter since its last port. It is dashed where nobody heard the ship for hours, because that part is only estimated. This is asked for once a ship is tapped, one or two short questions, and kept on the frame for the last 12 ships.
+  *From* is the last port the ship was seen lying in, or the last one in the port calendars. When it was silent for so long that it may have called somewhere unseen, the card has no such line.
   Where there is no pier, as at Grand Cayman, ships lie at anchor off the shore, bow into the wind, and small boats go between them and the port.
   Receivers hear ships only near a coast. Far from it many can be placed by the weather reports they send to NOAA, about once an hour and up to 10 km off: many ships of Royal Caribbean, Celebrity, Disney and Holland America,
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.

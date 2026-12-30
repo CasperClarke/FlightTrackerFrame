@@ -2112,6 +2112,47 @@ final class MapView extends View {
         paint.setStrokeCap(Paint.Cap.BUTT);
     }
 
+    /** Where a ship has been. x and y as in Geo; guess: which pieces nobody saw, those are dashed; from place "leg" on it is the way since its last port; free: so many pixels around the end stay free, where the ship is drawn. */
+    void drawVoyage(Canvas c, double[] x, double[] y, boolean[] guess, int n, int leg, float free) {
+        if (n < 2) return;
+        if (pathAt.length < n * 2 + 2) { pathAt = new float[(n + 50) * 2]; stretch = new float[(n + 50) * 2]; stretchTints = new int[n + 50]; stretchDark = new int[n + 50]; java.util.Arrays.fill(stretchDark, 0x8c000000); }
+        float[] at = pathAt;
+        for (int i = 0; i < n; i++) { place(x[i], y[i]); at[2 * i] = px; at[2 * i + 1] = py; }
+        float ex = at[2 * n - 2], ey = at[2 * n - 1];
+        if (ex != GONE) for (; n > 1; n--) {
+            float ax = at[2 * n - 4], ay = at[2 * n - 3], off = ax == GONE ? free : (float) Math.hypot(ax - ex, ay - ey);
+            if (off <= free && ax != GONE) continue;
+            if (ax == GONE) break;
+            float bx = at[2 * n - 2], by = at[2 * n - 1], low = 0, high = 1;  // Where this piece comes that near.
+            for (int i = 0; i < 12; i++) { float k = (low + high) / 2; if (Math.hypot(ax + (bx - ax) * k - ex, ay + (by - ay) * k - ey) > free) low = k; else high = k; }
+            at[2 * n - 2] = ax + (bx - ax) * low; at[2 * n - 1] = ay + (by - ay) * low;
+            break;
+        }
+        leg = Math.min(leg, n - 1);
+        for (int part = 0; part < 2; part++) {                 // What was before the last port first, and fainter.
+            int start = part == 0 ? 0 : leg, end = part == 0 ? leg : n - 1, tint = part == 0 ? 0x8c8fd3e8 : 0xff8fd3e8;
+            for (int from = start, i = start; i <= end; i++) {
+                if (i < end && seen(at, i) && guess[i] == guess[from]) continue;
+                if (i > from) piece(c, at, from, i, guess[from], tint, part == 0);
+                from = i < end && seen(at, i) ? i : i + 1;
+                if (from == i && i + 1 == end) { piece(c, at, i, end, guess[i], tint, part == 0); break; }
+            }
+        }
+    }
+
+    private void piece(Canvas c, float[] at, int from, int to, boolean guess, int tint, boolean faint) {
+        if (guess) { drawGuess(c, at, from, to, tint); return; }
+        int m = 0, left = 0;
+        for (int k = from; k <= to; k++) {
+            if (k > from && k < to && left < STRAIGHT && straight(stretch, m - 1, at, k)) { left++; continue; }
+            left = 0;
+            stretch[2 * m] = at[2 * k]; stretch[2 * m + 1] = at[2 * k + 1];
+            stretchTints[m++] = tint;
+        }
+        if (!faint) ribbon(c, stretch, stretchDark, m, 6);
+        ribbon(c, stretch, stretchTints, m, faint ? 2.6f : 3.6f);
+    }
+
     /** Whether point k is within a third of a pixel of the way from the last one that was kept to the next. */
     private static boolean straight(float[] kept, int last, float[] at, int k) {
         float ax = kept[2 * last], ay = kept[2 * last + 1], dx = at[2 * k + 2] - ax, dy = at[2 * k + 3] - ay, x = at[2 * k] - ax, y = at[2 * k + 1] - ay;

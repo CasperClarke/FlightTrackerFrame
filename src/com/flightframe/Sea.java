@@ -271,6 +271,9 @@ final class Sea {
         return true;
     }
 
+    /** Whether a straight line has no land between its ends, to within a mile. */
+    boolean clear(double lat1, double lon1, double lat2, double lon2) { return clear(new double[] {lat1, lon1}, new double[] {lat2, lon2}, NEAR); }
+
     /** From one place to another along these squares: put into out, without the start. Far from land only the squares count. */
     private void fine(double[] from, double[] to, int[] cells, List<double[]> out) {
         List<double[]> all = new ArrayList<>();
