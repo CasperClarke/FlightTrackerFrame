@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Lists from the livery file that go with its drawings: launch sites, landing places, colors of flames, which aircraft are worth a
- * visit, where there is sea. tools/liveries/tables.py explains the lines. The app has its own copy of each, for a file without. Any thread.
+ * visit, canals. tools/liveries/tables.py explains the lines. The app has its own copy of each, for a file without. Any thread.
  */
 final class Tables {
     private static volatile Map<String, List<String[]>> all = new HashMap<>();
@@ -63,7 +63,7 @@ final class Tables {
             case "leg": full(f, 4); number(f[1], 0, 20); number(f[2], 0, 100); number(f[3], 0, 180); return true;
             case "catch": full(f, 5); number(f[0], -60, -12); number(f[1], 10, 100); number(f[2], 10, 200); number(f[3], 0, 40); number(f[4], 0, 40); return true;
             case "rare": case "tour": full(f, 4); if (!f[0].matches("[TRA]")) throw new IllegalArgumentException(kind); return true;
-            case "sea": full(f, 2); number(f[0], 0, Sea.TALL - 1); return true;
+            case "lane": full(f, 2); Sea.lane(f[1]); return true;
             case "calls": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Calls.
             default: return false;
         }

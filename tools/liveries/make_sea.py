@@ -1,6 +1,6 @@
-"""Builds assets/sea.bin: where there is water, for the way a cruise ship is thought to take.
+"""Builds sea.bin beside it, the chart of version 1.14.0: where there is water, for the way a cruise ship is thought to take.
 
-    python3 tools/make_sea.py ne_10m_land.geojson ne_10m_minor_islands.geojson
+    python3 tools/liveries/make_sea.py ne_10m_land.geojson ne_10m_minor_islands.geojson
 
 Both files are from Natural Earth (public domain), https://github.com/nvkelso/natural-earth-vector/tree/master/geojson.
 One bit for each quarter of a degree, 1 for land, from 80 degrees north to 65 degrees south and from 180 degrees west,
@@ -23,6 +23,6 @@ small = im.resize((WIDE, TALL), Image.BOX).tobytes()
 bits = bytearray(WIDE * TALL // 8)
 for i, v in enumerate(small):
     if v >= 153: bits[i >> 3] |= 0x80 >> (i & 7)
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sea.bin')
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sea.bin')
 open(out, 'wb').write(bits)
 print(len(bits), 'bytes,', sum(bin(b).count('1') for b in bits) * 100 // (WIDE * TALL), '% land')

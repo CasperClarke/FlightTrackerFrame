@@ -78,7 +78,7 @@ bash tools/look/look.sh port /tmp/p.png USMIA "USMIA=Icon of the Seas" night:USM
 
 ## 7. The sea chart
 
-Between ports ships take the shortest way over water on a chart with squares of a quarter of a degree, `assets/sea.bin`. Where it is wrong, such as a strait that is closed, add a line to `FIXES` in `tables.py`: north, south, west and east edge, and `water` or `land`. Used from version 1.14.0 on. The way into a port is never the chart's job, that is its track.
+Between ports ships take the shortest way over water on `assets/coast.bin`: the real coastlines of OpenStreetMap, to about a mile. It is part of the app, not of the livery file, and `tools/make_coast.py` makes it again. Where a way is wrong, such as a strait or river that is closed, add a line to `assets/lanes.txt`: a name, a tab, and places from one open end to the other. That is in the livery file as lines `Q lane` and works from version 1.15.0 on; the Panama and Suez canals are such lines. The way into a port is never the chart's job, that is its track. Version 1.14.0 has a coarse chart instead, lines `Q sea`, corrected with `FIXES` in `tables.py`.
 
 ## 8. When ships call there
 

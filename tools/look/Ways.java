@@ -25,7 +25,7 @@ public class Ways {
     @Test public void ways() throws Exception {
         String repo = System.getProperty("repo");
         Livery.Book book = new Livery.Book(new FileInputStream(repo + "/assets/liveries.txt"));
-        Sea sea = new Sea(new FileInputStream(repo + "/assets/sea.bin"));
+        Sea sea = new Sea(new FileInputStream(repo + "/assets/coast.bin"), new java.util.ArrayList<String[]>());
         int ports = 0;
         try (PrintStream out = new PrintStream(System.getProperty("out"), "UTF-8")) {
             for (Ship.Port p : Ship.readPorts(book.ports)) {

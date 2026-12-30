@@ -51,12 +51,19 @@ final class Harbor {
             Object now = Tables.mark();
             if (chart != null && chartOf == now) return chart;
             chartOf = now;
-            Sea newer = Sea.drawn();
-            if (newer != null) chart = newer;
-            else if (chart == null) try { chart = new Sea(app.getAssets().open("sea.bin")); } catch (IOException e) { Log.w("FlightFrame", "sea", e); }
+            try { chart = new Sea(app.getAssets().open("coast.bin"), lanes(app)); } catch (IOException e) { Log.w("FlightFrame", "coast", e); }
             return chart;
         });
         art = new ShipArt(app, m.medium, () -> { m.refresh(); m.panels.invalidate(); });
+    }
+
+    /** Those in the livery file, or else the app's own. */
+    static List<String[]> lanes(Context c) throws IOException {
+        List<String[]> l = Tables.of("lane");
+        if (!l.isEmpty()) return l;
+        l = new ArrayList<>();
+        try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(c.getAssets().open("lanes.txt"), "UTF-8"))) { for (String s; (s = in.readLine()) != null; ) if (!s.startsWith("#") && s.contains("\t")) l.add(s.split("\t")); }
+        return l;
     }
 
     /** Ships that were added by hand and aren't in the livery file. */
@@ -167,6 +174,7 @@ final class Harbor {
         Tracker t = m.tracker;
         if (!on()) {
             if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); }
+            chart = null; charted = false;  // It takes some megabytes.
             sought = null;
             if (mine(t.guest)) t.guestOver("Cruise ships are switched off");
             return;
