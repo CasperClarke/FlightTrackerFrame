@@ -163,11 +163,11 @@ final class Scene extends View {
     private boolean launch(Canvas c, Launch l, double t, int beat) {
         Launch.Return down = null, next = null;
         for (Launch.Return r : l.returns) {
-            if (t > r.lands - 24 && t < r.lands + 22 && (down == null || r.lands < down.lands)) down = r;
+            if (t > r.lands - 20 && t < r.lands + 22 && (down == null || r.lands < down.lands)) down = r;
             if (t > r.apart && t < r.lands + 22 && (next == null || r.lands < next.lands)) next = r;
         }
         if (down != null) landing(c, l, down, t, beat);
-        else if (next == null || t < l.burnt) climb(c, l, t, beat, 0, W);
+        else if (next == null || t < l.split) climb(c, l, t, beat, 0, W);
         else {
             c.save();
             c.clipRect(0, 0, W / 2f - 1, H);
@@ -185,22 +185,22 @@ final class Scene extends View {
 
     private void climb(Canvas c, Launch l, double t, int beat, float left, float right) {
         Rocket k = l.kind;
-        Launch.Spot s = l.first(Math.max(0, t)), before = l.first(Math.max(0, t - 1));
+        Launch.Spot s = l.first(Math.max(0, t));
         float dark = dark(s.lat, s.lon), all = k.tall(), mid = (left + right) / 2;
         sky(c, left, right, s.high, dark);
         // Upright on the pad, then lying down along its way.
-        float tilt = t < 2 ? 0 : (float) Math.toDegrees(Math.acos(Math.max(0, Math.min(1, (s.high - before.high) / Math.max(1e-6, s.fast))))) * RocketArt.ease((t - 8) / 20);
+        float tilt = (float) l.lean(t);
         char fuel = k.fuel;
-        if (t >= l.burnt) {
+        if (t >= l.split) {
             if (l.rocket.matches("(Atlas|Vulcan|New Glenn|Space Launch|Delta|Ariane|H3|Long March (3|5|7A|8)|Launch Vehicle).*")) fuel = Rocket.HYDROGEN;
             float tall = k.second.tall + k.top.tall, z = Math.min(H * 0.42f / tall, (right - left) * 0.42f / tall);
             c.save();
             c.translate(mid - 6, H * 0.46f);
-            c.rotate(Math.min(82, tilt));
+            c.rotate(tilt);
             c.scale(z, z);
             c.translate(0, tall / 2);
-            if (t < l.inOrbit && t > l.burnt + 5) art.flame(c, 0, 0, Math.min(k.second.wide, k.top.wide) * 0.8f, tall * 0.6f, fuel, beat, 0.8f);
-            art.upper(c, k, 0, t < l.burnt + 40);
+            if (l.burning(t)) art.flame(c, 0, 0, Math.min(k.second.wide, k.top.wide) * 0.8f, tall * 0.6f, fuel, beat, 0.8f);
+            art.upper(c, k, 0, t < l.open);
             c.restore();
             return;
         }
@@ -227,7 +227,7 @@ final class Scene extends View {
         if (floor < all * 0.6f) c.clipRect(-9999, -9999, 9999, floor);
         c.rotate(tilt, 0, -all / 2);
         boolean sides = k.boosters > 0 && (l.apart <= 0 || t < l.apart);
-        if (t > -3) art.flames(c, k, sides, all * (t < 0 ? 0.12f : 0.42f), beat, (float) Math.min(1, s.high / 60));
+        if (l.burning(t)) art.flames(c, k, sides, all * (t < 0 ? 0.12f : 0.42f), beat, (float) Math.min(1, s.high / 60));
         art.whole(c, k, sides, true);
         c.restore();
         if (low && t < 30) { c.save(); c.translate(0, (float) rise); art.pieces(c, k, 'f', t); c.restore(); }
@@ -241,12 +241,9 @@ final class Scene extends View {
         sky(c, left, right, s.high, dark(s.lat, s.lon));
         Rocket k = l.kind;
         float tall = k.first.tall, z = H * 0.5f / tall;
-        boolean turns = r.turned - r.apart > 25;
-        float tilt = 60 + ((turns ? -95 : 20) - 60) * RocketArt.ease((t - r.apart - 2) / 10);
-        tilt += ((turns ? -8 : 10) - tilt) * RocketArt.ease((t - r.turned) / 60);
         c.save();
         c.translate((left + right) / 2, H * 0.45f);
-        c.rotate(tilt);
+        c.rotate((float) l.lean(r, t));
         c.scale(z, z);
         c.translate(0, tall / 2);
         if (l.burning(r, t)) art.flame(c, 0, 0, k.first.wide * 0.7f, tall * 0.42f, k.fuel, beat, (float) Math.min(1, s.high / 60));
@@ -266,7 +263,7 @@ final class Scene extends View {
             c.save();
             c.translate(W * 0.5f, H - 22);
             c.scale((H - 34) / 146f, (H - 34) / 146f);
-            art.caught(c, k, 6, left, beat);
+            art.caught(c, k, 6, left, l.burning(r, t), beat);
             c.restore();
             return;
         }
@@ -288,7 +285,7 @@ final class Scene extends View {
             c.translate(x, 0);
             if (r.kind == Launch.SEA) c.clipRect(-999, -999, 999, 3);
             if (on < 7) art.smoke(c, 0, tall * 0.75f, (float) Math.min(0.7, (7 - on) / 9) * (on < 0 ? Math.max(0, 1 + (float) on / 14) : 1), beat, water ? 0xffe6ecef : 0xffd8d2c8);
-            if (on > 0 && on < 19) { c.save(); c.clipRect(-999, -999, 999, 0); art.flame(c, 0, -high - stand, k.first.wide * 0.55f, tall * 0.42f, k.fuel, beat, 0); c.restore(); }
+            if (on > 0 && l.burning(r, r.lands - on)) { c.save(); c.clipRect(-999, -999, 999, 0); art.flame(c, 0, -high - stand, k.first.wide * 0.55f, tall * 0.42f, k.fuel, beat, 0); c.restore(); }
             if (!lost) { if (r.side) art.sideAlone(c, k, -high - stand, k.legs ? RocketArt.ease((8 - on) / 5) : 0, true); else art.first(c, k, -high - stand, k.legs ? RocketArt.ease((8 - on) / 5) : 0, true); }
             c.restore();
         }

@@ -48,6 +48,7 @@ final class Space {
     static String word(String typed) {
         String s = typed.trim().toUpperCase(Locale.US);
         if (s.matches("LAUNCH|ROCKET|LIFTOFF")) return "LAUNCH";
+        if (s.matches("BOOSTBACK|RTLS|LAUNCH LAND|FALCON HEAVY|STARSHIP|NEW GLENN")) return s.equals("LAUNCH LAND") || s.equals("RTLS") ? "BOOSTBACK" : s;
         if (s.matches("LANDING|SPLASHDOWN|REENTRY")) return "LANDING";
         if (s.matches("ISS|SPACE ?STATION|INTERNATIONAL SPACE STATION")) return "S" + ISS;
         if (s.matches("TIANGONG|CSS")) return "S" + TIANGONG;
@@ -56,10 +57,11 @@ final class Space {
 
     void rehearse(String word) {
         long now = System.currentTimeMillis();
-        if (word.equals("LAUNCH")) {
+        int which = java.util.Arrays.asList("LAUNCH", "BOOSTBACK", "FALCON HEAVY", "STARSHIP", "NEW GLENN").indexOf(word);  // As the examples of Launch.
+        if (which >= 0) {
             Launch l = null;
-            for (Launch x : source.list) if (l == null && x.american && !x.times.isEmpty() && x.kind != null) l = x;
-            source.practice = (l == null ? Launch.example() : l).rehearsal(now + 60000);
+            if (which == 0) for (Launch x : source.list) if (l == null && x.american && !x.times.isEmpty() && x.kind != null) l = x;
+            source.practice = (l == null ? Launch.example(which) : l).rehearsal(now + 60000);
             hidden.remove("Lpractice");
             told.clear();
             seen.clear();
@@ -267,7 +269,7 @@ final class Space {
             all.add(new double[] {l.lat, l.lon});
             Launch.Spot s = l.first(Math.max(0, t));
             all.add(new double[] {s.lat, s.lon});
-            if (t < l.burnt) all.add(l.ahead(l.returns.isEmpty() ? 420 : 160));
+            if (t < l.split) all.add(l.ahead(l.returns.isEmpty() ? 420 : 160));
             for (Launch.Return r : l.returns) if (t < r.lands + 20) all.add(l.target(r));
         } else if (h != null) {
             all.add(new double[] {h.lat, h.lon});
@@ -418,6 +420,12 @@ final class Space {
         if (!says.isEmpty()) m.word(c, says, x, y + 26, 14, m.medium, TEXT, 0, 1, true);
     }
 
+    /** How far to turn something on the map that leans this much along its course: upright it is seen from the side, level it points where its nose does. */
+    private static float turn(double course, float lean) {
+        double to = Math.IEEEremainder(course + (lean < 0 ? 180 : 0), 360);
+        return (float) to * RocketArt.ease(Math.abs(lean) / 45);
+    }
+
     /** The rockets themselves, and what is in orbit. */
     void draw(Canvas c) {
         quick = 0;
@@ -444,29 +452,32 @@ final class Space {
                 if (t < r.apart) continue;
                 Launch.Spot s = l.back(r, t);
                 if (!put(s.lat, s.lon)) continue;
-                float size = 34 / l.kind.first.tall;
+                float size = 34 / l.kind.first.tall, lean = (float) l.lean(r, t);
                 c.save();
                 c.translate(x, y);
+                c.rotate(turn(l.course, lean));
                 c.scale(size, size);
+                c.translate(0, l.kind.first.tall / 2 * RocketArt.ease(Math.abs(lean) / 45));
                 if (l.burning(r, t)) art.flame(c, 0, 0, l.kind.first.wide * 0.7f, l.kind.first.tall * 0.55f, l.kind.fuel, beat, 0);
-                art.first(c, l.kind, 0, t > r.lands - 6 && !l.kind.caught ? 1 : 0, true);
+                float legs = t > r.lands - 6 && !l.kind.caught ? 1 : 0;
+                if (r.side) art.sideAlone(c, l.kind, 0, legs, true); else art.first(c, l.kind, 0, legs, true);
                 c.restore();
                 if (t < r.lands) quick = Math.max(quick, s.fast * perKm / 1000);
             }
             Launch.Spot s = l.first(Math.max(0, t));
             if (!put(s.lat, s.lon)) continue;
             Rocket k = l.kind;
-            float all = k.tall(), size = 58 / all;
+            float all = k.tall(), size = 58 / all, lean = (float) l.lean(t);
             c.save();
             c.translate(x, y);
-            if (t > 0) c.rotate((float) s.course * RocketArt.ease(t / 40));
+            c.rotate(turn(s.course, lean));
             c.scale(size, size);
-            boolean one = t < l.burnt;
-            if (t > 0) c.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(t / 40));
-            if (t > -3 && one) art.flames(c, k, t < l.apart, all * 0.45f, beat, 0);
-            else if (t > l.burnt && t < l.inOrbit) art.flame(c, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
+            boolean one = t < l.split;
+            c.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(lean / 45));
+            if (!l.burning(t)) { } else if (one) art.flames(c, k, t < l.apart, all * 0.45f, beat, 0);
+            else art.flame(c, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
             if (one) art.whole(c, k, k.boosters > 0 && (l.apart <= 0 || t < l.apart), true);
-            else art.upper(c, k, 0, t < l.burnt + 40);
+            else art.upper(c, k, 0, t < l.open);
             c.restore();
             if (t > 0 && t < l.inOrbit) quick = Math.max(quick, s.fast * perKm / 1000);
         }

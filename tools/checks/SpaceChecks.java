@@ -57,13 +57,39 @@ public class SpaceChecks {
         is("nor the way back", jump < 9, true);
         String steps = "";
         for (Object[] o : l.steps()) steps += o[0] + "; ";
-        is("steps", steps, "Liftoff; Booster lets go; Booster lands on the ship; In orbit; ");
+        is("steps", steps, "Liftoff; Booster lets go; Entry burn; Landing burn; Booster lands on the ship; In orbit; ");
+
+        // What burns when, and which way it points, for each kind of landing.
+        String[] burns = {"entry, landing", "boostback, entry, landing", "boostback, entry, landing", "boostback, landing", "entry, landing"};
+        for (int i = 0; i < burns.length; i++) {
+            Launch f = Launch.example(i).rehearsal(net);
+            Launch.Return b = f.returns.get(0);
+            String found = "", name = f.name() + (i == Launch.TO_LAND ? " to land" : "");
+            boolean was = false, smooth = true, bottom = true;
+            double before = f.lean(b.apart);
+            for (double t = b.apart; t < b.lands; t += 0.5) {
+                boolean on = f.burning(b, t);
+                if (on && !was) found += (found.isEmpty() ? "" : ", ") + (t < b.apart + 60 ? "boostback" : t < b.lands - 60 ? "entry" : "landing");
+                was = on;
+                double lean = f.lean(b, t);
+                smooth &= Math.abs(lean - before) < 20;
+                before = lean;
+                Launch.Spot one = f.back(b, t), two = f.back(b, t + 0.5);
+                // Falling fast, and high up: engines ahead, so the nose leans away from where it goes.
+                if (t > b.turned + 70 && t > b.apart + 60 && one.high > 20 && one.high > two.high) bottom &= b.kind == Launch.SHIP ? lean < -10 : lean > 3 || t > b.lights - 40;
+            }
+            is(name + ": its burns", found, burns[i]);
+            is(name + ": turns smoothly, engines ahead, upright to land", smooth && bottom && Math.abs(f.lean(b, b.lights)) < 1, true);
+            is(name + ": level to fly back", b.boost == 0 || Math.abs(f.lean(b, b.turned - 1) + 90) < 1, true);
+            is(name + ": the second stage takes over", !f.burning((f.burnt + f.split) / 2) && f.burning(f.lit + 1) && !f.burning(f.inOrbit + 1), true);
+            if (b.kind == Launch.PAD) is(name + ": down on its pad", Geo.km(f.back(b, b.lands).lat, f.back(b, b.lands).lon, b.lat, b.lon) < 1, true);
+        }
 
         Launch odd = Launch.example(); odd.times.put("SECO-1", 14400); odd.times.put("Stage 1 Landing", 90000); odd.settle();
         is("odd times are left out", odd.done() < 1200, true);
         odd.times.put("Stage 1 Landing", 160); odd.settle();
         Launch.Spot low = odd.back(odd.returns.get(0), 300);
-        is("a landing right after the parting too", !Double.isNaN(low.lat + low.high) && odd.returns.get(0).lands > odd.burnt + 200, true);
+        is("a landing right after the parting too", !Double.isNaN(low.lat + low.high) && odd.returns.get(0).lands > odd.burnt + 200 && !Double.isNaN(odd.lean(odd.returns.get(0), 300)), true);
         is("no pad, no place", new Launch().lat, Double.NaN);
 
         String[][] kinds = {{"Falcon Heavy", "Falcon Heavy"}, {"Long March 3B/E", "Long March 3B"}, {"Long March 10A", "Long March 10"}, {"Long March 12A", "Long March 12"}, {"Atlas V N22", "Atlas V N"}, {"Starship V3", "Starship"}, {"Soyuz 2.1b/Fregat-M", "Soyuz"}, {"Vulcan VC4S", "Vulcan"}, {"Nobody's Rocket", ""}};

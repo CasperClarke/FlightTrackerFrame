@@ -395,14 +395,14 @@ final class RocketArt {
     }
 
     /** The booster sinks in between the arms, which close around it. left: seconds until they hold it. */
-    void caught(Canvas c, Rocket k, float ground, double left, int beat) {
+    void caught(Canvas c, Rocket k, float ground, double left, boolean burns, int beat) {
         float hold = 46, high = hold + 61, close = ease((3.5 - left) / 3.8), up = (float) (left > 0 ? 1.6 * Math.pow(left, 1.55) : 0);
         pad(c, k, TOWER_CATCH, ground, 1000, beat);
         catcher(c, high, close, false);
         c.save();
         c.translate((float) (left > 0 ? Math.min(30, left * left * 0.35) : 0), 0);
         c.rotate((float) (left > 0 ? Math.min(6, left * 0.8) : 0), 0, -hold - up - k.first.tall / 2);
-        if (left > 0.3) flame(c, 0, -hold - up, 4, 34, k.fuel, beat, 0);
+        if (burns) flame(c, 0, -hold - up, 4, 34, k.fuel, beat, 0);
         first(c, k, -hold - up, 0, true);
         c.restore();
         catcher(c, high, close, true);
