@@ -20,6 +20,7 @@ import android.view.ScaleGestureDetector;
 import android.view.View;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -1331,6 +1332,7 @@ final class MapView extends View {
         if (k > 0) {
             dayShown = true;
             nightShown = sun.on;
+            sharpTiles.clear();
             tiles.want(Collections.<Long>emptyList());
             boolean fading = drawWeather(c, now, 1);
             drawAir(c, k);
@@ -1422,6 +1424,72 @@ final class MapView extends View {
         text.setTextAlign(Paint.Align.LEFT);
     }
 
+    // The aerial photos on the screen: which, and how far each has faded in.
+    private final List<long[]> sharpWant = new ArrayList<>();
+    private final List<Tiles.Tile> sharpTiles = new ArrayList<>();
+    private float[] sharpShown = new float[0];
+    private int sharpZ, sharpX, sharpY, sharpWide, sharpCount;
+
+    /** Looks up the aerial photos for this view. A level begins when its photos are nearly as fine as the screen, so that there are never many. */
+    private boolean sharpen(long now) {
+        sharpWant.clear();
+        sharpTiles.clear();
+        sharpCount = 0;
+        sharpZ = Math.min(Tiles.SHARP_Z, (int) Math.floor(zoom + 0.25f));
+        if (sharpZ <= Tiles.MAX_Z) return false;
+        int n = 1 << sharpZ;
+        double left = cx - w / 2 / scale(), top = cy - h / 2 / scale(), mx = cx * n - 0.5, my = cy * n - 0.5;
+        sharpX = (int) Math.floor(left * n);
+        sharpY = Math.max(0, (int) Math.floor(top * n));
+        int x1 = (int) Math.floor((left + w / scale()) * n), y1 = Math.min(n - 1, (int) Math.floor((top + h / scale()) * n));
+        sharpWide = x1 - sharpX + 1;
+        int all = sharpWide * Math.max(0, y1 - sharpY + 1);
+        if (sharpShown.length < all) sharpShown = new float[all];
+        boolean fading = false;
+        for (int y = sharpY; y <= y1; y++) for (int x = sharpX; x <= x1; x++) {
+            int wx = ((x % n) + n) % n;
+            Tiles.Tile t = null;
+            if (tiles.aerial(sharpZ, wx, y)) {
+                sun.shade(n, wx, y, 1);
+                boolean both = sun.least < 1 && sun.most > 0;
+                long key = both ? Tiles.dusk(sharpZ, wx, y) : Tiles.key(sharpZ, wx, y, sun.most > 0);
+                t = tiles.peek(key);
+                if (!zooming && (both ? tiles.due(t, sun.shades) : tiles.due(t))) sharpWant.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000)});
+                sharpCount++;
+            }
+            float shown = t == null ? 0 : faded(now, t.shownAt);
+            fading |= t != null && shown < 1;
+            sharpShown[sharpTiles.size()] = shown;
+            sharpTiles.add(t);
+        }
+        return fading;
+    }
+
+    /** Whether aerial photos cover all that can be seen of this piece of the map. */
+    private boolean hidden(int x, int y, int z) {
+        if (sharpTiles.isEmpty()) return false;
+        int up = sharpZ - z, y1 = sharpY + sharpTiles.size() / sharpWide - 1;
+        for (int j = Math.max(sharpY, y << up); j <= Math.min(y1, (y + 1 << up) - 1); j++) {
+            for (int i = Math.max(sharpX, x << up); i <= Math.min(sharpX + sharpWide - 1, (x + 1 << up) - 1); i++) {
+                if (sharpShown[(j - sharpY) * sharpWide + i - sharpX] < 1) return false;
+            }
+        }
+        return true;
+    }
+
+    private void drawSharp(Canvas c) {
+        double size = scale() / (1 << sharpZ), left = cx * scale() - w / 2, top = cy * scale() - h / 2;
+        for (int k = 0; k < sharpTiles.size(); k++) {
+            Tiles.Tile t = sharpTiles.get(k);
+            if (t == null) continue;
+            int x = sharpX + k % sharpWide, y = sharpY + k / sharpWide;
+            rect.set((float) (x * size - left), (float) (y * size - top), (float) ((x + 1) * size - left) + 0.6f, (float) ((y + 1) * size - top) + 0.6f);
+            image.setAlpha((int) (sharpShown[k] * 255));
+            c.drawBitmap(t.bitmap, null, rect, image);
+        }
+        image.setAlpha(255);
+    }
+
     private boolean drawTiles(Canvas c, long now, float strength) {
         int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom)));
         int n = 1 << z;
@@ -1430,8 +1498,8 @@ final class MapView extends View {
         int x0 = (int) Math.floor(left / size), x1 = (int) Math.floor((left + w) / size);
         int y0 = Math.max(0, (int) Math.floor(top / size)), y1 = Math.min(n - 1, (int) Math.floor((top + h) / size));
         List<long[]> want = new ArrayList<>();
-        boolean fading = false, day = false, night = false;
-        int count = 0;
+        boolean fading = sharpen(now), day = false, night = false;
+        int count = sharpCount;
         double mx = (left + w / 2) / size - 0.5, my = (top + h / 2) / size - 0.5;
         for (int y = y0; y <= y1; y++) {
             for (int x = x0; x <= x1; x++) {
@@ -1445,11 +1513,12 @@ final class MapView extends View {
                 long key = both ? Tiles.dusk(z, wx, y) : Tiles.key(z, wx, y, dark);
                 Tiles.Tile t = tiles.peek(key);
                 float shown = t == null ? 0 : faded(now, t.shownAt);
+                boolean under = hidden(x, y, z);  // The graphics chip needn't have both.
                 if (shown < 1) {
-                    if (strength >= 1) drawStandIn(c, z, wx, y, dark);
+                    if (strength >= 1 && !under) drawStandIn(c, z, wx, y, dark);
                     fading |= t != null;
                 }
-                if (t != null) {
+                if (t != null && !under) {
                     image.setAlpha((int) (shown * strength * 255));
                     c.drawBitmap(t.bitmap, null, rect, image);
                     image.setAlpha(255);
@@ -1457,14 +1526,18 @@ final class MapView extends View {
                 if (both ? tiles.due(t, sun.shades) : tiles.due(t)) want.add(new long[] {key, (long) (Math.hypot(x - mx, y - my) * 1000) + (tiles.due(t) ? 0 : 100000)});
             }
         }
-        Collections.sort(want, (a, b) -> Long.compare(a[1], b[1]));
+        Comparator<long[]> nearest = (a, b) -> Long.compare(a[1], b[1]);
+        Collections.sort(want, nearest);
         List<Long> keys = new ArrayList<>();
         for (long[] k : want) keys.add(k[0]);
+        Collections.sort(sharpWant, nearest);
+        for (long[] k : sharpWant) keys.add(k[0]);  // Last: they only add detail.
         // A wider picture of the same place, to show while zooming out, offline, or on the very first start.
         int pz = Math.max(Tiles.MIN_Z, z - 3), pn = 1 << pz;
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        drawSharp(c);
         tiles.shown(count);
         dayShown = day;
         nightShown = night;
@@ -2844,11 +2917,19 @@ final class MapView extends View {
         text.setTextAlign(Paint.Align.RIGHT);
         int z = Math.round(zoom);
         String day = !dayShown && z <= Tiles.LIGHTS_Z ? "" : z <= 4 ? "NASA Blue Marble" : "Sentinel-2 cloudless 2020 by EOX (s2maps.eu), modified Copernicus Sentinel data";
+        for (Tiles.Tile t : sharpTiles) if (t != null) { day += ", USGS The National Map"; break; }
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
         String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + space.credit() + harbor.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
-        say(c, credit, w - 26, h - 18, 10.5f, 0xccffffff, regular);
+        text.setTypeface(regular);
+        text.setTextSize(10.5f);
+        int cut = text.measureText(credit) > w - 52 ? credit.indexOf("  \u00b7  ") : -1;  // Upright, one line is too short.
+        if (cut > 0) {
+            say(c, credit.substring(0, cut), w - 26, h - 20, 10.5f, 0xccffffff, regular);
+            credit = credit.substring(cut + 5);
+        }
+        say(c, credit, w - 26, cut > 0 ? h - 6 : h - 18, 10.5f, 0xccffffff, regular);
         text.setTextAlign(Paint.Align.LEFT);
         text.clearShadowLayer();
     }

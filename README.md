@@ -10,7 +10,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 
 ## What it does
 
-- **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways. Drag, pinch,
+- **Map.** Cloud-free satellite imagery worldwide, with place names, borders, airports and runways, and sharper aerial photos closest in over the United States. Drag, pinch,
   double-tap, or use the + and − buttons that appear while you touch it. The map goes back to the home view two minutes after the last touch,
   or to what it follows after 45 seconds. Closing a card leaves the map where it is until then; the round button with the crosshair goes back at once.
 - **Night map.** The map shows day and night where they are right now, with a soft line of dusk between them and city lights on the dark side. On the globe the ground fades out towards the night, the
@@ -332,6 +332,7 @@ Switching **Connect** off, or **Start over**, takes the device out of Home Assis
 | Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
 | Airports | [OurAirports](https://ourairports.com/data/) | Bundled; `tools/make_airports.py` makes a new list |
 | Imagery, closer in | [Sentinel-2 cloudless 2020](https://s2maps.eu) by EOX | non-commercial, credit shown on the map |
+| Imagery, closest in, in the United States | [USGS The National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer) | public domain, credit shown on the map; no key. Only from zoom 13.75; when it doesn't answer it is left alone for a minute |
 | Imagery, zoomed far out | NASA Blue Marble (GIBS) | public domain |
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
