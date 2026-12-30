@@ -33,6 +33,12 @@ final class Prefs {
     String homeName;
     int look;                    // How aircraft are drawn on the map.
     static final int RIMMED = 0, PAINTED = 1, CLASSIC = 2;
+    boolean assistant;           // Whether Home Assistant is connected, at
+    String broker, brokerUser, brokerPassword;  // this address, "" until it is set up.
+    String frameName;            // What the frame is called there.
+    String remoteButtons;        // The buttons Home Assistant was told of last, so that those of aircraft taken off the list can go.
+    private String remoteId;     // Tells this frame from others: those of one model can have the same serial number.
+    static final String FRAME = "Flight Frame";
     String landings;             // Where watched tails last landed, as Landings packs it.
     final List<String> tails = new ArrayList<>(), airports = new ArrayList<>();
     final List<Trip> trips = new ArrayList<>();  // Flights that were looked up, the newest first.
@@ -65,6 +71,13 @@ final class Prefs {
             if (trip != null) trips.add(trip);
         }
         landings = store.getString("landings", "");
+        assistant = store.getBoolean("assistant", false);
+        broker = store.getString("broker", "");
+        brokerUser = store.getString("brokerUser", "");
+        brokerPassword = store.getString("brokerPassword", "");
+        frameName = store.getString("frameName", FRAME);
+        remoteButtons = store.getString("remoteButtons", "");
+        remoteId = store.getString("remoteId", "");
         blink = store.getBoolean("blink", true);
         santaOff = store.getLong("santaOff", 0);
         santaGone = store.getLong("santaGone", 0);
@@ -175,7 +188,17 @@ final class Prefs {
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("weather", weather).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
-                .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
+                .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).apply();
+    }
+
+    /** Made the first time it is needed. */
+    String remoteId() {
+        if (remoteId.isEmpty()) {
+            remoteId = String.format(Locale.US, "%012x", new java.security.SecureRandom().nextLong() >>> 16);
+            save();
+        }
+        return remoteId;
     }
 
     void setHome(double lat, double lon, String name) {

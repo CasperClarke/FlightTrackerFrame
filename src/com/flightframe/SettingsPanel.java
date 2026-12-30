@@ -43,6 +43,7 @@ final class SettingsPanel extends FrameLayout {
         /** Moves the map to this aircraft if it is in the air. p: what the search found, or null. */
         void goTo(String tail, Plane p);
         void unwatch(Trip t);
+        HomeAssistant assistant();
         void zoneChanged();
         /** Forgets all settings and shows the welcome again. */
         void startOver(boolean wifiToo);
@@ -78,7 +79,7 @@ final class SettingsPanel extends FrameLayout {
     private int search;  // Goes up with each search, so late answers to old ones are ignored.
     private boolean typing, finding;  // finding: the search for a flight, which was opened from the map and goes back there.
     private int at;  // Which of these is on the screen.
-    private static final int TABS = 0, NETWORKS = 1, NETWORK = 2, ZONES = 3, RESET = 4, OTHER = 5, NAMING = 6;
+    private static final int TABS = 0, NETWORKS = 1, NETWORK = 2, ZONES = 3, RESET = 4, OTHER = 5, NAMING = 6, ASSISTANT = 7, ASSISTING = 8;
     private Networks networks;  // While the Wi-Fi pages are open.
     private List<Networks.Spot> spots = new ArrayList<>();
     private boolean listed = true, direct;  // direct: Wi-Fi was opened from the welcome and goes back there.
@@ -176,7 +177,8 @@ final class SettingsPanel extends FrameLayout {
     boolean back() {
         if (at == NETWORK) { showWifi(); return true; }
         if (at == NETWORKS && direct) return false;
-        if (at == NETWORKS || at == ZONES || at == RESET || at == NAMING) { showMain(); return true; }
+        if (at == NETWORKS || at == ZONES || at == RESET || at == NAMING || at == ASSISTANT) { showMain(); return true; }
+        if (at == ASSISTING) { showAssistant(); return true; }
         if (finding) {
             if (typing) return false;
             showFind(typed);
@@ -197,7 +199,7 @@ final class SettingsPanel extends FrameLayout {
     // ------------------------------------------------------------ the three pages
 
     /** Called when the panel goes away. */
-    void closed() { at = OTHER; wifiOff(); }
+    void closed() { at = OTHER; wifiOff(); host.assistant().watch(null); }
 
     private void wifiOff() {
         if (networks != null) networks.close();
@@ -205,6 +207,9 @@ final class SettingsPanel extends FrameLayout {
     }
 
     void zoneChanged() { if (at == TABS && tab == FRAME) showMain(); }
+
+    /** Something was changed from elsewhere. */
+    void told() { if (at == TABS) showMain(); }
 
     /** Room for more than fits. to: how far down it starts. */
     private LinearLayout scroller(float top, final int to) {
@@ -509,6 +514,9 @@ final class SettingsPanel extends FrameLayout {
         hours.addView(pick, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
         row(t, "Time zone", prefs.zone.isEmpty() ? "Automatic" + (prefs.zoneFor.isEmpty() ? "" : ": " + Zones.name(prefs.zoneName)) : Zones.name(prefs.zone)).addView(button("Change", false, v -> showZones()));
 
+        row(group(page), "Home Assistant", prefs.broker.isEmpty() ? "For smart homes that have it" : host.assistant().status()).addView(button(prefs.broker.isEmpty() ? "Set up" : "Change", false, v -> showAssistant()));
+        host.assistant().watch(() -> { if (tab == FRAME && at == TABS) showMain(); });
+
         LinearLayout u = group(page);
         LinearLayout version = row(u, "Version " + Updates.version(activity), Updates.detail(activity));
         if (!Updates.busy()) version.addView(button(Updates.ready() != null ? "Install" : "Check", Updates.ready() != null, v -> Updates.press(activity)));
@@ -608,6 +616,88 @@ final class SettingsPanel extends FrameLayout {
         TextView t = label("\u2713", 24, accent, medium);
         t.setPadding(px(10), 0, px(14), 0);
         return t;
+    }
+
+    // ------------------------------------------------------------ Home Assistant
+
+    private void showAssistant() {
+        page(ASSISTANT, "Home Assistant", "Back", v -> showMain());
+        final HomeAssistant a = host.assistant();
+        a.watch(() -> { if (at == ASSISTANT) showAssistant(); });
+        LinearLayout page = scroller(18, 0);
+        if (prefs.broker.isEmpty()) {
+            say(page, "Shows this frame as a device in Home Assistant, to change its brightness, turn the weather on and off, or follow an aircraft from there.");
+            say(page, "Home Assistant needs its MQTT integration and a broker, such as Mosquitto. Have the broker's address, user name and password ready.");
+            page.addView(button("Start", true, v -> askBroker(true)), spaced(20));
+            return;
+        }
+        LinearLayout g = group(page);
+        toggle(g, "Connect", a.status(), prefs.assistant, true, () -> {
+            a.leave();
+            prefs.assistant = !prefs.assistant;
+            prefs.save();
+            a.start();
+        });
+        row(g, "Frame name", prefs.frameName).addView(button("Change", false, v -> askFrameName()));
+        g = group(page);
+        row(g, "Broker address", prefs.broker).addView(button("Change", false, v -> askBroker(false)));
+        row(g, "User name", prefs.brokerUser.isEmpty() ? "None" : prefs.brokerUser).addView(button("Change", false, v -> askUser(false)));
+        row(g, "Password", prefs.brokerPassword.isEmpty() ? "None" : "Saved").addView(button("Change", false, v -> askPassword()));
+        say(page, "What is sent to the broker isn't encrypted, so use it only within your own network.");
+        page.getChildAt(page.getChildCount() - 1).setPadding(px(4), px(14), px(4), 0);
+    }
+
+    private void askBroker(final boolean first) {
+        asking("Broker address", "Numbers like 192.168.1.20. Names that end in .local may not work", "Next", SIGNS, prefs.broker, s -> {
+            String address = HomeAssistant.address(s);
+            if (address == null) { warn("That doesn't look like an address."); return; }
+            relink(() -> prefs.broker = address, first ? () -> askUser(true) : this::showAssistant);
+        });
+    }
+
+    private void askUser(final boolean first) {
+        asking("User name", "The broker's. Leave it empty if there is none", first ? "Next" : "Save", SMALL, prefs.brokerUser, s ->
+                relink(() -> { prefs.brokerUser = s.trim(); if (s.trim().isEmpty()) prefs.brokerPassword = ""; else if (first) prefs.assistant = false; }, first && !s.trim().isEmpty() ? this::askPassword : this::begin));
+    }
+
+    private void askPassword() {
+        asking("Password", "The broker's password for " + (prefs.brokerUser.isEmpty() ? "no user" : prefs.brokerUser), "Save", SMALL, "", s -> relink(() -> prefs.brokerPassword = s, this::begin));
+    }
+
+    private void askFrameName() {
+        asking("Frame name", "Like Kitchen Frame. Each frame needs its own", "Save", CAPITAL, prefs.frameName, s -> {
+            String name = s.trim().replaceAll("\\s+", " ");
+            if (name.length() > Prefs.MAX_NAME) { warn("Names have " + Prefs.MAX_NAME + " characters at most."); return; }
+            prefs.frameName = name.isEmpty() ? Prefs.FRAME : name;
+            prefs.save();
+            showAssistant();
+        });
+    }
+
+    /** All is known now: connects. */
+    private void begin() {
+        prefs.assistant = true;
+        prefs.save();
+        host.assistant().start();
+        showAssistant();
+    }
+
+    /** Changes where to connect, after taking the device away from where it was. */
+    private void relink(Runnable change, Runnable then) {
+        host.assistant().leave();
+        change.run();
+        prefs.save();
+        host.assistant().start();
+        then.run();
+    }
+
+    private void asking(String title, String hint, String go, int first, String now, Submit submit) {
+        at = ASSISTING;
+        layer = first;
+        keyboard(title, hint, true, go, submit);
+        typed = now;
+        caret = now.length();
+        showTyped();
     }
 
     // ------------------------------------------------------------ Wi-Fi
@@ -775,7 +865,7 @@ final class SettingsPanel extends FrameLayout {
         }
     }
 
-    private void changed() { prefs.save(); host.settingsChanged(); showMain(); }
+    private void changed() { prefs.save(); host.settingsChanged(); if (at == ASSISTANT) showAssistant(); else showMain(); }
 
     private interface Pick { void run(int index); }
 
@@ -1135,7 +1225,7 @@ final class SettingsPanel extends FrameLayout {
         caret = 0;
         search++;
         box.removeAllViews();
-        header(title, "Cancel", v -> { if (at == NETWORK) showWifi(); else if (prefs.hasHome && !finding) showMain(); else host.close(); });
+        header(title, "Cancel", v -> { if (at == NETWORK) showWifi(); else if (at == ASSISTING) showAssistant(); else if (prefs.hasHome && !finding) showMain(); else host.close(); });
         this.hint = hint;
         note = label(hint, 16, SOFT, regular);
         field = label("|", 30, Color.WHITE, medium);
@@ -1161,7 +1251,7 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         kp.topMargin = px(12);
         box.addView(keys, kp);
-        if (at == NETWORK || at == NAMING) { layer = at == NAMING ? CAPITAL : SMALL; exactKeys(keys, go, submit); } else keys(keys, words, go, submit);
+        if (at == NETWORK || at == NAMING || at == ASSISTING) { if (at != ASSISTING) layer = at == NAMING ? CAPITAL : SMALL; exactKeys(keys, go, submit); } else keys(keys, words, go, submit);
         type("");
     }
 
