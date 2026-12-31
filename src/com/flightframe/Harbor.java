@@ -412,9 +412,11 @@ final class Harbor {
     private static float reach(double lat, double km) { return (float) (Math.log(Geo.kmPerPx(lat, 0) * BESIDE / Math.max(0.1, km)) / Math.log(2)); }
 
     /** Where the map should be for the one that is followed: the middle, how close, and how many pixels it is off that middle for the card. */
-    double[] aim() {
-        Ship s = ship(m.tracker.guest);
-        Ship.Port d = port(m.tracker.guest);
+    double[] aim() { return aim(m.tracker.guest); }
+
+    double[] aim(String id) {
+        Ship s = ship(id);
+        Ship.Port d = port(id);
         if (s == null && d == null) return null;
         if (s == null) return aim(d, null);
         Ship.Place p = place(s);

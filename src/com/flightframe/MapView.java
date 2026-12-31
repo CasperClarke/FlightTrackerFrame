@@ -918,7 +918,7 @@ final class MapView extends View {
             if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
             double px = Math.hypot(dx, dy) * scale();
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
-                cx = tx; cy = ty; zoom = zoomedByHand ? targetZoom : targetZoom - 1.5f;
+                cx = tx; cy = ty; zoom = zoomedByHand || tracker.touring ? targetZoom : targetZoom - 1.5f;  // The tour has loaded the pictures of that zoom.
             } else {
                 double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
@@ -1909,6 +1909,61 @@ final class MapView extends View {
         return true;
     }
 
+    private static final int AHEAD_WAIT_MS = 15000;
+    private Tour.Stop aheadOf;
+    private final List<Long> aheadKeys = new ArrayList<>();  // The pictures of where the tour goes next that are still to come.
+    private long aheadAt;
+
+    /** Once everything here is loaded, the pictures of the tour's next stop come, one by one. One that doesn't come is left out: it isn't asked for over and over. */
+    private void loadAhead(List<Long> keys, long now) {
+        Tour.Stop s = tracker.ahead();
+        if (s != aheadOf) {
+            aheadOf = s;
+            aheadKeys.clear();
+            aheadAt = now;
+            if (s != null) placesOf(s);
+        }
+        if (!keys.isEmpty()) { aheadAt = now; return; }
+        while (!aheadKeys.isEmpty()) {
+            if (tiles.due(tiles.peek(aheadKeys.get(0))) && now - aheadAt < AHEAD_WAIT_MS) { keys.add(aheadKeys.get(0)); return; }
+            aheadKeys.remove(0);
+            aheadAt = now;
+        }
+    }
+
+    /** What the screen will show there. */
+    private void placesOf(Tour.Stop s) {
+        double x, y, at;
+        boolean wide = w > h;
+        if (s.plane != null) {
+            Plane p = s.plane;
+            at = followZoom(p);
+            // Where it will be by then, if it flies on like this.
+            double km = p.speedKt * 1.852 * (tracker.untilNext() + p.age(SystemClock.elapsedRealtime())) / 3600000, way = Math.toRadians(p.trackDeg);
+            if (!(km > 0) || Double.isNaN(way)) km = way = 0;
+            double lat = p.lat + km * Math.cos(way) / 111.2, lon = p.lon + km * Math.sin(way) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(p.lat))), scale = Geo.TILE * Math.pow(2, at);
+            x = Geo.x(lon) - (wide ? 90 : 0) / scale;
+            y = Geo.y(lat) + (wide ? 10 : 90) / scale;
+        } else {
+            double[] to = harbor.aim(s.ship.id());
+            if (to == null) return;
+            x = to[0]; y = to[1]; at = to[2];
+        }
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, (int) Math.round(at))), n = 1 << z, up = Math.max(Tiles.MIN_Z, z - 3), few = 1 << up;
+        double size = Geo.TILE * Math.pow(2, at) / n, mx = x * n, my = y * n, halfX = w / 2 / size, halfY = h / 2 / size;
+        List<long[]> all = new ArrayList<>();
+        for (int j = Math.max(0, (int) Math.floor(my - halfY)); j <= Math.min(n - 1, (int) Math.floor(my + halfY)); j++) for (int i = (int) Math.floor(mx - halfX); i <= (int) Math.floor(mx + halfX); i++) {
+            int wx = ((i % n) + n) % n;
+            sun.shade(n, wx, j, 1);
+            long key = sun.least < 1 && sun.most > 0 ? Tiles.dusk(z, wx, j) : Tiles.key(z, wx, j, sun.least + sun.most >= 1);
+            all.add(new long[] {key, (long) (Math.hypot(i + 0.5 - mx, j + 0.5 - my) * 1000)});
+        }
+        Collections.sort(all, (a, b) -> Long.compare(a[1], b[1]));
+        // First the wider one: what is missing is shown from that.
+        aheadKeys.add(Tiles.key(up, Math.min(few - 1, (int) ((x - Math.floor(x)) * few)), Math.max(0, Math.min(few - 1, (int) (y * few))), sun.dark(x - Math.floor(x), y) > 0.5f));
+        for (long[] k : all) aheadKeys.add(k[0]);
+    }
+
     private boolean drawTiles(Canvas c, long now, float strength) {
         int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom)));
         int n = 1 << z;
@@ -1957,6 +2012,7 @@ final class MapView extends View {
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        loadAhead(keys, now);
         drawSharp(c);
         Ground.solid(c, false);
         tiles.shown(count);
@@ -3278,6 +3334,25 @@ final class MapView extends View {
         rect.set(x - 5.5f, y - 12, x + 5.5f, y + 12);
         c.drawOval(rect, paint);
         c.drawLine(x - 12, y, x + 12, y, paint);
+        if (tracker.touring) {
+            float half = measure("Next", 17, medium) / 2 + 20;
+            x -= 40 + half;
+            RectF r = new RectF(x - half, y - 28, x + half, y + 28);
+            pane(r, 28);
+            if (held(x, y)) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x59ffffff);
+                c.drawRoundRect(r, 28, 28, paint);
+            }
+            text.setTextAlign(Paint.Align.CENTER);
+            say(c, "Next", x, y + 6, 17, TEXT, medium);
+            text.setTextAlign(Paint.Align.LEFT);
+            buttons.add(new Button(r, () -> { log = null; tracker.select(null); visit(null, false); tracker.skip(); }));
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(TEXT);
+            paint.setStrokeWidth(2.4f);
+            x += 28 - half;  // The next one is as far from its edge as from a round one.
+        }
         if (away()) {
             x -= 68;
             roundButton(c, x, y, this::center);

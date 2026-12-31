@@ -77,6 +77,17 @@ public class TourChecks {
             is("nothing new", tour.any(t), false);
             t += 4 * 60000;
             is("old finds don't count", tour.next(t, Collections.<Ship>emptyList(), false), null);
+            Tour.Stop one = tour.stop(plane(0xc00001, "A388", 5, 5, 30000, 0), "", "", "", rare), two = tour.stop(plane(0xc00002, "C17", 5, 5, 30000, 0), "", "", "", rare);
+            tour.offer(new ArrayList<>(Arrays.asList(one, two)), t);
+            t += 4 * 60000;
+            is("still known, but to be asked about", tour.stale(t) + " " + tour.some(t).split(",").length, "false 2");
+            Plane there = plane(0xc00002, "C17", 6, 7, 30000, 0);
+            there.fixAt = t;
+            tour.heard("c00001,c00002", Collections.singletonList(there), t);
+            Tour.Stop s = tour.next(t, Collections.<Ship>emptyList(), false);
+            is("the one that still flies, where it is now", s.plane == there && s.title.equals("A C-17"), true);
+            is("the other is left out", tour.any(t), false);
+            is("so it looks around again", tour.stale(t), true);
         }
         System.out.println(failed == 0 ? "All right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
