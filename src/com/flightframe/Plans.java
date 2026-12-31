@@ -31,7 +31,7 @@ final class Plans {
     static final long APART = MINUTE / 2, FIRST_REST = HOUR, LAST_REST = DAY;
     private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 5 * HOUR;
     private static final long[] GOOD = {12 * HOUR, 14 * DAY, 36 * HOUR};
-    private static final int BEFORE = 5, AHEAD = 40;  // Days that are kept.
+    private static final int BEFORE = 35, AHEAD = 40;  // Days that are kept. The past ones say where a ship is that nobody hears, after a restart too.
     private static final double FAST = 55;            // In km/h. More than any cruise ship makes from port to port.
     private static final String MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
     private static final String[] LONG = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"};
@@ -52,7 +52,7 @@ final class Plans {
         String ship, port;
         int day, comes = -1, goes = -1;  // day: since 1970.
         int source, month;               // Of which page.
-        boolean sails;                   // The next cruise begins here. Only while a page is read.
+        boolean sails;                   // A coming cruise begins here. Only while a page is read.
     }
 
     static int version;  // Goes up when a page has something new.
@@ -80,7 +80,7 @@ final class Plans {
             Times.Zone z = p == null ? null : Times.at(p.lat, p.lon);
             if (z == null) continue;
             int zone = z.offset(t.day * DAY + 12 * HOUR);
-            l.add(new Calls.Call(p, true, t.day, t.comes < 0 ? 0 : t.day * DAY + t.comes * MINUTE - zone, t.goes < 0 ? 0 : t.day * DAY + t.goes * MINUTE - zone, zone));
+            l.add(new Calls.Call(p, false, t.day, t.comes < 0 ? 0 : t.day * DAY + t.comes * MINUTE - zone, t.goes < 0 ? 0 : t.day * DAY + t.goes * MINUTE - zone, zone));
         }
         made.put(name, l);
         return l;
@@ -205,14 +205,14 @@ final class Plans {
             listed = m;
             return;
         }
-        int first = Integer.MAX_VALUE;  // Cruise Port Live no longer has the cruise that a ship is on: of that, what was read before stays.
-        for (Stop t : stops) if (t.sails) first = Math.min(first, t.day);
-        int today = (int) (now / DAY);
+        int today = (int) (now / DAY), first = Integer.MAX_VALUE;  // The sites drop a cruise once it has begun: of that, and of days gone by, what was read before stays.
+        for (Stop t : stops) if (t.sails || g.source != LIVE) first = Math.min(first, t.day);
+        if (first == Integer.MAX_VALUE || g.source == CARIBBEAN && first > today) first = today;  // A port's page has every day of its month.
         for (Iterator<List<Stop>> i = all.values().iterator(); i.hasNext(); ) {
             List<Stop> l = i.next();
             for (Iterator<Stop> k = l.iterator(); k.hasNext(); ) {
                 Stop t = k.next();
-                if (t.day < today - BEFORE || t.source == g.source && t.month == g.month && (g.source == CARIBBEAN ? t.port : t.ship).equals(g.of) && (g.source != LIVE || t.day >= first)) k.remove();
+                if (t.day < today - BEFORE || t.source == g.source && t.month == g.month && (g.source == CARIBBEAN ? t.port : t.ship).equals(g.of) && t.day >= first) k.remove();
             }
             if (l.isEmpty()) i.remove();
         }
@@ -221,7 +221,7 @@ final class Plans {
             List<Stop> l = all.get(t.ship);
             if (l == null) all.put(t.ship, l = new ArrayList<>());
             boolean twice = false;  // The day that a cruise ends in one month's page and the next begins in another's.
-            if (g.source != CARIBBEAN) for (Stop o : l) if (o.source == g.source && (o.month != t.month || g.source == LIVE) && o.day == t.day && o.port.equals(t.port)) {
+            for (Stop o : l) if (o.source == g.source && (o.month != t.month || g.source == LIVE) && o.day == t.day && o.port.equals(t.port)) {
                 if (g.source == LIVE) { fill(t, o); o.comes = t.comes; o.goes = t.goes; } else fill(o, t);
                 twice = true;
             }
@@ -351,6 +351,7 @@ final class Plans {
                 t.day = day(f.get(0), made);
                 if (p == null || t.day == 0) continue;
                 t.port = p.code;
+                t.sails = k == 1;
                 if (k == 0) t.comes = clock(f.get(2));
                 t.goes = clock(k == 0 ? f.get(3) : last(f.get(2)));
                 if (k == 2 && clock(last(f.get(3))) >= 0) t.goes = clock(last(f.get(3)));  // When it really left.
@@ -585,7 +586,11 @@ final class Plans {
         StringBuilder b = new StringBuilder("1\nR\t").append(kept[3]);
         for (Map.Entry<String, String> e : ((Map<String, String>) kept[2]).entrySet()) b.append("\nL\t").append(e.getKey()).append('\t').append(e.getValue());
         for (Map.Entry<String, Long> e : ((Map<String, Long>) kept[1]).entrySet()) b.append("\nP\t").append(e.getKey()).append('\t').append(e.getValue());
-        for (Stop t : (List<Stop>) kept[0]) b.append("\nS\t").append(t.source).append('\t').append(t.month).append('\t').append(t.ship).append('\t').append(t.port).append('\t').append(t.day).append('\t').append(t.comes).append('\t').append(t.goes);
+        String ship = "";
+        for (Stop t : (List<Stop>) kept[0]) {  // They are in the order of ships.
+            if (!t.ship.equals(ship)) b.append("\nS\t").append(ship = t.ship);
+            b.append('\t').append(t.source).append(' ').append(t.month).append(' ').append(t.port).append(' ').append(t.day).append(' ').append(t.comes).append(' ').append(t.goes);
+        }
         return b.toString();
     }
 
@@ -604,14 +609,19 @@ final class Plans {
                 if (f[0].equals("R")) ran = Long.parseLong(f[1]);
                 if (f[0].equals("L")) list.put(f[1], f[2]);
                 if (!f[0].equals("S")) continue;
-                Stop t = new Stop();
-                t.source = Integer.parseInt(f[1]); t.month = Integer.parseInt(f[2]);
-                for (int i = 3; i < 5; i++) if (!same.containsKey(f[i])) same.put(f[i], f[i]);
-                t.ship = same.get(f[3]); t.port = same.get(f[4]);
-                t.day = Integer.parseInt(f[5]); t.comes = Integer.parseInt(f[6]); t.goes = Integer.parseInt(f[7]);
-                if (t.source < 0 || t.source >= COUNT) return null;
-                if (!out.containsKey(t.ship)) out.put(t.ship, new ArrayList<Stop>());
-                out.get(t.ship).add(t);
+                List<Stop> its = new ArrayList<>();
+                for (int i = 2; i < f.length; i++) {
+                    String[] w = f[i].split(" ");
+                    Stop t = new Stop();
+                    t.ship = f[1];
+                    t.source = Integer.parseInt(w[0]); t.month = Integer.parseInt(w[1]);
+                    if (!same.containsKey(w[2])) same.put(w[2], w[2]);
+                    t.port = same.get(w[2]);
+                    t.day = Integer.parseInt(w[3]); t.comes = Integer.parseInt(w[4]); t.goes = Integer.parseInt(w[5]);
+                    if (t.source < 0 || t.source >= COUNT) return null;
+                    its.add(t);
+                }
+                out.put(f[1], its);
             }
         } catch (RuntimeException e) { return null; }
         return new Object[] {out, at, list, ran};

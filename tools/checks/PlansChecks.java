@@ -90,7 +90,9 @@ public class PlansChecks {
         took(page(1, "MARDIGRAS", jan), all, now);
         is("the same page twice changes nothing", of(gras), want);
         took(page(1, "MARDIGRAS", jan - 1), times(trip("Sat, Dec 26, 2026", "[Port Canaveral, Florida](Dec 26 dep 3:30pm); [Nassau, Bahamas](Dec 31 8am-5pm); [Port Canaveral, Florida](Jan 2 arr 8am)")), now);
-        is("two months meet on one day, over New Year", of(gras).substring(0, 71), "BSNAS 2026-12-31 31T08:00 31T17:00; USPCV 2027-01-02 02T08:00 02T15:30;");
+        is("two months meet on one day, over New Year", of(gras).substring(0, 100), "USPCV 2026-12-26 - 26T15:30; BSNAS 2026-12-31 31T08:00 31T17:00; USPCV 2027-01-02 02T08:00 02T15:30;");
+        took(page(1, "MARDIGRAS", jan), all.replace(all.substring(all.indexOf("From"), all.indexOf("From", 60)), ""), now + 5 * DAY);
+        is("the site drops a cruise that has begun: its calls stay", of(gras).contains("BSHMC 2027-01-04 04T08:00 04T17:00; DOPOP 2027-01-06") && of(gras).contains("MXCZM 2027-01-13"), true);
         String kept = Plans.text(Plans.keep()), before = of(gras);
         is("cut off", Plans.read(page(1, "MARDIGRAS", jan), all.replace("</html>", "")), null);
         is("changed so that no time is understood", Plans.read(page(1, "MARDIGRAS", jan), all.replace("(Jan", "[Januar")), null);
@@ -101,7 +103,7 @@ public class PlansChecks {
         Plans.forget();
         Plans.open(Plans.parse(kept));
         is("over a restart", of(gras), before);
-        is("a broken file", Plans.parse("1\nS\tx"), null);
+        is("a broken file", Plans.parse("1\nS\tx\ty"), null);
         Plans.forget();
         took(page(1, "MARDIGRAS", jan), times(trip("Sat, Jan 2, 2027", "[Miami, Florida](Jan 2 dep 4pm); [Victoria, British Columbia](Jan 3 8am-5pm); [Nassau, Bahamas](Jan 4 arr 8am); [Nassau, Bahamas](Jan 5 dep 6pm); [Miami, Florida](Jan 6 arr 7am)")), now);
         is("a port of the same name elsewhere is left out, a night in port is one call", of(gras), "USMIA 2027-01-02 - 02T16:00; BSNAS 2027-01-04 04T08:00 05T18:00; USMIA 2027-01-06 06T07:00 -");
@@ -171,7 +173,7 @@ public class PlansChecks {
         String then = route.replace("2027-01-09", "2027-01-16").replace("2027-01-10", "2027-01-17").replace("2027-01-11", "2027-01-18").replace("2027-01-13", "2027-01-20").replace("2027-01-16\",\"code", "2027-01-23\",\"code").replace("2027-01-04T", "2027-01-09T");
         took(page(2, "MARDIGRAS", 0), "<html><main><figure data-route=\"" + then.replace("\"", "&quot;") + "\"></figure><h2>Upcoming departures</h2>" + row("Sat, Jan 16", "Port Canaveral", "3:30 PM", "x", "3") + "</main></html>", now + 6 * DAY);
         Plans.on[1] = false; Plans.took(page(0, "BSCOC", jan), new ArrayList<Plans.Stop>(), false, now, now);
-        is("once it sailed the page has the next one, and the cruise it is on stays", of(gras).startsWith("BSNAS 2027-01-05 05T07:30 05T17:00; USPCV 2027-01-09 - 09T15:30; BSNAS 2027-01-10 10T10:00 11T01:00; DOPOP 2027-01-13 13T08:00 13T17:00; USPCV 2027-01-16 - 16T15:30; BSNAS 2027-01-17"), true);
+        is("once it sailed the page has the next one, and the cruise it is on stays", of(gras).contains("BSNAS 2027-01-05 05T07:30 05T17:00; USPCV 2027-01-09 - 09T15:30; BSNAS 2027-01-10 10T10:00 11T01:00; DOPOP 2027-01-13 13T08:00 13T17:00; USPCV 2027-01-16 - 16T15:30; BSNAS 2027-01-17"), true);
         is("that page cut off", Plans.read(page(2, "MARDIGRAS", 0), old.substring(0, old.length() - 9)), null);
         is("another page there", Plans.read(page(2, "MARDIGRAS", 0), "<html><main>Page not found</main></html>"), null);
         kept = Plans.text(Plans.keep()); before = of(gras); Plans.forget(); Plans.on[1] = false; Plans.open(Plans.parse(kept));
@@ -213,9 +215,9 @@ public class PlansChecks {
         // ---- how boards and plans come together
         Plans.forget(); Boards.forget();
         took(page(1, "NORWEGIANJOY", jan - 1), times(trip("Thu, Dec 31, 2026", "[Miami, Florida](Dec 31 dep 4pm); [Nassau, Bahamas](Jan 1 8am-5pm); [Miami, Florida](Jan 4 arr 7am)")), soon);
-        is("only a plan", calls(joy), "~USMIA 2026-12-31 - 31T16:00; ~BSNAS 2027-01-01 01T08:00 01T17:00; ~USMIA 2027-01-04 04T07:00 -");
+        is("only a plan", calls(joy), "USMIA 2026-12-31 - 31T16:00; BSNAS 2027-01-01 01T08:00 01T17:00; USMIA 2027-01-04 04T07:00 -");
         Boards.took(2, Boards.read(2, feed, soon), soon, soon);
-        is("today's list has that call: it goes first, and the plan has the rest", calls(joy), "USMIA 2026-12-31 31T07:24 31T16:55; ~BSNAS 2027-01-01 01T08:00 01T17:00; ~USMIA 2027-01-04 04T07:00 -");
+        is("today's list has that call: it goes first, and the plan has the rest", calls(joy), "USMIA 2026-12-31 31T07:24 31T16:55; BSNAS 2027-01-01 01T08:00 01T17:00; USMIA 2027-01-04 04T07:00 -");
         System.out.println(bad == 0 ? "all right" : bad + " wrong");
         System.exit(bad == 0 ? 0 : 1);
     }
