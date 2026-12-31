@@ -541,10 +541,14 @@ final class Space {
             double[] p = o.over(now);
             if (p == null || !put(p[0], p[1])) continue;
             boolean on = m.tracker.guest.equals("S" + o.number);
-            c.save();
-            c.translate(x, y);
-            art.satellite(c, o.number, name(o), on ? 74 : 46);
-            c.restore();
+            final int size = on ? 74 : 46;
+            if (Ground.is(c)) m.mark(c, "craft " + o.number + size, x, y, size, size, to -> art.satellite(to, o.number, name(o), size));
+            else {
+                c.save();
+                c.translate(x, y);
+                art.satellite(c, o.number, name(o), size);
+                c.restore();
+            }
             m.word(c, name(o), x, y + (on ? 46 : 32), 15, m.medium, TEXT, 0, 1, true);
             quick = Math.max(quick, 0.0072 * perKm);
         }
@@ -557,32 +561,30 @@ final class Space {
                 Launch.Spot s = l.back(r, t);
                 if (!put(s.lat, s.lon)) continue;
                 float size = 34 / l.kind.first.tall, lean = (float) l.lean(r, t);
-                c.save();
-                c.translate(x, y);
-                c.rotate(turn(l.course, lean));
-                c.scale(size, size);
-                c.translate(0, l.kind.first.tall / 2 * RocketArt.ease(Math.abs(lean) / 45));
-                if (l.burning(r, t)) art.flame(c, 0, 0, l.kind.first.wide * 0.7f, l.kind.first.tall * 0.55f, l.kind.fuel, beat, 0);
-                float legs = t > r.lands - 6 && !l.kind.caught ? 1 : 0;
-                if (r.side) art.sideAlone(c, l.kind, 0, legs, true); else art.first(c, l.kind, 0, legs, true);
-                c.restore();
+                m.sketch(c, "back " + l.id + l.returns.indexOf(r), x, y, 80, on -> {
+                    on.rotate(turn(l.course, lean));
+                    on.scale(size, size);
+                    on.translate(0, l.kind.first.tall / 2 * RocketArt.ease(Math.abs(lean) / 45));
+                    if (l.burning(r, t)) art.flame(on, 0, 0, l.kind.first.wide * 0.7f, l.kind.first.tall * 0.55f, l.kind.fuel, beat, 0);
+                    float legs = t > r.lands - 6 && !l.kind.caught ? 1 : 0;
+                    if (r.side) art.sideAlone(on, l.kind, 0, legs, true); else art.first(on, l.kind, 0, legs, true);
+                });
                 if (t < r.lands) quick = Math.max(quick, s.fast * perKm / 1000);
             }
             Launch.Spot s = l.first(Math.max(0, t));
             if (!put(s.lat, s.lon)) continue;
             Rocket k = l.kind;
             float all = k.tall(), size = 58 / all, lean = (float) l.lean(t);
-            c.save();
-            c.translate(x, y);
-            c.rotate(turn(s.course, lean));
-            c.scale(size, size);
-            boolean one = t < l.split;
-            c.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(lean / 45));
-            if (!l.burning(t)) { } else if (one) art.flames(c, k, t < l.apart, all * 0.45f, beat, 0);
-            else art.flame(c, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
-            if (one) art.whole(c, k, k.boosters > 0 && (l.apart <= 0 || t < l.apart), true);
-            else art.upper(c, k, 0, t < l.open);
-            c.restore();
+            m.sketch(c, "up " + l.id, x, y, 110, on -> {
+                on.rotate(turn(s.course, lean));
+                on.scale(size, size);
+                boolean one = t < l.split;
+                on.translate(0, (one ? all / 2 : (k.second.tall + k.top.tall) / 2) * RocketArt.ease(lean / 45));
+                if (!l.burning(t)) { } else if (one) art.flames(on, k, t < l.apart, all * 0.45f, beat, 0);
+                else art.flame(on, 0, 0, k.second.wide, all * 0.3f, k.fuel, beat, 0.3f);
+                if (one) art.whole(on, k, k.boosters > 0 && (l.apart <= 0 || t < l.apart), true);
+                else art.upper(on, k, 0, t < l.open);
+            });
             if (t > 0 && t < l.inOrbit) quick = Math.max(quick, s.fast * perKm / 1000);
         }
         for (Homecoming h : coming) {
@@ -590,11 +592,10 @@ final class Space {
             if (put(h.lat, h.lon)) mark(c, "Lands about here", HOME);
             Launch.Spot s = h.at(left);
             if (!put(s.lat, s.lon)) continue;
-            c.save();
-            c.translate(x, y);
-            c.scale(4, 4);
-            art.capsule(c, h.ship, 2.5f, left < Homecoming.CHUTES && left > 0 ? 0.5f : 0, left < Homecoming.AIR && left > Homecoming.CHUTES + 60 ? 1 : 0, beat);
-            c.restore();
+            m.sketch(c, "home " + h.id, x, y, 90, on -> {
+                on.scale(4, 4);
+                art.capsule(on, h.ship, 2.5f, left < Homecoming.CHUTES && left > 0 ? 0.5f : 0, left < Homecoming.AIR && left > Homecoming.CHUTES + 60 ? 1 : 0, beat);
+            });
             if (left > 0) quick = Math.max(quick, s.fast * perKm / 1000);
         }
     }

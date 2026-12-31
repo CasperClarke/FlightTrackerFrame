@@ -51,8 +51,16 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Times.load(getAssets());
         prefs = new Prefs(this);
         if (saved == null) applyExtras(getIntent());  // Else Android is bringing the map back, and they were used long ago.
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            /** With nothing on it Android can leave this window out, which spares the graphics chip a sixth of its work. */
+            @Override public boolean gatherTransparentRegion(android.graphics.Region r) {
+                boolean empty = map != null && panel == null && clock == null && map.bare();
+                if (r != null) if (empty) r.set(0, 0, getWidth(), getHeight()); else r.setEmpty();  // Android's own frame around this has already taken all of it for itself.
+                return !empty;
+            }
+        };
         build();
+        if (map.ground != null) getWindow().setBackgroundDrawable(null);  // Else Android takes the whole window to be painted.
         setContentView(root);
         zoneChanged();
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);
@@ -75,8 +83,11 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Shapes shapes = new Shapes(this, prefs);
         Log.i("FlightFrame", shapes.count() + " aircraft shapes");
         map = new MapView(this, prefs, tracker, tiles, weather, clouds, world, shapes, this);
+        if (map.ground != null) root.addView(map.ground);
         root.addView(map);
+        root.addView(map.crowd);
         for (View ring : map.rings) root.addView(ring);
+        root.addView(map.panes);
         root.addView(map.panels);
         root.addView(map.lamps);
         Commands commands = new Commands(prefs, tracker, map, this);
@@ -227,6 +238,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         tiles.setPaused(none);
         weather.setPaused(none);
         clouds.setPaused(none);
+        if (map.ground != null) if (started) map.ground.onResume(); else map.ground.onPause();
     }
 
     /** Puts the clock over the map or takes it away. A map that isn't seen isn't drawn, so nothing runs behind the clock. */
@@ -235,8 +247,9 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         if (on) root.addView(clock = new NightClock(this, prefs, () -> { wokenAt = android.os.SystemClock.elapsedRealtime(); applyBrightness(); }));
         else { root.removeView(clock); clock = null; }
         map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        map.panels.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        if (on) { map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
+        if (map.ground != null) map.ground.setVisibility(map.getVisibility());
+        for (View v : new View[] {map.panes, map.panels}) v.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
+        if (on) { map.crowd.setVisibility(View.INVISIBLE); map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
         else map.awake();
         rest();
     }

@@ -29,7 +29,7 @@ final class Plane {
     boolean wide;      // Known only from the worldwide picture, which is minutes apart.
 
     // Whether the map has picked it to be drawn, and how far it has faded in.
-    boolean picked, listed;
+    boolean picked, listed, next;  // next: picked in the round that is still going on.
     float fade;
     double order;  // In which it gets its tag.
 

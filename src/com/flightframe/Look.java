@@ -11,6 +11,7 @@ abstract class Look {
 
     /** The picture at this place, CLEAR, or null if it isn't there. */
     interface Pictures { byte[] at(int x, int y); }
+    interface Stop { boolean now(); }
 
     /** Turns colors, as ARGB that isn't multiplied, into strengths from 1 to 127, with the top bit for snow. null if there is nothing to show. */
     abstract byte[] read(int[] from);
@@ -20,9 +21,9 @@ abstract class Look {
 
     /**
      * Paints a view. xs, ys: where its columns and rows are on the flat world, which is 1 wide. from: pictures of this size
-     * each, n across the world. step: how much of the world a pixel is wide.
+     * each, n across the world. step: how much of the world a pixel is wide. stop: asked now and then whether to give up, or null.
      */
-    final int[] paint(double[] xs, double[] ys, Pictures from, int size, int n, double step, float least) {
+    final int[] paint(double[] xs, double[] ys, Pictures from, int size, int n, double step, float least, Stop stop) {
         int wide = xs.length, tall = ys.length, all = n * size;
         float[] level = new float[wide * tall], snow = new float[wide * tall];
         int[] at = new int[wide];
@@ -36,6 +37,7 @@ abstract class Look {
         int[] has = {-9, -9};
         boolean any = false, snowy = false;
         for (int j = 0; j < tall; j++) {
+            if (stop != null && j % 32 == 0 && stop.now()) return null;
             if (ys[j] <= 0 || ys[j] >= 1) continue;
             double y = ys[j] * all - 0.5;
             int y0 = (int) Math.floor(y);
@@ -53,7 +55,7 @@ abstract class Look {
                 any |= level[o] > 0;
             }
         }
-        return any ? paint(level, snowy ? snow : null, wide, tall, Math.max(least, (float) (1.3 / all / step))) : null;
+        return any && (stop == null || !stop.now()) ? paint(level, snowy ? snow : null, wide, tall, Math.max(least, (float) (1.3 / all / step))) : null;
     }
 
     /** One row of pixels, read between the columns. Says whether there is snow in it. */
