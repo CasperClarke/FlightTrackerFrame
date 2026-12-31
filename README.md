@@ -211,7 +211,7 @@ over a copy signed with the same key. `assets` has no folders: on Windows the bu
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\BoardsChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\BoardsChecks.java tools\checks\PlansChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -237,6 +237,7 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Ann
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TimesChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.GoAroundChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.BoardsChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.PlansChecks assets\zones.bin
 ```
 
 ## Install on a frame

@@ -875,7 +875,7 @@ final class Harbor {
         return k;
     }
 
-    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors), NOAA" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
+    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors), NOAA, Cruise Port Live (cruiseportlive.com)" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
 
     /** "In Miami", "To Nassau, 7:00 AM". */
     String state(Ship s, boolean time) {

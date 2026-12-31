@@ -11,19 +11,24 @@ import java.util.Random;
 import java.util.TimeZone;
 
 /**
- * The boards on which the harbor pilots of Port Canaveral and Miami show the ships they bring in and take out: which are in port, at which
+ * What ports show of today's ships. First the boards on which the harbor pilots of Port Canaveral and Miami show the ships they bring in and take out: which are in port, at which
  * berth, and when they leave. Two web pages, no key. They are small sites, so a frame asks seldom, and less and less while one fails. A page
  * that no longer looks as expected counts as a failure: what was read last stays, with its time, and gets old.
+ * After them Cruise Port Live (cruiseportlive.com), which has the ships of today in six ports with the times they really came and left. It is
+ * free with a visible link back, which Harbor.credit() has. Where both have a call, the pilots' board goes first.
  * read() may run on any thread, the rest is for the main thread.
  */
 final class Boards {
-    static final int CANAVERAL = 0, MIAMI = 1, COUNT = 2;
+    static final int CANAVERAL = 0, MIAMI = 1, LIVE = 2, COUNT = 8;  // From LIVE on: Cruise Port Live.
+    static final boolean[] on = {true, true};                 // The pilots, Cruise Port Live: to leave one of them out.
     static final int PLANNED = 0, IN = 1, GONE = 2;           // Visit.state
     static final int UNKNOWN = 0, PORT_SIDE = 1, STARBOARD = 2;  // Visit.side
-    static final String[] CODES = {"USPCV", "USMIA"};
+    static final String[] CODES = {"USPCV", "USMIA", "USMIA", "USPEF", "USPCV", "USGLS", "USSEA", "USTPA"};
+    private static final String FEEDS = "https://cruiseportlive.com/feeds/";
     static final String[] SOURCES = {
         "https://3867087.extforms.netsuite.com/app/site/hosting/scriptlet.nl?script=1183&deploy=1&compid=3867087&ns-at=AAEJ7tMQo3zDG9o8drR5sYhZx-SzIrCmA26Jo-BI8lM707JC8Hc",
-        "https://www.bbpilots.com/"};
+        "https://www.bbpilots.com/",
+        FEEDS + "miami.json", FEEDS + "port-everglades.json", FEEDS + "port-canaveral.json", FEEDS + "galveston.json", FEEDS + "seattle.json", FEEDS + "tampa.json"};
 
     /** One call of a ship. Times are the ones the ship was ordered for, in UTC milliseconds, 0 when the board doesn't say. */
     static final class Visit {
@@ -32,7 +37,9 @@ final class Boards {
         long comes, goes;
         int state, side;        // side: the one that lies at the pier.
         long read;              // When the board last said so.
-        private int board;
+        Ship.Port next;         // Where it goes from there, or null when the board doesn't say.
+        private String then = "";
+        int board;
         private String ship;    // See plain().
     }
 
@@ -82,15 +89,15 @@ final class Boards {
         return true;
     }
 
-    /** When the board of that port was last read, 0 for never or for a port without one. */
+    /** When the pilots' board of that port was last read, 0 for never or for a port without one. */
     static long read(Ship.Port p) {
-        for (int i = 0; p != null && i < COUNT; i++) if (CODES[i].equals(p.code)) return readAt[i];
+        for (int i = 0; p != null && i < LIVE; i++) if (CODES[i].equals(p.code)) return readAt[i];
         return 0;
     }
 
     /** The board to ask for now, or -1. real: milliseconds since the start of the device. */
     static int due(long now, long real) {
-        for (int i = 0; i < COUNT; i++) if (real >= next[i]) {
+        for (int i = 0; i < COUNT; i++) if (real >= next[i] && on[i < LIVE ? 0 : 1]) {
             if (next[i] == 0 && readAt[i] > 0 && now >= readAt[i] && now - readAt[i] < SOON) { next[i] = real + SOON - (now - readAt[i]); continue; }  // Read shortly before a restart.
             return i;
         }
@@ -107,13 +114,13 @@ final class Boards {
         rest[board] = 0;
         List<Visit> had = new ArrayList<>(), keep = new ArrayList<>();
         for (Visit v : all) (v.board == board ? had : keep).add(v);
-        keep.addAll(board == MIAMI ? join(had, a) : a.visits);
+        keep.addAll(board == MIAMI ? join(had, a) : board >= LIVE ? add(had, a) : a.visits);
         all = keep;
         readAt[board] = a.read;
         sort();
         boolean soon = false;
         for (Visit v : a.visits) soon |= v.state != GONE && (Math.abs(v.comes - now) < NEAR || Math.abs(v.goes - now) < NEAR);
-        next[board] = real + apart(soon ? SOON : CALM);
+        next[board] = real + apart(soon && !(board >= LIVE && now - read(Ship.port(CODES[board])) < 2 * CALM) ? SOON : CALM);
     }
 
     /** Never quite the same, so that a dozen frames don't all ask at once. */
@@ -125,15 +132,40 @@ final class Boards {
         Ship.Port[] ports = new Ship.Port[COUNT];
         for (int i = 0; i < COUNT; i++) ports[i] = Ship.port(CODES[i]);
         Map<String, List<Visit>> m = new HashMap<>();
+        Map<String, Ship.Port> names = null;
         for (Visit v : all) {
             v.port = ports[v.board];
-            if (v.port == null) continue;
+            if (v.port == null || !on[v.board < LIVE ? 0 : 1] || v.board >= LIVE && posted(v)) continue;
+            if (!v.then.isEmpty()) { if (names == null) names = Plans.ports(); v.next = Plans.port(names, v.then); }
             List<Visit> l = m.get(v.ship);
             if (l == null) m.put(v.ship, l = new ArrayList<>());
             l.add(v);
         }
         for (List<Visit> l : m.values()) Collections.sort(l, (x, y) -> Long.compare(time(x), time(y)));
         byShip = m;
+    }
+
+    /** Whether the pilots' board has this call as well and isn't much older. What only the other one knows is filled in there. */
+    private static boolean posted(Visit v) {
+        for (Visit p : all) if (p.board < LIVE && on[0] && CODES[p.board].equals(CODES[v.board]) && p.ship.equals(v.ship) && readAt[p.board] > readAt[v.board] - 3 * HOUR
+                && time(p) < Math.max(v.comes, v.goes) + 14 * HOUR && Math.max(p.comes, p.goes) > time(v) - 14 * HOUR) {
+            if (p.comes == 0 && v.comes < p.goes) p.comes = v.comes;
+            if (p.then.isEmpty()) p.then = v.then;
+            if (v.state == GONE && p.state != GONE) { p.state = GONE; p.goes = v.goes; }  // It sees a ship leave within minutes; the pilots' board keeps it "in progress" for a while.
+            return true;
+        }
+        return false;
+    }
+
+    /** Cruise Port Live only has today's ships: the ones of the days before stay for a while. */
+    private static List<Visit> add(List<Visit> had, Answer a) {
+        List<Visit> out = new ArrayList<>(a.visits);
+        for (Visit o : had) {
+            boolean again = o.state == PLANNED || a.read - Math.max(o.goes, o.read) > (o.state == GONE ? KEPT : DAY);
+            for (Visit v : a.visits) again |= v.ship.equals(o.ship) && Math.abs(time(v) - time(o)) < 14 * HOUR;
+            if (!again) out.add(o);
+        }
+        return out;
     }
 
     private static long time(Visit v) { return v.comes > 0 ? v.comes : v.goes; }
@@ -170,10 +202,10 @@ final class Boards {
 
     /** Null when the page isn't what it should be. */
     static Answer read(int board, String page, long now) {
-        if (!page.contains("</html>")) return null;  // Cut off: the ships in the missing part would seem to have left.
-        Answer a = board == MIAMI ? miami(page, now) : canaveral(page, now);
-        if (a == null || a.visits.isEmpty()) return null;
-        for (Visit v : a.visits) { v.board = board; v.read = a.read; }
+        if (board < LIVE && !page.contains("</html>")) return null;  // Cut off: the ships in the missing part would seem to have left.
+        Answer a = board >= LIVE ? live(page, now) : board == MIAMI ? miami(page, now) : canaveral(page, now);
+        if (a == null || a.visits.isEmpty() && board < LIVE) return null;
+        for (Visit v : a.visits) { v.board = board; if (v.read == 0) v.read = a.read; }
         return a;
     }
 
@@ -259,6 +291,54 @@ final class Boards {
         return a;
     }
 
+    /** Only times that were measured make a ship one that is in or gone. A planned time alone would move ships that are late. */
+    private static Answer live(String page, long now) {
+        int from = page.indexOf("\"departures\""), until = from < 0 ? -1 : page.indexOf(']', from);
+        String date = value(page, "date"), made = value(page, "generated_at"), zone = value(page, "timezone");  // "2026-12-31", "2026-12-31T21:25:06.709Z", "America/New_York"
+        if (until < 0 || !page.trim().endsWith("}") || date.length() != 10 || made.length() < 16 || zone.isEmpty()) return null;
+        String day = american(date);
+        long said = when(american(made.substring(0, 10)), made.substring(11, 16), TimeZone.getTimeZone("UTC"));
+        if (said == 0 || now - said > 12 * HOUR) return null;  // It has come to a stop.
+        TimeZone clock = TimeZone.getTimeZone(zone);
+        Answer a = new Answer();
+        a.read = Math.min(now, said);
+        for (int at = from; (at = page.indexOf('{', at)) >= 0 && at < until; ) {
+            int end = page.indexOf('}', at);
+            if (end < 0) return null;
+            String one = page.substring(at, end);
+            at = end;
+            Visit v = new Visit();
+            v.ship = plain(value(one, "ship"));
+            v.berth = value(one, "terminal");
+            v.then = value(one, "next_port");
+            long came = when(day, value(one, "arrived_at"), clock), left = when(day, value(one, "departed_at"), clock);
+            v.comes = came > 0 ? came : when(day, value(one, "scheduled_arrival"), clock);
+            v.goes = when(day, value(one, "scheduled_departure"), clock);
+            if (v.goes > 0 && v.goes < v.comes) v.goes += DAY;
+            if (left > 0 && left < came) left += DAY;
+            if (left > 0 && left <= a.read + HOUR) { v.state = GONE; v.goes = left; }
+            else if (came > 0 && came <= a.read + HOUR) {
+                v.state = IN;
+                if (v.goes > 0) v.read = Math.min(a.read, v.goes + 2 * HOUR);  // Later than that it may have left without being heard.
+            }
+            if (!v.ship.isEmpty() && time(v) > 0) a.visits.add(v);
+        }
+        return a;
+    }
+
+    /** What stands behind "name": in simple JSON, "" for null or nothing. */
+    static String value(String json, String name) {
+        int a = json.indexOf("\"" + name + "\"");
+        if (a < 0) return "";
+        a = json.indexOf(':', a + name.length() + 2) + 1;
+        while (a > 0 && a < json.length() && json.charAt(a) <= ' ') a++;
+        if (a <= 0 || a >= json.length() || json.charAt(a) != '"') return "";
+        int b = json.indexOf('"', a + 1);
+        return b < 0 ? "" : json.substring(a + 1, b);
+    }
+
+    private static String american(String s) { return s.length() == 10 ? s.substring(5, 7) + "/" + s.substring(8) + "/" + s.substring(0, 4) : ""; }
+
     /** "NORWEGIAN GETAWAY" and "Norwegian Getaway" are the same ship. Only whole names count. */
     static String plain(String name) {
         StringBuilder b = new StringBuilder();
@@ -277,13 +357,15 @@ final class Boards {
     }
 
     /** "12/31/2026" and "16:15", as clocks in Florida show it. 0 when it isn't a time. */
-    private static long when(String day, String clock) {
+    private static long when(String day, String clock) { return when(day, clock, EASTERN); }
+
+    private static long when(String day, String clock, TimeZone zone) {
         try {
             String[] d = day.split("/"), c = clock.trim().split(":");
             if (d.length != 3 || c.length != 2) return 0;
             int m = Integer.parseInt(d[0]), n = Integer.parseInt(d[1]), y = Integer.parseInt(d[2]), h = Integer.parseInt(c[0]), min = Integer.parseInt(c[1]);
             if (m < 1 || m > 12 || n < 1 || n > 31 || y < 2026 || y > 2100 || h < 0 || h > 23 || min < 0 || min > 59) return 0;
-            GregorianCalendar g = new GregorianCalendar(EASTERN, Locale.US);
+            GregorianCalendar g = new GregorianCalendar(zone, Locale.US);
             g.clear();
             g.set(y, m - 1, n, h, min);
             return g.getTimeInMillis();
@@ -298,7 +380,7 @@ final class Boards {
         return b < 0 ? null : s.substring(a, b);
     }
 
-    private static List<String> cells(String row, String from, String to) {
+    static List<String> cells(String row, String from, String to) {
         List<String> out = new ArrayList<>();
         int at = 0;
         for (String c; (c = part(row, from, to, at)) != null; ) {
@@ -317,7 +399,7 @@ final class Boards {
     }
 
     /** Text without tags. What comes before the first '>' is the rest of one when there is no '<' before it. */
-    private static String clean(String s) {
+    static String clean(String s) {
         StringBuilder b = new StringBuilder();
         boolean tag = false;
         int start = s.indexOf('>'), first = s.indexOf('<');
@@ -343,7 +425,7 @@ final class Boards {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < COUNT; i++) b.append(i > 0 ? "\t" : "").append(readAt[i]);
         for (Visit v : all) b.append('\n').append(v.board).append('\t').append(v.ship).append('\t').append(v.berth.replace('\t', ' ').replace('\n', ' ')).append('\t').append(v.comes).append('\t').append(v.goes)
-                .append('\t').append(v.state).append('\t').append(v.side).append('\t').append(v.read);
+                .append('\t').append(v.state).append('\t').append(v.side).append('\t').append(v.read).append('\t').append(v.then.replace('\t', ' ').replace('\n', ' '));
         return b.toString();
     }
 
@@ -354,7 +436,7 @@ final class Boards {
         long[] at = new long[COUNT];
         try {
             String[] lines = kept.split("\n"), t = lines[0].split("\t");
-            for (int i = 0; i < COUNT; i++) at[i] = Long.parseLong(t[i]);
+            for (int i = 0; i < COUNT; i++) at[i] = i < t.length ? Long.parseLong(t[i]) : 0;
             for (int i = 1; i < lines.length; i++) {
                 String[] f = lines[i].split("\t", -1);
                 Visit v = new Visit();
@@ -363,6 +445,7 @@ final class Boards {
                 v.comes = Long.parseLong(f[3]); v.goes = Long.parseLong(f[4]);
                 v.state = Integer.parseInt(f[5]); v.side = Integer.parseInt(f[6]);
                 v.read = Long.parseLong(f[7]);
+                if (f.length > 8) v.then = f[8];
                 if (v.board < 0 || v.board >= COUNT || v.state < PLANNED || v.state > GONE) return;
                 out.add(v);
             }
@@ -377,6 +460,7 @@ final class Boards {
         all = new ArrayList<>();
         byShip = new HashMap<>();
         harbors = null;
+        on[0] = on[1] = true;
         for (int i = 0; i < COUNT; i++) readAt[i] = next[i] = rest[i] = 0;
     }
 }

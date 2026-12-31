@@ -94,6 +94,7 @@ final class Ships {
         if (round && next == 0 && real >= weatherAt && weather(now)) return;
         int board = Boards.due(now, real);
         if (board >= 0) { board(board, now); return; }
+        if (round && next == 0 && Plans.ready(now, real)) { Plans.Page g = Plans.due(wanted(looked, now), now, real); if (g != null) { plan(g, now); return; } }
         if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
@@ -282,6 +283,40 @@ final class Ships {
         });
     }
 
+    /** The ships that nobody has heard for a day, the watched ones and those on the map first and then the longest silent. After two weeks they are at the party anyway, and come last. */
+    private List<Ship> wanted(Ship looked, long now) {
+        List<Ship> first = new ArrayList<>(), then = new ArrayList<>(), last = new ArrayList<>();
+        for (Ship s : Ship.all) if (now - s.heard > Calls.DAY && !s.guest()) (s == looked || prefs.sails(s) || shown.contains(s) ? first : now - s.heard < 14 * Calls.DAY ? then : last).add(s);
+        Collections.sort(then, (a, b) -> Long.compare(a.heard, b.heard));
+        first.addAll(then);
+        first.addAll(last);
+        return first;
+    }
+
+    private boolean planned;
+
+    /** Reads what a web site has of the coming weeks, for a port or a ship. */
+    private void plan(final Plans.Page g, final long now) {
+        asking = true;
+        worker.execute(() -> {
+            List<Plans.Stop> l = null;
+            boolean none = false;
+            try { l = Plans.read(g, new String(source.get(g.url), "UTF-8")); if (l == null) Log.i("FlightFrame", "plan can't be read: " + g.url); }
+            catch (Net.HttpError e) { none = e.code == 404 || e.code == 410; Log.i("FlightFrame", "plan " + e.code + ": " + g.url); }
+            catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "plan: " + e); }
+            final List<Plans.Stop> got = l;
+            final boolean gone = none;
+            main.post(() -> {
+                asking = false;
+                Plans.took(g, got, gone, now, SystemClock.elapsedRealtime());
+                planned = true;
+                if (got == null) return;
+                version++;
+                fresh = true;
+            });
+        });
+    }
+
     /** One ship of an answer. Anything odd about it leaves it out. */
     static Ship take(JSONObject f) {
         try {
@@ -374,6 +409,8 @@ final class Ships {
         final String text = all.toString();
         final Object[] been = Been.keep();
         final String boards = Boards.text();
+        final Object[] plans = planned ? Plans.keep() : null;
+        planned = false;
         worker.execute(() -> {
             File f = new File(folder, "ships.new");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
@@ -382,6 +419,9 @@ final class Ships {
             if (!f.renameTo(new File(folder, "stops.txt"))) Log.i("FlightFrame", "stops not kept");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(boards.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "boards: " + e); return; }
             if (!f.renameTo(new File(folder, "boards.txt"))) Log.i("FlightFrame", "boards not kept");
+            if (plans == null) return;
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(Plans.text(plans).getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "plans: " + e); return; }
+            if (!f.renameTo(new File(folder, "plans.txt"))) Log.i("FlightFrame", "plans not kept");
         });
     }
 
@@ -400,6 +440,7 @@ final class Ships {
     private void open() {
         JSONArray had = null;
         final String stops = kept("stops.txt"), boards = kept("boards.txt");
+        final Object[] plans = Plans.parse(kept("plans.txt"));
         String text = kept("ships.json");
         if (!text.isEmpty()) try { had = new JSONArray(text); } catch (JSONException e) { Log.i("FlightFrame", "ships: " + e); }
         final JSONArray all = had;
@@ -407,6 +448,7 @@ final class Ships {
             asking = false;
             Been.open(stops);
             if (!boards.isEmpty()) Boards.open(boards);
+            Plans.open(plans);
             for (int i = 0; all != null && i < all.length(); i++) try {
                 JSONArray a = all.getJSONArray(i);
                 Ship s = Ship.of(a.getLong(0));
