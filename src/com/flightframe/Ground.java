@@ -34,12 +34,12 @@ import static android.opengl.GLES20.*;
  * notes down which picture goes where. A thread of its own then has the chip draw what is on the sheet, in few steps: small
  * pictures lie side by side on a page or two, so that hundreds of aircraft are one step.
  *
- * On trial: only with "adb shell setprop debug.flightframe.gpu 1", until the frame or the app is started again without it.
- * With 2 it also writes to the log how many it draws.
+ * Where the chip can't do it, MapView draws the map itself, the old way. To have that anywhere, until the frame is started again:
+ * "adb shell setprop debug.flightframe.gpu -1", and then start the app again. With 2 it writes to the log how many it draws, with 3 the same for the old way.
  */
 final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private static final String SWITCH = "debug.flightframe.gpu";
-    static boolean wanted() { long n = Props.number(SWITCH); return n == 1 || n == 2; }  // 2: with how it does in the log. 3: the same for the old way.
+    static boolean wanted() { long n = Props.number(SWITCH); return n >= 0 && n != 3; }
 
     private static final int MOST = 16384;  // Four corners each, and they are counted with 16 bits.
     private static final int CORNER = 5;    // Numbers for each: where, where in the picture, and its color.
