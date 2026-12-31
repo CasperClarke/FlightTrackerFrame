@@ -556,8 +556,8 @@ final class Tracker implements Feed.Listener {
 
     /** Picked by hand. Stays until it is over, or until one higher on the list takes off. */
     void follow(Plane p) {
+        tourLeft("Now following " + called(p));
         picking = true;
-        exploring = false;
         for (Watch w : watches) { w.passed = w.flying() && w.plane != p; w.go = false; }
         santa = false;
         if (!guest.isEmpty()) guestSkips.add(guest);
@@ -683,7 +683,7 @@ final class Tracker implements Feed.Listener {
         return true;
     }
 
-    void followGuest(String id) { exploring = false; picking = true; followGuest(id, true); picking = false; }
+    void followGuest(String id) { tourLeft("The map stays with what you picked"); picking = true; followGuest(id, true); picking = false; }
 
     /** picked: by somebody, or for being due; else the tour comes by. */
     private void followGuest(String id, boolean picked) {
@@ -1326,6 +1326,21 @@ final class Tracker implements Feed.Listener {
         exploring = tourSoon = true;
         tourAskAt = Math.min(tourAskAt, now + 10000);  // Not the long wait after a refusal, but not at every press either.
         host.onMessage("World tour", "Looking for something to see. This can take a moment", true);
+    }
+
+    /** Somebody picked something else. With the setting on, the tour comes back once that is over. */
+    private void tourLeft(String now) {
+        if (onTour()) host.onMessage(prefs.tour ? "The world tour waits" : "The world tour is over", now, true);
+        exploring = tourSoon = false;
+    }
+
+    /** Somebody sends the map to another place, where nothing is followed yet. */
+    void leaveTour() {
+        exploring = tourSoon = false;
+        if (!touring) return;
+        guest = "";
+        stopFollowing(false);
+        for (Watch w : watches) if (wanted(w)) { start(w.plane); break; }  // Or it would do so a moment later, and close what was picked.
     }
 
     /** This stop is over early. True while the map waits a moment where it is, for the next one. */

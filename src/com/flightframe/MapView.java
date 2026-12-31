@@ -350,7 +350,7 @@ final class MapView extends View {
 
     /** Opens an airport's card. With go, the map moves there and stays. */
     void visit(Airports.Airport a, boolean go) {
-        if (a != null && go) tracker.hold("A" + a.code);
+        if (a != null && go) { tracker.leaveTour(); tracker.hold("A" + a.code); }
         tracker.openAirport(a);
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
@@ -367,6 +367,7 @@ final class MapView extends View {
     }
 
     private void look(Plane p) {
+        tracker.leaveTour();
         log = null;
         tracker.select(p);
         peek = p;
@@ -3712,7 +3713,7 @@ final class MapView extends View {
             } else prefs.tails.add(p.reg);
             prefs.save();
             tracker.tailsChanged();
-            if (!watched && tracker.touring && p == tracker.followed) tracker.follow(p);  // The tour doesn't leave it now.
+            if (!watched && tracker.onTour() && p.airborne()) tracker.follow(p);  // Whether it is where the tour is or another one: the tour doesn't take the map from it now.
             message(watched ? "No longer watching " + p.reg : "Watching for " + p.reg,
                     watched ? "Its flights won't be followed automatically" : "The map will follow it whenever it flies", false);
         });
