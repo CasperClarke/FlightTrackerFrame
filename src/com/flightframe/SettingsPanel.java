@@ -568,10 +568,10 @@ final class SettingsPanel extends FrameLayout {
         return t;
     }
 
-    /** A rocket as it stands on its pad. Kept as a finished picture, so that the list scrolls easily. */
+    /** A rocket as it stands on its pad. Kept as a finished picture, so that the list scrolls easily, and not painted by the graphics chip, which blurs it: see Scene.sharp. */
     private final class Standing extends View {
         private final Rocket kind;
-        Standing(Rocket kind) { super(activity); this.kind = kind; setLayerType(LAYER_TYPE_HARDWARE, null); if (art == null) art = new RocketArt(); }
+        Standing(Rocket kind) { super(activity); this.kind = kind; setLayerType(LAYER_TYPE_SOFTWARE, null); if (art == null) art = new RocketArt(); }
         @Override protected void onDraw(android.graphics.Canvas c) {
             float wide = kind.first.wide + (kind.boosters > 0 ? 2.4f * kind.booster.wide : 0) + (kind.wings ? 5 : 0), size = Math.min(getHeight() * 0.96f / kind.tall(), getWidth() * 0.9f / wide);
             c.translate(getWidth() / 2f, getHeight() * 0.98f);

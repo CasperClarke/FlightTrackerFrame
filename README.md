@@ -112,11 +112,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **World tour.** Off until **Settings > Map > World tour** is on. While there is nothing to follow and nobody has touched the screen for 3 minutes, the map goes to a cool aircraft
   somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. With cruise ships
   switched on, every third stop is a ship. It goes on early when the aircraft has landed or its signal is lost, and doesn't come back to the same one within a day. Everything else goes first: aircraft
-  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Stop following** goes home for 3 minutes.
+  on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Follow** on its card does that as well.
   The globe at the top of the map starts it at once,
-  also with the setting off and while aircraft on the list are up: those don't interrupt it, but one that takes off after that does, and then the tour goes on. A second tap ends it, and so do **Stop following** and anything
-  picked by hand. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
-  for each stop where they are.
+  also with the setting off and while aircraft on the list are up: those don't interrupt it, but one that takes off after that does, and then the tour goes on. A second tap ends it and goes home for at least 3 minutes. Anything
+  picked by hand ends it too: an aircraft (also the one the tour is at), a ship, an airport, or an aircraft on an airport's card. With the setting on, the tour comes back once that is over. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. **Next**, beside the globe, goes to another stop at once.
+  The next stop is chosen once, 3 minutes ahead, and the map there is loaded; a minute before, one request makes sure that the aircraft still flies, and its path is loaded. adsb.lol is asked at most once an hour who flies those types, and adsb.fi then
+  where they are. Within that hour, only a few of those that were found are asked about again.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
@@ -147,7 +148,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
   In between, the frame moves a ship on at its speed and along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
   At a port it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
-  When a real position comes, the ship glides over to it.
+  When a real position comes, the ship sails over to it calmly and over water, or fades over when it is very far away.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
   one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port, unless it is a [watched one](#where-the-map-stays).
@@ -158,7 +159,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
   with the sound of the engines, the stages, the landing, the orbit, or that it went wrong. A real liftoff is only known a minute or so later. Until then the voice says that it waits, and after it the stages and landing go by the plan, so it says *expected* or *should*
   unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless **At night** is *Normal*, and while another app
-  is in front there is none, but for a practice launch. Stops of the world tour have none either. Type LAUNCH in the search to hear a launch, or LAUNCH HOLD or LAUNCH FAILURE for one with trouble.
+  is in front there is none. The loudspeaker on a launch's card turns the sound on or off for that launch alone: in the night hours, or while sounds are switched off, it is off until it is tapped. A launch with the sound turned on that way keeps the night clock away until it is over. Stops of the world tour have none either. Type LAUNCH in the search to hear a launch, or LAUNCH HOLD or LAUNCH FAILURE for one with trouble.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
   4, and they are listed at the top right and announced on the map when a plane is landing or has just left. At a busy
@@ -202,7 +203,7 @@ python tools/check_api.py
 ```
 
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
-over a copy signed with the same key.
+over a copy signed with the same key. `assets` has no folders: on Windows the build writes them so that Android can't open what is in them, and then stops.
 
 `tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
@@ -309,6 +310,9 @@ Only computers the frame has approved get in; a new one has to be accepted on it
 It also works around two of its habits. While connected, it looks for a better Wi-Fi access point every 20 seconds, which on this frame's Wi-Fi chip held up everything else for 1 to 3 seconds each time; `Wifi.java` turns
 that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, when the map is drawn from both its day and night pictures; `App.java` asks for 56.
 
+Since 1.16 the graphics chip draws the map by itself. If the app crashes twice within a day over that, it draws the map the way it did before for a day, and then tries the chip again; a new version tries at once.
+`adb shell setprop debug.flightframe.gpu -1` and starting the app again turns the chip off until the frame restarts.
+
 ## Home Assistant
 
 Optional. A frame without it works just the same, and nothing of this runs. With it, the frame shows up in Home Assistant by itself, through its
@@ -365,7 +369,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Engines and voice of a launch, in the app | [NASA](https://images.nasa.gov): the engines of Artemis I. [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): the voice, which is no real person's | NASA's recordings are free to use, Kokoro has the Apache 2.0 license. `tools/sounds` makes them, and the bing bong and the horn |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
-| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
+| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
@@ -397,13 +401,18 @@ The services count requests per internet connection, so all frames in a house sh
 don't talk to each other. Instead, each
 
 - asks about all watched tails in one request, and about a followed aircraft only when it isn't in the answer about the view;
+  the watched tails are left out while that answer has them all;
+- has one answer do for several things: every other question about the view takes watched airports near it along, airports of one city share a question,
+  and a followed aircraft that has gone quiet is asked about with the watched ones;
+- asks about a view of 250 nautical miles or more every 16 seconds, about the circles of a wide view once a minute, and every 3 minutes where there was no
+  aircraft. While somebody moves the map quickly, each new place is asked about at once, but after a few of them at most every 4 seconds;
 - asks again 1 to 4 seconds after adsb.fi refuses, at a random moment, and waits longer each time it refuses again;
 - asks less often while others are busy, down to every 28 seconds or so for the view, and returns to every 8 once it goes well;
 - lets its questions take turns, the one furthest behind first, so that a refused one doesn't hold up the others;
 - goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or for a question that has gone without an
   answer for 50 seconds (the view), 60 (a followed aircraft) or 100 (watched ones). Aircraft leave the map after 75, and a watched one counts as gone after 120.
 
-A frame takes adsb.fi 11 requests a minute with watched tails, so about five fit at full speed if it counts over a minute. It doesn't say how
+A frame takes adsb.fi 11 requests a minute with watched tails, with or without an airport nearby, and about 22 while the map is moved all over the place, so about five fit at full speed if it counts over a minute. It doesn't say how
 strictly it counts. More frames get slower news, and aircraft move along their course in between.
 
 ## From and to

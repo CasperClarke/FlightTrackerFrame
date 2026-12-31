@@ -112,7 +112,7 @@ final class Approach {
         if (out != null) {
             boolean tied = Geo.km(lat, lon, out.lat, out.lon) < AT;
             Spot s = nearest(out.track, lat, lon);
-            if (tied) first = out.anchor ? -1 : lies; else if (s.km > 0.05) all.add(new double[] {s.lat, s.lon});
+            if (tied) first = out.anchor || heading >= 0 && Math.abs(Sea.turn(heading, lies)) > 45 ? -1 : lies; else if (s.km > 0.05) all.add(new double[] {s.lat, s.lon});
             if (tied && out.basin != null && !back(out, lies)) {
                 List<double[]> in = new ArrayList<>();
                 int basin = basin(out, -1, in);

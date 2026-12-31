@@ -39,7 +39,31 @@ import static android.opengl.GLES20.*;
  */
 final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private static final String SWITCH = "debug.flightframe.gpu";
-    static boolean wanted() { long n = Props.number(SWITCH); return n >= 0 && n != 3; }
+    static boolean wanted(Context context) { long n = Props.number(SWITCH); return n >= 0 && n != 3 && !givenUp(context); }
+
+    private static final String TIMES = "chipFailed", WHEN = "chipFailedAt", BY = "chipFailedIn";
+    private static final long REST_MS = 24 * 3600000L;
+
+    private static android.content.SharedPreferences notebook(Context context) { return context.getSharedPreferences("chip", Context.MODE_PRIVATE); }
+
+    /** Two crashes of the chip's side within a day, and the map is drawn the old way for a day. Else the app would crash and start again without end. */
+    private static boolean givenUp(Context context) {
+        android.content.SharedPreferences p = notebook(context);
+        return p.getInt(TIMES, 0) >= 2 && recent(p) && Updates.version(context).equals(p.getString(BY, ""));
+    }
+
+    private static boolean recent(android.content.SharedPreferences p) { return Math.abs(System.currentTimeMillis() - p.getLong(WHEN, 0)) < REST_MS; }
+
+    /** The app is about to end. If it was over the chip that is written down, for the next start. */
+    static void crashed(Context context, Thread in, Throwable error) {
+        boolean ours = in.getName().startsWith("GLThread");
+        for (Throwable t = error; t != null && !ours; t = t.getCause()) for (StackTraceElement e : t.getStackTrace()) ours |= e.getClassName().startsWith(Ground.class.getName()) || e.getClassName().startsWith(Overlay.class.getName());
+        if (!ours) return;
+        android.content.SharedPreferences p = notebook(context);
+        String version = Updates.version(context);
+        int before = recent(p) && version.equals(p.getString(BY, "")) ? p.getInt(TIMES, 0) : 0;
+        p.edit().putInt(TIMES, before + 1).putLong(WHEN, System.currentTimeMillis()).putString(BY, version).commit();  // At once: there is no later.
+    }
 
     private static final int MOST = 16384;  // Four corners each, and they are counted with 16 bits.
     private static final int CORNER = 5;    // Numbers for each: where, where in the picture, and its color.

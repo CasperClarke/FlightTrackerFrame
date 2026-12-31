@@ -159,24 +159,27 @@ def lidoglass(x0, x1): return [G('#cfe0ea', '#8fabbd', 130, 121, (x0, 121), (x0 
 GRANDP = hull(60, 48, 46, 92, 260)[0]
 def grandp(kind='ruby'):
     """Grand class: a tall white leg at the stern, an arch round the funnel, and Skywalkers, the night club high up aft."""
-    kind = 'grand' if kind == 'grandp' else kind; d = kind == 'diamond'; q, h = hull(60, 48, 46, 92, 260, foot=968, stern=978)
+    kind = 'grand' if kind == 'grandp' else kind; d = kind == 'diamond'; po = kind in ('azura', 'ventura'); q, h = hull(60, 48, 46, 92, 260, foot=968, stern=978)
     o = [G('#ffffff', '#cfd8dd', 70, 46, (70, 52), (92, 66), (960, 66), (960, 46)), *decks([(100, 60), (128, 84), (146, 104), (176, 122)], [(956, 50), (952, 122)], [(60, 72, 'w', 130, 250), (72, 81, 'w', 142, 250), (81, 90, 'p'), (90, 99, 'p'), (99, 108, 'p'), (108, 117, 'p')])]
     o += [w for i in range(6) for w in (bal(262 if i < 2 else 196 + i * 5, 950, 71 + i * 9.2, 1, 9.2, 7.4, '#e4e9ec', '#2b3f50', '#7f9db2'), S('#ffffff', 1.4, (256 if i < 2 else 176 + i * 5, 62 + i * 9.2), (954, 62 + i * 9.2)))]
     o += [w for i in range(2, 6) for w in ports(118 + i * 14, 192 + i * 5, 68 + i * 9.2, 9, 4, '#3a5166')]
     o += [G('#2c5a93', '#17345d', 126, 117, (190, 117), (196, 126), (946, 126), (950, 117)), win(204, 944, 125, 9, .9, 7, '#8fb0d2'), S('#ffffff', 2, (188, 126.4), (950, 126.4))]
     o += [*bridge(116, 250, 93, 7, 12), *house(196, 384, 126.4, 135, 12, 10, '#25507f')] + house(214, 270, 135, 142, 6, 6, 'win') + tower(240, 142, 36, 30) + dome(356, 135, 8) + (dome(334, 135, 6) if not d else []) + rail(386, 500, 127, 4)
-    o += [P('#eef2f4', (420 + i * 16, 127), (420 + i * 16, 134), (426 + i * 16, 136), (432 + i * 16, 134), (432 + i * 16, 127)) for i in range(3)] + bigscreen(484, 127)
+    o += [P('#eef2f4', (420 + i * 16, 127), (420 + i * 16, 134), (426 + i * 16, 136), (432 + i * 16, 134), (432 + i * 16, 127)) for i in range(3)] + (bigscreen(484, 127) if kind != 'ventura' else [])
     # A low house in front, its roof rising to the arch.
     x = 560 if d else 516; a0, a1, ah = (664, 838, 40) if d else (652, 840, 43)
-    o += [G('#33659f', '#17345d', 140, 126, (x, 126), (x + 6, 134), (a0 - 6, 140), (a0 + 4, 126)), win(x + 10, a0 - 4, 133, 9, .9, 6, '#8fb0d2'), S('#ffffff', 1.6, (x + 4, 134.4), (a0, 140.6))] + arch(a0, a1, 126.4, ah) + witch(736 if d else 732, 145, .9)
+    o += [G('#33659f', '#17345d', 140, 126, (x, 126), (x + 6, 134), (a0 - 6, 140), (a0 + 4, 126)), win(x + 10, a0 - 4, 133, 9, .9, 6, '#8fb0d2'), S('#ffffff', 1.6, (x + 4, 134.4), (a0, 140.6))] + (arch(a0, a1, 126.4, ah) + witch(736 if d else 732, 145, .9) if not po else [])
     if kind == 'ruby' or d: x0, x1 = (838, 906) if not d else (828, 908); o += [P('#eef2f4', (x0 + 8, 126), (x0 + 12, 142), (x0 + 22, 142), (x0 + 18, 126)), P('#eef2f4', (x1 - 20, 126), (x1 - 22, 142), (x1 - 10, 142), (x1 - 8, 126)), G('#33659f', '#17345d', 156, 142, (x0, 144), (x0 + 6, 156), (x1 - 4, 156), (x1, 144)), win(x0 + 8, x1 - 4, 154, 8, .9, 9, '#8fb0d2'), S('#ffffff', 2.2, (x0 - 3, 142.6), (x1 + 3, 142.6)), S('#ffffff', 2.2, (x0 + 4, 156.6), (x1 - 2, 156.6))] + dome(x0 + 34, 157, 8)
     # Caribbean kept the older kind, that hangs on legs right over the stern.
     if kind == 'caribbean': o += [P('#eef2f4', (900, 126), (912, 152), (922, 152), (912, 126)), G('#33659f', '#17345d', 165, 150, (902, 152), (910, 161), (996, 166), (1000, 151)), win(916, 994, 161, 8, .9, 8, '#8fb0d2'), S('#ffffff', 2.8, (898, 150.6), (1001, 149.6)), S('#ffffff', 2.4, (908, 161.6), (998, 166.6))] + dome(868, 135, 8) + house(850, 888, 126.4, 135, 6, 6, 'win')
+    # P&O's two have a blue tower instead of the arch and no night club. Ventura's pool in the middle lies under a glass roof.
+    if po: o += house(664, 850, 126.4, 138, 8, 18, 'win') + dome(886, 126, 10) + house(906, 944, 126.4, 135, 6, 4)
+    if kind == 'ventura': o += [G('#a9cdd2', '#5f8b94', 143, 126, (470, 126), (478, 139), (490, 143), (536, 143), (548, 139), (554, 126)), *[S('#e6f2f4', .9, (482 + i * 11, 126), (485 + i * 10, 142)) for i in range(6)]]
     if kind == 'grand': o += house(856, 930, 126.4, 135, 8, 6, 'win') + dome(886, 135, 8)
     # The leg at the stern carries a balcony that sticks out.
     o += [G('#ffffff', '#c3ced5', 134, 4, (948, 40), (944, 128), (956, 134), (992, 134), (998, 126), (992, 116), (982, 100), (979, 44), (960, 44)), *([G('#ffffff', '#c3ced5', 152, 126, (958, 126), (962, 152), (996, 152), (997, 126))] if kind == 'caribbean' else []), *[S('#a9b6be', .9, (962, 60 + i * 10), (980, 60 + i * 10)) for i in range(5)], P('#24333f', (954, 122), (956, 129), (990, 129), (993, 122))]
-    o += [RG(DARK, '#7e8d98', 262, 836, 47, 61), win(270, 834, 61, 42, 1.8, 14, '#dbe2e6'), *boats([292 + i * 42 for i in range(13)], 59, 34, '#e07a34'), R('#f6f7f6', 254, 850, 60.4, 62.6)]
-    return o + h + [PAINT] + bowports(150, 250, 47, 9, 3) + dots(280, 940, (36,), 8.8, 4) + dots(260, 670, (25,), 8.8, 3.4) + dots(800, 950, (25,), 8.8, 3.4) + dots(280, 660, (13,), 13, 2.6, '#5b6c7a') + dots(810, 950, (13,), 13, 2.6, '#5b6c7a') + boot('#1f5f9f', 92, 966, 2.4) + [OWN]
+    o += [RG(DARK, '#7e8d98', 262, 836, 47, 61), win(270, 834, 61, 42, 1.8, 14, '#dbe2e6'), *boats([292 + i * 42 for i in range(13)], 59, 34, '#e07a34' if not po else '#e8622a'), R('#f6f7f6', 254, 850, 60.4, 62.6)]
+    return o + h + [PAINT] + bowports(150, 250, 47, 9, 3) + dots(280, 940, (36,), 8.8, 4) + dots(260 if not po else 430, 670, (25,), 8.8, 3.4) + dots(800, 950, (25,), 8.8, 3.4) + dots(280 if not po else 360, 660, (13,), 13, 2.6, '#5b6c7a') + dots(810, 950, (13,), 13, 2.6, '#5b6c7a') + boot('#1f5f9f' if not po else '#b3202c', 92, 966, 2.4) + [OWN]
 DIAMOND = GRANDP
 CORAL = hull(66, 48, 46, 64, 250)[0]
 def coral():

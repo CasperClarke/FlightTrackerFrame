@@ -1,6 +1,6 @@
-"""Makes the sounds in assets/sounds. Needs numpy, scipy, soundfile and ffmpeg.
+"""Makes assets/sounds_*.ogg. Needs numpy, scipy, soundfile and ffmpeg.
 
-    python make_sounds.py engines.wav ../../assets/sounds
+    python make_sounds.py engines.wav ../../assets
 
 The chime and the ship's horn are worked out here from nothing, so they belong to nobody else. The engines are NASA's own
 recording, which NASA leaves free to use (https://www.nasa.gov/nasa-brand-center/images-and-media/): the first 7 minutes of
@@ -92,7 +92,7 @@ def read(f):
 engines, out = sys.argv[1:]
 os.makedirs(out, exist_ok=True)
 for name, x in (('chime', level(chime(), -3)), ('horn', level(horn(), -1)), ('engine', level(engine(read(engines)), -1))):
-    sf.write(os.path.join(out, name + '.wav'), x, R)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(out, name + '.wav'), '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'libvorbis', '-q:a', '3', os.path.join(out, name + '.ogg')], check=True)
-    os.remove(os.path.join(out, name + '.wav'))
-    print(name, round(len(x) / R, 1), 's', os.path.getsize(os.path.join(out, name + '.ogg')), 'bytes')
+    sf.write(os.path.join(out, 'sounds_' + name + '.wav'), x, R)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(out, 'sounds_' + name + '.wav'), '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'libvorbis', '-q:a', '3', os.path.join(out, 'sounds_' + name + '.ogg')], check=True)
+    os.remove(os.path.join(out, 'sounds_' + name + '.wav'))
+    print(name, round(len(x) / R, 1), 's', os.path.getsize(os.path.join(out, 'sounds_' + name + '.ogg')), 'bytes')

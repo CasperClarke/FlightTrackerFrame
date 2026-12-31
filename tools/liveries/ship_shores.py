@@ -734,3 +734,5 @@ SHORES_CARIB = dict(BSGOC=castaway, BSELE=lookout, PRPSE=ponce, BSFPO=freeport, 
 SHORES = {'BSCOC': cococay, 'USMIA': miami, 'USPCV': canaveral, 'BSNAS': nassau, 'VISTT': sthomas, 'USSJU': sanjuan, 'SXPHI': maarten, 'MXCZM': cozumel, 'MXCTM': costamaya, 'KYGEC': cayman, 'USJNU': juneau, 'USSEA': seattle, 'USNYC': newyork, 'BSCEL': celebration, 'USEYW': keywest}
 SHORES.update(SHORES_US)
 SHORES.update(SHORES_CARIB)
+from ship_world import SHORES_WORLD  # Last, because it uses all of the above.
+SHORES.update(SHORES_WORLD)

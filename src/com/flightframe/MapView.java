@@ -154,7 +154,7 @@ final class MapView extends View {
             @Override public void invalidate() { if (!boarded()) super.invalidate(); }
         };
         crowd = new Crowd(context);
-        ground = Ground.wanted() ? new Ground(context, this::refresh) : null;
+        ground = Ground.wanted(context) ? new Ground(context, this::refresh) : null;
         glass.simple = ground != null;
         overlay = ground != null ? new Overlay(this::refresh) : null;
         if (ground != null) tiles.chip = b -> ground.broken || ground.ready(b);
@@ -350,7 +350,7 @@ final class MapView extends View {
 
     /** Opens an airport's card. With go, the map moves there and stays. */
     void visit(Airports.Airport a, boolean go) {
-        if (a != null && go) tracker.hold("A" + a.code);
+        if (a != null && go) { tracker.leaveTour(); tracker.hold("A" + a.code); }
         tracker.openAirport(a);
         visiting = a != null && (go || visiting);
         if (a != null) log = null;
@@ -367,6 +367,7 @@ final class MapView extends View {
     }
 
     private void look(Plane p) {
+        tracker.leaveTour();
         log = null;
         tracker.select(p);
         peek = p;
@@ -917,7 +918,7 @@ final class MapView extends View {
             if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
             double px = Math.hypot(dx, dy) * scale();
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
-                cx = tx; cy = ty; zoom = zoomedByHand ? targetZoom : targetZoom - 1.5f;
+                cx = tx; cy = ty; zoom = zoomedByHand || tracker.touring ? targetZoom : targetZoom - 1.5f;  // The tour has loaded the pictures of that zoom.
             } else {
                 double k = 1 - Math.exp(-gone * 3.2);
                 cx += dx * k; cy += dy * k;
@@ -1176,10 +1177,12 @@ final class MapView extends View {
             all.addAll(others);
             all.addAll(own);
             Collections.sort(all, LOW);
+            spinOthers = spin;
             drawPlanes(c, now, real, all, true);
             if (prefs.hasHome) drawCodes(c);
             crowd.rest();
         } else {
+            if (lay) spinOthers = (spinOthers + 0.3f) % 1;
             if (chip) { if (lay) crowd.lay(now); crowd.build(now); crowd.place(); }  // Here they can go below those that matter.
             drawPlanes(c, now, real, own, true);
             if (!chip) if (lay) crowd.lay(now); else crowd.place();
@@ -1261,7 +1264,7 @@ final class MapView extends View {
         k = k * 31 + tracker.version;
         k = k * 31 + (tracker.feed.limited && real - tracker.feed.lastOk > LIMITED_MS ? 1 : 0);
         k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > stay() - 400 ? 1 : 0));
-        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
+        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0) + (tracker.onTour() ? 64 : 0);
         k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0) + (prefs.clouds ? 7 * clouds.credit().hashCode() : 0);
         k = k * 31 + Math.round(centerLat() * 2);
         k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode() + tracker.reports.version);
@@ -1484,6 +1487,8 @@ final class MapView extends View {
             double col = 360.0 / around, half = (j & 1) * col / 2;
             for (int i = (int) Math.floor((lon - across - half) / col); i <= Math.ceil((lon + across - half) / col); i++) {
                 double x = i * col + half;
+                // Every place belongs to the circle whose middle is nearest: at most 4.2 degrees north or south of it, or half a column to the side.
+                if (Math.abs(at - lat) > tall - 3 + 4.5 || Math.abs(x - lon) > across - 3 + col / 2 + 0.3) continue;
                 x -= 360 * Math.floor((x + 180) / 360);
                 out.add(new double[] {at, x});
             }
@@ -1906,6 +1911,61 @@ final class MapView extends View {
         return true;
     }
 
+    private static final int AHEAD_WAIT_MS = 15000;
+    private Tour.Stop aheadOf;
+    private final List<Long> aheadKeys = new ArrayList<>();  // The pictures of where the tour goes next that are still to come.
+    private long aheadAt;
+
+    /** Once everything here is loaded, the pictures of the tour's next stop come, one by one. One that doesn't come is left out: it isn't asked for over and over. */
+    private void loadAhead(List<Long> keys, long now) {
+        Tour.Stop s = tracker.ahead();
+        if (s != aheadOf) {
+            aheadOf = s;
+            aheadKeys.clear();
+            aheadAt = now;
+            if (s != null) placesOf(s);
+        }
+        if (!keys.isEmpty()) { aheadAt = now; return; }
+        while (!aheadKeys.isEmpty()) {
+            if (tiles.due(tiles.peek(aheadKeys.get(0))) && now - aheadAt < AHEAD_WAIT_MS) { keys.add(aheadKeys.get(0)); return; }
+            aheadKeys.remove(0);
+            aheadAt = now;
+        }
+    }
+
+    /** What the screen will show there. */
+    private void placesOf(Tour.Stop s) {
+        double x, y, at;
+        boolean wide = w > h;
+        if (s.plane != null) {
+            Plane p = s.plane;
+            at = followZoom(p);
+            // Where it will be by then, if it flies on like this.
+            double km = p.speedKt * 1.852 * (tracker.untilNext() + p.age(SystemClock.elapsedRealtime())) / 3600000, way = Math.toRadians(p.trackDeg);
+            if (!(km > 0) || Double.isNaN(way)) km = way = 0;
+            double lat = p.lat + km * Math.cos(way) / 111.2, lon = p.lon + km * Math.sin(way) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(p.lat))), scale = Geo.TILE * Math.pow(2, at);
+            x = Geo.x(lon) - (wide ? 90 : 0) / scale;
+            y = Geo.y(lat) + (wide ? 10 : 90) / scale;
+        } else {
+            double[] to = harbor.aim(s.ship.id());
+            if (to == null) return;
+            x = to[0]; y = to[1]; at = to[2];
+        }
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, (int) Math.round(at))), n = 1 << z, up = Math.max(Tiles.MIN_Z, z - 3), few = 1 << up;
+        double size = Geo.TILE * Math.pow(2, at) / n, mx = x * n, my = y * n, halfX = w / 2 / size, halfY = h / 2 / size;
+        List<long[]> all = new ArrayList<>();
+        for (int j = Math.max(0, (int) Math.floor(my - halfY)); j <= Math.min(n - 1, (int) Math.floor(my + halfY)); j++) for (int i = (int) Math.floor(mx - halfX); i <= (int) Math.floor(mx + halfX); i++) {
+            int wx = ((i % n) + n) % n;
+            sun.shade(n, wx, j, 1);
+            long key = sun.least < 1 && sun.most > 0 ? Tiles.dusk(z, wx, j) : Tiles.key(z, wx, j, sun.least + sun.most >= 1);
+            all.add(new long[] {key, (long) (Math.hypot(i + 0.5 - mx, j + 0.5 - my) * 1000)});
+        }
+        Collections.sort(all, (a, b) -> Long.compare(a[1], b[1]));
+        // First the wider one: what is missing is shown from that.
+        aheadKeys.add(Tiles.key(up, Math.min(few - 1, (int) ((x - Math.floor(x)) * few)), Math.max(0, Math.min(few - 1, (int) (y * few))), sun.dark(x - Math.floor(x), y) > 0.5f));
+        for (long[] k : all) aheadKeys.add(k[0]);
+    }
+
     private boolean drawTiles(Canvas c, long now, float strength) {
         int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, Math.round(zoom)));
         int n = 1 << z;
@@ -1954,6 +2014,7 @@ final class MapView extends View {
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
+        loadAhead(keys, now);
         drawSharp(c);
         Ground.solid(c, false);
         tiles.shown(count);
@@ -2583,6 +2644,12 @@ final class MapView extends View {
         if (zoom >= LIT_ZOOM && prefs.look != Prefs.CLASSIC) for (Plane p : list) shineAhead(c, p, airliner);
     }
 
+    /** Whether something this large there reaches below one of the panels. */
+    private boolean behind(float x, float y, float r) {
+        for (RectF u : hud) if (u.intersects(x - r, y - r, x + r, y + r)) return true;
+        return false;
+    }
+
     private void drawPlane(Canvas c, Plane p, long now, long real) {
         Plane special = tracker.shown();
         float airliner = airliner();
@@ -2595,7 +2662,10 @@ final class MapView extends View {
         else if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
         else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
         if (chosen) {
-            if (moving && Ground.is(c)) {  // Android's window is a little ahead of the chip or behind it: the ring would shake.
+            boolean under = !still && Ground.is(c) && behind(x, y, len * 1.12f);
+            easing |= under;
+            // Android's window is a little ahead of the chip or behind it: the ring would shake. And it is above the panels, which the chip draws.
+            if (moving && Ground.is(c) || under) {
                 float pulse = rings[0].pulse();
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.2f);
@@ -2796,6 +2866,7 @@ final class MapView extends View {
     private static final float LIT_ZOOM = 8;  // Further out, lights would be a blur on aircraft this small.
     private long sinceFrame;
     private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+    private float spinOthers;  // The same for those that nobody follows. A larger step each time they are drawn would look like turning back.
 
     private float length(Plane p, float airliner, boolean chosen) { return shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1); }
 
@@ -2824,7 +2895,7 @@ final class MapView extends View {
         float perMeter = Shapes.madeFor(p) / f.longest();
         for (int i = 0; i < f.rotors(); i++) {
             turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
-            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : spin * 360 / f.blades) + 35);  // Two rotors turn against each other.
+            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : (tracked(p) ? spin : spinOthers) * 360 / f.blades) + 35);  // Two rotors turn against each other.
             turn.postTranslate(0, (f.mast(i) - f.length / 2) * perMeter);
             turn.postScale(size, size);
             turn.postRotate(p.showTrack);
@@ -3265,6 +3336,25 @@ final class MapView extends View {
         rect.set(x - 5.5f, y - 12, x + 5.5f, y + 12);
         c.drawOval(rect, paint);
         c.drawLine(x - 12, y, x + 12, y, paint);
+        if (tracker.touring) {
+            float half = measure("Next", 17, medium) / 2 + 20;
+            x -= 40 + half;
+            RectF r = new RectF(x - half, y - 28, x + half, y + 28);
+            pane(r, 28);
+            if (held(x, y)) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x59ffffff);
+                c.drawRoundRect(r, 28, 28, paint);
+            }
+            text.setTextAlign(Paint.Align.CENTER);
+            say(c, "Next", x, y + 6, 17, TEXT, medium);
+            text.setTextAlign(Paint.Align.LEFT);
+            buttons.add(new Button(r, () -> { log = null; tracker.select(null); visit(null, false); tracker.skip(); }));
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(TEXT);
+            paint.setStrokeWidth(2.4f);
+            x += 28 - half;  // The next one is as far from its edge as from a round one.
+        }
         if (away()) {
             x -= 68;
             roundButton(c, x, y, this::center);
@@ -3415,6 +3505,29 @@ final class MapView extends View {
         c.drawLine(bx - 5.5f, by - 5.5f, bx + 5.5f, by + 5.5f, paint);
         c.drawLine(bx + 5.5f, by - 5.5f, bx - 5.5f, by + 5.5f, paint);
         buttons.add(new Button(new RectF(bx - 30, by - 30, bx + 30, by + 30), action));
+    }
+
+    /** A loudspeaker that shows whether it is on, and turns it on or off. */
+    void speaker(Canvas c, float bx, float by, boolean on, Runnable action) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held(bx, by) ? 0x66ffffff : 0x33ffffff);
+        c.drawCircle(bx, by, 24, paint);
+        paint.setColor(on ? TEXT : SOFT);
+        Path p = new Path();
+        p.moveTo(bx - 12, by - 4); p.lineTo(bx - 7, by - 4); p.lineTo(bx, by - 10); p.lineTo(bx, by + 10); p.lineTo(bx - 7, by + 4); p.lineTo(bx - 12, by + 4);
+        p.close();
+        c.drawPath(p, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(2.2f);
+        if (on) {
+            c.drawArc(new RectF(bx - 4, by - 5.5f, bx + 7, by + 5.5f), -50, 100, false, paint);
+            c.drawArc(new RectF(bx - 8.5f, by - 10.5f, bx + 12.5f, by + 10.5f), -50, 100, false, paint);
+        } else {
+            c.drawLine(bx + 5, by - 4, bx + 13, by + 4, paint);
+            c.drawLine(bx + 13, by - 4, bx + 5, by + 4, paint);
+        }
+        buttons.add(new Button(new RectF(bx - 32, by - 32, bx + 32, by + 32), action));
     }
 
     /** What is landing at an airport, and what has just left. */
@@ -3702,7 +3815,7 @@ final class MapView extends View {
         float part = watched ? inner * 0.38f : inner / 2 - 5, rest = (inner - part - 20) / 2;
         RectF one = new RectF(x, by, x + part, by + 50), other = watched ? new RectF(x + part + 10, by, x + part + 10 + rest, by + 50) : new RectF(x + inner / 2 + 5, by, x + inner, by + 50);
         if (watched) textButton(c, "Flights", new RectF(x + inner - rest, by, x + inner, by + 50), false, () -> { for (String t : prefs.tails) if (Prefs.sameTail(t, p.reg)) { openLog(t); return; } });
-        if (following) textButton(c, "Stop following", one, true, this::stopFollowing);
+        if (following && !tracker.touring) textButton(c, "Stop following", one, true, this::stopFollowing);  // One that the tour only visits can be followed too. The globe ends the tour.
         else textButton(c, "Follow", one, true, () -> tracker.follow(p));
         if (p.reg.isEmpty()) return;
         if (!watched && prefs.tails.size() >= Prefs.MAX_TAILS) return;
@@ -3712,7 +3825,7 @@ final class MapView extends View {
             } else prefs.tails.add(p.reg);
             prefs.save();
             tracker.tailsChanged();
-            if (!watched && tracker.touring && p == tracker.followed) tracker.follow(p);  // The tour doesn't leave it now.
+            if (!watched && tracker.onTour() && p.airborne()) tracker.follow(p);  // Whether it is where the tour is or another one: the tour doesn't take the map from it now.
             message(watched ? "No longer watching " + p.reg : "Watching for " + p.reg,
                     watched ? "Its flights won't be followed automatically" : "The map will follow it whenever it flies", false);
         });

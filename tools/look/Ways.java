@@ -25,10 +25,12 @@ public class Ways {
     @Test public void ways() throws Exception {
         String repo = System.getProperty("repo");
         Livery.Book book = new Livery.Book(new FileInputStream(repo + "/assets/liveries.txt"));
+        Tables.take(book.tables);   // The speeds of single ports.
+        Ship.take(book.ships, book.ports, book.hulls);
         Sea sea = new Sea(new FileInputStream(repo + "/assets/coast.bin"), new java.util.ArrayList<String[]>());
         int ports = 0;
         try (PrintStream out = new PrintStream(System.getProperty("out"), "UTF-8")) {
-            for (Ship.Port p : Ship.readPorts(book.ports)) {
+            for (Ship.Port p : Ship.ports) {
                 if (!p.berths.isEmpty()) ports++;
                 for (Ship.Berth b : p.berths) {
                     if (b.track == null || b.track.length < 2) { is(p.code + " " + p.berths.indexOf(b), "no way in", false); continue; }

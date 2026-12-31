@@ -97,17 +97,19 @@ final class LiveryFile {
         if (number <= Math.max(own(c), s.getLong("number", 0))) return;
         if (!name.equals(number + ".txt.gz")) throw new IOException("odd name " + name);
         // Counted before trying, so that a file that takes the whole app down with it is given up on too.
-        int tries = s.getLong("trying", 0) == number ? s.getInt("tries", 0) : 0;
+        // By this version of the app: the next one may be able to read it.
+        final String app = Updates.version(c);
+        int tries = s.getLong("trying", 0) == number && app.equals(s.getString("triedBy", "")) ? s.getInt("tries", 0) : 0;
         if (tries >= TRIES) return;
         byte[] packed = Net.get(from + name);
         if (!latest.getString("sha256").equalsIgnoreCase(sha256(packed))) throw new IOException("the download was damaged");
-        s.edit().putLong("trying", number).putInt("tries", tries + 1).commit();
+        s.edit().putLong("trying", number).putInt("tries", tries + 1).putString("triedBy", app).commit();
         final File part = new File(c.getFilesDir(), "liveries.part"), file = file(c);
         try {
             unpack(packed, part, number);
             livery.adopt(part, () -> {
                 if (!part.renameTo(file)) throw new IOException("could not keep it");
-                s.edit().putLong("number", number).remove("trying").remove("tries").commit();
+                s.edit().putLong("number", number).remove("trying").remove("tries").remove("triedBy").commit();
             });
             Log.i(TAG, "liveries: now " + number);
         } finally {

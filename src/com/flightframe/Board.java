@@ -28,6 +28,7 @@ final class Board {
     final Airport airport;
     final Map<String, Move> moves = new HashMap<>();
     Map<String, String[]> routes;  // Flight numbers listed as calling here, with all their airports; null until loaded.
+    int routeTries;
     long routesAt = -1;            // When they were last asked for.
     private long startedAt = -1;
 

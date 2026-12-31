@@ -30,11 +30,25 @@ A line in `ship_ports.py`: `CODE|Name|lat|lon|OTHER,SPELLINGS`. The place is the
 
 In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. Where is `*`, a code, or a code and the middle of a berth: `USMIA 25.77926,-80.17498`. Apps read them from 1.15.0 on, older ones skip them, and a line that makes no sense is left out. The app keeps the usual ones for a file without.
 
-`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute): it prints the speeds of all calls together. Give a port its own line only from several real calls there, and only when it differs clearly from the usual ones, by a quarter or more. Ports without a receiver nearby have no such tracks; those keep the usual speeds, or get those of a port with a similar way in.
+`python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute; never beside another program that asks there). It prints the speeds of all calls together and writes `MEASURED` in `ship_paces.py`: every port with 3 calls, or 2 of different ships, gets its own lines. The fewer calls, the closer they stay to the usual speeds. Keep FOLDER from month to month, so that more and more calls count; `-n` asks for nothing and only works out the lines again. Do that after every new or corrected way too, because the length of the way counts. Then build the file.
+
+At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 14 against 19 % of the time in and out, with 248 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
+
+Ports without a receiver nearby have no such tracks and keep the usual speeds. A line in `PACES` made by hand goes before a measured one.
+
+## What ships usually do
+
+Many ships are heard by nobody for days, most of all in the western Caribbean. From 1.17.0 on such a ship leaves the port it was bound for after its usual stay and sails to the port it usually goes to next, for five days at most, marked as estimated. A real report always wins, then the ports' calendars, then this.
+
+A ship last heard coming slowly toward a port right ahead of it counts as bound for that port, even when it names no destination, or one that lies elsewhere. A ship last heard lying in a port leaves it the same way, by the calendar or after its usual stay, but never from a dry dock. A frame that was off for days works all of this out when it starts.
+
+A new ship, and any ship in a port where it hasn't been, does what most ships of its line do from there, then what most ships of all do. Those are the lines `Q usual` with the name of the line or `*` where the number goes.
+
+`python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
 ## 5. Anchorages
 
-A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on.
+A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on. A port with piers can have them too: ships that find no free pier go there. From 1.16.0 on such ships anchor along the way in when a port has none, but a real anchorage is better.
 
 **Dry docks and repair piers** are rows of `ship_berths.py` with the line `dock`. No ship has that line, so apps up to 1.13.0 never send one there. From 1.14.0 on a ship that can't still be at the pier where it was last heard, because another one has been heard there since, goes to a dock if the port has one: ships in dry dock switch their radio off. Freeport (three), Cadiz, Marseille, Brest, Hamburg, Palermo and Malta have them.
 
@@ -48,7 +62,8 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
 4. **Look and choose**, one line in `fixes.txt`: `CODE|keep|add|anchor|options`. Keep: numbers from the picture, nothing for all, `-` for none. Add: `x,y,course[,length]`, which is moved to the quay, or with `!` in front stays exactly there. Anchor: `x,y`. Options, with `;` between them:
    - `start=lat,lon` and `via=lat,lon`: where to come from and pass, for fjords and the right side of an island
    - `head=x,y x,y` or `lane=x,y x,y`: points through a lock or an entrance; `head` from the sea on
-   - `tail=berth:x,y x,y`: the last points of one berth's way
+   - `tail=berth:x,y x,y`: the last points of one berth's way; for a berth without a way it goes on from a neighbor's
+   - `way=berth:x,y x,y`: one berth's whole way, from the sea on, for ports with harbors on two sides (St. Thomas)
    - `rn=`: meters around the berth where the fine map begins
 5. `lines.txt`: which lines use which berth, `CODE|berth numbers|lines`. Without a line it is `*`.
 6. `final.py CODE`, `turn.py CODE` (basins; delete `b/CODE.pkl` first to make one again), `wide.py` to look at it.
@@ -56,6 +71,13 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
    `sat.py OUT.png CODE,x,y,R 3` shows the place on the three clearest Sentinel-2 satellite pictures of the last two months, 10 m a pixel, without a key. **Use it for every new pier, private island and dock**: ships lying there can be measured, and it is weeks old where the map is years behind.
 8. `check.py CODE`: the way, 46 m wide, and the hull at the berth, against land and piers. A few percent of the hull on the quay is the map's own error.
 9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). `cross.py` finds ways that go through a ship at the next berth; `tail=` leads them around. Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
+10. Speeds: `tempo.py FOLDER`, see "Speeds in and out".
+
+**Held against real ships.** Two tools, both worth running every few months and after new ships got their drawing:
+- `year.py fetch`, then `year.py`: a year of stops of all ships with a drawing, against the berths. It moves berths to where ships lay, adds and drops some, puts the most used first and gives each line the berths it really used. Read its list before `write`, and look at the ports it changes. `year.py missing` lists places ships went to that have no port yet.
+- `channels.py FOLDER`, with the folder of `tempo.py`: how far real ships pass from our ways. Where they agree with each other and not with us, `write` puts their track into `fixes.txt`.
+
+Then `final.py`, `turn.py`, `opt.py`, `cross.py`, and the speeds again, since the ways changed.
 
 The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
@@ -68,8 +90,10 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 - A port's place can be kilometers off. If nothing is found, look at a wider map first.
 - Overture's `physical` waters, such as seas and bays, run across islands. They are left out.
 - Checking only the middle of a ship isn't enough. Its stern swings over a pier in a turn.
+- More ships than berths: ships then lie at places that aren't in the data. Compare the calls of one day with the number of berths, and look for ships at the quay on satellite pictures. An `anchor` only where ships were really seen at anchor; Roatan's are off Coxen Hole.
+- Some ships turn the long way round. Virgin's at Miami's Terminal V lie bow out, go ahead and then turn left through 260 degrees. The app takes the shorter way round in a basin, so there the way itself is drawn as the loop, wide enough that the bow follows it, and the pier has slow speeds of its own in `ship_paces.py`. Read the reported headings of a few real departures before drawing such a way: `.../vessels/NUMBER/track?from=&to=` has them.
 
-**Known to be rough:** in seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in.
+**Known to be rough:** a ship of 345 m still touches a little on the map in tight harbors (Savona, Livorno, Brindisi, Thessaloniki, Icy Strait Point, La Reunion, Kiel and some more: `opt.py -s` lists them); such long ships hardly go there. Venice's cruise ships of today lie at Fusina and Marghera in slips narrower than that. Leith is behind a lock 34 m wide. The map lacks Le Havre's basin, so everything there counts as land, though ships do lie there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in. Ports no ship with a drawing called at in 2026 are as good as the map.
 
 **How good it is:** of 48 cruise ships in port on one day in December 2026, half lay within 33 m of the worked out berth, nine of ten within 143 m, before the berths were corrected with them.
 
@@ -77,7 +101,7 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
 ## 6. What stands behind it
 
-A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. One simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
+A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. Ports outside America: `ship_world.py`, the same way. Compare each with photos before it goes out. One simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
 
 ```
 bash tools/look/look.sh build
@@ -93,11 +117,12 @@ Between ports ships take the shortest way over water on `assets/coast.bin`: the 
 A ship's card shows its next seven days, and the app uses them to tell where a ship is headed that doesn't say. Both come from the calendars that ports publish. **Every month:**
 
 ```
-python tools/look/calendars.py            # 2 minutes; needs pdftotext, from poppler-utils
+python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
+python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops
 python tools/make_liveries.py
 ```
 
-The first writes `tools/liveries/calls.txt`, everything the calendars have. The second takes from it the next four months of the ships that have a drawing (`ship_calls.py`, lines `Q calls`). So the livery file has to come out at least every three months, or the days run out. Older days in it do no harm. Used from version 1.14.0 on.
+The first writes `tools/liveries/calls.txt`, everything the calendars have. The second writes `rhythm.txt`: ships that have been coming to a port every week or two, for the five weeks after the last stop in the file. The third takes from both the next four months of the ships that have a drawing (`ship_calls.py`, lines `Q calls`). So the livery file has to come out at least every three months, or the days run out. Older days in it do no harm. Used from version 1.14.0 on.
 
 | Calendar | What it covers |
 |---|---|
@@ -107,9 +132,13 @@ The first writes `tools/liveries/calls.txt`, everything the calendars have. The 
 | Aruba, arubaports.com | a sheet for each month |
 | Alaska, claalaska.com, by the ships' agents | the whole season, with Seattle and Vancouver |
 | San Diego, portofsandiego.org | the season, days without times |
+| Galveston, portofgalveston.com | a year, days without times |
+| San Francisco, sfport.com | a PDF for each year, with the port before and after. Its page keeps programs out, the PDF doesn't: search the web for the new year's one and put its address into `san_francisco()` |
+
+**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and Cozumel. They are marked `~`, and the card says "Likely". Tried on nine days of 2026: 96 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. Ships nobody hears have none.
 
 A calendar that fails, or has less than half of what it had, keeps its old lines, and the tool says so. Then look at the page: a new address or a new layout is fixed in its function in `calendars.py`. Two names that mean the same go into `SHIPS` or `NEAR` in `ship_calls.py`, which drops calls that no ship could make in time and says how many.
 
-**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Miami, Galveston, New York and Cozumel are the ones most missed.
+**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Also not to be used, looked at on December 31, 2026: Cozumel's Puerta Maya, bestcruiseports.com (robots.txt), Los Angeles, Sydney, Barcelona, Grand Cayman, Hawaii, and the sites Global Ports runs for Antigua, Saint Lucia, Barcelona, Valletta, Malaga and Las Palmas (their terms). New York, New Orleans and Boston have nothing a program can read, Miami only a report of the day. Melbourne (ports.vic.gov.au) may be used with its name under CC BY 4.0, but isn't read yet. Miami, New York and Cozumel are the ones most missed.
 
 Most ships have gaps. One or two days between ports that far apart are "At sea" on the card. A longer gap, or one between ports close together, usually hides a port without a calendar, such as the home port, and says "At sea or not listed". What is heard of a ship goes before the calendar.

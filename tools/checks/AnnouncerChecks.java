@@ -20,7 +20,7 @@ public final class AnnouncerChecks {
         for (double t = from; t < to; t++) {
             double real = l.since(NET + Math.round(t * 1000)), drawn = l.up() ? real - lag : l.practice ? real : Math.min(real, -5);
             for (Announcer.Line x : a.hear(l, drawn, real)) {
-                java.io.File f = new java.io.File("assets/sounds/" + (x.name.equals(Announcer.ENGINE) ? "" : "voice/") + x.name + ".ogg");
+                java.io.File f = new java.io.File("assets/sounds_" + (x.name.equals(Announcer.ENGINE) ? "" : "voice_") + x.name + ".ogg");
                 if (!x.name.isEmpty() && !f.exists()) { failed++; System.out.println("WRONG no " + f); }
                 heard.append(x.name.isEmpty() ? "stop" : x.name).append('@').append(Math.round(t + x.wait)).append(' ');
             }
@@ -59,7 +59,7 @@ public final class AnnouncerChecks {
         go(l, 484, 510, 0); l.returns.get(0).landed = false; go(l, 510, 540, 0);
         is("a booster that is lost", fresh(), "touchdown@501 lost@510 orbit@519");
 
-        for (String s : Announcer.LINES) if (!new java.io.File("assets/sounds/voice/" + s + ".ogg").exists()) { failed++; System.out.println("WRONG no " + s); }
+        for (String s : Announcer.LINES) if (!new java.io.File("assets/sounds_voice_" + s + ".ogg").exists()) { failed++; System.out.println("WRONG no " + s); }
         System.out.println(failed == 0 ? "all right" : failed + " wrong");
         if (failed > 0) System.exit(1);
     }
