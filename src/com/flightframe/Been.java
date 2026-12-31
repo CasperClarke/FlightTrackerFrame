@@ -25,6 +25,7 @@ final class Been {
     }
 
     private static final long HOUR = Ship.HOUR, DAY = 24 * HOUR, KEPT = 130 * DAY;
+    private static final int MOST = 400000;   // Letters, about 40 stops for each of 300 ships.
     private static final double FAST = 22 * 1.852;   // In km/h, over the direct way.
     private static final Map<Long, List<Stop>> read = new HashMap<>(), heard = new HashMap<>();
     private static Object from, harbors;
@@ -164,7 +165,20 @@ final class Been {
 
     // ------------------------------------------------------------ over a restart
 
+    /** As text. Longer than MOST, the oldest stops of all ships are let go: the livery file has those, and Ships reads no file that is much longer. */
     static String keep() {
+        String text = text();
+        if (text.length() <= MOST) return text;
+        List<Long> ends = new ArrayList<>();
+        for (List<Stop> l : heard.values()) for (Stop x : l) ends.add(x.goes);
+        Collections.sort(ends);
+        long since = ends.get(ends.size() - (int) (ends.size() * 0.9 * MOST / text.length()));  // A little more, so that it isn't needed every time.
+        for (List<Stop> l : heard.values()) for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).goes < since) l.remove(i);
+        read.clear();
+        return text();
+    }
+
+    private static String text() {
         StringBuilder b = new StringBuilder();
         for (Map.Entry<Long, List<Stop>> e : heard.entrySet()) for (Stop x : e.getValue())
             b.append(e.getKey()).append(' ').append(x.port.code).append(' ').append(x.comes / 60000).append(' ').append(x.goes / 60000).append('\n');
