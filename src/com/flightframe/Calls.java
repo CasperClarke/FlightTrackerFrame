@@ -38,17 +38,41 @@ final class Calls {
 
     private static final Map<Long, List<Call>> read = new HashMap<>();
     private static Object from, harbors;
+    private static int boards;
 
     /** All of a ship's, in their order. Main thread. */
     static List<Call> of(Ship s) {
-        if (from != Tables.mark() || harbors != Ship.ports) { read.clear(); from = Tables.mark(); harbors = Ship.ports; }
+        if (from != Tables.mark() || harbors != Ship.ports || boards != Boards.version) { read.clear(); from = Tables.mark(); harbors = Ship.ports; boards = Boards.version; }
         List<Call> l = read.get(s.ids[0]);
         if (l == null) {
             l = Collections.emptyList();
             for (String[] f : Tables.of("calls")) if (f[0].equals(String.valueOf(s.ids[0]))) l = read(f[1], f[2]);
+            l = posted(s, l);
             read.put(s.ids[0], l);
         }
         return l;
+    }
+
+    /** The same with what the pilots' boards say: they know better than a calendar that was made months ago. */
+    private static List<Call> posted(Ship s, List<Call> had) {
+        List<Call> out = new ArrayList<>();
+        List<Boards.Visit> all = Boards.of(s);
+        for (Call c : had) {
+            boolean stays = !Boards.absent(s, c.port, c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR);
+            for (Boards.Visit v : all) if (v.port == c.port && c.begins() < Math.max(v.comes, v.goes) + 14 * Ship.HOUR && c.over() > (v.comes > 0 ? v.comes : v.goes) - 14 * Ship.HOUR) stays = false;
+            if (stays) out.add(c);
+        }
+        for (Boards.Visit v : all) {
+            if (v.port == null) continue;
+            Times.Zone z = v.port.zone();
+            long begins = v.comes > 0 ? v.comes : v.goes - 10 * Ship.HOUR;
+            int zone = z == null ? 0 : z.offset(begins);
+            // One that is still there leaves later than was planned, one that isn't left before.
+            long goes = v.goes == 0 ? 0 : v.state == Boards.IN ? Math.max(v.goes, v.read + Ship.HOUR / 2) : v.state == Boards.GONE ? Math.min(v.goes, v.read) : v.goes;
+            out.add(new Call(v.port, false, (int) Math.floor((begins + zone) / (double) DAY), v.comes, goes, zone));
+        }
+        Collections.sort(out, (a, b) -> Long.compare(a.begins(), b.begins()));
+        return out;
     }
 
     /** "20261230", "BSNAS 4 0830 1800 -5;~KNBAS 7 - - -4;...". A call that makes no sense, or in a port the file doesn't have, is left out. */
@@ -129,6 +153,7 @@ final class Calls {
 
     /** Whether a calendar that has every ship says that it doesn't come there about then. */
     static boolean absent(Ship s, Ship.Port p, long then) {
+        if (Boards.absent(s, p, then)) return true;
         boolean full = false;
         for (String[] f : Tables.of("listed")) if (f[0].equals(p.code)) full = then < first(f[1]) * DAY;
         if (!full || Tables.of("calls").isEmpty()) return false;

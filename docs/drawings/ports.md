@@ -46,6 +46,16 @@ A new ship, and any ship in a port where it hasn't been, does what most ships of
 
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
+**When a ship leaves.** The stops come from places two hours apart, so a ship is seen lying later than it tied up and for the last time before it left. `real()` in `ship_usual.py` puts that right: 1.6 hours at the start and 1.0 at the end, typical of 1,065 arrivals and 980 departures of 2026 that were also recorded minute by minute. Stops from places with another distance in time need other numbers (`COMES`, `GOES`). Until file 2026123125 this was missing, and unheard ships left up to two and a half hours too early. From the version after 1.19.0 on the app also looks at the clock: in a port that a ship knows it leaves between its usual stay and its usual time of day. On 960 departures the typical miss fell from 2.6 hours to 1.0 when the arrival is known, in Miami, Port Everglades and Port Canaveral from 2.7 to 0.4 (23 departures).
+
+**With days to spare.** A ship whose plan would have it creep along at under 8 knots stays out longer and comes home faster, halfway between the two. On the 320 trips below the typical error after two days fell from 141 to 120 km with a known destination, and from 116 to 94 without one.
+
+**Old places that come again.** On 2026-12-29 at 13:06:56 UTC the position service sent day-old places of several ships as new ones. A message that carries only the ship's destination (`ShipStaticData`), from a ship that seems to come in to its port half a day or more after it wanted to be there, counts for the time it wanted to be there (`Ship.really()`).
+
+**Pilots' boards.** For Port Canaveral and Miami the harbor pilots' public boards say which ships are in port and when they leave (`Boards.java`). A later report by the ship itself always wins; then the board, then the calendars. While the board has a ship in port it stays, also past its time; once it is gone there it leaves. A ship that a board doesn't have in the next days isn't guessed to come there.
+
+**How long to guess.** From the version after 1.19.0 on for 14 days after the last report instead of 8. On 352 voyages from November and December 2026, without calendars and boards, the ship was in the right port in 91% of the calls after a day, 69% after three, about 30% after five to nine and 23% after ten to fourteen; half were within 450 km after eight days, 404 after ten and 769 after two weeks. Of the 134 ships that only AISHub hears, 1.19.0 would have 133 at the lost ships' party after eight days of silence.
+
 ## Where ships have been
 
 `python tools/liveries/ship_been.py STOPS.json` writes `been.txt` from the same stops as `ship_usual.py`: where each ship lay in the last four months (lines `Q been`, 150 KB). For a ship that nobody hears, versions from 1.19.0 on look for the time in it that is most like now, by the ports before, the one it is bound for and the day of the week, and go on as the ship did then. Every frame adds the stops that it sees itself (`stops.txt` in its own files). What ships usually do (`Q usual`) only counts when nothing fits. Renew it every month.

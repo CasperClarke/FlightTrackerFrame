@@ -92,6 +92,8 @@ final class Ships {
             }
         }
         if (round && next == 0 && real >= weatherAt && weather(now)) return;
+        int board = Boards.due(now, real);
+        if (board >= 0) { board(board, now); return; }
         if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
@@ -261,6 +263,25 @@ final class Ships {
         return true;
     }
 
+    /** Reads the pilots' board of a port: who lies there, and when they leave. */
+    private void board(final int which, final long now) {
+        asking = true;
+        worker.execute(() -> {
+            Boards.Answer a = null;
+            try { a = Boards.read(which, new String(source.get(Boards.SOURCES[which]), "UTF-8"), now); if (a == null) Log.i("FlightFrame", "pilots' board " + which + " can't be read"); }
+            catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "pilots' board " + which + ": " + e); }
+            final Boards.Answer got = a;
+            main.post(() -> {
+                asking = false;
+                Boards.took(which, got, now, SystemClock.elapsedRealtime());
+                if (got == null) return;
+                for (Ship s : Ship.all) s.boarded();
+                version++;
+                fresh = true;
+            });
+        });
+    }
+
     /** One ship of an answer. Anything odd about it leaves it out. */
     static Ship take(JSONObject f) {
         try {
@@ -281,8 +302,10 @@ final class Ships {
                 lat += km * Math.cos(a) / 111.2;
                 lon += km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(lat)));
             }
+            long due = Ship.due(p.optString("eta"), when);
+            if (p.optString("msg_type").equals("ShipStaticData")) when = Ship.really(when, lat, lon, speed, course, p.isNull("destination") ? "" : p.optString("destination").trim(), due);
             s.report(lat, lon, speed >= 0 && speed < 60 ? (float) speed : 0, course >= 0 && course < 360 ? (float) course : -1, heading >= 0 && heading < 360 ? (float) heading : -1,
-                    p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination").trim(), Ship.due(p.optString("eta"), when), when, null);
+                    p.optInt("nav_status", 15), p.isNull("destination") ? "" : p.optString("destination").trim(), due, when, null);
             return s;
         } catch (JSONException | RuntimeException e) {
             return null;
@@ -350,12 +373,15 @@ final class Ships {
         } catch (JSONException e) { return; }
         final String text = all.toString();
         final Object[] been = Been.keep();
+        final String boards = Boards.text();
         worker.execute(() -> {
             File f = new File(folder, "ships.new");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
             if (!f.renameTo(new File(folder, "ships.json"))) Log.i("FlightFrame", "ships not kept");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(Been.text(been).getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "stops: " + e); return; }
             if (!f.renameTo(new File(folder, "stops.txt"))) Log.i("FlightFrame", "stops not kept");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(boards.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "boards: " + e); return; }
+            if (!f.renameTo(new File(folder, "boards.txt"))) Log.i("FlightFrame", "boards not kept");
         });
     }
 
@@ -373,13 +399,14 @@ final class Ships {
 
     private void open() {
         JSONArray had = null;
-        final String stops = kept("stops.txt");
+        final String stops = kept("stops.txt"), boards = kept("boards.txt");
         String text = kept("ships.json");
         if (!text.isEmpty()) try { had = new JSONArray(text); } catch (JSONException e) { Log.i("FlightFrame", "ships: " + e); }
         final JSONArray all = had;
         main.post(() -> {
             asking = false;
             Been.open(stops);
+            if (!boards.isEmpty()) Boards.open(boards);
             for (int i = 0; all != null && i < all.length(); i++) try {
                 JSONArray a = all.getJSONArray(i);
                 Ship s = Ship.of(a.getLong(0));
@@ -388,7 +415,8 @@ final class Ships {
                 round |= !s.call.isEmpty();
                 s.left(Ship.port(a.getString(10)), a.optLong(11));
                 s.report(a.getDouble(1), a.getDouble(2), (float) a.getDouble(3), (float) a.getDouble(4), (float) a.getDouble(5), a.getInt(6), a.getString(7), a.getLong(8), a.getLong(9), null);
-            } catch (JSONException e) { return; }
+            } catch (JSONException e) { break; }
+            for (Ship s : Ship.all) s.boarded();
             version++;
         });
     }

@@ -32,6 +32,20 @@ def lines():
 def hours(t): return D.datetime.fromisoformat(t.replace('Z', '+00:00')).timestamp() / 3600
 
 
+COMES, GOES = 1.6, 1.0  # A stop is seen in points two hours apart: it began that much before the first and ended that much after the last. In hours,
+# typical of 1,065 arrivals and 980 departures of 2026 that were also recorded minute by minute. Other points need other numbers.
+
+
+def real(stops):
+    """The same stops with the times when the ship is likely to have tied up and left, but never into the one before or after."""
+    out = []; at = [(hours(x[1]), hours(x[2])) for x in stops]
+    f = lambda h: D.datetime.fromtimestamp(h * 3600, D.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for i, x in enumerate(stops):
+        a, b = at[i]; before = a - at[i - 1][1] if i else 99; after = at[i + 1][0] - b if i + 1 < len(at) else 99
+        out.append([x[0], f(a - min(COMES, max(0, before) * 0.3)), f(b + min(GOES, max(0, after) * 0.3)), *x[3:]])
+    return out
+
+
 def km(a, b): return math.hypot(((b[1] - a[1] + 180) % 360 - 180) * math.cos(math.radians((a[0] + b[0]) / 2)), b[0] - a[0]) * 111.2
 
 
@@ -105,7 +119,7 @@ def main(file):
     from ship_ports import ports
     at = {p[0]: (float(p[2]), float(p[3])) for p in ports()}
     ships = json.load(open(file, encoding='utf-8'))['ships']
-    stops = {n: [x if x[0] in at else ['?'] + x[1:] for x in s['stops']] for n, s in ships.items()}
+    stops = {n: real([x if x[0] in at else ['?'] + x[1:] for x in s['stops']]) for n, s in ships.items()}
     now = max(hours(x[2]) for s in stops.values() for x in s)
     to = os.path.join(HERE, 'usual.txt')
     old = dict(l.strip().split('|') for l in open(to, encoding='utf-8') if l[0] != '#') if os.path.exists(to) else {}

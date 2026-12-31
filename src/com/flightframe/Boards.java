@@ -49,6 +49,10 @@ final class Boards {
     private static final String MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
     private static final Random random = new Random();
 
+    /** Where a ship lies at these berths: 40 calls of December 2026, by what the ships reported. */
+    private static final Object[][] PLACES = {{"CT01", 28.4087, -80.6117}, {"CT03", 28.4087, -80.5977}, {"CT05", 28.4167, -80.6255}, {"CT06", 28.4157, -80.6281}, {"CT08", 28.4138, -80.6290}, {"CT10", 28.4119, -80.6273}};
+
+    static int version;  // Goes up when a board has something new.
     private static List<Visit> all = new ArrayList<>();
     private static Map<String, List<Visit>> byShip = new HashMap<>();
     private static Object harbors;
@@ -61,6 +65,21 @@ final class Boards {
         if (harbors != Ship.ports) sort();
         List<Visit> l = byShip.get(plain(s.name));
         return l == null ? Collections.<Visit>emptyList() : l;
+    }
+
+    /** The one of the port's berths that the board names, or null. */
+    static Ship.Berth berth(Visit v) {
+        for (Object[] p : PLACES) if (v.board == CANAVERAL && p[0].equals(v.berth))
+            for (Ship.Berth b : v.port.berths) if (!b.anchor && Geo.km(b.lat, b.lon, (Double) p[1], (Double) p[2]) < 0.15) return b;
+        return null;
+    }
+
+    /** Whether it says that this ship doesn't come into its port about then. Both boards have every ship for the next week. */
+    static boolean absent(Ship s, Ship.Port p, long then) {
+        long r = read(p);
+        if (r == 0 || then < r - DAY || then > r + 6 * DAY) return false;
+        for (Visit v : of(s)) if (v.port == p && then > time(v) - 30 * HOUR && then < Math.max(v.comes, v.goes) + 30 * HOUR) return false;
+        return true;
     }
 
     /** When the board of that port was last read, 0 for never or for a port without one. */
@@ -102,6 +121,7 @@ final class Boards {
 
     private static void sort() {
         harbors = Ship.ports;
+        version++;
         Ship.Port[] ports = new Ship.Port[COUNT];
         for (int i = 0; i < COUNT; i++) ports[i] = Ship.port(CODES[i]);
         Map<String, List<Visit>> m = new HashMap<>();

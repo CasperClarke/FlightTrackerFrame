@@ -1116,7 +1116,7 @@ final class Harbor {
             }
             line(c, lines[1][0], lines[1][1], x, y, inner);
         }
-        String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
+        String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (s.posted && s.in != null ? p.guess ? "Estimated. Pilots' board " : "In port by the pilots' board " : p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
             + (listed ? ". Port times, can change" : p.guess && !s.supposed() && !s.said.isEmpty() ? ", bound for " + s.said : "");
         m.say(c, m.fit(word, 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);

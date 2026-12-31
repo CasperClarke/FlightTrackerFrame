@@ -90,6 +90,26 @@ final class Been {
     }
 
     /**
+     * When it leaves a port where nobody hears it go. In a port that it knows ships keep to the clock, whenever they came in: so between that and
+     * its usual stay, in hours. came: when it tied up there, or 0; at: when it was last known to lie there, or is thought to have come in.
+     */
+    static long leaves(Ship s, Ship.Port p, long came, long at, double stays) {
+        long by = (came > 0 ? came : at) + (long) (stays * HOUR);
+        List<Long> clock = new ArrayList<>();
+        List<Stop> all = of(s);
+        for (int i = all.size() - 1; i >= 0 && clock.size() < 12; i--) {
+            Stop x = all.get(i);
+            if (x.port == p && x.goes < at - DAY && x.goes - x.comes >= 3 * HOUR && x.goes - x.comes <= 30 * HOUR) clock.add(at + (x.goes - at % DAY + 400 * DAY) % DAY);
+        }
+        if (clock.size() > 1) {
+            Collections.sort(clock);
+            long then = clock.get((int) (clock.size() * 0.6));
+            if (then - at > 2 * HOUR && Math.abs(then - by) < 8 * HOUR) by = (then + by) / 2;
+        }
+        return Math.max(at + HOUR, by);
+    }
+
+    /**
      * It lay in a until it left, and is bound for b, where it comes in then; without b, what comes after a. Finds the time in its own past that
      * is most like this one, by where it was before, where it goes, the day of the week and how long ago that is, and goes on as it did then.
      * Null when nothing fits.
