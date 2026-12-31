@@ -3636,8 +3636,8 @@ final class MapView extends View {
 
     /**
      * Appear with a touch and leave again, so the resting map stays clean. Beside the lists on the right when those reach down
-     * here. Nothing to press at w - 50, h - 146: minus was there until 1.14.0, and on one real frame no touch at that spot
-     * reached the map. Something else took it.
+     * here. Until 1.14.0 minus was at w - 50, h - 146. It was moved because one real frame felt no touch at that spot, which
+     * turned out to be its screen protector coming off.
      */
     private void zoomButtons(Canvas c) {
         if (SystemClock.uptimeMillis() - touchedAt > 8000) return;
