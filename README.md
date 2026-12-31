@@ -310,6 +310,9 @@ Only computers the frame has approved get in; a new one has to be accepted on it
 It also works around two of its habits. While connected, it looks for a better Wi-Fi access point every 20 seconds, which on this frame's Wi-Fi chip held up everything else for 1 to 3 seconds each time; `Wifi.java` turns
 that off. And it gives pictures 24 MB on the graphics chip, too little at dusk, when the map is drawn from both its day and night pictures; `App.java` asks for 56.
 
+Since 1.16 the graphics chip draws the map by itself. If the app crashes twice within a day over that, it draws the map the way it did before for a day, and then tries the chip again; a new version tries at once.
+`adb shell setprop debug.flightframe.gpu -1` and starting the app again turns the chip off until the frame restarts.
+
 ## Home Assistant
 
 Optional. A frame without it works just the same, and nothing of this runs. With it, the frame shows up in Home Assistant by itself, through its
