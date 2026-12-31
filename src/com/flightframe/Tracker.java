@@ -96,6 +96,7 @@ final class Tracker implements Feed.Listener {
     Sounds sounds;        // null until the map is there.
     private String extrasFor = "";
     private long extrasAt;
+    private int extrasTries;  // How often it was asked for again: some aircraft have no path anywhere, for the whole flight.
     Sky sky;              // Everything in the air worldwide, a few minutes old at most while a wide view is open.
     int version;          // Goes up when aircraft arrive or leave.
     boolean wideView;     // Circles of a wide view come round less often, so aircraft are kept longer.
@@ -497,7 +498,8 @@ final class Tracker implements Feed.Listener {
         long now = SystemClock.elapsedRealtime();
         List<String> codes = new ArrayList<>();
         for (Board b : live()) {
-            if (b.routesAt >= 0 && now - b.routesAt < (b.routes == null ? 5 * 60000 : 7 * 86400000L)) continue;
+            if (b.routesAt >= 0 && now - b.routesAt < (b.routes == null ? 5 * 60000L << b.routeTries : 7 * 86400000L)) continue;
+            b.routeTries = b.routesAt < 0 ? 0 : Math.min(4, b.routeTries + 1);  // 4.5 MB, when it was the download that failed.
             b.routesAt = now;
             codes.add(b.airport.code);
         }
@@ -505,7 +507,7 @@ final class Tracker implements Feed.Listener {
     }
 
     @Override public void onRoutes(String code, Map<String, String[]> routes) {
-        for (Board b : live()) if (b.airport.code.equals(code)) b.routes = routes;
+        for (Board b : live()) if (b.airport.code.equals(code)) { b.routes = routes; b.routeTries = 0; }
     }
 
     private void updateBoards() {
@@ -741,7 +743,9 @@ final class Tracker implements Feed.Listener {
 
     private void loadExtras(Plane p) {
         if (path(p) == null) feed.track(p.hex);
-        extrasFor = p.hex + p.callsign;
+        String about = p.hex + p.callsign;
+        extrasTries = about.equals(extrasFor) ? Math.min(4, extrasTries + 1) : 0;
+        extrasFor = about;
         extrasAt = SystemClock.elapsedRealtime();
         if (!p.callsign.isEmpty() && !airlines.containsKey(p.callsign)) feed.airline(p.callsign);
         if (Route.airline(p.callsign) && !tables.containsKey(p.callsign)) feed.table(p.callsign);
@@ -778,7 +782,7 @@ final class Tracker implements Feed.Listener {
         if (tracked || p == followed) tellGoAround(p);
         // Again when it starts a flight under a new number, or when something didn't load.
         if (p == (selected != null ? selected : followed) && Route.airline(p.callsign) && (!extrasFor.equals(p.hex + p.callsign)
-                || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000))) loadExtras(p);
+                || ((path == null || !tables.containsKey(p.callsign)) && SystemClock.elapsedRealtime() - extrasAt > 60000L << extrasTries))) loadExtras(p);
         return p;
     }
 
@@ -1020,6 +1024,7 @@ final class Tracker implements Feed.Listener {
             if (w.carried != was) version++;
         }
         feed.quiet = ask.toString();
+        feed.lost = followed != null && followed.age(now) > SECOND_MS;
         Landings.Landing down = heardLanding(followed, now);
         if (down != null) moveOn(called(followed) + " has landed", "At " + named(down.code));
     }

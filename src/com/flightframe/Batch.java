@@ -35,6 +35,16 @@ final class Batch {
         return id.startsWith("c:") ? Arrays.asList(name.split(" ")).contains(p.callsign) : Prefs.sameTail(name, p.reg);
     }
 
+    /** Whether every one of them is among these. */
+    boolean allIn(List<Plane> found) {
+        for (String id : ids) {
+            boolean in = false;
+            for (int i = 0; i < found.size() && !in; i++) in = fits(id, found.get(i));
+            if (!in) return false;
+        }
+        return true;
+    }
+
     /** What was found for each; an empty list for those that aren't transmitting. */
     Map<String, List<Plane>> sort(List<Plane> found) {
         Map<String, List<Plane>> out = new LinkedHashMap<>();
