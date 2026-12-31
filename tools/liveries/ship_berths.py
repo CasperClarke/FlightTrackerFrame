@@ -13,66 +13,71 @@ from ship_tracks import basins, track
 
 
 BERTHS = '''
-USMIA|V|Virgin|25.78070,-80.18065,21|m
-USMIA|F|Carnival|25.77926,-80.17498,115|m
-USMIA|E|Carnival|25.77797,-80.17202,115|
-USMIA|D|Carnival|25.77667,-80.16903,115|
-USMIA|C|*|25.77540,-80.16610,115|
-USMIA|B|Norwegian|25.77414,-80.16319,115|
-USMIA|A|Royal Caribbean,Celebrity|25.77283,-80.15884,115|
-USMIA|AA|MSC|25.77147,-80.15567,115|
-USMIA|AAA|MSC|25.76997,-80.15207,115|
-USPEF|2|Princess|26.09750,-80.12014,358|
-USPEF|4|Disney|26.09478,-80.12204,88|
-USPEF|18|Royal Caribbean|26.08779,-80.11984,358|
-USPEF|25|Celebrity|26.08832,-80.11475,165|
-USPEF|26|Holland America,Carnival|26.08500,-80.11424,6|
-USPEF|21|Carnival,Holland America,*|26.08851,-80.11626,358|
-USPEF|19|*|26.08625,-80.11799,88|
-USPCV|1|Royal Caribbean,Celebrity|28.40872,-80.61166,90|m
-USPCV|3|Carnival|28.40874,-80.60004,94|
-USPCV|8|Disney|28.41377,-80.62904,135|m
-USPCV|10|MSC,Princess|28.41168,-80.62785,90|
-USPCV|5/6|Norwegian,Carnival,*|28.41572,-80.62816,89|m
-USGLS|25|Carnival,Princess,*|29.30916,-94.79617,74|m
-USGLS|28|Disney,Carnival|29.30856,-94.79990,85|
-USGLS|10|Royal Caribbean|29.31668,-94.78301,44|
-USGLS|16|MSC,Norwegian|29.31295,-94.78805,56|
-USTPA|3|*|27.94560,-82.44356,3|m
-USTPA|6|*|27.94918,-82.44334,3|
-USTPA|2|*|27.94263,-82.44571,72|
-USMSY|Erato|*|29.94072,-90.06089,178|m
-USMSY|Julia|*|29.94399,-90.06128,173|
-USNYC|88|*|40.76745,-73.99932,119|
+USMIA|A|Royal Caribbean|25.77267,-80.15828,115|m
+USMIA|B|Norwegian|25.77372,-80.16209,115|m
+USMIA|F|Carnival|25.77936,-80.17520,115|m
+USMIA|AA|MSC,Explora Journeys|25.77098,-80.15445,295|m
+USMIA|D|Carnival,Cunard,Holland America,Seabourn,AIDA,*|25.77681,-80.16932,115|m
+USMIA|V|Virgin|25.78071,-80.18064,21|m
+USMIA|C|Norwegian,AIDA,TUI Cruises,*|25.77527,-80.16578,115|m
+USMIA|AAA|Royal Caribbean,Explora Journeys|25.76957,-80.15096,295|m
+USMIA|J|Oceania,Regent,Ritz-Carlton,Silversea,Azamara,*|25.77397,-80.17773,296|m
+USMIA|E|Celebrity,Holland America,Silversea,Azamara,AIDA,TUI Cruises,*|25.77798,-80.17204,115|m
+USPEF|4|Disney|26.09523,-80.12204,269|m
+USPEF|25|Celebrity|26.08767,-80.11452,165|m
+USPEF|19|Silversea,Viking,Crystal,Ritz-Carlton,*|26.08627,-80.11786,88|m
+USPEF|18|Royal Caribbean|26.08799,-80.11977,178|m
+USPEF|2|Princess|26.09720,-80.12006,178|m
+USPEF|26|Holland America,Viking,Ritz-Carlton,*|26.08455,-80.11433,186|m
+USPEF|21|Princess,Crystal|26.08792,-80.11626,358|m
+USPEF|29|*|26.08034,-80.11494,8|m
+USPCV|1|Royal Caribbean,Celebrity|28.40872,-80.61169,90|m
+USPCV|3|Carnival,Princess,TUI Cruises,*|28.40871,-80.59771,90|m
+USPCV|5/6|Carnival,Princess,AIDA,*|28.41573,-80.62813,89|m
+USPCV|10|MSC,AIDA,TUI Cruises,*|28.41187,-80.62726,90|m
+USPCV|8|Disney,TUI Cruises|28.41377,-80.62903,135|m
+USPCV|5|Norwegian,Celebrity,*|28.41681,-80.62553,179|m
+USGLS|25|Carnival,Princess|29.30917,-94.79621,74|m
+USGLS|10|Royal Caribbean|29.31707,-94.78262,44|m
+USGLS|28|Carnival,Disney,Princess,*|29.30849,-94.80123,85|m
+USGLS|16|MSC,Norwegian,Regent,*|29.31294,-94.78816,56|m
+USTPA|3|Carnival,*|27.94583,-82.44353,183|m
+USTPA|2|Royal Caribbean,Norwegian,Celebrity,Oceania,Regent,*|27.94250,-82.44626,72|m
+USTPA|6|Margaritaville,Norwegian,Celebrity,*|27.94894,-82.44335,183|m
+USMSY|Erato|Carnival,*|29.94072,-90.06089,178|m
+USMSY|Julia|Norwegian,Royal Caribbean,Margaritaville,*|29.94424,-90.06129,173|m
+USNYC|88|Norwegian,Carnival,Regent,Viking,Azamara,Explora Journeys,*|40.76691,-73.99962,119|m
+USNYC|88 south|AIDA,Holland America,Oceania,Regent,Explora Journeys,*|40.76603,-74.00017,119|m
 USNYC|90|*|40.76875,-73.99842,119|
-USBYC||*|40.66508,-74.07073,120|
-USBKN||*|40.68303,-74.01412,52|
-USLAX|93|*|33.74793,-118.27658,300|m
-USLAX|91|*|33.74512,-118.27571,26|
-USLGB||*|33.75133,-118.18683,179|m
-USSAN|B north|*|32.71813,-117.17520,90|
-USSAN|B south|*|32.71674,-117.17520,90|
-USSAN|Broadway|*|32.71601,-117.17510,90|
-USSFO|27|*|37.80616,-122.40038,7|
-USSFO|35|*|37.80869,-122.40582,177|
-USSEA|66|Norwegian|47.61110,-122.35050,132|
-USSEA|91 west|Holland America,Princess,Carnival,Royal Caribbean,Celebrity,*|47.62870,-122.38394,0|
-USSEA|91 east|Carnival,Royal Caribbean,Celebrity,Holland America,Princess,*|47.62870,-122.38196,0|
-USSJU|4 east|Carnival,*|18.46217,-66.10932,352|
-USSJU|4 west|*|18.46248,-66.10987,352|
-USSJU|3 east|*|18.46167,-66.11118,351|
-USSJU|3 west|*|18.46199,-66.11186,354|
-USSJU|Pan Am|Royal Caribbean,Celebrity|18.45940,-66.09869,98|
+USBYC||Royal Caribbean,Celebrity,TUI Cruises,*|40.66496,-74.07039,120|m
+USBKN||MSC,Cunard,Virgin,Princess,*|40.68254,-74.01505,232|m
+USLAX|91|Royal Caribbean,Princess,Norwegian,*|33.74497,-118.27574,206|m
+USLAX|93|Princess,Virgin,MSC,Celebrity,Cunard,*|33.74791,-118.27656,300|m
+USLGB||Carnival,*|33.75127,-118.18681,179|m
+USSAN|B north|Disney,Holland America,Norwegian,Crystal,*|32.71815,-117.17531,90|m
+USSAN|B south|Royal Caribbean,Princess,Holland America,Norwegian,*|32.71669,-117.17529,90|m
+USSAN|Broadway|Virgin,MSC,Crystal,*|32.71601,-117.17510,90|m
+USSFO|27|Princess,Carnival,Norwegian,Virgin,*|37.80573,-122.40040,7|m
+USSFO|35|Holland America,Celebrity,Virgin,*|37.80871,-122.40584,177|m
+USSEA|91 west|Holland America,Carnival,MSC,Celebrity,Regent,*|47.62806,-122.38398,0|m
+USSEA|91 east|Royal Caribbean,Princess,Virgin,*|47.62789,-122.38189,0|m
+USSEA|66|Norwegian,Cunard,Oceania,Regent,*|47.61068,-122.34991,312|m
+USSJU|3 east|Princess,MSC,Celebrity,Carnival,Cunard,Regent,Disney,*|18.46176,-66.11132,351|m
+USSJU|3 west|Royal Caribbean,Carnival,Celebrity,Oceania,Disney,Cunard,Regent,*|18.46169,-66.11194,354|m
+USSJU|Pan Am|Royal Caribbean,*|18.45947,-66.09921,278|m
+USSJU|4 east|Princess,Explora Journeys,Holland America,Silversea,*|18.46203,-66.10945,352|m
+USSJU|4 west|Carnival,Ritz-Carlton,Viking,Holland America,Silversea,*|18.46202,-66.11026,354|m
+USSJU|Pan Am east|Norwegian,Virgin,Explora Journeys,*|18.45911,-66.09611,96|m
 USMOB|1|*|30.68720,-88.03712,182|
 USJAX|1|*|30.40738,-81.58092,136|
 USCHS|1|*|32.78188,-79.92341,359|
 USBAL|1|*|39.26366,-76.59846,105|
 USORF|1|*|36.84763,-76.29674,157|
-USBOS|1|Norwegian,Holland America,Princess,Celebrity,Royal Caribbean,*|42.34316,-71.03217,270|
-USBOS|2|Viking,Oceania,Crystal,Azamara,*|42.34326,-71.02817,269|
+USBOS|1|Norwegian,Holland America,Princess,Celebrity,Seabourn,AIDA,Crystal,*|42.34316,-71.03217,270|
+USBOS|2|Holland America,Viking,Oceania,Celebrity,Crystal,Azamara,*|42.34326,-71.02817,269|
 USBOS|3|Royal Caribbean,Seabourn,AIDA,Viking,Azamara,*|42.34333,-71.02399,269|
 USPWM|1|Holland America,Norwegian,Royal Caribbean,Princess,Celebrity,*|43.65951,-70.24279,240|
-USPWM|2|*|43.65712,-70.24696,316|
+USPWM|2|Holland America,*|43.65712,-70.24696,316|
 USPWM|3|*|43.65845,-70.24527,135|
 USBHB|anchorage|*|44.39345,-68.19422,-1|a
 USBHB|anchorage 2|*|44.39075,-68.18667,-1|a
@@ -106,43 +111,45 @@ USICY|2|*|58.13509,-135.45171,95|
 USWHT|1|*|60.77882,-148.69811,81|
 USSWD|1|*|60.11858,-149.42860,169|
 USSWD|2|*|60.11869,-149.42688,170|
-USHNL|1|Norwegian,Princess,Holland America,Carnival,Royal Caribbean,*|21.30139,-157.86601,39|
+USHNL|1|Norwegian,Princess,Holland America,Carnival,Royal Caribbean,Celebrity,*|21.30139,-157.86601,39|
 USHNL|2|Carnival,Holland America,*|21.30816,-157.86584,48|
 USOGG|1|*|20.89701,-156.46687,123|
 USITO|1|*|19.73152,-155.05446,0|
 USKOA|anchorage|*|19.63595,-156.00373,-1|a
 USNIJ|1|*|21.95422,-159.35619,74|
-CAVAN|1|Princess,Celebrity,Norwegian,Royal Caribbean,Silversea,*|49.28886,-123.10867,61|
-CAVAN|2|Holland America,Disney,Seabourn,Crystal,*|49.28909,-123.11205,61|
-CAVAN|3|Royal Caribbean,Viking,Regent,Ritz-Carlton,Azamara,*|49.28984,-123.10839,81|
-CAVIC|1|Royal Caribbean,Princess,Norwegian,Carnival,Holland America,*|48.41702,-123.39006,85|
-CAVIC|2|Celebrity,Cunard,MSC,Oceania,Regent,*|48.41601,-123.39009,85|
-CAVIC|3|Norwegian,Cunard,Azamara,Oceania,Crystal,*|48.41451,-123.38960,85|
+CAVAN|1|Princess,Celebrity,Norwegian,Silversea,*|49.28886,-123.10867,61|
+CAVAN|2|Holland America,Disney,Seabourn,*|49.28909,-123.11205,61|
+CAVAN|3|Royal Caribbean,Viking,Regent,Ritz-Carlton,Azamara,Oceania,Crystal,*|49.28984,-123.10839,81|
+CAVIC|1|Royal Caribbean,Princess,Carnival,Holland America,Crystal,*|48.41702,-123.39071,85|
+CAVIC|2|Celebrity,Cunard,MSC,Oceania,Regent,Holland America,Virgin,*|48.41601,-123.39009,85|
+CAVIC|3|Norwegian,Cunard,Azamara,Oceania,Crystal,Regent,*|48.41451,-123.38960,85|
 CAPRR|1|*|54.31798,-130.32406,54|
-CAHAL|1|Norwegian,Princess,Royal Caribbean,Holland America,Celebrity,*|44.63756,-63.56415,163|
-CAHAL|2|Norwegian,Holland America,Seabourn,Viking,Celebrity,*|44.64085,-63.56566,163|
+CAHAL|1|Norwegian,Princess,Royal Caribbean,Holland America,Celebrity,TUI Cruises,Carnival,*|44.63802,-63.56437,163|
+CAHAL|2|Norwegian,Holland America,Seabourn,Viking,Celebrity,Oceania,Regent,*|44.64085,-63.56566,163|
+CAHAL|3|Azamara,*|44.63606,-63.56524,252|
 CAHAL|anchorage|*|44.63494,-63.54870,-1|a
-CASJB|1|*|45.26818,-66.06276,166|
-CASJB|2|*|45.26615,-66.06163,153|
+CASJB|1|*|45.26888,-66.06297,347|
+CASJB|2|*|45.26615,-66.06162,153|
 CASYD|1|*|46.13998,-60.19854,161|
 CASYD|2|*|46.14219,-60.20086,151|
 CAQUE|1|*|46.81473,-71.19968,6|
-CAMTR|1|Holland America,Regent,Azamara,*|45.50202,-73.54992,84|
-CAMTR|2|Regent,Azamara,*|45.50335,-73.54918,84|
+CAMTR|1|Holland America,Regent,Azamara,*|45.50196,-73.55065,264|
+CAMTR|2|Regent,Azamara,*|45.50328,-73.54990,84|
 CAMTR|3|Seabourn,*|45.53408,-73.54056,194|
-BSNAS|1|Carnival,Disney,MSC,Celebrity,*|25.08147,-77.34119,283|
+BSNAS|1|Carnival,Disney,Celebrity,*|25.08147,-77.34119,283|
 BSNAS|2|Carnival,Disney,*|25.08089,-77.34154,284|
-BSNAS|3|Royal Caribbean,Celebrity,Norwegian,*|25.08303,-77.34117,282|
+BSNAS|3|Royal Caribbean,Celebrity,*|25.08303,-77.34117,282|
 BSNAS|4|MSC,Margaritaville,*|25.08007,-77.34191,102|
 BSNAS|5|Royal Caribbean,*|25.08220,-77.33729,103|
 BSNAS|6|Norwegian,*|25.08227,-77.34106,102|
-BSFPO|1|Margaritaville,Royal Caribbean,Norwegian,Celebrity,Princess,*|26.52140,-78.77206,69|
+BSFPO|1|Margaritaville,Royal Caribbean,Norwegian,Celebrity,*|26.52140,-78.77206,69|
 BSFPO|2|Norwegian,*|26.52081,-78.76937,127|
-BSFPO|3|dock|26.52903,-78.75732,86|
-BSFPO|4|dock|26.53026,-78.75695,91|
-BSFPO|5|dock|26.52732,-78.75729,84|
-BSFPO|6|dock|26.52814,-78.75704,87|
-BSCOC|1|Royal Caribbean,Celebrity,*|25.82343,-77.93668,21|
+BSFPO|3|*|26.53081,-78.75333,269|
+BSFPO|4|dock|26.52903,-78.75732,86|
+BSFPO|5|dock|26.53026,-78.75695,91|
+BSFPO|6|dock|26.52732,-78.75729,84|
+BSFPO|7|dock|26.52814,-78.75704,87|
+BSCOC|1|Royal Caribbean,*|25.82343,-77.93668,21|
 BSCOC|2|Celebrity,*|25.82322,-77.93609,21|
 BSOCE|1|*|25.41683,-79.20378,76|
 BSHMC|1|*|24.58523,-75.97175,133|
@@ -153,9 +160,9 @@ BSPCC|anchorage 2|*|24.64270,-76.18682,-1|a
 BSCEL|1|Carnival,Princess,*|26.56788,-78.48970,32|
 BSCEL|2|Carnival,Princess,*|26.56771,-78.48917,34|
 BSCEL|3|*|26.56595,-78.48742,32|
-BSCEL|4|*|26.56562,-78.48839,30|
+BSCEL|4|*|26.56604,-78.48802,32|
 BSGSC|1|Norwegian,*|25.82922,-77.90885,104|
-BSGSC|2|*|25.82864,-77.90902,102|
+BSGSC|2|Norwegian,*|25.82864,-77.90902,102|
 BSGSC|anchorage|*|25.83370,-77.91437,-1|a
 BSGOC|1|*|26.07943,-77.53777,211|
 BSELE|1|*|24.61317,-76.16464,122|
@@ -163,20 +170,20 @@ BSBIM|1|*|25.75174,-79.28810,129|
 BMBDA|1|Norwegian,*|32.32727,-64.83025,26|
 BMBDA|2|Norwegian,*|32.32400,-64.83208,27|
 BMBDA|3|*|32.32806,-64.83070,26|
-MXCZM|1|Royal Caribbean,Celebrity,*|20.48103,-86.97528,176|
-MXCZM|2|Royal Caribbean,Celebrity,*|20.48111,-86.97580,177|
-MXCZM|3|Carnival,Princess,Holland America,Norwegian,*|20.47840,-86.97787,357|
-MXCZM|4|Carnival,Princess,Holland America,Norwegian,*|20.47883,-86.97735,357|
-MXCZM|5|Carnival,Princess,Holland America,Norwegian,*|20.47708,-86.97888,170|
-MXCZM|6|MSC,Norwegian,Disney,*|20.51046,-86.95696,20|
-MXCZM|7|MSC,Norwegian,Disney,*|20.51029,-86.95647,200|
+MXCZM|1|Celebrity,Margaritaville,*|20.48126,-86.97527,176|
+MXCZM|2|Royal Caribbean,Celebrity,Margaritaville,*|20.48128,-86.97583,177|
+MXCZM|3|*|20.47826,-86.97785,357|
+MXCZM|4|*|20.47845,-86.97739,357|
+MXCZM|5|Carnival,Princess,Holland America,*|20.47701,-86.97887,170|
+MXCZM|6|MSC,Disney,Royal Caribbean,Norwegian,Celebrity,*|20.51046,-86.95696,20|
+MXCZM|7|Norwegian,Viking,Virgin,Oceania,Regent,*|20.51069,-86.95635,200|
 MXCTM|1|*|18.73136,-87.68815,61|
 MXCTM|2|*|18.73086,-87.68782,61|
 MXCTM|3|*|18.72896,-87.68865,144|
 MXCTM|4|*|18.72951,-87.68986,141|
-MXPGO|1|*|21.34183,-89.67440,91|
-MXPGO|2|*|21.34135,-89.67433,88|
-MXESE|1|Carnival,Royal Caribbean,Disney,*|31.85301,-116.62478,150|
+MXPGO|1|*|21.34186,-89.67483,269|
+MXPGO|2|*|21.34134,-89.67433,88|
+MXESE|1|Carnival,Royal Caribbean,*|31.85301,-116.62478,150|
 MXESE|2|Carnival,Disney,*|31.85603,-116.62453,46|
 MXCSL|anchorage|*|22.88479,-109.89612,-1|a
 MXCSL|anchorage 2|*|22.88924,-109.88570,-1|a
@@ -184,10 +191,11 @@ MXMZT|1|*|23.19485,-106.41397,19|
 MXMZT|2|*|23.19178,-106.41503,16|
 MXMZT|3|*|23.19847,-106.41254,20|
 MXPVR|1|Princess,Norwegian,Holland America,Disney,*|20.65427,-105.24321,96|
-MXPVR|2|Carnival,Norwegian,Holland America,Royal Caribbean,*|20.65766,-105.24239,93|
-MXPVR|3|Royal Caribbean,*|20.65584,-105.24140,214|
-MXLAP|1|*|24.27034,-110.32966,167|
-MXLAP|2|*|24.26825,-110.33126,70|
+MXPVR|2|Carnival,Norwegian,Princess,Holland America,Disney,*|20.65766,-105.24239,93|
+MXPVR|3|Carnival,Royal Caribbean,Norwegian,Disney,*|20.65584,-105.24140,214|
+MXLAP|1|*|24.26602,-110.33188,163|
+MXLAP|2|*|24.27033,-110.32966,167|
+MXLAP|3|*|24.26825,-110.33126,70|
 MXHUX|1|*|15.75212,-96.12867,148|
 MXHUX|2|*|15.75195,-96.12910,147|
 MXACA|1|*|16.84823,-99.90368,87|
@@ -209,8 +217,9 @@ CRCAL|1|*|9.91330,-84.72668,93|
 PAONX|1|TUI Cruises,AIDA,*|9.36169,-79.89219,349|
 PAONX|2|Viking,*|9.35776,-79.89065,163|
 PAFAM|1|Princess,*|8.91922,-79.51900,13|
-PAFAM|2|*|8.91312,-79.51915,358|
-COCTG|1|Royal Caribbean,Norwegian,Princess,AIDA,TUI Cruises,*|10.40380,-75.53274,215|
+PAFAM|2|*|8.91877,-79.51982,14|
+PAFAM|3|*|8.91312,-79.51915,358|
+COCTG|1|Royal Caribbean,Norwegian,Princess,AIDA,TUI Cruises,*|10.40386,-75.53256,31|
 COCTG|2|*|10.40400,-75.53335,32|
 COSMR|1|*|11.24996,-74.21603,25|
 COSMR|2|*|11.25183,-74.21750,42|
@@ -228,8 +237,8 @@ HTLBD|2|*|19.78474,-72.24926,18|
 DOPOP|1|Norwegian,Royal Caribbean,MSC,*|19.80007,-70.70071,16|
 DOPOP|2|Norwegian,Royal Caribbean,MSC,*|19.80287,-70.69982,16|
 DOPOP|3|Norwegian,Royal Caribbean,MSC,*|19.80296,-70.70027,17|
-DOPOP|4|Carnival,Princess,Holland America,*|19.83460,-70.77590,31|
-DOPOP|5|Carnival,Princess,Holland America,*|19.83435,-70.77531,31|
+DOPOP|4|Carnival,Princess,Holland America,*|19.83456,-70.77581,31|
+DOPOP|5|Carnival,Princess,Holland America,*|19.83446,-70.77527,31|
 DOLRM|1|*|18.41622,-68.95930,164|
 DOSDQ|1|*|18.47072,-69.87718,161|
 DOSAM|anchorage|*|19.18960,-69.33524,-1|a
@@ -237,65 +246,70 @@ DOCAB|1|*|17.92404,-71.66218,242|
 DOCAB|2|*|17.92447,-71.66242,242|
 TCGDT|1|Carnival,*|21.42791,-71.14749,125|
 TCGDT|2|*|21.42839,-71.14741,125|
-VISTT|1|Carnival,Princess,Holland America,Disney,*|18.33246,-64.92358,59|
-VISTT|2|Carnival,Princess,Holland America,Disney,*|18.33073,-64.92645,57|
-VISTT|3|Carnival,Princess,Holland America,Disney,*|18.33401,-64.92066,57|
-VISTT|4|Royal Caribbean,Celebrity,Norwegian,*|18.33195,-64.95304,90|
-VISTT|5|Royal Caribbean,Celebrity,Norwegian,*|18.33101,-64.95295,90|
+VISTT|1|Carnival,Princess,Disney,Virgin,Explora Journeys,*|18.33241,-64.92344,59|
+VISTT|2|Norwegian,Carnival,Princess,Disney,*|18.33067,-64.92630,57|
+VISTT|3|Viking,Holland America,Oceania,Silversea,*|18.33392,-64.92091,57|
+VISTT|4|Celebrity,*|18.33195,-64.95290,90|
+VISTT|5|Royal Caribbean,*|18.33101,-64.95314,90|
 VISTX|1|Royal Caribbean,Carnival,Virgin,Oceania,*|17.71363,-64.88840,83|
 VISTX|2|Viking,Virgin,*|17.71416,-64.88855,263|
-VGTOV|1|Norwegian,Celebrity,*|18.42140,-64.61221,126|
+VGTOV|1|*|18.42140,-64.61221,126|
 VGTOV|2|Norwegian,Celebrity,*|18.42175,-64.61178,125|
 VGTOV|anchorage|*|18.40833,-64.60012,-1|a
-SXPHI|1|Royal Caribbean,Princess,Carnival,Norwegian,Celebrity,*|18.01229,-63.04766,49|
-SXPHI|2|Virgin,AIDA,Oceania,MSC,Viking,*|18.01151,-63.04597,216|
-SXPHI|3|Virgin,MSC,Azamara,TUI Cruises,*|18.01276,-63.04793,228|
-SXPHI|4|Viking,Holland America,AIDA,Regent,Azamara,*|18.01172,-63.04647,36|
-SXPHI|5|P&O Cruises,Cunard,*|18.00968,-63.04804,216|
+SXPHI|1|Royal Caribbean,Princess,Carnival,Norwegian,Celebrity,P&O Cruises,MSC,*|18.01229,-63.04766,49|
+SXPHI|2|Virgin,AIDA,Oceania,MSC,*|18.01151,-63.04597,216|
+SXPHI|3|Norwegian,Celebrity,Virgin,MSC,Azamara,TUI Cruises,*|18.01276,-63.04793,228|
+SXPHI|4|Celebrity,Viking,Holland America,AIDA,Regent,Azamara,Oceania,*|18.01172,-63.04647,36|
+SXPHI|5|P&O Cruises,*|18.00968,-63.04804,216|
 SXPHI|6|Cunard,*|18.00921,-63.04762,216|
 KNBAS|1|*|17.28910,-62.72503,213|
 KNBAS|2|*|17.29024,-62.72251,0|
 KNBAS|3|*|17.29024,-62.72298,0|
 KNBAS|4|*|17.28988,-62.72515,34|
-AGSJO|1|*|17.12144,-61.84820,89|
+AGSJO|1|*|17.12151,-61.84865,90|
 AGSJO|2|*|17.12094,-61.84830,93|
-AGSJO|3|*|17.12263,-61.84819,104|
-DMRSU|1|Royal Caribbean,*|15.29553,-61.38870,325|
+AGSJO|3|*|17.12283,-61.84928,104|
+AGSJO|4|*|17.12005,-61.84817,90|
+DMRSU|1|Royal Caribbean,*|15.29553,-61.38856,144|
 DMRSU|2|*|15.31242,-61.39001,17|
 MQFDF|1|*|14.60093,-61.06041,225|
-MQFDF|2|*|14.59947,-61.07258,49|
+MQFDF|2|*|14.59923,-61.07288,50|
 MQFDF|3|*|14.59948,-61.07327,50|
 MQFDF|4|*|14.59947,-61.05992,27|
 GPPTP|1|*|16.23839,-61.53944,12|
 GPPTP|2|*|16.23582,-61.53873,141|
-LCCAS|1|P&O Cruises,Celebrity,*|14.01369,-60.99642,274|
-LCCAS|2|Celebrity,*|14.01151,-60.99286,88|
+LCCAS|1|P&O Cruises,*|14.01378,-60.99602,269|
+LCCAS|2|Celebrity,*|14.01160,-60.99256,268|
 VCKTN|1|*|13.15101,-61.22518,149|
 VCKTN|2|*|13.14750,-61.22638,65|
 BBBGI|1|*|13.10173,-59.63097,114|
 BBBGI|2|*|13.10503,-59.63232,175|
 BBBGI|3|*|13.10289,-59.62923,340|
 BBBGI|4|*|13.10586,-59.63019,160|
+BBBGI|5|*|13.10402,-59.63224,167|
 GDSTG|1|Carnival,*|12.05188,-61.75744,125|
-GDSTG|2|Carnival,*|12.05191,-61.75675,126|
+GDSTG|2|Carnival,*|12.05240,-61.75743,124|
 TTPOS|1|*|10.65096,-61.51830,118|
 TTTAB|1|*|11.18075,-60.73762,14|
 TTTAB|2|*|11.18065,-60.73719,13|
 AWORJ|1|*|12.51934,-70.04280,130|
 AWORJ|2|*|12.52074,-70.04384,86|
 AWORJ|3|*|12.51740,-70.04051,130|
-CWWIL|1|*|12.10473,-68.93972,102|
-CWWIL|2|*|12.10573,-68.93502,45|
+CWWIL|1|*|12.10535,-68.94541,107|
+CWWIL|2|*|12.10417,-68.94176,107|
+CWWIL|3|*|12.10894,-68.93370,30|
+CWWIL|4|*|12.10473,-68.93972,102|
+CWWIL|5|*|12.10573,-68.93502,45|
 BQKRA|1|*|12.14727,-68.27765,169|
 BQKRA|2|*|12.15035,-68.27837,162|
 BRSSZ|1|MSC,*|-23.95192,-46.31019,146|
-BRSSZ|2|MSC,*|-23.96358,-46.30166,140|
+BRSSZ|2|MSC,*|-23.96365,-46.30172,143|
 BRSSZ|3|MSC,*|-23.96660,-46.29931,142|
 BRSSZ|4|*|-23.95622,-46.30724,149|
 BRRIO|1|MSC,*|-22.89311,-43.18730,110|
 BRRIO|2|*|-22.89420,-43.18417,110|
 BRSSA|1|*|-12.96817,-38.51206,45|
-BRMCZ|1|MSC,*|-9.68237,-35.72612,115|
+BRMCZ|1|MSC,*|-9.68248,-35.72609,113|
 BRMCZ|2|*|-9.67726,-35.72399,31|
 BRREC|1|*|-8.05770,-34.86870,19|
 BRIOS|1|*|-14.78181,-39.02987,142|
@@ -331,193 +345,215 @@ ARPMY|1|*|-42.76221,-65.02837,81|
 ARPMY|2|*|-42.76270,-65.02860,81|
 CLPUQ|1|*|-53.16971,-70.90713,154|
 CLPUQ|2|*|-53.16951,-70.90640,154|
-CLVAP|1|*|-33.03311,-71.62635,168|
+CLVAP|1|*|-33.03746,-71.62523,190|
+CLVAP|2|*|-33.03311,-71.62634,168|
 CLSAI|1|*|-33.58951,-71.61734,0|
 PECLL|1|*|-12.05168,-77.15148,129|
 PECLL|2|*|-12.04994,-77.15363,129|
 GBSOU|1|P&O Cruises,Cunard,AIDA,*|50.89205,-1.39968,13|
-GBSOU|2|MSC,Disney,Royal Caribbean,Norwegian,Celebrity,*|50.90145,-1.42006,298|
+GBSOU|2|MSC,Disney,Royal Caribbean,Norwegian,Celebrity,Oceania,*|50.90145,-1.42006,298|
 GBSOU|3|Cunard,Princess,AIDA,*|50.88460,-1.39662,338|
-GBSOU|4|Royal Caribbean,Celebrity,Oceania,*|50.89974,-1.41478,299|
+GBSOU|4|Royal Caribbean,Celebrity,Norwegian,Oceania,*|50.89974,-1.41478,299|
 GBSOU|5|Cunard,Princess,*|50.90489,-1.43025,118|
 GBLIV|1|*|53.40789,-3.00096,338|
 GBTIL|1|*|51.45045,0.36438,267|
-GBDVR|1|*|51.11219,1.32199,93|
-IEDUB|1|*|53.34606,-6.20627,4|
+GBDVR|1|Viking,Holland America,*|51.11219,1.32199,93|
+GBDVR|2|Holland America,Viking,*|51.11651,1.32149,149|
+IEDUB|1|*|53.34620,-6.22562,276|
+IEDUB|2|*|53.34606,-6.20627,4|
 NLAMS|1|*|52.37862,4.91536,106|
-NLRTM|1|*|51.90568,4.48493,50|
+NLRTM|1|*|51.90601,4.48550,230|
 BEZEE|1|*|51.33978,3.20739,314|
-FRLEH|1|MSC,AIDA,Viking,Princess,Norwegian,*|49.48019,0.10910,288|
+FRLEH|1|MSC,AIDA,Viking,Princess,Norwegian,Royal Caribbean,*|49.48019,0.10910,288|
 FRLEH|2|TUI Cruises,Royal Caribbean,Norwegian,*|49.47890,0.11622,281|
-FRCER|1|*|49.64704,-1.61592,173|
-DEHAM|1|AIDA,MSC,Cunard,Costa,TUI Cruises,*|53.53033,9.96123,126|
+FRCER|1|*|49.64743,-1.61600,173|
+DEHAM|1|AIDA,MSC,Cunard,Costa,*|53.53033,9.96123,126|
 DEHAM|2|Costa,*|53.54299,9.93910,89|
 DEHAM|3|TUI Cruises,*|53.53815,9.99688,88|
 DEHAM|4|dock|53.54165,9.96292,47|
 DEKEL|1|AIDA,TUI Cruises,Norwegian,*|54.32520,10.14708,31|
 DEKEL|2|MSC,*|54.33628,10.17429,322|
 DEKEL|3|Norwegian,*|54.32724,10.14800,31|
-DEWAR|1|MSC,Norwegian,Viking,TUI Cruises,Oceania,*|54.17276,12.09352,212|
-DEWAR|2|AIDA,*|54.17579,12.09427,160|
+DEWAR|1|MSC,Norwegian,Viking,TUI Cruises,Oceania,Carnival,Princess,*|54.17276,12.09352,212|
+DEWAR|2|AIDA,Regent,*|54.17579,12.09427,160|
 DEWAR|3|*|54.17910,12.09220,341|
-DEBRV|1|*|53.56074,8.55138,330|
+DEWAR|4|Regent,*|54.14665,12.10430,353|
+DEBRV|1|TUI Cruises,*|53.56074,8.55138,330|
+DEBRV|2|*|53.55830,8.55370,330|
 DKCPH|1|MSC,AIDA,*|55.71719,12.62903,231|
-DKCPH|2|AIDA,Princess,Norwegian,Silversea,Carnival,*|55.71280,12.61939,51|
-DKCPH|3|Princess,Oceania,Norwegian,Regent,*|55.71474,12.62363,50|
-DKCPH|4|Viking,Oceania,TUI Cruises,*|55.69806,12.60102,183|
-DKCPH|5|Holland America,TUI Cruises,Regent,*|55.70108,12.60132,3|
+DKCPH|2|AIDA,Norwegian,Silversea,Carnival,Celebrity,*|55.71313,12.62014,51|
+DKCPH|3|Princess,Norwegian,Regent,Celebrity,*|55.71506,12.62439,52|
+DKCPH|4|Viking,Oceania,Silversea,*|55.69806,12.60102,183|
+DKCPH|5|Holland America,TUI Cruises,Regent,Celebrity,*|55.70108,12.60132,3|
 SESTO|1|AIDA,TUI Cruises,*|59.31625,18.10324,272|
 SESTO|2|MSC,*|59.34456,18.12924,62|
+SESTO|3|*|59.34219,18.12300,244|
 FIHEL|1|AIDA,TUI Cruises,*|60.14691,24.92075,141|
 FIHEL|2|TUI Cruises,*|60.14935,24.92022,28|
+FIHEL|3|*|60.16599,24.95981,122|
 EETLL|1|Norwegian,AIDA,TUI Cruises,*|59.45055,24.76571,172|
 EETLL|2|TUI Cruises,*|59.45046,24.76672,172|
 EETLL|3|*|59.45017,24.76256,173|
 PLGDY|1|*|54.53379,18.55122,85|
 NOOSL|1|AIDA,MSC,Princess,Holland America,TUI Cruises,*|59.90690,10.71539,60|
 NOOSL|2|Viking,AIDA,TUI Cruises,Regent,*|59.90482,10.74633,199|
-NOBGO|1|Viking,*|60.40099,5.31184,285|
-NOBGO|2|AIDA,*|60.40279,5.31530,249|
-NOBGO|3|*|60.40189,5.31026,100|
-NOBGO|anchorage|*|60.39056,5.30758,-1|a
-NOSVG|1|AIDA,P&O Cruises,MSC,TUI Cruises,*|58.97368,5.72659,160|
+NOBGO|1|AIDA,TUI Cruises,MSC,Holland America,Costa,*|60.39056,5.30760,312|
+NOBGO|2|Viking,*|60.40099,5.31184,285|
+NOBGO|3|*|60.40279,5.31530,249|
+NOBGO|4|*|60.40189,5.31026,100|
+NOSVG|1|AIDA,P&O Cruises,MSC,TUI Cruises,*|58.97413,5.72634,340|
 NOSVG|2|*|58.97588,5.72408,317|
 NOGNR|1|*|62.10298,7.20023,318|
 NOGNR|anchorage|*|62.10353,7.19531,-1|a
 NOGNR|anchorage 2|*|62.10740,7.18570,-1|a
-NOAES|1|AIDA,TUI Cruises,Cunard,Holland America,P&O Cruises,*|62.46896,6.15560,93|
+NOAES|1|AIDA,TUI Cruises,Cunard,Holland America,*|62.46896,6.15560,93|
 NOAES|2|MSC,P&O Cruises,AIDA,Holland America,*|62.46913,6.14852,274|
+NOAES|3|*|62.47571,6.15191,255|
 NOFLM|1|*|60.86382,7.11990,218|
 ISREY|1|*|64.15565,-21.86238,319|
-PTLIS|1|Norwegian,MSC,Celebrity,TUI Cruises,Royal Caribbean,*|38.70887,-9.12665,55|
-PTLIS|2|MSC,Oceania,Celebrity,TUI Cruises,Cunard,*|38.71096,-9.12385,39|
-PTLIS|3|Oceania,Viking,Crystal,AIDA,*|38.71310,-9.12160,39|
+ISREY|2|*|64.15338,-21.85815,321|
+PTLIS|1|Norwegian,MSC,Celebrity,TUI Cruises,Royal Caribbean,P&O Cruises,Cunard,*|38.70887,-9.12665,55|
+PTLIS|2|MSC,Celebrity,TUI Cruises,Cunard,Ritz-Carlton,Silversea,AIDA,*|38.71096,-9.12385,39|
+PTLIS|3|Oceania,Viking,Crystal,AIDA,Regent,*|38.71310,-9.12160,39|
+PTLIS|4|AIDA,*|38.70126,-9.16052,258|
 PTFNC|1|MSC,*|32.64224,-16.90881,90|
 PTFNC|2|AIDA,*|32.64191,-16.91279,80|
 ESBCN|1|MSC,Explora Journeys,*|41.34263,2.17062,190|
-ESBCN|2|Celebrity,Norwegian,TUI Cruises,Silversea,Oceania,*|41.36290,2.18075,207|
+ESBCN|2|Celebrity,Norwegian,TUI Cruises,Silversea,*|41.36281,2.18090,206|
 ESBCN|3|Costa,AIDA,Princess,Carnival,P&O Cruises,*|41.35112,2.17330,206|
 ESBCN|4|Viking,Celebrity,TUI Cruises,Regent,Ritz-Carlton,*|41.36008,2.17916,26|
-ESBCN|5|Costa,AIDA,P&O Cruises,Holland America,*|41.35455,2.17557,26|
-ESBCN|6|Royal Caribbean,Norwegian,Ritz-Carlton,Regent,*|41.35735,2.17736,26|
+ESBCN|5|Costa,AIDA,P&O Cruises,Holland America,Princess,*|41.35455,2.17557,26|
+ESBCN|6|Royal Caribbean,Norwegian,Ritz-Carlton,Regent,*|41.35813,2.17777,26|
 ESBCN|7|Oceania,Azamara,Holland America,Ritz-Carlton,*|41.37073,2.18081,120|
-ESPMI|1|TUI Cruises,AIDA,Costa,Royal Caribbean,MSC,*|39.54814,2.63191,226|
-ESPMI|2|MSC,Silversea,Oceania,Celebrity,Viking,*|39.55427,2.63094,92|
-ESPMI|3|Norwegian,Silversea,Regent,Cunard,Explora Journeys,*|39.55362,2.63455,49|
+ESPMI|1|TUI Cruises,AIDA,Costa,Royal Caribbean,Princess,Cunard,Explora Journeys,*|39.54814,2.63191,226|
+ESPMI|2|MSC,Silversea,Oceania,Celebrity,Viking,Princess,Explora Journeys,*|39.55427,2.63094,92|
+ESPMI|3|Norwegian,Silversea,Regent,Cunard,Explora Journeys,Viking,Ritz-Carlton,*|39.55387,2.63496,49|
 ESPMI|4|Azamara,Regent,Ritz-Carlton,*|39.55153,2.62596,44|
-ESPMI|5|Four Seasons,*|39.55276,2.63124,92|
-ESVLC|1|MSC,Silversea,TUI Cruises,Costa,Norwegian,*|39.45472,-0.32419,114|
+ESPMI|5|Four Seasons,*|39.55275,2.63174,271|
+ESVLC|1|MSC,Silversea,TUI Cruises,Costa,Norwegian,Viking,*|39.45472,-0.32450,112|
 ESVLC|2|Silversea,AIDA,Oceania,Viking,*|39.45654,-0.32525,39|
 ESALC|1|MSC,Oceania,Norwegian,*|38.33238,-0.48513,226|
 ESALC|2|Oceania,*|38.33491,-0.48186,226|
-ESMLG|1|MSC,AIDA,TUI Cruises,Viking,Costa,*|36.70853,-4.41531,43|
-ESMLG|2|Silversea,Viking,Celebrity,Oceania,Regent,*|36.70565,-4.41515,154|
-ESMLG|3|Viking,Regent,*|36.70197,-4.41448,8|
+ESMLG|1|MSC,AIDA,TUI Cruises,Viking,Costa,Celebrity,P&O Cruises,*|36.70847,-4.41514,220|
+ESMLG|2|Silversea,Viking,Celebrity,Carnival,Holland America,*|36.70565,-4.41515,154|
+ESMLG|3|Viking,Regent,Costa,*|36.70197,-4.41448,8|
 ESMLG|4|Oceania,*|36.71740,-4.41699,252|
 ESMLG|5|Holland America,*|36.71092,-4.41462,341|
-ESCAD|1|Norwegian,MSC,Celebrity,Viking,Costa,*|36.53497,-6.28999,43|
-ESCAD|2|Norwegian,TUI Cruises,AIDA,Silversea,*|36.53491,-6.28427,46|
+ESCAD|1|Norwegian,MSC,Celebrity,Viking,Costa,Royal Caribbean,P&O Cruises,*|36.53466,-6.29030,43|
+ESCAD|2|Norwegian,TUI Cruises,Costa,*|36.53491,-6.28427,46|
 ESCAD|3|Viking,AIDA,Silversea,*|36.53198,-6.29106,139|
 ESCAD|4|dock|36.52768,-6.27864,101|
 ESCAD|5|dock|36.52894,-6.27538,110|
-ESCAR|1|AIDA,Silversea,Viking,Celebrity,Cunard,*|37.59522,-0.98318,267|
+ESCAR|1|AIDA,Silversea,Viking,Celebrity,Cunard,Azamara,Oceania,*|37.59522,-0.98318,267|
 ESCAR|2|Silversea,Holland America,Oceania,Viking,Ritz-Carlton,*|37.59533,-0.97953,267|
-ESLCG|1|P&O Cruises,AIDA,Oceania,Royal Caribbean,MSC,*|43.36685,-8.39796,94|
+ESCAR|3|Oceania,*|37.59147,-0.97478,26|
+ESLCG|1|P&O Cruises,AIDA,Oceania,Royal Caribbean,MSC,TUI Cruises,*|43.36685,-8.39796,94|
 ESLCG|2|Royal Caribbean,TUI Cruises,*|43.35931,-8.39212,130|
 ESLCG|3|TUI Cruises,*|43.36365,-8.40086,86|
 ESVGO|1|*|42.24212,-8.72833,53|
-ESBIO|1|Royal Caribbean,MSC,TUI Cruises,Silversea,*|43.34076,-3.02542,279|
+ESBIO|1|Royal Caribbean,MSC,TUI Cruises,*|43.34076,-3.02542,279|
 ESBIO|2|Silversea,TUI Cruises,*|43.33855,-3.02386,99|
-ESACE|1|AIDA,P&O Cruises,Costa,MSC,TUI Cruises,*|28.96583,-13.53315,30|
-ESACE|2|Cunard,Oceania,Celebrity,*|28.96790,-13.52758,196|
-ESSCT|1|AIDA,Celebrity,TUI Cruises,MSC,Norwegian,*|28.47121,-16.24202,27|
+ESACE|1|AIDA,P&O Cruises,Costa,MSC,TUI Cruises,Celebrity,*|28.96583,-13.53315,30|
+ESACE|2|Cunard,AIDA,Oceania,TUI Cruises,Celebrity,*|28.96790,-13.52758,196|
+ESSCT|1|AIDA,Celebrity,TUI Cruises,MSC,Norwegian,Cunard,Oceania,*|28.47121,-16.24202,27|
 ESSCT|2|P&O Cruises,AIDA,Costa,Cunard,*|28.47271,-16.24532,20|
-ESSCT|3|TUI Cruises,MSC,Norwegian,Oceania,*|28.47484,-16.23961,36|
-ESLPA|1|AIDA,Costa,P&O Cruises,MSC,Celebrity,*|28.13938,-15.42375,138|
+ESSCT|3|TUI Cruises,MSC,Norwegian,Oceania,Cunard,*|28.47484,-16.23961,36|
+ESLPA|1|AIDA,Costa,P&O Cruises,MSC,Celebrity,*|28.13967,-15.42405,136|
 ESLPA|2|TUI Cruises,AIDA,MSC,*|28.14022,-15.42222,136|
-ESLPA|3|*|28.13714,-15.42143,139|
+ESLPA|3|MSC,Celebrity,*|28.13744,-15.42159,317|
+ESLPA|4|*|28.13778,-15.42119,316|
 ESFUE|1|*|28.49351,-13.85796,177|
 ESIBZ|1|MSC,*|38.90392,1.44964,79|
-ESIBZ|2|*|38.90603,1.45022,259|
-GIGIB|1|Norwegian,Celebrity,Princess,Costa,Silversea,*|36.14679,-5.36621,0|
-GIGIB|2|Silversea,*|36.14638,-5.36535,180|
+ESIBZ|2|MSC,*|38.90603,1.45022,259|
+GIGIB|1|Norwegian,Celebrity,Princess,Costa,*|36.14679,-5.36621,0|
+GIGIB|2|Silversea,Norwegian,*|36.14638,-5.36535,180|
 MACAS|1|*|33.61493,-7.60175,63|
 FRMRS|1|MSC,Costa,Royal Caribbean,*|43.34369,5.32979,128|
-FRMRS|2|Viking,TUI Cruises,Norwegian,Silversea,Princess,*|43.34459,5.33333,304|
-FRMRS|3|Viking,Norwegian,AIDA,TUI Cruises,Explora Journeys,*|43.34267,5.33721,303|
-FRMRS|4|MSC,*|43.34154,5.33339,130|
-FRMRS|5|Holland America,*|43.33912,5.34002,274|
+FRMRS|2|Costa,Viking,TUI Cruises,Silversea,Princess,Holland America,*|43.34459,5.33333,304|
+FRMRS|3|Viking,Norwegian,AIDA,TUI Cruises,Royal Caribbean,Explora Journeys,Oceania,*|43.34267,5.33721,303|
+FRMRS|4|MSC,*|43.34158,5.33361,307|
+FRMRS|5|Holland America,Oceania,*|43.33912,5.34002,274|
 FRMRS|6|dock|43.35351,5.31890,130|
-FRMRS|7|*|43.29837,5.36095,239|
-FRMRS|8|dock|43.33957,5.34108,92|
+FRMRS|7|Oceania,*|43.29837,5.36095,239|
+FRMRS|8|*|43.34019,5.33625,307|
+FRMRS|9|dock|43.33957,5.34108,92|
 FRVFM|anchorage|*|43.69610,7.31200,-1|a
 FRVFM|anchorage 2|*|43.68891,7.31324,-1|a
 FRCEQ|anchorage|*|43.53421,7.01128,-1|a
 FRCEQ|anchorage 2|*|43.53151,7.02120,-1|a
 FRTLN|1|Oceania,*|43.11643,5.93170,68|
 FRTLN|2|Costa,*|43.10538,5.89806,105|
-ITGOA|1|MSC,Costa,Princess,Viking,*|44.41211,8.91761,359|
-ITGOA|2|Princess,Viking,*|44.41179,8.91469,136|
+ITGOA|1|MSC,Costa,Princess,Viking,*|44.41247,8.91756,179|
+ITGOA|2|MSC,Princess,Viking,*|44.41179,8.91469,136|
 ITSVN|1|Costa,*|44.31111,8.48834,53|
-ITSVN|2|*|44.31049,8.48988,24|
-ITSPE|1|Celebrity,AIDA,TUI Cruises,MSC,Oceania,*|44.10761,9.83765,358|
+ITSVN|2|Costa,*|44.31049,8.48988,24|
+ITSPE|1|Celebrity,AIDA,TUI Cruises,Oceania,Royal Caribbean,Princess,*|44.10761,9.83765,358|
 ITSPE|2|MSC,TUI Cruises,Oceania,Princess,*|44.10520,9.83769,178|
 ITSPE|anchorage|*|44.05542,9.85320,-1|a
-ITLIV|1|MSC,Norwegian,Explora Journeys,*|43.55334,10.29501,45|
+ITLIV|1|MSC,Norwegian,*|43.55334,10.29524,224|
 ITLIV|2|Viking,Oceania,*|43.54734,10.29624,332|
 ITLIV|3|Celebrity,Explora Journeys,Oceania,*|43.55801,10.29681,225|
 ITLIV|4|Azamara,Oceania,*|43.55019,10.30050,263|
 ITLIV|5|Azamara,*|43.54970,10.30056,263|
-ITCVV|1|MSC,Royal Caribbean,Costa,Princess,Celebrity,*|42.09651,11.77776,137|
-ITCVV|2|MSC,Viking,Costa,Explora Journeys,Oceania,*|42.09462,11.78016,318|
+ITLIV|6|*|43.55708,10.29805,225|
+ITCVV|1|Royal Caribbean,Costa,Princess,Celebrity,Holland America,Oceania,*|42.09672,11.77726,316|
+ITCVV|2|MSC,Viking,Costa,Explora Journeys,Oceania,*|42.09438,11.78028,316|
 ITCVV|3|Norwegian,Costa,AIDA,Celebrity,Royal Caribbean,*|42.10280,11.77372,324|
-ITCVV|4|AIDA,TUI Cruises,Holland America,Oceania,*|42.10088,11.77177,135|
-ITCVV|5|TUI Cruises,Holland America,*|42.09901,11.77428,316|
+ITCVV|4|AIDA,Holland America,Oceania,*|42.10088,11.77177,135|
+ITCVV|5|TUI Cruises,Viking,Holland America,*|42.09901,11.77428,316|
 ITCVV|6|Explora Journeys,*|42.09734,11.78217,40|
-ITNAP|1|Royal Caribbean,Viking,Princess,MSC,Celebrity,*|40.83853,14.26037,108|
-ITNAP|2|MSC,Viking,Costa,Celebrity,Explora Journeys,*|40.83716,14.25983,107|
+ITNAP|1|Royal Caribbean,Viking,Princess,Celebrity,Carnival,Silversea,AIDA,*|40.83853,14.26037,108|
+ITNAP|2|MSC,Viking,Costa,Celebrity,Explora Journeys,Regent,AIDA,*|40.83716,14.25983,107|
 ITNAP|3|Viking,Regent,Holland America,*|40.84263,14.26294,328|
 ITNAP|4|Oceania,*|40.83763,14.25674,288|
 ITSAL|1|Norwegian,*|40.67353,14.75184,160|
-ITSAL|2|*|40.67450,14.74668,340|
+ITSAL|2|Norwegian,*|40.67450,14.74668,340|
 ITPMO|1|*|38.12752,13.36632,86|
-ITPMO|2|*|38.12655,13.36632,86|
-ITPMO|3|dock|38.13896,13.37046,166|
-ITMSN|1|Viking,MSC,Celebrity,Oceania,Princess,*|38.19187,15.55801,7|
-ITMSN|2|Viking,Princess,Royal Caribbean,Norwegian,Oceania,*|38.19453,15.55820,2|
+ITPMO|2|*|38.12570,13.36723,94|
+ITPMO|3|*|38.12655,13.36632,86|
+ITPMO|4|dock|38.13896,13.37046,166|
+ITMSN|1|Viking,MSC,Celebrity,Oceania,Princess,Norwegian,Regent,*|38.19187,15.55801,7|
+ITMSN|2|Viking,Princess,MSC,Royal Caribbean,Norwegian,Oceania,*|38.19496,15.55825,2|
 ITCTA|1|Norwegian,TUI Cruises,Costa,Virgin,Oceania,*|37.49618,15.09434,153|
 ITCTA|2|Azamara,*|37.49654,15.09620,154|
 ITCAG|1|MSC,Costa,AIDA,Silversea,*|39.20932,9.10583,150|
 ITCAG|2|Costa,Oceania,Silversea,*|39.20859,9.10431,149|
-ITBRI|1|*|41.13534,16.86751,134|
-ITBRI|2|*|41.13689,16.86768,134|
+ITBRI|1|*|41.13793,16.86177,274|
+ITBRI|2|*|41.13534,16.86751,134|
+ITBRI|3|*|41.13689,16.86768,134|
 ITBDS|1|MSC,*|40.63835,17.95016,331|
-ITBDS|2|*|40.65060,17.97034,75|
+ITBDS|2|MSC,*|40.65083,17.97141,75|
 ITTRS|1|MSC,TUI Cruises,Norwegian,AIDA,*|45.65081,13.76382,138|
-ITTRS|2|Norwegian,*|45.63199,13.76626,0|
+ITTRS|2|MSC,Norwegian,*|45.63199,13.76626,0|
 ITTRS|3|AIDA,*|45.65001,13.76275,139|
-ITVCE|1|Viking,Explora Journeys,Silversea,Ritz-Carlton,Azamara,*|45.42300,12.25687,119|
+ITVCE|1|Viking,Explora Journeys,Silversea,Ritz-Carlton,*|45.42300,12.25687,119|
 ITVCE|2|MSC,*|45.45576,12.25180,119|
 ITVCE|3|Azamara,Silversea,*|45.42394,12.25711,298|
 ITRAN|1|Norwegian,Royal Caribbean,Celebrity,*|44.49521,12.28750,262|
 ITRAN|2|*|44.49585,12.28709,261|
-ITAOI|1|*|43.62461,13.50246,77|
+ITAOI|1|*|43.61904,13.50614,281|
+ITAOI|2|*|43.62461,13.50245,77|
 MTMLA|1|MSC,Celebrity,Viking,Regent,*|35.88993,14.50918,36|
-MTMLA|2|Oceania,Regent,*|35.89278,14.51155,54|
+MTMLA|2|Oceania,Regent,Celebrity,Viking,*|35.89278,14.51155,54|
 MTMLA|3|Oceania,*|35.88596,14.50356,225|
-MTMLA|4|dock|35.88457,14.51405,154|
-TNLGN|1|*|36.80439,10.30082,120|
+MTMLA|4|*|35.88793,14.51482,327|
+MTMLA|5|dock|35.88457,14.51405,154|
+TNLGN|1|*|36.81203,10.29222,93|
+TNLGN|2|*|36.80438,10.30082,120|
 HRDBV|1|*|42.66192,18.08306,141|
-HRDBV|2|*|42.65948,18.08481,158|
+HRDBV|2|*|42.66526,18.07942,324|
+HRDBV|3|*|42.65948,18.08481,158|
 HRSPU|1|*|43.50058,16.43813,94|
 HRSPU|2|*|43.50016,16.44192,103|
-HRZAD|1|*|44.08923,15.26314,54|
+HRZAD|1|*|44.08975,15.25674,53|
+HRZAD|2|*|44.11821,15.22011,53|
+HRZAD|3|*|44.08922,15.26315,54|
 MEKOT|1|*|42.42539,18.76726,131|
-GRPIR|1|Celebrity,MSC,Royal Caribbean,Princess,Norwegian,*|37.93620,23.62402,18|
-GRPIR|2|MSC,Viking,Silversea,AIDA,Explora Journeys,*|37.93903,23.63678,8|
-GRPIR|3|Norwegian,TUI Cruises,Explora Journeys,Royal Caribbean,Holland America,*|37.93916,23.62803,68|
-GRPIR|4|Viking,Seabourn,Azamara,Regent,Ritz-Carlton,*|37.93937,23.63527,7|
-GRPIR|5|TUI Cruises,Oceania,Carnival,Costa,*|37.93954,23.63174,99|
+GRPIR|1|Celebrity,Royal Caribbean,Princess,Virgin,Carnival,Costa,Oceania,*|37.93620,23.62402,18|
+GRPIR|2|MSC,Silversea,AIDA,Explora Journeys,Regent,Azamara,Costa,*|37.93903,23.63678,8|
+GRPIR|3|Norwegian,TUI Cruises,Explora Journeys,Royal Caribbean,Celebrity,Holland America,Princess,*|37.93916,23.62803,68|
+GRPIR|4|Viking,Seabourn,Azamara,Regent,Ritz-Carlton,Oceania,*|37.93937,23.63527,7|
+GRPIR|5|TUI Cruises,Oceania,Carnival,Costa,AIDA,*|37.93954,23.63174,99|
 GRPIR|6|*|37.93865,23.63773,8|
 GRJTR|anchorage|*|36.41091,25.41997,-1|a
 GRJTR|anchorage 2|*|36.41770,25.41941,-1|a
@@ -530,23 +566,23 @@ GRJMK|anchorage 4|*|37.44667,25.31929,-1|a
 GRCFU|1|*|39.62738,19.90655,140|
 GRCFU|2|*|39.62912,19.90213,174|
 GRKAK|1|MSC,Norwegian,Princess,Carnival,Oceania,*|37.64613,21.32091,240|
-GRKAK|2|Viking,AIDA,Silversea,Oceania,Regent,*|37.64576,21.32497,207|
-GRKAK|3|Viking,*|37.64544,21.32129,61|
+GRKAK|2|Viking,AIDA,Silversea,Oceania,Regent,Carnival,*|37.64576,21.32497,207|
+GRKAK|3|Viking,Oceania,*|37.64544,21.32129,61|
 GRKAK|anchorage|*|37.64156,21.33547,-1|a
 GRHER|1|*|35.34658,25.14963,77|
 GRHER|2|*|35.34569,25.14688,155|
 GRCHQ|1|*|35.49039,24.07605,22|
 GRCHQ|2|*|35.49051,24.07761,23|
-GRRHO|1|Celebrity,Viking,MSC,Silversea,Princess,*|36.44489,28.23374,178|
-GRRHO|2|AIDA,Azamara,*|36.44681,28.23178,178|
+GRRHO|1|Celebrity,Viking,MSC,Silversea,Princess,Holland America,AIDA,*|36.44489,28.23374,178|
+GRRHO|2|Viking,MSC,AIDA,*|36.44681,28.23178,178|
 GRRHO|3|Azamara,*|36.44729,28.23297,313|
-TRIST|1|MSC,*|41.02711,28.98680,58|
+TRIST|1|MSC,*|41.02731,28.98730,58|
 TRIST|2|Viking,MSC,*|41.02582,28.98412,60|
 TRKUS|1|*|37.86387,27.25441,139|
 TRKUS|2|*|37.86388,27.25517,137|
 TRKUS|3|*|37.86261,27.25352,139|
 TRIZM|1|MSC,Oceania,*|38.44582,27.14707,219|
-TRIZM|2|Oceania,*|38.44504,27.14791,39|
+TRIZM|2|Oceania,*|38.44559,27.14846,39|
 CYLMS|1|MSC,*|34.65406,33.02158,160|
 CYLMS|2|MSC,*|34.65504,33.01909,79|
 CYLMS|3|*|34.65186,33.01677,359|
@@ -563,7 +599,7 @@ QADOH|2|*|25.30009,51.54736,156|
 BHKBS|1|*|26.19954,50.60970,113|
 OMMCT|1|*|23.62702,58.56845,143|
 SAJED|1|*|21.47959,39.16256,169|
-ZACPT|1|*|-33.91065,18.42713,131|
+ZACPT|1|*|-33.91039,18.42679,312|
 ZADUR|1|*|-29.87377,31.04710,103|
 MZMPM|1|*|-25.97454,32.56537,124|
 MUPLU|1|*|-20.15560,57.49224,300|
@@ -581,9 +617,11 @@ MYPEN|1|*|5.41841,100.34670,175|
 MYPEN|2|*|5.42041,100.34599,175|
 THHKT|1|*|7.82076,98.40569,160|
 THLCH|1|*|13.06976,100.89469,239|
-IDBOA|1|*|-8.74359,115.21244,14|
-IDCEB|1|*|-8.18820,114.83392,70|
-VNVUT|1|*|10.61959,106.99785,141|
+IDBOA|1|*|-8.74359,115.21245,14|
+IDBOA|2|*|-8.74169,115.21289,195|
+IDCEB|1|*|-8.18798,114.83449,70|
+VNVUT|1|Princess,Holland America,*|10.61970,106.99760,141|
+VNVUT|2|*|10.61736,106.99944,142|
 VNNHA|anchorage|*|12.20090,109.22052,-1|a
 VNNHA|anchorage 2|*|12.20809,109.21960,-1|a
 HKHKG|1|Royal Caribbean,Princess,*|22.30482,114.21356,314|
@@ -597,17 +635,17 @@ CNSHK|1|*|22.47053,113.90839,112|
 CNSHK|2|*|22.47204,113.90586,141|
 TWKEL|1|MSC,Princess,Costa,*|25.13655,121.74293,32|
 TWKEL|2|Costa,*|25.13376,121.74419,31|
-KRPUS|1|Ritz-Carlton,*|35.11144,129.05140,217|
-KRPUS|2|*|35.08248,129.07918,151|
-KRPUS|anchorage|*|35.08243,129.08205,-1|a
+KRPUS|1|MSC,*|35.08243,129.08205,60|
+KRPUS|2|Ritz-Carlton,*|35.11144,129.05140,217|
 KRCHA|1|*|33.52732,126.53754,30|
 KRCHA|2|*|33.52506,126.54286,177|
 JPYOK|1|Princess,Norwegian,*|35.45145,139.64848,33|
 JPYOK|2|*|35.45210,139.64720,33|
-JPTYO|1|MSC,Holland America,Celebrity,Silversea,Ritz-Carlton,*|35.61718,139.77055,146|
+JPTYO|1|MSC,Holland America,Celebrity,Silversea,*|35.61718,139.77055,146|
 JPTYO|2|Ritz-Carlton,Silversea,*|35.64686,139.77433,51|
-JPUKB|1|*|34.68139,135.19805,172|
-JPUKB|2|*|34.68118,135.19965,173|
+JPUKB|1|*|34.68104,135.20329,166|
+JPUKB|2|*|34.68139,135.19805,172|
+JPUKB|3|*|34.68117,135.19965,173|
 JPOSA|1|*|34.65672,135.43001,49|
 JPNGS|1|*|32.73710,129.86757,37|
 JPKOJ|1|*|31.54611,130.55807,85|
@@ -616,20 +654,21 @@ JPISG|1|*|24.32745,124.14308,80|
 JPMMY|1|*|24.81107,125.27765,131|
 JPMMY|2|*|24.80975,125.27745,132|
 JPHKT|1|*|33.60970,130.39638,130|
-JPSMZ|1|*|35.00904,138.49784,0|
-AUSYD|1|Carnival,Princess,Celebrity,Royal Caribbean,Oceania,*|-33.85822,151.21067,15|
+JPSMZ|1|Norwegian,Celebrity,Princess,*|35.00854,138.49783,0|
+JPSMZ|2|*|35.00543,138.49785,0|
+AUSYD|1|Carnival,Princess,Celebrity,Royal Caribbean,Oceania,Viking,*|-33.85826,151.21052,189|
 AUSYD|2|Oceania,Viking,*|-33.86144,151.18864,88|
 AUSYD|3|Oceania,Viking,*|-33.86230,151.18521,240|
 AUSYD|anchorage|*|-33.85180,151.23438,-1|a
 AUBNE|1|*|-27.38074,153.15786,58|
-AUMEL|1|Princess,Viking,*|-37.84613,144.92995,13|
+AUMEL|1|Princess,*|-37.84613,144.92995,13|
 AUMEL|2|Viking,*|-37.84585,144.93124,15|
 AUHBA|1|Viking,*|-42.88278,147.33888,80|
 AUHBA|2|Viking,*|-42.88085,147.34149,171|
 AUADL|1|*|-34.77736,138.48210,32|
 AUADL|2|*|-34.77461,138.48402,30|
-AUFRE|1|*|-32.04935,115.74522,41|
-AUCNS|1|*|-16.92674,145.78060,11|
+AUFRE|1|*|-32.04762,115.74696,40|
+AUCNS|1|*|-16.92626,145.78071,10|
 AUAIR|anchorage|*|-20.25500,148.72500,-1|a
 AUAIR|anchorage 2|*|-20.24691,148.73075,-1|a
 AUMYD|anchorage|*|-27.17075,153.35316,-1|a
@@ -640,12 +679,14 @@ NZAKL|2|Celebrity,Princess,*|-36.84093,174.76585,19|
 NZAKL|3|*|-36.83973,174.78523,96|
 NZTRG|1|*|-37.64312,176.18151,350|
 NZWLG|1|*|-41.27085,174.78780,169|
+NZWLG|2|*|-41.26814,174.78701,348|
 NZNPE|1|*|-39.47501,176.92132,359|
 NZLYT|1|*|-43.61031,172.71990,93|
 NZPOE|1|*|-45.81417,170.62699,73|
 NZPOE|2|*|-45.81341,170.62528,43|
 NZPTZ|1|Princess,*|-41.27634,173.99899,25|
-NZPTZ|2|*|-41.28311,174.00615,42|
+NZPTZ|2|*|-41.28269,174.00570,42|
+NZPTZ|3|*|-41.28311,174.00615,42|
 NZBOI|anchorage|*|-35.25378,174.10178,-1|a
 NZBOI|anchorage 2|*|-35.23601,174.12330,-1|a
 NCNOU|1|*|-22.26458,166.43482,105|
@@ -676,7 +717,7 @@ MATNG|1|*|35.79090,-5.79648,95|
 THKSM|anchorage|*|9.53000,99.92000,-1|a
 KHKOS|1|*|10.64695,103.50330,25|
 KHKOS|2|*|10.64758,103.50590,115|
-VNHLG|1|*|20.94712,107.06363,168|
+VNHLG|1|*|20.94752,107.06356,349|
 VNHLG|2|*|20.94699,107.06297,168|
 AUBUS|anchorage|*|-33.61881,115.34500,-1|a
 WSAPW|1|*|-13.82646,-171.76228,173|
@@ -715,8 +756,8 @@ JPAXT|1|*|39.75740,140.05566,326|
 KRINC|1|*|37.42451,126.59248,0|
 NOHAU|1|*|59.41087,5.25684,306|
 PTLEI|1|TUI Cruises,Celebrity,AIDA,Oceania,Viking,*|41.17827,-8.70327,113|
-PTLEI|2|*|41.18813,-8.69664,229|
-PTLEI|3|*|41.17836,-8.70010,234|
+PTLEI|2|Viking,Oceania,*|41.18813,-8.69664,229|
+PTLEI|3|Viking,*|41.17836,-8.70010,234|
 PTPDL|1|*|37.73798,-25.66183,59|
 PTPDL|2|*|37.73548,-25.66176,68|
 EGPSD|1|*|31.26604,32.31640,35|
@@ -730,14 +771,15 @@ NOTRD|2|*|63.43367,10.36487,125|
 ITPTF|anchorage|*|44.30757,9.23155,-1|a
 CACBK|1|*|48.95977,-57.94249,27|
 GBPTL|1|*|50.57173,-2.43331,72|
-DKRNN|1|AIDA,Viking,TUI Cruises,Oceania,Silversea,*|55.09623,14.68475,241|
-DKRNN|2|Silversea,Oceania,*|55.09437,14.69017,199|
+DKRNN|1|AIDA,Viking,TUI Cruises,Oceania,*|55.09623,14.68475,241|
+DKRNN|2|Viking,Silversea,Oceania,*|55.09437,14.69017,199|
 GBHLY|1|*|53.32463,-4.61976,25|
+GBLEI|1|*|55.98124,-3.18189,131|
 GBLEI|anchorage|*|56.00744,-3.19011,-1|a
-GBSOQ|anchorage|*|56.00632,-3.37387,-1|a
+GBSOQ|1|*|56.02161,-3.43732,110|
 USEPM|1|*|44.90606,-66.98267,4|
 NOTOS|1|*|69.67714,18.98731,228|
-NOOLD|1|*|61.84512,6.81201,15|
+NOOLD|1|*|61.84393,6.81057,26|
 NOOLD|anchorage|*|61.86870,6.80979,-1|a
 SENYN|1|*|58.90916,17.96342,244|
 USRKD|anchorage|*|44.09922,-69.07234,-1|a
