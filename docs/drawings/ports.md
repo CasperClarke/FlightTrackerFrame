@@ -68,6 +68,8 @@ It reads the pages with the app's own `Plans.java`, one every two seconds. When 
 
 **How long to guess.** From the version after 1.19.0 on for 14 days after the last report instead of 8. On 352 voyages from November and December 2026, without calendars and boards, the ship was in the right port in 91% of the calls after a day, 69% after three, about 30% after five to nine and 23% after ten to fourteen; half were within 450 km after eight days, 404 after ten and 769 after two weeks. Of the 134 ships that only AISHub hears, 1.19.0 would have 133 at the lost ships' party after eight days of silence.
 
+**Schedules keep a ship from getting lost.** A call that a calendar, a board or a site's plan has for certain (not a `~` one) counts as a sign of life from five days before it on, so a ship whose schedule is renewed every night isn't given up after those 14 days (`Ship.known()`). When a schedule has it in a port now where it isn't thought to be, or nobody knows where it is and a call comes within three days, it goes there, unless its last report was less than 12 hours ago, is too far away for that, or named another port for about then (`Ship.scheduled()`).
+
 ## Where ships have been
 
 `python tools/liveries/ship_been.py STOPS.json` writes `been.txt` from the same stops as `ship_usual.py`: where each ship lay in the last four months (lines `Q been`, 150 KB). For a ship that nobody hears, versions from 1.19.0 on look for the time in it that is most like now, by the ports before, the one it is bound for and the day of the week, and go on as the ship did then. Every frame adds the stops that it sees itself (`stops.txt` in its own files). What ships usually do (`Q usual`) only counts when nothing fits. Renew it every month.
