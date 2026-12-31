@@ -24,14 +24,14 @@ final class Plans {
     static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, COUNT = 3;  // The later ones go before the earlier ones.
     static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live"};
     static final boolean[] on = {true, true, true};
-    static final int ALLOWED = 8;  // Pages of CruiseTimetables.com in a night. Zack: "a few pages a day".
+    static final int ALLOWED = 10, FIRST = 40;  // Pages of CruiseTimetables.com in a night, and while there are ships that it was never asked for.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.
 
     private static final long MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
     static final long APART = MINUTE / 2, FIRST_REST = HOUR, LAST_REST = DAY;
     private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 5 * HOUR;
-    private static final long[] GOOD = {12 * HOUR, 14 * DAY, 36 * HOUR};
-    private static final int BEFORE = 35, AHEAD = 40;  // Days that are kept. The past ones say where a ship is that nobody hears, after a restart too.
+    private static final long[] GOOD = {12 * HOUR, 21 * DAY, 36 * HOUR};
+    private static final int BEFORE = 35, AHEAD = 40, SOON = 15;  // Days that are kept. The past ones say where a ship is that nobody hears, after a restart too.
     private static final double FAST = 55;            // In km/h. More than any cruise ship makes from port to port.
     private static final String MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
     private static final String[] LONG = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"};
@@ -126,6 +126,9 @@ final class Plans {
 
     // ------------------------------------------------------------ what to read
 
+    /** Whether Cruise Port Live has a page for it. */
+    static boolean listed(Ship s) { return listed.containsKey(Boards.plain(s.name)); }
+
     /** Whether it is time to look through the sites: at night, or at any hour when the last night was missed or there never was one. */
     static boolean ready(long now, long real) {
         if (now < ranAt) ranAt = 0;
@@ -162,8 +165,9 @@ final class Plans {
             Page g = new Page(CARIBBEAN, p[1], m, "https://caribbeanshoreexcursion.com/ship-schedules/" + p[0] + "/" + LONG[m % 12] + "-" + m / 12 + "/");
             if (old(g, now)) return g;
         }
-        if (on[TIMETABLES] && real >= next[TIMETABLES] && lately(now) < ALLOWED) for (Ship s : wanted) {
-            Page g = need(Boards.plain(s.name), today, month, now);
+        int read = on[TIMETABLES] && real >= next[TIMETABLES] ? lately(now) : FIRST;
+        for (int k = 0; k < 3 && read < (k == 0 ? FIRST : ALLOWED); k++) for (Ship s : wanted) {  // Ships never asked for, then the month to come, then old pages once more.
+            Page g = need(Boards.plain(s.name), today, month, now, k);
             if (g != null) return g;
         }
         if (!waits) done = true;
@@ -171,13 +175,15 @@ final class Plans {
     }
 
     /** A page lists the cruises that begin in its month. So the first days of a month are on the page before, and the last ones can reach into the month after. */
-    private static Page need(String ship, int today, int month, long now) {
+    private static Page need(String ship, int today, int month, long now, int round) {
         Page g = page(ship, month);
-        if (old(g, now)) return g;
+        boolean asked = tried.containsKey(g.key());
+        if (round == 2) return asked && old(g, now) ? g : null;
+        if (round == 0 && !asked) return g;
         int first = Integer.MAX_VALUE, last = 0;
         if (all.get(ship) != null) for (Stop t : all.get(ship)) if (t.source == TIMETABLES) { if (t.month == month) first = Math.min(first, t.day); last = Math.max(last, t.day); }
-        if (first > today && old(g = page(ship, month - 1), now)) return g;
-        return last < today + 4 && month(today + 4) > month && old(g = page(ship, month + 1), now) ? g : null;
+        if (round == 0) return first > today && first < Integer.MAX_VALUE && old(g = page(ship, month - 1), now) ? g : null;
+        return last > 0 && last < today + SOON && month(today + SOON) > month && old(g = page(ship, month + 1), now) ? g : null;
     }
 
     private static Page page(String ship, int month) {

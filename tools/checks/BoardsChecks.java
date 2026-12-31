@@ -140,7 +140,7 @@ public class BoardsChecks {
         // How often: a day of a frame that asks every minute whether it is time.
         for (int k = 0; k < 3; k++) {
             Boards.forget();
-            Boards.on[1] = false;  // PlansChecks has Cruise Port Live.
+            Boards.on[1] = Boards.on[2] = false;  // PlansChecks has the others.
             int[] asked = new int[2];
             for (long t = 1; t < 24 * HOUR; t += MIN) {
                 int b = Boards.due(at("2026-12-31T00:00") + t, t);

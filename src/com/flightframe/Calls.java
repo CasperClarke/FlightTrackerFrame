@@ -58,7 +58,8 @@ final class Calls {
         List<Call> out = new ArrayList<>();
         List<Boards.Visit> all = Boards.of(s);
         for (Call c : had) {
-            boolean stays = !Boards.absent(s, c.port, c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR);
+            long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
+            boolean stays = !Boards.absent(s, c.port, comes) && !Boards.off(s, c.port, comes);
             for (Boards.Visit v : all) if (v.port == c.port && c.begins() < Math.max(v.comes, v.goes) + 14 * Ship.HOUR && c.over() > (v.comes > 0 ? v.comes : v.goes) - 14 * Ship.HOUR) stays = false;
             if (stays) out.add(c);
         }
@@ -86,7 +87,7 @@ final class Calls {
         for (Call c : had) if (!c.likely) out.add(c);
         for (Call p : plan) {
             long comes = p.arrives > 0 ? p.arrives : p.begins() + 7 * Ship.HOUR;
-            boolean free = !Boards.absent(s, p.port, comes) && !(full(p.port, comes) && !Tables.of("calls").isEmpty());
+            boolean free = !Boards.absent(s, p.port, comes) && !Boards.off(s, p.port, comes) && !(full(p.port, comes) && !Tables.of("calls").isEmpty());
             for (Call c : out) if (c.port == p.port ? p.begins() < c.over() + 14 * Ship.HOUR && p.over() > c.begins() - 14 * Ship.HOUR : p.day <= c.lastDay() && p.lastDay() >= c.day && !(c.leaves > 0 && c.leaves < comes || p.leaves > 0 && p.leaves < c.begins())) free = false;
             if (free) more.add(p);
         }

@@ -283,15 +283,18 @@ final class Ships {
         });
     }
 
-    /** The ships that nobody has heard for a day, the watched ones and those on the map first and then the longest silent. After two weeks they are at the party anyway, and come last. */
+    /** All ships, those first whose plan is worth most: watched or on the map; the big lines', the ones without a page at Cruise Port Live first and those that nobody hears; the others. */
     private List<Ship> wanted(Ship looked, long now) {
-        List<Ship> first = new ArrayList<>(), then = new ArrayList<>(), last = new ArrayList<>();
-        for (Ship s : Ship.all) if (now - s.heard > Calls.DAY && !s.guest()) (s == looked || prefs.sails(s) || shown.contains(s) ? first : now - s.heard < 14 * Calls.DAY ? then : last).add(s);
-        Collections.sort(then, (a, b) -> Long.compare(a.heard, b.heard));
-        first.addAll(then);
-        first.addAll(last);
-        return first;
+        List<List<Ship>> by = new ArrayList<>();
+        for (int i = 0; i < 6; i++) by.add(new ArrayList<Ship>());
+        for (Ship s : Ship.all) if (!s.guest())
+            by.get(s == looked || prefs.sails(s) || shown.contains(s) ? 0 : !BIG.contains(s.line) ? 5 : (Plans.listed(s) ? 3 : 1) + (now - s.heard > Calls.DAY ? 0 : 1)).add(s);
+        List<Ship> out = new ArrayList<>();
+        for (List<Ship> l : by) out.addAll(l);
+        return out;
     }
+
+    private static final List<String> BIG = java.util.Arrays.asList("Carnival", "Royal Caribbean", "Norwegian", "MSC", "Princess", "Celebrity", "Disney", "Holland America", "Costa", "AIDA", "TUI Cruises", "P&O Cruises", "Cunard", "Virgin", "Margaritaville");
 
     private boolean planned;
 

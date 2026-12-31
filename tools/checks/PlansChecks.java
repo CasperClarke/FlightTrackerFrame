@@ -49,6 +49,18 @@ public class PlansChecks {
     private static Plans.Page page(int source, String of, int month) { return new Plans.Page(source, of, month, ""); }
     private static void took(Plans.Page g, String text, long now) { Plans.took(g, Plans.read(g, text), false, now, now); }
 
+    private static String cozumel(String... rows) {
+        StringBuilder b = new StringBuilder("<html><table><tr height=\"50\">   <td colspan=\"8\">Thursday</td><tr>");
+        for (String r : rows) {
+            String[] f = r.split(",");
+            b.append("<tr>\t<td data-title=\"PUERTO\"><div>TERMINAL SSA MEXICO</div></td>\t<td data-title=\"PAIS\"><div> <img src=\"x.png\"> - <span>PANAMA</span> </div></td>\t<td data-title=\"CRUCERO\">").append(f[0]);
+            String[] n = {"FECHA", "ETA", "FECHA", "ETD"};
+            for (int i = 0; i < 4; i++) b.append("</td>\t<td data-title=\"").append(n[i]).append("\">").append(f[i + 1]);
+            b.append("</td>\t<td data-title=\"ESTATUS\"><div class='indicador'><img src='assets/images/icon/circle_").append(f[5]).append(".png' /></div></td></tr>");
+        }
+        return b + "</table></html>";
+    }
+
     private static String row(String... f) { StringBuilder b = new StringBuilder("<div class=\"dep\">"); for (String c : f) b.append("<span class=\"n\">").append(c).append("</span>"); return b + "</div>"; }
 
     private static String live(String made, String... ships) {
@@ -141,7 +153,7 @@ public class PlansChecks {
             asked.add(g.url);
             Plans.took(g, new ArrayList<Plans.Stop>(), false, t, real);
         }
-        is("pages from now to the next afternoon: the first look at once, the next at night", pages[0] + " " + pages[1] + " " + pages[2], "28 16 1");
+        is("pages from now to the next afternoon: the first look at once, the next at night", pages[0] + " " + pages[1] + " " + pages[2], "28 30 1");
         is("and nothing between", quiet, true);
         is("addresses", asked.get(1) + " " + first, "https://caribbeanshoreexcursion.com/ship-schedules/nassau/january-2027/ https://www.cruisetimetables.com/cruisesonship0-jan2027.html");
         is("each at most once a night", asked.size() - new java.util.HashSet<>(asked).size(), 14);
@@ -212,6 +224,21 @@ public class PlansChecks {
         is("without the pilots", boards("Norwegian Joy"), "2 USMIA 31T12:24 31T21:30 in to Nassau");
         Boards.on[0] = true; Boards.on[1] = false; Boards.took(3, new Boards.Answer(), soon, soon);
         is("without Cruise Port Live", boards("Mardi Gras"), "");
+        // ---- Cozumel
+        Boards.forget();
+        String coz = cozumel("M/S NORWEGIAN JOY,31/12/2026,09:30,31/12/2026,21:00,green", "MARDI GRAS ,31/12/2026,07:00,31/12/2026,16:00,green", "M/V MARINA,1/01/2027,07:00,1/01/2027,18:00,yellow", "NORWEGIAN JOY,2/01/2027,07:00,2/01/2027,18:00,red");
+        Boards.took(8, Boards.read(8, coz, soon), soon, soon);
+        is("arrived and still there", boards("Norwegian Joy") + " " + (soon - Boards.of(joy).get(0).read), "8 MXCZM 31T14:30 01T02:00 in 0");
+        is("arrived, and by now past its time to leave", (Boards.of(gras).get(0).goes - Boards.of(gras).get(0).read) / 60000, 30);
+        is("expected", boards("Marina"), "8 MXCZM 01T12:00 01T23:00 planned");
+        Ship.Port there = Ship.port("MXCZM");
+        is("called off", Boards.off(joy, there, soon + 38 * HOUR) + " " + Boards.off(joy, there, soon) + " " + Boards.off(marina, there, soon + 38 * HOUR), "true false false");
+        had = Boards.text(); Boards.forget(); Boards.open(had);
+        is("over a restart", Boards.off(joy, there, soon + 38 * HOUR) + " " + boards("Marina"), "true 8 MXCZM 01T12:00 01T23:00 planned");
+        is("cut off", Boards.read(8, coz.substring(0, coz.length() - 9), soon), null);
+        is("an old list", Boards.read(8, coz, soon + 10 * DAY), null);
+        is("without the lights", Boards.read(8, coz.replace("circle_", "ring_"), soon), null);
+
         // ---- how boards and plans come together
         Plans.forget(); Boards.forget();
         took(page(1, "NORWEGIANJOY", jan - 1), times(trip("Thu, Dec 31, 2026", "[Miami, Florida](Dec 31 dep 4pm); [Nassau, Bahamas](Jan 1 8am-5pm); [Miami, Florida](Jan 4 arr 7am)")), soon);
