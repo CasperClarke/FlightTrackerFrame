@@ -30,6 +30,8 @@ final class Calls {
         }
         /** The latest it can still be there, for one without times the end of that day. */
         long over() { return leaves > 0 ? leaves : (day + 1) * DAY - zone; }
+        /** The latest it comes in. Ships come in the morning, so without a time that is early in the afternoon. */
+        long latest() { return arrives > 0 ? arrives + 2 * Ship.HOUR : likely ? begins() + 14 * Ship.HOUR : over(); }
         long begins() { return arrives > 0 ? arrives : day * DAY - zone; }
         int lastDay() { return leaves > 0 ? Math.max(day, (int) Math.floor((leaves + zone) / (double) DAY)) : day; }
     }
@@ -81,10 +83,22 @@ final class Calls {
     /** Whether what was last heard of the ship leaves room for this call. */
     static boolean fits(Ship s, Call c) {
         if (s.at == 0) return true;
+        if (c.over() > s.heard && !both(s, c)) return false;
+        // Only thought to be coming, to the port that it has just left.
+        if (c.likely && s.in == null && c.port == s.from && c.over() > s.leftAt && c.begins() < s.leftAt + DAY * 3 / 2) return s.told == c.port;
+        if (c.likely && c.port == s.in && c.begins() > s.heard && c.begins() < s.heard + DAY * 3 / 2) return false;  // Not two days in a row.
         double km = Geo.km(s.lat, s.lon, c.port.lat, c.port.lon);
         if (km < NEAR) return true;
         if (c.over() <= s.at) return true;  // Over by then: nothing says that it wasn't there.
         return km / FAST * Ship.HOUR <= c.over() - s.at && !(c.arrives > 0 && s.at > c.arrives + 2 * Ship.HOUR);
+    }
+
+    /** Whether it can make that call and also be where it said last that it goes, before or after. */
+    private static boolean both(Ship s, Call c) {
+        if (s.told == null || s.told == c.port || s.toldDue - s.heard > 10 * DAY) return true;
+        long sails = (long) (Geo.km(s.told.lat, s.told.lon, c.port.lat, c.port.lon) / (c.likely ? 37 : FAST) * Ship.HOUR);
+        long gone = c.leaves > 0 ? c.leaves : (c.arrives > 0 ? c.arrives : c.begins() + 5 * Ship.HOUR) + (c.likely ? 6 : 3) * Ship.HOUR;
+        return gone + sails <= s.toldDue + 2 * Ship.HOUR || s.toldDue + 4 * Ship.HOUR + sails <= c.latest();
     }
 
     /** The next port that the ship can be on its way to, or null. Only a day and a half ahead: there may be a stop between that no calendar has. */
@@ -92,6 +106,7 @@ final class Calls {
         Call here = here(s);
         for (Call c : of(s)) {
             if (c.over() <= s.at || c.arrives > 0 && c.arrives <= s.at || c == here || c.port == s.in) continue;
+            if (c.likely && !fits(s, c)) continue;
             if (!fits(s, c) || c.begins() - (here != null && here.leaves > 0 ? here.leaves : s.at) > DAY * 3 / 2) return null;
             if (s.in == null && s.speed >= 1.5 && s.course >= 0 && Geo.km(s.lat, s.lon, c.port.lat, c.port.lon) > 100
                     && Math.abs(Sea.turn(s.course, (float) Geo.bearing(s.lat, s.lon, c.port.lat, c.port.lon))) > 100) return null;  // Going somewhere else.
@@ -102,8 +117,33 @@ final class Calls {
 
     /** The first call after it left the port it is in, when that begins before then, or null. */
     static Call before(Ship s, long then) {
-        for (Call c : of(s)) if (c.begins() > s.sails && c.port != s.in) return c.begins() < then && fits(s, c) ? c : null;
+        for (Call c : of(s)) if (c.begins() > s.sails && c.port != s.in && (!c.likely || fits(s, c))) return c.begins() < then && fits(s, c) ? c : null;
         return null;
+    }
+
+    /** The first call that a port's calendar has for it in the next so many days, after it left the port it is in, or null. */
+    static Call coming(Ship s, int days) {
+        for (Call c : of(s)) if (!c.likely && c.port != s.in && c.latest() > Math.max(s.at, s.sails) && c.begins() < Math.max(s.at, s.sails) + days * DAY) return fits(s, c) ? c : null;
+        return null;
+    }
+
+    /** Whether a calendar that has every ship says that it doesn't come there about then. */
+    static boolean absent(Ship s, Ship.Port p, long then) {
+        boolean full = false;
+        for (String[] f : Tables.of("listed")) if (f[0].equals(p.code)) full = then < first(f[1]) * DAY;
+        if (!full || Tables.of("calls").isEmpty()) return false;
+        for (Call c : of(s)) if (c.port == p && Math.abs(c.begins() + 7 * Ship.HOUR - then) < 30 * Ship.HOUR) return false;
+        return true;
+    }
+
+    /** When it comes into that port, if it is thought to be there at "then" otherwise: on the day of its next call there. In the morning, like most. */
+    static long day(Ship s, Ship.Port p, long then) {
+        for (Call c : of(s)) {
+            long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
+            if (c.port != p || c.begins() < s.sails || comes < then - 30 * Ship.HOUR || !fits(s, c)) continue;
+            return comes - then < 8 * DAY ? comes : then;
+        }
+        return then;
     }
 
     /** The port it left last by its calendar, not long before it was last heard, or null. */
@@ -124,7 +164,10 @@ final class Calls {
 
     /** When the calendar has it reach that port, soon after its last report, or 0. */
     static long due(Ship s, Ship.Port p) {
-        for (Call c : of(s)) if (c.port == p && c.arrives > s.at && c.arrives - s.at < 5 * DAY) return fits(s, c) ? c.arrives : 0;
+        for (Call c : of(s)) {
+            long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
+            if (c.port == p && comes > s.at && comes - s.at < 5 * DAY) return fits(s, c) ? comes : 0;
+        }
         return 0;
     }
 

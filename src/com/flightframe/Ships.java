@@ -26,7 +26,7 @@ import org.json.JSONObject;
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, SILENT = 12 * Ship.HOUR, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -55,7 +55,7 @@ final class Ships {
 
     /** Called about once a second. looked: the ship that is followed, or null. */
     void tick(long now, Ship looked) {
-        if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.all.isEmpty()) return;
+        if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.fleet == 0) return;  // The watched ships are there before the livery file's: what was kept waits for those.
         if (!read) { read = true; asking = true; worker.execute(this::open); return; }
         long real = SystemClock.elapsedRealtime();
         if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
@@ -78,7 +78,7 @@ final class Ships {
             if (real >= shownAt) {
                 List<Ship> some = new ArrayList<>();
                 int ids = 0;
-                for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < 12 * Ship.HOUR && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < SILENT && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
                 shownAt = real + MINUTE / 2;
             }
@@ -176,6 +176,7 @@ final class Ships {
                 if (done == null) return;
                 v.line = done;
                 if (!done.stops.isEmpty()) { Voyage.Stop last = done.stops.get(done.stops.size() - 1); s.left(last.port, last.until); }
+                for (Voyage.Stop o : done.stops) Been.saw(s, o.port, o.from, o.until);
                 version++;
             });
         });
@@ -348,25 +349,37 @@ final class Ships {
             }
         } catch (JSONException e) { return; }
         final String text = all.toString();
+        final Object[] been = Been.keep();
         worker.execute(() -> {
             File f = new File(folder, "ships.new");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
             if (!f.renameTo(new File(folder, "ships.json"))) Log.i("FlightFrame", "ships not kept");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(Been.text(been).getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "stops: " + e); return; }
+            if (!f.renameTo(new File(folder, "stops.txt"))) Log.i("FlightFrame", "stops not kept");
         });
+    }
+
+    /** What was kept in that file, or "". */
+    private String kept(String name) {
+        File f = folder == null ? null : new File(folder, name);
+        if (f == null || !f.exists() || f.length() > 600000) return "";
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0;
+            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+            return new String(b, 0, n, "UTF-8");
+        } catch (IOException e) { Log.i("FlightFrame", name + ": " + e); return ""; }
     }
 
     private void open() {
         JSONArray had = null;
-        File f = folder == null ? null : new File(folder, "ships.json");
-        if (f != null && f.exists() && f.length() < 200000) try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int n = 0;
-            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
-            had = new JSONArray(new String(b, 0, n, "UTF-8"));
-        } catch (IOException | JSONException e) { Log.i("FlightFrame", "ships: " + e); }
+        final String stops = kept("stops.txt");
+        String text = kept("ships.json");
+        if (!text.isEmpty()) try { had = new JSONArray(text); } catch (JSONException e) { Log.i("FlightFrame", "ships: " + e); }
         final JSONArray all = had;
         main.post(() -> {
             asking = false;
+            Been.open(stops);
             for (int i = 0; all != null && i < all.length(); i++) try {
                 JSONArray a = all.getJSONArray(i);
                 Ship s = Ship.of(a.getLong(0));

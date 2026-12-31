@@ -67,6 +67,9 @@ final class Tables {
             case "pace": full(f, 3); return Sea.Way.check(f);
             case "usual": full(f, 2); return true;  // For Habits.
             case "way": full(f, 2); if (f[0].indexOf('>') < 1) throw new IllegalArgumentException(kind); Lanes.read(f[1]); return true;
+            case "been": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Been.
+            case "party": full(f, 4); Party.read(f); return true;
+            case "listed": full(f, 2); Calls.first(f[1]); return true;  // For Calls.
             case "calls": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Calls.
             default: return false;
         }

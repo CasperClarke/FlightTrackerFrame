@@ -2,9 +2,9 @@
 
     python tools/liveries/ship_rhythm.py STOPS.json      once a month, writes rhythm.txt from where ships really stopped (ship_usual.py explains that file)
 
-A ship that lay in a port on the same weekday four times in a row, or three times two weeks apart, and that did so the last time too,
-is taken to go on for five weeks after the last stop in the file. Tried on nine days of 2026, each time with only what had been seen until then: of the
-calls that could be checked because the ship was heard that day, 96 of 100 were right in the first two weeks and 87 in the fifth.
+A ship that lay in a port on the same weekday at least four times in six weeks, or three times out of four two weeks apart, and was never found
+elsewhere then, is taken to go on for five weeks after the last stop in the file. Times when nobody heard it don't count against it. Tried on nine days of 2026, each time with only what had been seen until then: of the
+calls that could be checked because the ship was heard that day, 95 of 100 were right in the first two weeks and 87 in the fifth.
 
 rhythm.txt: number|port|first day|days between|last day
 """
@@ -21,14 +21,20 @@ def days(stops):
     return out
 
 
+def elsewhere(at, port, day, end):
+    """Whether it was in another port that day, or in this one the day before or after."""
+    return any(day in s for p, s in at.items() if p != port) or any(day + D.timedelta(k) in at[port] and day + D.timedelta(k) <= end for k in (-1, 1))
+
+
 def rhythms(at, end):
     """(port, first day after end, 7 or 14) for one ship. Two ports on one day: then neither is sure."""
     found = {}
     for port, seen in at.items():
-        for every, times in ((7, 4), (14, 3)):
-            for day in seen:
-                if 0 <= (end - day).days < every and all(day - D.timedelta(every * k) in seen for k in range(1, times)) and not any((port, day + D.timedelta(k), 7) in found for k in (7, 14)):
-                    found[port, day + D.timedelta(every), every] = 1
+        for every, times, weeks in ((7, 4, 6), (14, 3, 4)):
+            for back in range(every):
+                last = end - D.timedelta(back); some = [last - D.timedelta(every * k) for k in range(weeks)]
+                if sum(d in seen for d in some) < times or any(d not in seen and elsewhere(at, port, d, end) for d in some): continue
+                if not any((port, last + D.timedelta(k), 7) in found for k in (7, 14)): found[port, last + D.timedelta(every), every] = 1
     return sorted(found)
 
 

@@ -154,7 +154,7 @@ final class Scene extends View {
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
         } else if (ship != null) {
             float dark = dark(place.lat, place.lon), knots = place.how == Ship.SAILING ? place.knots >= 0 ? place.knots : ship.speed > 1.5f ? ship.speed : 17 : 0;
-            boolean port = place.how == Ship.DOCKED || place.how == Ship.LATE, off = port && place.anchored, tied = port && !off;
+            boolean port = place.how == Ship.DOCKED || place.how == Ship.LATE, off = port && place.anchored, tied = port && !off, lost = Party.at(place);
             if (port) knots = 0;
             float seen = shown.equals(ship.id()) ? Math.min(1, (SystemClock.uptimeMillis() - shownAt) / 250f) : 0;
             if (seen < 1) c.saveLayerAlpha(0, 0, W, H, (int) (255 * seen), Canvas.ALL_SAVE_FLAG);
@@ -162,10 +162,12 @@ final class Scene extends View {
             float high = now - ship.waveAt < 6 * Ship.HOUR ? ship.wave : -1;
             if (place.inside || off) high = Math.min(Math.max(high, off ? 0.2f : -1), 0.3f);  // The waves are those outside.
             if (seen > 0) sea.draw(c, W, H, tied, off, high, ship.period, knots, dark, SystemClock.uptimeMillis());
+            if (seen > 0 && lost) Party.over(c, fill, W, H, SystemClock.uptimeMillis());
             if (seen < 1) c.restore();
             c.restore();
             String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
-            words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
+            if (lost) words(c, "Lost", "At the party", "Until it's heard again");
+            else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
             wait = 0;
         } else c.restore();
         long at = SystemClock.uptimeMillis();

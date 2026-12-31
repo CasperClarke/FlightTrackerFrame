@@ -108,6 +108,15 @@ final class ShipArt {
         return b;
     }
 
+    /** From above, a part of the party's docks, so many pixels wide. */
+    Bitmap dock(String name, int wide) {
+        fresh();
+        String key = name + "\tabove\t" + wide;
+        Bitmap b = tops.get(key);
+        if (b == null) want("W" + key);
+        return b;
+    }
+
     /** What stands behind the ships in a port, its lower edge on the water, or null when it isn't painted yet or has no drawing. */
     Bitmap shore(Ship.Port p, int wide, boolean lit) {
         if (p == null || p.shore.isEmpty()) return null;
@@ -248,6 +257,7 @@ final class ShipArt {
         String[] f = key.split("\t");
         if (key.startsWith("W")) {
             String l = lines.get(f[0]);
+            if (f.length > 2 && f[1].equals("above")) return l == null ? null : top(l, Integer.parseInt(f[2]), 1);
             if (f.length > 2) return l == null ? null : side(l, null, Integer.parseInt(f[2]), font, false);
             if (l == null) l = lines.get("W" + Ship.PLAIN);
             return f.length > 1 ? edged(top(l, 112, 1)) : top(l, 320, 1);
