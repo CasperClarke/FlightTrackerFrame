@@ -23,7 +23,7 @@ import java.util.TimeZone;
 final class Plans {
     static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, COUNT = 3;  // The later ones go before the earlier ones.
     static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live"};
-    static final boolean[] on = {true, true, true};
+    static final boolean[] on = {true, false, true};  // CruiseTimetables.com is off: it refused on December 31, 2026. Zack's list from there is in the livery file and stays.
     static final int MOST = 60;  // Pages of CruiseTimetables.com in a night, so that each of the 290 ships comes round about every five nights. The site refused a reader on December 31, 2026, after 108 pages at nine a minute.
     static boolean quiet = true;  // Nobody uses the frame, and it isn't getting an update. Pages are only read then.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.
@@ -288,6 +288,9 @@ final class Plans {
         times[source] = Math.min(times[source] + 1, 5);
         until[source] = now + (DAY << times[source] - 1) - 12 * HOUR;
     }
+
+    /** For the log: how many seconds that site is left alone from now on. */
+    static long pause(int source, long now, long real) { return Math.max(0, Math.max(next[source] - real, shut(source, now) ? until[source] - now : 0)) / 1000; }
 
     /** Whether the site has to be left alone. */
     private static boolean shut(int source, long now) { return now < until[source] && until[source] - now < 17 * DAY; }

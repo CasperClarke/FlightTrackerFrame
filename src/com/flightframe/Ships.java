@@ -304,7 +304,7 @@ final class Ships {
         worker.execute(() -> {
             List<Plans.Stop> l = null;
             boolean none = false, no = false;
-            try { l = Plans.read(g, new String(source.get(g.url), "UTF-8")); if (l == null) Log.i("FlightFrame", "plan can't be read: " + g.url); }
+            try { l = Plans.read(g, new String(source.get(g.url), "UTF-8")); Log.i("FlightFrame", l == null ? "plan can't be read: " + g.url : "plan 200, " + l.size() + " calls: " + g.url); }
             catch (Net.HttpError e) { none = e.code == 404 || e.code == 410; no = e.code == 401 || e.code == 403 || e.code == 429 || e.code == 451 || e.code == 503; Log.i("FlightFrame", "plan " + e.code + ": " + g.url); }
             catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "plan: " + e); }
             final List<Plans.Stop> got = l;
@@ -313,6 +313,7 @@ final class Ships {
                 asking = false;
                 Plans.took(g, got, gone, now, SystemClock.elapsedRealtime());
                 if (refused) Plans.refused(g.source, now);
+                Log.i("FlightFrame", "plan: " + Plans.NAMES[g.source] + " rests for " + Plans.pause(g.source, now, SystemClock.elapsedRealtime()) + " s");
                 planned = true;
                 if (got == null) return;
                 version++;

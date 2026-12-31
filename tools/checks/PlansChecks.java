@@ -92,6 +92,8 @@ public class PlansChecks {
         Ship.all = Arrays.asList(gras, joy, marina);
         long now = at("2027-01-04T15:00:00Z");
         int jan = 2027 * 12;
+        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true]");
+        Plans.forget();
 
         // ---- CruiseTimetables.com
         String gone = "(Jan 2 dep 3:30pm); [Nassau, Bahamas](Jan 3 10am-6pm); [Half Moon Cay, Bahamas](Jan 4 8am-5pm); [Puerto Plata/Amber Cove, Dominican Republic](Jan 6 8am-5pm); [Port Canaveral, Florida](Jan 9 arr 8am)";
