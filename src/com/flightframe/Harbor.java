@@ -626,6 +626,7 @@ final class Harbor {
     private void docks(Canvas c, float x, float y, float perKm) {
         Bitmap pier = art.dock("partypier", 800), floor = art.dock("partyfloor", 1200);
         float from = perKm * (0.12f + PIER_KM / 2);
+        Party.water(c, paint, x, y, perKm);
         if (pier != null) for (int i = 0; i < 4; i++) top(c, pier, 0, x + from * (i % 2 == 0 ? 0 : 2 - i), y + from * (i % 2 == 0 ? i - 1 : 0), perKm * PIER_KM, i * 90 + 180, 255);
         if (floor != null) top(c, floor, 0, x, y, perKm * RAFT, 270, 255);
         Party.lights(c, paint, x, y, perKm, System.currentTimeMillis());

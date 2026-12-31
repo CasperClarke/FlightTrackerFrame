@@ -69,6 +69,14 @@ final class Party {
 
     private static final int LAMPS = 12, TILES = 5;
 
+    private static final int[] WATER = {0x38268aa5, 0x70268aa5, 0xff17607f, 0xff1d7390};
+    private static final float[] REACH = {1.02f, 0.92f, 0.82f, 0.6f};  // In km. The satellite picture has a gray square at 0, 0, up to 0.76 km from the middle.
+
+    /** A shallow lagoon under the docks, lighter to the middle. */
+    static void water(Canvas c, Paint paint, float x, float y, float perKm) {
+        for (int i = 0; i < WATER.length; i++) { paint.setColor(WATER[i]); c.drawCircle(x, y, perKm * REACH[i], paint); }
+    }
+
     /** Lamps along the piers and the lit floor in the middle, around x, y. They change at every drawing, which comes a few times a second. */
     static void lights(Canvas c, Paint paint, float x, float y, float perKm, long now) {
         int beat = (int) (now / 600 % 1000);
