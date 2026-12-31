@@ -26,7 +26,7 @@ import org.json.JSONObject;
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, SILENT = 12 * Ship.HOUR, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -78,7 +78,7 @@ final class Ships {
             if (real >= shownAt) {
                 List<Ship> some = new ArrayList<>();
                 int ids = 0;
-                for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < 12 * Ship.HOUR && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < SILENT && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
                 shownAt = real + MINUTE / 2;
             }

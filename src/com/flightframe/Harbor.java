@@ -359,7 +359,8 @@ final class Harbor {
     /** Those on the screen. Not when there are very many: from so far out nobody sees them move. */
     private List<Ship> shown() {
         List<Ship> all = new ArrayList<>();
-        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
+        long since = System.currentTimeMillis() - Ships.SILENT;  // Longer ago, it isn't asked for that often anyway.
+        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey().heard > since && e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
         return all.size() > 40 ? Collections.<Ship>emptyList() : all;
     }
 
