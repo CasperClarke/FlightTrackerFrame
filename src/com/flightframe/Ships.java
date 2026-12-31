@@ -55,7 +55,7 @@ final class Ships {
 
     /** Called about once a second. looked: the ship that is followed, or null. */
     void tick(long now, Ship looked) {
-        if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.all.isEmpty()) return;
+        if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.fleet == 0) return;  // The watched ships are there before the livery file's: what was kept waits for those.
         if (!read) { read = true; asking = true; worker.execute(this::open); return; }
         long real = SystemClock.elapsedRealtime();
         if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
