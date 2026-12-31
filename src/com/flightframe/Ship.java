@@ -296,6 +296,13 @@ final class Ship {
 
     private static String plain(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).toUpperCase(Locale.US).replaceAll("[^A-Z]", ""); }
 
+    /** Five letters, as in USMIA. By hand: a pattern is slow on Android 6, and there are 2,000 names. */
+    private static boolean code(String w) {
+        if (w.length() != 5) return false;
+        for (int i = 0; i < 5; i++) if (w.charAt(i) < 'A' || w.charAt(i) > 'Z') return false;
+        return true;
+    }
+
     /** The port a crew means by "US PCV >>> BS COC", "NASSAU, BS" or "MXCOM", or null. Two ports can go by one code: then the nearer. */
     static Port bound(String said, double lat, double lon) {
         String s = said.toUpperCase(Locale.US).replaceFirst("^.*(>| TO )", "").replaceFirst("^[A-Z]{2} ?[A-Z]{3} ?[-/] ?(?=[A-Z]{2} ?[A-Z]{3}$)", "");
@@ -306,7 +313,7 @@ final class Ship {
         for (Port p : ports) for (String w : p.words) if (w.equals(t)) { double d = Geo.km(lat, lon, p.lat, p.lon); if (d < km) { km = d; best = p; } }
         if (best != null) return best;
         int most = 3;  // Else the longest name that is in there somewhere.
-        for (Port p : ports) for (String w : p.words) if (w.length() > most && w != p.words[0] && !w.matches("[A-Z]{5}") && t.contains(w)) { most = w.length(); best = p; }
+        for (Port p : ports) for (String w : p.words) if (w.length() > most && w != p.words[0] && t.contains(w) && !code(w)) { most = w.length(); best = p; }
         if (best != null) return best;
         for (String part : s.split("[^A-Z]+")) for (Port p : ports) for (String w : p.words) if (part.length() > 2 && w.equals(part)) return p;
         return null;
