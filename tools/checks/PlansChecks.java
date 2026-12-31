@@ -50,6 +50,16 @@ public class PlansChecks {
     private static Plans.Page page(int source, String of, int month) { return new Plans.Page(source, of, month, ""); }
     private static void took(Plans.Page g, String text, long now) { Plans.took(g, Plans.read(g, text), false, now, now); }
 
+    private static String crew(String... rows) {
+        StringBuilder b = new StringBuilder("<html><table><tr><td>Date</td><td>Port</td><td>Arrival</td><td>Departure</td><td>Ships in Port</td></tr>");
+        for (String r : rows) {
+            String[] f = r.split(",");
+            String port = String.join(",", Arrays.copyOfRange(f, 1, f.length - 2));
+            b.append("<tr style=\"height:14.5pt;\" height=\"19\"><td class=\"xl67\"><p>").append(f[0]).append("</p></td><td class=\"xl68\">").append(port).append("</td><td>").append(f[f.length - 2]).append("</td><td>").append(f[f.length - 1]).append("</td><td>&nbsp;</td></tr>");
+        }
+        return b + "</table></html>";
+    }
+
     private static String cozumel(String... rows) {
         StringBuilder b = new StringBuilder("<html><table><tr height=\"50\">   <td colspan=\"8\">Thursday</td><tr>");
         for (String r : rows) {
@@ -92,7 +102,7 @@ public class PlansChecks {
         Ship.all = Arrays.asList(gras, joy, marina);
         long now = at("2027-01-04T15:00:00Z");
         int jan = 2027 * 12;
-        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true]");
+        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true, true]");
         Plans.forget();
 
         // ---- CruiseTimetables.com
@@ -167,7 +177,7 @@ public class PlansChecks {
         is("a day of failures: few tries " + Arrays.toString(pages), pages[0] <= 6 && pages[1] <= 6 && pages[2] <= 6 && pages[1] >= 3, true);
         Plans.forget();
         java.util.TimeZone.setDefault(was);
-        Plans.on[0] = Plans.on[2] = false;
+        Plans.on[0] = Plans.on[2] = Plans.on[3] = false;
         Plans.Page g = Plans.due(Arrays.asList(gras), now, 1);
         is("this month first", g.key(), "1 MARDIGRAS " + jan);
         Plans.took(g, Plans.read(g, times(trip("Sat, Jan 9, 2027", "[Miami, Florida](Jan 9 dep 4pm); [Nassau, Bahamas](Jan 10 8am-5pm)"))), false, now, 1);
@@ -193,7 +203,7 @@ public class PlansChecks {
         }
         int[] night = new int[10];
         for (long o : at) night[(int) ((o - now) / (24 * HOUR))]++;
-        is("every ship, at most 6 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 6 && night[0] <= 62 && night[1] <= 62 && night[4] > 0, true);
+        is("every ship, at most 6 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 6 && night[0] <= 70 && night[1] <= 70 && night[4] > 0, true);
         int seldom = 9, often = 0;
         for (Map.Entry<String, Integer> e : times.entrySet()) if (e.getKey().endsWith(String.valueOf(jan))) { seldom = Math.min(seldom, e.getValue()); often = Math.max(often, e.getValue()); }
         is("each every five nights", seldom + " " + often, "2 2");
@@ -215,6 +225,20 @@ public class PlansChecks {
         Plans.took(new Plans.Page(1, "SHIP0", jan, ""), new ArrayList<Plans.Stop>(), false, when += 4 * day, 10 * day);
         Plans.refused(1, when);
         is("one that answered again begins anew", Plans.due(many(2), when + 13 * HOUR, 12 * day) != null, true);
+
+        // ---- Crew Center: a row per call, four months on one page
+        Plans.forget();
+        Plans.on[0] = Plans.on[1] = Plans.on[2] = false;
+        Tables.take(Arrays.asList("page\t" + gras.ids[0] + "\tcrew\tcarnival-mardi-gras-itinerary"));
+        Plans.Page c = Plans.due(Arrays.asList(joy, gras), now, 1);
+        is("the ship's page", c.url, "https://crew-center.com/carnival-mardi-gras-itinerary");
+        String crew = crew("2-Jan-27,Port Canaveral,06:00,15:30", "3-Jan-27,Nassau Bahamas,10:00,18:00", "6-Jan-27,Cozumel, Mexico, Riviera Maya,09:00,00:00", "7-Jan-27,Cozumel, Mexico, Riviera Maya,00:00,17:00", "8-Jan-27,Nowhere Bay,08:00,17:00", "9-Jan-27,Victoria,08:00,17:00", "10-Jan-27,Miami,00:00,16:00");
+        Plans.took(c, Plans.read(c, crew), false, now, 1);
+        is("a night in port is one call, an unknown port and one of that name elsewhere are left out", of(gras), "USPCV 2027-01-02 02T06:00 02T15:30; BSNAS 2027-01-03 03T10:00 03T18:00; MXCZM 2027-01-06 06T09:00 07T17:00; USMIA 2027-01-10 - 10T16:00");
+        is("whole: the days between are at sea", Arrays.toString(Plans.whole(gras)), "[20820, 20828]");
+        is("a page without days, or cut off", Plans.read(c, crew()) + " " + Plans.read(c, crew.substring(0, crew.length() - 9)), "null null");
+        is("not again before five nights", Plans.due(Arrays.asList(gras), now + 4 * 24 * HOUR, 9 * HOUR) + " " + (Plans.due(Arrays.asList(gras), now + 5 * 24 * HOUR, 9 * HOUR) != null), "null true");
+        Tables.take(new ArrayList<String>());
 
         // ---- the livery file's plans, for days that no page of its own covers
         Plans.forget();

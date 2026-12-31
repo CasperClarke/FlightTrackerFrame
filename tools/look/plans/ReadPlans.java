@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads the plans of Cruise Port Live and the Caribbean Shore Excursion Planner with the app's own code, for the livery file. tools/look/plans.sh runs it. */
+/** Reads the plans of Crew Center, Cruise Port Live and the Caribbean Shore Excursion Planner with the app's own code, for the livery file. tools/look/plans.sh runs it. */
 public final class ReadPlans {
     private static final int DAYS = 70;
 
@@ -21,9 +21,11 @@ public final class ReadPlans {
         java.lang.reflect.Field zones = Times.class.getDeclaredField("map");
         zones.setAccessible(true);
         zones.set(null, Times.read(ByteBuffer.wrap(Files.readAllBytes(Paths.get(a[0], "zones.bin")))));
-        List<String> b = new ArrayList<>(), d = new ArrayList<>(), w = new ArrayList<>();
-        for (String l : Files.readAllLines(Paths.get(a[0], "liveries.txt"))) if (l.length() > 2) (l.charAt(0) == 'B' ? b : l.charAt(0) == 'D' ? d : l.charAt(0) == 'W' ? w : new ArrayList<String>()).add(l.substring(1));
+        List<String> b = new ArrayList<>(), d = new ArrayList<>(), w = new ArrayList<>(), q = new ArrayList<>();
+        for (String l : Files.readAllLines(Paths.get(a[0], "liveries.txt"))) if (l.length() > 2) (l.charAt(0) == 'B' ? b : l.charAt(0) == 'D' ? d : l.charAt(0) == 'W' ? w : l.startsWith("Q page") ? q : new ArrayList<String>()).add(l.substring(l.charAt(0) == 'Q' ? 2 : 1));
         Ship.take(b, d, w);
+        Tables.take(q);
+        Plans.most = 1000;
         Plans.on[Plans.TIMETABLES] = false;  // Never read from here: that site keeps Claude out.
         Plans.ahead = DAYS;
         long now = System.currentTimeMillis(), real = 1;
@@ -32,7 +34,7 @@ public final class ReadPlans {
         LocalDate last = LocalDate.ofEpochDay(today + DAYS);
         for (Plans.Page g : Plans.caribbean(today, today + DAYS)) { if (Plans.asked(g)) continue; if (one(g, a[2], now, real += 86400000L)) read++; else bad++; }
         if (a.length > 3 && new File(a[3]).exists()) System.out.println(list(a[3], now) + " ships from the list of CruiseTimetables.com");
-        StringBuilder out = new StringBuilder("# MMSI, port, day, arrives and leaves in minutes on the port's clock. From cruiseportlive.com and caribbeanshoreexcursion.com, and timetables.txt, " + LocalDate.now() + ". See ship_plans.py.\n");
+        StringBuilder out = new StringBuilder("# MMSI, port, day, arrives and leaves in minutes on the port's clock. From crew-center.com, cruiseportlive.com, caribbeanshoreexcursion.com, and timetables.txt, " + LocalDate.now() + ". See ship_plans.py.\n");
         int n = 0, ships = 0;
         for (Ship s : Ship.all) {
             if (s.guest()) continue;
