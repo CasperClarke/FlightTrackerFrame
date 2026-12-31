@@ -174,7 +174,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   a dim clock in the night hours. A tap on the clock brings the map back, still dim, until it hasn't been touched for 5 minutes. In the night hours a map
   that nobody touches and that follows nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
   asked of the aircraft, map or weather services, so nothing is followed either.
-- **Look.** Panels are clear glass: the map behind them, blurred. Highlights take the altitude color of the aircraft on
+- **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
@@ -486,8 +486,8 @@ the listed destination for 191 of 197.
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
-| `Glass.java` | the blurred map behind the panels |
-| `Ground.java`, `Overlay.java` | on trial, switched off: the map drawn by the graphics chip itself, and the panels as pictures on top of it |
+| `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
+| `Ground.java`, `Overlay.java` | the map drawn by the graphics chip itself, and the panels as pictures on top of it |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
 | `Weather.java` | the weather layers: fetches the pictures, and has them painted for what is in view |
