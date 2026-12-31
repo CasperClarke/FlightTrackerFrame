@@ -219,15 +219,26 @@ final class MapView extends View {
         atZoom = zoom; atCx = cx; atCy = cy;
         atX = Double.NaN;
         scale = Geo.TILE * Math.pow(2, zoom);
-        float t = Math.max(0, Math.min(1, (FLAT_ZOOM - zoom) / (FLAT_ZOOM - BALL_ZOOM)));
-        curl = t * t * (3 - 2 * t);
         double lat = Math.toRadians(Geo.lat(cy));
         sinLat = Math.sin(lat);
         cosLat = Math.cos(lat);
+        float t = Math.max(0, Math.min(1, (FLAT_ZOOM + later() - zoom) / (FLAT_ZOOM - BALL_ZOOM)));
+        curl = t * t * (3 - 2 * t);
         double lon = 2 * Math.PI * cx - Math.PI, sl = Math.sin(lon), cl = Math.cos(lon);
         eastX = (float) -sl; eastY = (float) cl;
         northX = (float) (-sinLat * cl); northY = (float) (-sinLat * sl); northZ = (float) cosLat;
         outX = (float) (cosLat * cl); outY = (float) (cosLat * sl); outZ = (float) sinLat;
+    }
+
+    /**
+     * How much closer than elsewhere the globe stays one. Laid flat it opens up behind the pole, all the way to the sky. So that
+     * waits until the pole is beyond the edge of the screen; right at a pole the map is never flat. At the equator the poles are at the globe's own edge.
+     */
+    private float later() {
+        float t = Math.max(0, Math.min(1, ((float) Math.abs(Math.toDegrees(Math.asin(sinLat))) - 5) / 25)), far = t * t * (3 - 2 * t);
+        if (far == 0 || h == 0) return 0;
+        double needed = Math.log(2 * Math.PI * h * 0.55 / Math.max(0.0005, cosLat) / Geo.TILE) / Math.log(2);
+        return far * (float) Math.max(0, needed - BALL_ZOOM);
     }
 
     /** 0 while the map is flat, 1 once it is a globe. */
