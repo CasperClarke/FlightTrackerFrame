@@ -154,7 +154,7 @@ final class MapView extends View {
             @Override public void invalidate() { if (!boarded()) super.invalidate(); }
         };
         crowd = new Crowd(context);
-        ground = Ground.wanted() ? new Ground(context, this::refresh) : null;
+        ground = Ground.wanted(context) ? new Ground(context, this::refresh) : null;
         glass.simple = ground != null;
         overlay = ground != null ? new Overlay(this::refresh) : null;
         if (ground != null) tiles.chip = b -> ground.broken || ground.ready(b);
@@ -1177,10 +1177,12 @@ final class MapView extends View {
             all.addAll(others);
             all.addAll(own);
             Collections.sort(all, LOW);
+            spinOthers = spin;
             drawPlanes(c, now, real, all, true);
             if (prefs.hasHome) drawCodes(c);
             crowd.rest();
         } else {
+            if (lay) spinOthers = (spinOthers + 0.3f) % 1;
             if (chip) { if (lay) crowd.lay(now); crowd.build(now); crowd.place(); }  // Here they can go below those that matter.
             drawPlanes(c, now, real, own, true);
             if (!chip) if (lay) crowd.lay(now); else crowd.place();
@@ -2584,6 +2586,12 @@ final class MapView extends View {
         if (zoom >= LIT_ZOOM && prefs.look != Prefs.CLASSIC) for (Plane p : list) shineAhead(c, p, airliner);
     }
 
+    /** Whether something this large there reaches below one of the panels. */
+    private boolean behind(float x, float y, float r) {
+        for (RectF u : hud) if (u.intersects(x - r, y - r, x + r, y + r)) return true;
+        return false;
+    }
+
     private void drawPlane(Canvas c, Plane p, long now, long real) {
         Plane special = tracker.shown();
         float airliner = airliner();
@@ -2596,7 +2604,10 @@ final class MapView extends View {
         else if (!tracker.wideView && !p.wide && p.age(real) > 45000) alpha *= Math.max(0.25f, 1 - (p.age(real) - 45000) / 30000f);
         else for (RectF r : hud) if (r.contains(x, y)) { alpha *= 0.25f; break; }
         if (chosen) {
-            if (moving && Ground.is(c)) {  // Android's window is a little ahead of the chip or behind it: the ring would shake.
+            boolean under = !still && Ground.is(c) && behind(x, y, len * 1.12f);
+            easing |= under;
+            // Android's window is a little ahead of the chip or behind it: the ring would shake. And it is above the panels, which the chip draws.
+            if (moving && Ground.is(c) || under) {
                 float pulse = rings[0].pulse();
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(2.2f);
@@ -2797,6 +2808,7 @@ final class MapView extends View {
     private static final float LIT_ZOOM = 8;  // Further out, lights would be a blur on aircraft this small.
     private long sinceFrame;
     private float spin;  // How far the rotors have turned, as a part of the way from one blade to the next.
+    private float spinOthers;  // The same for those that nobody follows. A larger step each time they are drawn would look like turning back.
 
     private float length(Plane p, float airliner, boolean chosen) { return shapes.length(p, airliner) * (chosen ? 1.25f : 1) * (p.ground ? 0.7f : 1); }
 
@@ -2825,7 +2837,7 @@ final class MapView extends View {
         float perMeter = Shapes.madeFor(p) / f.longest();
         for (int i = 0; i < f.rotors(); i++) {
             turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
-            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : spin * 360 / f.blades) + 35);  // Two rotors turn against each other.
+            turn.postRotate((i == 0 ? -1 : 1) * (p.ground ? 0 : (tracked(p) ? spin : spinOthers) * 360 / f.blades) + 35);  // Two rotors turn against each other.
             turn.postTranslate(0, (f.mast(i) - f.length / 2) * perMeter);
             turn.postScale(size, size);
             turn.postRotate(p.showTrack);

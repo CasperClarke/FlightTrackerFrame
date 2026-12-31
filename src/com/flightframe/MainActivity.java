@@ -346,6 +346,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
             try {
                 Log.e("FlightFrame", "crashed", error);
+                Ground.crashed(app, thread, error);
                 PendingIntent again = PendingIntent.getActivity(app, 0, opener(app),
                         PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
                 AlarmManager alarms = (AlarmManager) app.getSystemService(ALARM_SERVICE);
