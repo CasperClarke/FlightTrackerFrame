@@ -46,6 +46,18 @@ A new ship, and any ship in a port where it hasn't been, does what most ships of
 
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
+## Sea lanes
+
+Ships sail nearly the same line between two ports every time. From 1.18.0 on the app takes that line, in either direction and also from halfway, and only looks for the shortest way over the water where nobody sails. The lines are `Q way`: the ports, then the places in between.
+
+```
+python tools/ports/year.py fetch                                    # places every 2 hours over a year, slowly; never beside another program that asks there
+python tools/liveries/ship_lanes.py reports REPORTS CALLS.json      # weather reports, for the holes far from land; two minutes for each 20 days
+python tools/liveries/ship_lanes.py STOPS.json TRACKS REPORTS       # writes lanes.txt
+```
+
+Tried in December 2026 on every second sailing, with lanes made from the others: half of the real places were within 4 km of the lane, against 22 km for the shortest way; nine in ten within about 75 km, against 105. What is left are pairs with several ways, such as north or south of the Bahamas: there the app takes the one closest to where the ship was last heard. Once or twice a year is enough; new ports are what makes it worth it.
+
 ## 5. Anchorages
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on. A port with piers can have them too: ships that find no free pier go there. From 1.16.0 on such ships anchor along the way in when a port has none, but a real anchorage is better.

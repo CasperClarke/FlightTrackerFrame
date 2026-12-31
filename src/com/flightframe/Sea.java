@@ -387,8 +387,23 @@ final class Sea {
     static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
     private static double wrap(double lon) { return lon > 180 ? lon - 360 : lon < -180 ? lon + 360 : lon; }
 
-    /** The way between two places. Always finds one. */
-    synchronized Way way(double lat1, double lon1, double lat2, double lon2) {
+    /** The way between two places, as ships usually sail it, else the shortest. Always finds one. */
+    Way way(double lat1, double lon1, double lat2, double lon2) {
+        List<double[]> by = Lanes.via(lat1, lon1, lat2, lon2);
+        if (by == null || by.isEmpty()) return direct(lat1, lon1, lat2, lon2);
+        List<double[]> all = new ArrayList<>();
+        double[] at = {lat1, lon1};
+        all.add(at);
+        by.add(new double[] {lat2, lon2});
+        for (double[] to : by) {
+            double[][] part = direct(at[0], at[1], to[0], to[1]).at;
+            all.addAll(Arrays.asList(part).subList(1, part.length));
+            at = to;
+        }
+        return new Way(all);
+    }
+
+    private synchronized Way direct(double lat1, double lon1, double lat2, double lon2) {
         double[] from = {lat1, lon1}, to = {lat2, lon2};
         List<double[]> out = new ArrayList<>();
         out.add(from);
