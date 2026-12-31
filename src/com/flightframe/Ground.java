@@ -55,6 +55,7 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         int[] at = new int[4 * CORNER * 256];
         float w, h;
         boolean moving;  // For the log.
+        double softX, softY, softScale;  // Where the map was then.
         int softFrom, softTo;  // Steps that are mixed in a small picture first.
         // Another sheet that is drawn as well, before this step, moved and stretched like this.
         Sheet over;
@@ -209,6 +210,12 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             piece(b, true, paint == null ? null : paint.getColorFilter(), x, y, p * w + x, r * w + y, q * h + x, s * h + y, p * w + q * h + x, r * w + s * h + y, 0, 0, 1, 1, tone);
         }
 
+        /** A part of what lies on top, dot for dot. */
+        void part(Overlay.Part p) {
+            float x0 = (p.x + p.left) / unit, y0 = (p.y + p.top) / unit, x1 = (p.x + p.right) / unit, y1 = (p.y + p.bottom) / unit, w = p.picture.getWidth(), h = p.picture.getHeight();
+            piece(p.picture, true, null, x0, y0, x1, y0, x0, y1, x1, y1, p.left / w, p.top / h, p.right / w, p.bottom / h, -1);
+        }
+
         /** The same for a square picture around a place, size times as large and turned by so many degrees. */
         void spin(Bitmap b, float x, float y, float size, float degrees, float alpha) {
             int a = (int) (alpha * 255);
@@ -308,6 +315,26 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             for (int i = offset; i + 3 < offset + count; i += 4) drawLine(at[i], at[i + 1], at[i + 2], at[i + 3], paint);
         }
 
+        // What the chip doesn't know. Android would close the app over it: there is nothing below that it could draw on.
+        private boolean told;
+        private void lost(String what) {
+            if (told) return;
+            told = true;
+            Log.w("FlightFrame", "graphics chip: can't draw " + what, new Throwable());
+        }
+        @Override public void drawText(String s, float x, float y, Paint p) { lost("text"); }
+        @Override public void drawText(String s, int from, int to, float x, float y, Paint p) { lost("text"); }
+        @Override public void drawText(CharSequence s, int from, int to, float x, float y, Paint p) { lost("text"); }
+        @Override public void drawText(char[] s, int from, int count, float x, float y, Paint p) { lost("text"); }
+        @Override public void drawPath(android.graphics.Path path, Paint p) { lost("a path"); }
+        @Override public void drawRect(RectF r, Paint p) { lost("a box"); }
+        @Override public void drawRect(Rect r, Paint p) { lost("a box"); }
+        @Override public void drawRect(float x0, float y0, float x1, float y1, Paint p) { lost("a box"); }
+        @Override public void drawOval(RectF r, Paint p) { lost("an oval"); }
+        @Override public void drawArc(RectF r, float from, float by, boolean center, Paint p) { lost("an arc"); }
+        @Override public void drawPicture(android.graphics.Picture p) { lost("a recording"); }
+        @Override public void drawPaint(Paint p) { lost("paint"); }
+
         private Bitmap plain;
 
         /** From one color at the top to another at the bottom. */
@@ -392,14 +419,21 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
      * What is drawn from here on is soft, like clouds and rain: it is mixed in a small picture first, and only that is laid over the
      * map. Laying each over the whole screen by itself was a third of the chip's work.
      */
-    static void soft(Canvas c, boolean on) {
+    static void soft(Canvas c, boolean on, double x, double y, double scale) {
         if (!is(c)) return;
         Notes n = (Notes) c;
-        if (on) n.sheet.softFrom = n.sheet.used; else n.sheet.softTo = n.sheet.used;
+        if (on) {
+            n.sheet.softFrom = n.sheet.used;
+            n.sheet.softX = x; n.sheet.softY = y; n.sheet.softScale = scale;
+            n.room = SPARE * Math.max(n.sheet.w, n.sheet.h);  // Some around the screen as well, so that it can be moved along with the map.
+        } else { n.sheet.softTo = n.sheet.used; n.room = 0; }
         n.cut = true;
     }
+    private static final float SPARE = 0.12f;
 
     static boolean is(Canvas c) { return c instanceof Notes; }
+    /** What is on the board, dot for dot. */
+    static void parts(Canvas c, Overlay.Part[] all) { for (Overlay.Part p : all) ((Notes) c).part(p); }
     static void spin(Canvas c, Bitmap b, float x, float y, float size, float degrees, float alpha) { ((Notes) c).spin(b, x, y, size, degrees, alpha); }
     static void fade(Canvas c, float x0, float y0, float x1, float y1, int top, int bottom) { ((Notes) c).fade(x0, y0, x1, y1, top, bottom); }
 
@@ -432,7 +466,7 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private ShortBuffer order;
 
     /** What is drawn in one go. */
-    private static final class Go { int name, from, count; boolean blend, over; float[] filter; }
+    private static final class Go { int name, from, count; boolean blend, over, white; float[] filter; }  // white: in the picture's own colors, not tinted or faint.
     private long sending, playing;  // Nanoseconds, for the log.
     private int sent;
     private long spent;  // In this drawing.
@@ -474,8 +508,14 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         heldKb = 0;
         pages.clear();
         softName = 0;
+        softSame = 0;
+        synchronized (desk) {
+            there.clear();
+            for (Iterator<Parcel> it = parcels.iterator(); it.hasNext(); ) { Parcel p = it.next(); if (p.copied) { it.remove(); back(p); } }
+        }
         while (gone.poll() != null) { }
         try {
+            bare = program("void main() { gl_FragColor = texture2D(picture, spot); }");
             plain = program("void main() { gl_FragColor = texture2D(picture, spot) * tint; }");
             tinted = program("uniform mat3 by; uniform vec3 plus; void main() { vec4 c = texture2D(picture, spot) * tint; float a = max(c.a, 0.004);"
                     + "gl_FragColor = vec4(clamp(by * (c.rgb / a) + plus, 0.0, 1.0) * c.a, c.a); }");
@@ -485,6 +525,8 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             post(failed);
             return;
         }
+        bareSize = glGetUniformLocation(bare, "size");
+        bareMove = glGetUniformLocation(bare, "move");
         plainSize = glGetUniformLocation(plain, "size");
         tintedSize = glGetUniformLocation(tinted, "size");
         plainMove = glGetUniformLocation(plain, "move");
@@ -534,13 +576,15 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             if (s.over != null) { add(s.over, 0, s.over.used, true); add(s, at, s.used, false); }
         }
         if (filled > 0) ready();
-        if (soft > 1) {
+        if (soft > 1 && mixAgain) {
             glBindFramebuffer(GL_FRAMEBUFFER, eraser);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, softName, 0);
             glViewport(0, 0, softWide, softTall);
             glClearColor(0, 0, 0, 0);
             glClear(GL_COLOR_BUFFER_BIT);
+            mixing = true;
             draw(s, 0, soft);
+            mixing = false;
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
         }
         glViewport(0, 0, wide, tall);
@@ -549,6 +593,9 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT);
         if (filled > 0) draw(s, soft > 1 ? soft : 0, going);
         if (heldKb > ROOM_KB) tidy();
+        long sendAt = System.nanoTime();
+        deliver(sendAt + (s != null && s.moving ? 4000000 : 12000000));
+        sending += System.nanoTime() - sendAt;
         playing += System.nanoTime() - begun - (sending - sentBefore);
         worstSent = Math.max(worstSent, sending - sentBefore);
         tell(s != null && s.moving);
@@ -574,19 +621,43 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
                 if (going == goes.size()) goes.add(new Go());
                 g = goes.get(going++);
                 apart = false;
-                g.name = h.name; g.blend = step.blend; g.over = over; g.filter = step.filter; g.from = filled; g.count = 0;
+                g.name = h.name; g.blend = step.blend; g.over = over; g.filter = step.filter; g.from = filled; g.count = 0; g.white = true;
             }
+            if (g.white) for (int k = start + 4; k < start + size; k += CORNER) if (all[k] != -1) { g.white = false; break; }
             g.count += n;
             filled += n;
         }
     }
 
+    private int bare, bareSize, bareMove;
+    private double softX, softY, softScale;
+    private long softAt;
+    private int softSame;
+    private boolean mixAgain, mixing;
     private int soft, softName, softWide, softTall;  // How many goes are mixed first, and the picture they are mixed in.
     private boolean apart;  // The next piece begins a go of its own.
 
     /** Lays the small picture over all of the map. */
     private void mixed(Sheet s) {
-        int w = Math.max(1, wide * 2 / 5), h = Math.max(1, tall * 2 / 5);
+        float edge = SPARE * Math.max(s.w, s.h), x0 = -edge, y0 = -edge, x1 = s.w + edge, y1 = s.h + edge;
+        int w = Math.max(1, Math.round((x1 - x0) * wide / s.w / 3)), h = Math.max(1, Math.round((y1 - y0) * tall / s.h / 3));
+        // The one from before does as long as it shows the same and reaches over the whole screen: then it only moves along.
+        int same = 17;
+        for (int i = s.softFrom; i < s.softTo; i++) {
+            Step t = s.steps.get(i);
+            same = same * 31 + System.identityHashCode(t.picture);
+            same = same * 31 + s.at[(t.from + t.count / 2) * 4 * CORNER + 4];
+        }
+        long now = SystemClock.uptimeMillis();
+        double by = s.softScale / softScale, dx = softX - s.softX;
+        dx = (dx - Math.round(dx)) * s.softScale;
+        double dy = (softY - s.softY) * s.softScale;
+        float mx = s.w / 2, my = s.h / 2, a0 = (float) ((x0 - mx) * by + mx + dx), a1 = (float) ((x1 - mx) * by + mx + dx), b0 = (float) ((y0 - my) * by + my + dy), b1 = (float) ((y1 - my) * by + my + dy);
+        mixAgain = softName == 0 || softWide != w || softTall != h || same != softSame || now - softAt > 1000 || a0 > 0 || b0 > 0 || a1 < s.w || b1 < s.h || by > 1.15;
+        if (mixAgain) {
+            softSame = same; softAt = now; softX = s.softX; softY = s.softY; softScale = s.softScale;
+            a0 = x0; a1 = x1; b0 = y0; b1 = y1;
+        }
         if (softName == 0 || softWide != w || softTall != h) {
             if (softName != 0) glDeleteTextures(1, new int[] {softName}, 0);
             softName = fresh();
@@ -595,13 +666,13 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         if (all.length < (filled + 1) * 4 * CORNER) all = Arrays.copyOf(all, 2 * all.length);
         for (int k = 0; k < 4; k++) {
             int i = (4 * filled + k) * CORNER, right = k & 1, below = k >> 1;
-            all[i] = Float.floatToRawIntBits(right * s.w); all[i + 1] = Float.floatToRawIntBits(below * s.h);
+            all[i] = Float.floatToRawIntBits(right == 0 ? a0 : a1); all[i + 1] = Float.floatToRawIntBits(below == 0 ? b0 : b1);
             all[i + 2] = Float.floatToRawIntBits(right); all[i + 3] = Float.floatToRawIntBits(1 - below);
             all[i + 4] = 0xffffffff;
         }
         if (going == goes.size()) goes.add(new Go());
         Go g = goes.get(going++);
-        g.name = softName; g.blend = true; g.over = false; g.filter = null; g.from = filled++; g.count = 1;
+        g.name = softName; g.blend = true; g.over = false; g.white = true; g.filter = null; g.from = filled++; g.count = 1;
         apart = true;
     }
 
@@ -620,21 +691,22 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     }
 
     private void draw(Sheet s, int first, int last) {
+        final float edge = mixing ? SPARE * Math.max(s.w, s.h) : 0;
         int program = 0, name = 0;
         boolean blend = false, over = false;
         float[] filter = null;
         glDisable(GL_BLEND);
         for (int i = first; i < last; i++) {
             Go g = goes.get(i);
-            int wants = g.filter == null ? plain : tinted;
+            int wants = g.filter != null ? tinted : g.white ? bare : plain;  // Coloring each dot takes the chip a sixth of its time.
             if (wants != program || g.over != over) {
                 boolean fresh = wants != program;
                 if (fresh) {
                     glUseProgram(program = wants);
-                    glUniform2f(wants == plain ? plainSize : tintedSize, 2 / s.w, 2 / s.h);
+                    glUniform2f(wants == bare ? bareSize : wants == plain ? plainSize : tintedSize, 2 / (s.w + 2 * edge), 2 / (s.h + 2 * edge));
                 }
                 over = g.over;
-                glUniform3f(wants == plain ? plainMove : tintedMove, over ? s.overX : 0, over ? s.overY : 0, over ? s.overBy : 1);
+                glUniform3f(wants == bare ? bareMove : wants == plain ? plainMove : tintedMove, over ? s.overX : edge, over ? s.overY : edge, over ? s.overBy : 1);
             }
             if (g.filter != null && g.filter != filter) {
                 filter = g.filter;
@@ -658,6 +730,118 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         return name[0];
+    }
+
+    private static final int LARGE = 100000, STRIP = 64;  // Bytes, and rows.
+
+    /** A large picture on its way to the chip: copied by a thread of its own, then sent over a few rows at a time, between two drawings. */
+    private static final class Parcel {
+        final Bitmap of;
+        final int version;
+        long asked;
+        ByteBuffer dots;
+        boolean copied;
+        int name, row;
+        Parcel(Bitmap of, int version) { this.of = of; this.version = version; }
+    }
+
+    private final Object desk = new Object();
+    private final WeakHashMap<Bitmap, Integer> there = new WeakHashMap<>();  // Which large pictures the chip has, and as they were when.
+    private final List<Parcel> parcels = new ArrayList<>();
+    private final List<ByteBuffer> buffers = new ArrayList<>();  // To be used again.
+    private static final int ROOM = 1 << 20;
+    private Thread copier;
+
+    /** Whether the chip has this picture already. If not it is sent for: in one go, one of the map's held up everything for 20 ms. */
+    boolean ready(Bitmap b) {
+        if (b == null || b.isRecycled() || b.getByteCount() < LARGE || b.getByteCount() > ROOM || b.getConfig() != Bitmap.Config.ARGB_8888) return true;
+        int version = b.getGenerationId();
+        long now = SystemClock.uptimeMillis();
+        synchronized (desk) {
+            Integer had = there.get(b);
+            if (had != null && had == version) return true;
+            for (Parcel p : parcels) if (p.of == b && p.version == version) { p.asked = now; return false; }
+            Parcel p = new Parcel(b, version);
+            p.asked = now;
+            parcels.add(p);
+            if (copier == null) {
+                copier = new Thread(this::copy, "copier");
+                copier.setDaemon(true);
+                copier.start();
+            }
+            desk.notifyAll();
+        }
+        return false;
+    }
+
+    private void copy() {
+        // Made once, and without holding up the others: making room can take Android most of a second.
+        for (int i = 0; i < 2; i++) {
+            ByteBuffer room = ByteBuffer.allocateDirect(ROOM).order(ByteOrder.nativeOrder());
+            synchronized (desk) { buffers.add(room); }
+        }
+        while (true) {
+            Parcel p = null;
+            ByteBuffer room;
+            synchronized (desk) {
+                while (true) {
+                    if (!buffers.isEmpty()) for (Parcel q : parcels) if (q.dots == null) { p = q; break; }
+                    if (p != null) break;
+                    try { desk.wait(); } catch (InterruptedException e) { return; }
+                }
+                room = p.dots = buffers.remove(buffers.size() - 1);
+            }
+            boolean good;
+            try {
+                room.clear();
+                p.of.copyPixelsToBuffer(room);
+                good = p.of.getGenerationId() == p.version;
+            } catch (RuntimeException e) { good = false; }  // Cleared away or used for another one meanwhile.
+            synchronized (desk) { if (good) p.copied = true; else { parcels.remove(p); back(p); } }
+        }
+    }
+
+    /** Its room can be used for another. */
+    private void back(Parcel p) {
+        if (p.dots == null) return;
+        buffers.add(p.dots);
+        p.dots = null;
+        desk.notifyAll();
+    }
+
+    /** Sends what there is time for. */
+    private void deliver(long until) {
+        do {
+            Parcel p = null;
+            long now = SystemClock.uptimeMillis();
+            synchronized (desk) {
+                for (Iterator<Parcel> it = parcels.iterator(); it.hasNext(); ) {
+                    Parcel q = it.next();
+                    if (now - q.asked > 700 && (q.copied || q.dots == null)) {  // Out of view again.
+                        it.remove();
+                        if (q.name != 0) glDeleteTextures(1, new int[] {q.name}, 0);
+                        back(q);
+                    } else if (p == null && q.copied) p = q;
+                }
+            }
+            if (p == null) return;
+            int w = p.of.getWidth(), h = p.of.getHeight(), rows = Math.min(STRIP, h - p.row);
+            if (p.name == 0) {
+                p.name = fresh();
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null);
+            } else glBindTexture(GL_TEXTURE_2D, p.name);
+            p.dots.position(p.row * w * 4);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, p.row, w, rows, GL_RGBA, GL_UNSIGNED_BYTE, p.dots);
+            p.row += rows;
+            if (p.row < h) continue;
+            Held had = held.remove(p.of);
+            if (had != null) drop(had);
+            Held n = new Held(p.of, gone);
+            n.name = p.name; n.version = p.version; n.used = drawings; n.kb = w * h / 256;
+            held.put(p.of, n);
+            heldKb += n.kb;
+            synchronized (desk) { parcels.remove(p); back(p); there.put(p.of, p.version); }
+        } while (System.nanoTime() < until);
     }
 
     /** What the chip has of this picture. It is sent over if it is new or has changed. */
@@ -694,6 +878,7 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             return null;
         }
         h.version = version;
+        if (b.getByteCount() >= LARGE) synchronized (desk) { there.put(b, version); }
         begun = System.nanoTime() - begun;
         sending += begun;
         spent += begun;
@@ -703,7 +888,7 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     /** Puts a small picture on a page, a pixel away from its neighbors. */
     private boolean place(Bitmap b, Held h) {
         int bw = b.getWidth(), bh = b.getHeight();
-        if (bw < 8 || bw > SMALL_WIDE || bh > SMALL_TALL || b.getConfig() != Bitmap.Config.ARGB_8888) return false;
+        if (bw < 8 || bw == Overlay.SIDE && bh == Overlay.SIDE || bw > SMALL_WIDE || bh > SMALL_TALL || b.getConfig() != Bitmap.Config.ARGB_8888) return false;
         for (int i = 0; ; i++) {
             if (i == pages.size()) {
                 if (i == PAGES) { crammed = true; return false; }
@@ -752,6 +937,8 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private void drop(Held h) {
         if (h.used < 0) return;
         h.used = -1;
+        Bitmap b = h.get();
+        if (b != null) synchronized (desk) { there.remove(b); }
         if (h.paged || h.name == 0) return;  // Its place on the page stays empty until they are begun anew.
         heldKb -= h.kb;
         glDeleteTextures(1, new int[] {h.name}, 0);
@@ -823,8 +1010,9 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         void tell(String more) {
             Arrays.sort(gaps, 0, told);
             long sum = 0;
-            for (int i = 0; i < told; i++) sum += gaps[i];
-            Log.i("FlightFrame", who + ": moving " + told * 1000 / Math.max(1, sum) + " a second, gaps " + gaps[told / 2] + "/" + gaps[told * 9 / 10] + "/" + gaps[told - 1] + " ms of " + told + "; " + more);
+            int late = 0;
+            for (int i = 0; i < told; i++) { sum += gaps[i]; if (gaps[i] > 45) late++; }
+            Log.i("FlightFrame", who + ": moving " + told * 1000 / Math.max(1, sum) + " a second, gaps " + gaps[told / 2] + "/" + gaps[told * 9 / 10] + "/" + gaps[told - 1] + " ms of " + told + ", late " + late + "; " + more);
             toldAt = lastAt;
             told = drawn = 0;
         }

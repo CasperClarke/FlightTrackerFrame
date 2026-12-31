@@ -51,8 +51,16 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         Times.load(getAssets());
         prefs = new Prefs(this);
         if (saved == null) applyExtras(getIntent());  // Else Android is bringing the map back, and they were used long ago.
-        root = new FrameLayout(this);
+        root = new FrameLayout(this) {
+            /** With nothing on it Android can leave this window out, which spares the graphics chip a sixth of its work. */
+            @Override public boolean gatherTransparentRegion(android.graphics.Region r) {
+                boolean empty = map != null && panel == null && clock == null && map.bare();
+                if (r != null) if (empty) r.set(0, 0, getWidth(), getHeight()); else r.setEmpty();  // Android's own frame around this has already taken all of it for itself.
+                return !empty;
+            }
+        };
         build();
+        if (map.ground != null) getWindow().setBackgroundDrawable(null);  // Else Android takes the whole window to be painted.
         setContentView(root);
         zoneChanged();
         if (!prefs.hasHome) map.postDelayed(this::hideBars, 500);

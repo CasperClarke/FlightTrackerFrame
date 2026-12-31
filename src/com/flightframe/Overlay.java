@@ -1,0 +1,116 @@
+package com.flightframe;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Picture;
+import android.graphics.PorterDuff;
+import android.os.Process;
+import android.util.Log;
+
+/**
+ * The clock, the buttons and the cards as pictures for the graphics chip, which lays them over the map itself. In Android's own
+ * window they would cost far more: Android lays all of that over the map each time, a million pixels, and nearly all of them are empty.
+ * What to paint is taken down on the main thread. The painting itself is done on a thread of its own, and only the parts that changed are new.
+ */
+final class Overlay {
+    /** A part of the screen with something on it. Never changed again: a change makes a new one. All in pixels. */
+    static final class Part {
+        Bitmap picture;
+        int x, y, left, top, right, bottom;  // Where it belongs, and which part of the picture isn't empty.
+        long sum;
+    }
+
+    static final int SIDE = 160;
+    private final Runnable changed;
+    private final Object lock = new Object();
+    private Picture next;
+    private int wide, tall, upTo;
+    private Thread painter;
+    volatile Part[] parts = {};
+
+    Overlay(Runnable changed) { this.changed = changed; }
+
+    /** Paints this as soon as it can. Of several that come quickly only the last one is painted. upTo: only what is above this has changed, or 0. */
+    void show(Picture p, int wide, int tall, int upTo) {
+        synchronized (lock) {
+            this.upTo = next == null ? upTo : upTo == 0 || this.upTo == 0 ? 0 : Math.max(upTo, this.upTo);
+            next = p; this.wide = wide; this.tall = tall;
+            if (painter == null) {
+                painter = new Thread(this::work, "board");
+                painter.setDaemon(true);
+                painter.start();
+            }
+            lock.notifyAll();
+        }
+    }
+
+    private void work() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 1);
+        Bitmap whole = null;
+        int[] dots = null;
+        while (true) {
+            Picture p;
+            int w, h, to;
+            synchronized (lock) {
+                while (next == null) try { lock.wait(); } catch (InterruptedException e) { return; }
+                p = next; w = wide; h = tall;
+                to = upTo > 0 ? Math.min(h, (upTo + SIDE - 1) / SIDE * SIDE) : h;
+                next = null;
+            }
+            try {
+                if (whole == null || whole.getWidth() != w || whole.getHeight() != h) {
+                    whole = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    dots = new int[w * h];
+                    parts = new Part[] {};
+                    to = h;
+                }
+                Canvas c = new Canvas(whole);
+                c.clipRect(0, 0, w, to);
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+                p.draw(c);
+                whole.getPixels(dots, 0, w, 0, 0, w, to);
+                if (cut(whole, dots, w, h, to)) changed.run();
+            } catch (OutOfMemoryError e) {
+                Log.w("FlightFrame", "board: " + e);
+                whole = null;
+                dots = null;
+            }
+        }
+    }
+
+    /** Looks at what is above to, and keeps the parts that are as they were. Returns whether any are new or gone. */
+    private boolean cut(Bitmap whole, int[] dots, int w, int h, int to) {
+        Part[] old = parts, now = new Part[((w + SIDE - 1) / SIDE) * ((h + SIDE - 1) / SIDE)];
+        int n = 0, made = 0;
+        for (Part q : old) if (q.y >= to) now[n++] = q;
+        for (int y0 = 0; y0 < to; y0 += SIDE) for (int x0 = 0; x0 < w; x0 += SIDE) {
+            int x1 = Math.min(w, x0 + SIDE), y1 = Math.min(h, y0 + SIDE), left = x1, right = x0, top = y1, bottom = y0;
+            long sum = 7;
+            for (int y = y0; y < y1; y++) for (int i = y * w + x0, x = x0; x < x1; x++, i++) {
+                int d = dots[i];
+                if (d == 0) continue;
+                if (x < left) left = x;
+                if (x >= right) right = x + 1;
+                if (y < top) top = y;
+                bottom = y + 1;
+                sum = (sum * 1000003 ^ d) * 31 + i;
+            }
+            if (right <= left) continue;
+            Part p = null;
+            for (Part q : old) if (q.x == x0 && q.y == y0 && q.sum == sum) { p = q; break; }
+            if (p == null) {
+                p = new Part();
+                p.x = x0; p.y = y0; p.sum = sum;
+                p.left = left - x0; p.top = top - y0; p.right = right - x0; p.bottom = bottom - y0;
+                p.picture = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888);
+                new Canvas(p.picture).drawBitmap(whole, -x0, -y0, null);
+                made++;
+            }
+            now[n++] = p;
+        }
+        if (made == 0 && n == old.length) return false;
+        parts = java.util.Arrays.copyOf(now, n);
+        return true;
+    }
+}

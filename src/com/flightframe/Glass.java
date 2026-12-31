@@ -17,6 +17,7 @@ import android.os.SystemClock;
 final class Glass {
     interface Source { void draw(Canvas c); }
 
+    boolean simple;  // Dark panels that let a little of the map through, not frosted ones: where the graphics chip draws the map there is no picture of it to blur.
     private static final int SMALL = 8, SPREAD = 3;
     private Bitmap picture;
     private Canvas into;
@@ -31,6 +32,7 @@ final class Glass {
 
     /** Brings the picture up to date if it is due. Returns whether it changed. Sizes are in layout units. */
     boolean refresh(float w, float h, double cx, double cy, float zoom, boolean still, Source map) {
+        if (simple) return false;
         int pw = (int) Math.ceil(w / SMALL), ph = (int) Math.ceil(h / SMALL);
         boolean fresh = picture == null || picture.getWidth() != pw || picture.getHeight() != ph;
         long now = SystemClock.uptimeMillis();
@@ -128,7 +130,8 @@ final class Glass {
             c.drawRoundRect(edge, radius + by, radius + by, paint);
         }
         paint.setColor(0xff1a2022);
-        if (shader != null) {
+        if (simple) paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xeb263036, 0xeb12181c, Shader.TileMode.CLAMP));
+        else if (shader != null) {
             matrix.setScale(SMALL * scale, SMALL * scale);
             matrix.postTranslate(-x, -y);
             shader.setLocalMatrix(matrix);

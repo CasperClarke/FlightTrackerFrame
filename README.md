@@ -487,6 +487,7 @@ the listed destination for 191 of 197.
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Glass.java` | the blurred map behind the panels |
+| `Ground.java`, `Overlay.java` | on trial, switched off: the map drawn by the graphics chip itself, and the panels as pictures on top of it |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |
 | `Sky.java` | the worldwide aircraft picture |
 | `Weather.java` | the weather layers: fetches the pictures, and has them painted for what is in view |

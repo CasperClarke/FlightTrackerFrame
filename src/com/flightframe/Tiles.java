@@ -280,6 +280,7 @@ final class Tiles {
             if (tile != null && tile != memory.get(key)) {
                 tile.bitmap.setHasAlpha(true);  // Or Android 6 won't let the day show through at dusk, and there are black squares.
                 Tile old = memory.get(key);
+                if (old != null && old.shownAt != 0) handOver(tile.bitmap);
                 tile.shownAt = old != null ? old.shownAt : 0;
                 boolean saving = tile.unsaved && hold(tile);
                 memory.put(key, tile);
@@ -291,6 +292,16 @@ final class Tiles {
                 }
             }
         }
+    }
+
+    /** The graphics chip, where that draws the map: whether it has a picture yet. Asking sends for it. */
+    interface Chip { boolean ready(Bitmap b); }
+    volatile Chip chip;
+
+    /** What is on the map stays there until the chip has the one that replaces it. Else it would flash whenever it gets a little darker. */
+    private void handOver(Bitmap b) {
+        Chip to = chip;
+        for (int i = 0; to != null && i < 60 && !to.ready(b); i++) SystemClock.sleep(40);
     }
 
     void close() {
