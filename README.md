@@ -398,13 +398,18 @@ The services count requests per internet connection, so all frames in a house sh
 don't talk to each other. Instead, each
 
 - asks about all watched tails in one request, and about a followed aircraft only when it isn't in the answer about the view;
+  the watched tails are left out while that answer has them all;
+- has one answer do for several things: every other question about the view takes watched airports near it along, airports of one city share a question,
+  and a followed aircraft that has gone quiet is asked about with the watched ones;
+- asks about a view of 250 nautical miles or more every 16 seconds, about the circles of a wide view once a minute, and every 3 minutes where there was no
+  aircraft. While somebody moves the map quickly, each new place is asked about at once, but after a few of them at most every 4 seconds;
 - asks again 1 to 4 seconds after adsb.fi refuses, at a random moment, and waits longer each time it refuses again;
 - asks less often while others are busy, down to every 28 seconds or so for the view, and returns to every 8 once it goes well;
 - lets its questions take turns, the one furthest behind first, so that a refused one doesn't hold up the others;
 - goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or for a question that has gone without an
   answer for 50 seconds (the view), 60 (a followed aircraft) or 100 (watched ones). Aircraft leave the map after 75, and a watched one counts as gone after 120.
 
-A frame takes adsb.fi 11 requests a minute with watched tails, so about five fit at full speed if it counts over a minute. It doesn't say how
+A frame takes adsb.fi 11 requests a minute with watched tails, with or without an airport nearby, and about 22 while the map is moved all over the place, so about five fit at full speed if it counts over a minute. It doesn't say how
 strictly it counts. More frames get slower news, and aircraft move along their course in between.
 
 ## From and to

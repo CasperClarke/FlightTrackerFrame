@@ -53,6 +53,28 @@ public final class SharingChecks {
         return gap;
     }
 
+    private static String circles(double reach, double[]... at) {
+        StringBuilder s = new StringBuilder();
+        for (double[] c : Feed.together(Arrays.asList(at), reach)) {
+            int in = 0;
+            for (double[] a : at) if (Geo.km(c[0], c[1], a[0], a[1]) / 1.852 + reach <= c[2] + 0.01) in++;
+            s.append(in).append(' ');
+        }
+        return s.toString().trim();
+    }
+
+    private static void airports() {
+        double[] jfk = {40.64, -73.78}, lga = {40.78, -73.87}, ewr = {40.69, -74.17}, atl = {33.64, -84.43}, phl = {39.87, -75.24};
+        is("airports of one city share a circle that holds all of theirs", circles(100, jfk, lga, ewr), "3");
+        is("those far apart don't", circles(100, jfk, atl), "1 1");
+        is("nor when it would get large", circles(100, jfk, phl), "1 1");
+        is("the order doesn't matter", circles(100, jfk, atl, ewr), "2 1");
+        is("none", circles(100), "");
+        Batch b = Batch.of(Arrays.asList("r:N1", "r:N2")).get(0);
+        is("all in view", b.allIn(Arrays.asList(plane("a1", "N1", ""), plane("a2", "N2", ""))), true);
+        is("one not in view", b.allIn(Arrays.asList(plane("a1", "N1", ""))), false);
+    }
+
     private static void turns(String what, double let) {
         long[] g = gaps(let, 24 * 60, new java.util.Random(5));
         is(what + ": the map keeps its aircraft", g[0] < 70, true);
@@ -62,6 +84,7 @@ public final class SharingChecks {
     }
 
     public static void main(String[] args) {
+        airports();
         List<Batch> all = Batch.of(Arrays.asList("c:AAL123 ENY123", "r:N123AB", "r:D-CRSM", "c:UAL5"));
         is("one request for flights, one for tails", all.size(), 2);
         is("flights", all.get(0).path, "callsign/AAL123,ENY123,UAL5");

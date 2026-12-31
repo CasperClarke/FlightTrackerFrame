@@ -11,8 +11,9 @@ final class Question {
     final long spareAfter;   // Without an answer for this long, adsb.lol is asked instead; 0 for never.
     String id;               // The followed aircraft, or
     Batch batch;             // what is watched, or
-    double[] station;        // an airport, or
+    double[] station;        // airports, as a circle {lat, lon, nm}, or
     String code;             // aircraft anywhere that send this code. Without any of them it is about the view.
+    boolean inView;          // Of a batch: the last answer about the view had all of them.
     private int failures;    // In a row, of one that is given up for longer each time.
     private int hurries;     // How often it may still be tried again soon.
     private long due, answered, spared;
@@ -61,6 +62,7 @@ final class Question {
         due = now + (hurries > 0 ? 15000 : every);
         if (hurries > 0) hurries--;
     }
+    boolean dueBy(long when) { return when >= due; }
     void at(long when) { due = when; }
 
     /** Somebody is waiting for this one: it goes ahead of the others. */
