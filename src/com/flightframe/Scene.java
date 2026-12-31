@@ -126,7 +126,8 @@ final class Scene extends View {
         if (less > 0) { cut.rewind(); cut.addRoundRect(new RectF(0, less, W, H), 22, 22, Path.Direction.CW); c.clipPath(cut); } else c.clipPath(room);
         if (launch != null) {
             double t = m.space.time(launch, now);
-            boolean lively = launch(c, launch, t, beat);
+            boolean[] lively = {false};
+            sharp(c, on -> lively[0] = launch(on, launch, t, beat));
             c.restore();
             double real = launch.since(now);
             if (t >= 0 || launch.practice && t >= -0.001) {
@@ -137,17 +138,18 @@ final class Scene extends View {
             else if (!launch.exact) words(c, "Not yet", launch.when(m.prefs), "Time not set");
             else if (real <= -86400) words(c, launch.left(now, false), launch.day("MMM d", false) + ", " + m.prefs.time(launch.net, launch.zone()), launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
             else words(c, "T\u2212" + clock(Math.ceil(-real)), "Liftoff " + m.prefs.time(launch.net, launch.zone()), launch.practice ? "Practice" : launch.status == Launch.GO ? "Go for launch" : "Not confirmed yet");
-            wait = lively ? 0 : 1000 - ((now - launch.net) % 1000 + 1000) % 1000;
+            wait = lively[0] ? 0 : 1000 - ((now - launch.net) % 1000 + 1000) % 1000;
         } else if (home != null) {
             double left = home.left(now);
-            boolean lively = home(c, home, left, beat);
+            boolean[] lively = {false};
+            sharp(c, on -> lively[0] = home(on, home, left, beat));
             c.restore();
             Launch.Spot s = home.at(Math.max(0, left));
             words(c, clock(Math.ceil(Math.max(0, left))), left <= 0 ? "Should be down" : home.water ? "Until splashdown" : "Until landing", left <= 0 ? "" : "About " + m.prefs.distance(s.high) + " up");
-            wait = lively ? 0 : 1000 - ((now - home.lands) % 1000 + 1000) % 1000;
+            wait = lively[0] ? 0 : 1000 - ((now - home.lands) % 1000 + 1000) % 1000;
         } else if (orbit != null) {
             double[] p = orbit.over(now);
-            orbit(c, orbit, p);
+            sharp(c, on -> orbit(on, orbit, p));
             c.restore();
             if (p != null) words(c, m.prefs.distance(p[2]) + " up", speed(Math.sqrt(398600.44 / (6371 + p[2]))), Math.round(orbit.minutes()) + " min per orbit");
         } else if (ship != null) {
@@ -168,6 +170,31 @@ final class Scene extends View {
         } else c.restore();
         long at = SystemClock.uptimeMillis();
         postDelayed(again, m.still ? 1000 : wait > 0 ? wait + 5 : Lights.wait(at, at + 1));
+    }
+
+    private android.graphics.Bitmap plate;
+    private Canvas onto;
+    private final RectF all = new RectF(0, 0, W, H);
+    private final Paint clear = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    /**
+     * Rockets are drawn in meters and made larger from there. Before Android 9 the graphics chip gets a path as a picture of
+     * its size in meters and stretches that: the smaller the rocket, the more it blurs. So there the whole scene is painted
+     * dot by dot first.
+     */
+    private void sharp(Canvas c, MapView.Drawing d) {
+        if (android.os.Build.VERSION.SDK_INT >= 28 || !c.isHardwareAccelerated()) { d.on(c); return; }
+        int w = Math.max(1, Math.round(W * m.unit)), h = Math.max(1, Math.round(H * m.unit));
+        if (plate == null || plate.getWidth() != w || plate.getHeight() != h) {
+            plate = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            onto = new Canvas(plate);
+        }
+        plate.eraseColor(0);
+        onto.save();
+        onto.scale((float) w / W, (float) h / H);
+        d.on(onto);
+        onto.restore();
+        c.drawBitmap(plate, null, all, clear);
     }
 
     // ------------------------------------------------------------ places
