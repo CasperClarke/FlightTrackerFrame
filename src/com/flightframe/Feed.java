@@ -509,6 +509,21 @@ final class Feed {
         });
     }
 
+    /** Where these are, addresses with commas in between: one small request, for where the tour may go next. */
+    void tour(final String hexes, final Found then) {
+        ask(sweeps, () -> {
+            List<Plane> now = null;
+            if (!Net.waiting() && !Net.onBackup()) try {
+                now = parse(Net.aside("hex/" + hexes), null, 0);
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                Log.i("FlightFrame", "tour: " + e);
+                if (e instanceof Net.HttpError && ((Net.HttpError) e).code == 404) now = new ArrayList<>();  // None of them is up.
+            }
+            final List<Plane> flying = now;
+            tell(() -> then.on(null, flying));
+        });
+    }
+
     private static List<Plane> aside(boolean lol, String path) {
         try {
             return parse(lol ? Net.more(path) : Net.aside(path), null, 0);
