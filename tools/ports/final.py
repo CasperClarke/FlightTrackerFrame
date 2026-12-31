@@ -54,8 +54,8 @@ def final(k,F=None):
         if A: z=z+T.inner(k,g,d,x,tr,[(a[0],a[1],0,1) for a in A],off=(0,),thin=False)[0]
         o['t']=[a or b for a,b in zip(o['t'],z)]; o['msg']+=' (inner thin)'
     for i,z in op.get('tail',[]):   # the last points of one berth's way, by hand
-        if o['t'][i]:
-            tr=o['t'][i]; b=near_(z[0]); o['t'][i]=[p for j,p in enumerate(tr) if j<=b-.02]+z
+        if o['t'][i] or any(o['t']):   # without a way of its own it follows a neighbor's
+            tr=o['t'][i] or next(t for t in o['t'] if t); b=near_(z[0]); o['t'][i]=[p for j,p in enumerate(tr) if j<=b-.02]+z
     for i,t in enumerate(o['t']):
         if t is None: o['bad'].append('no way to %d'%i)
     return o

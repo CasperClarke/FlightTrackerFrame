@@ -7,11 +7,269 @@ HNRTB|0,1|Royal Caribbean,Celebrity,Norwegian,MSC,*
 HNRTB|2,3|Carnival,Princess,Holland America,*
 DOPOP|0,1,2|Norwegian,Royal Caribbean,MSC,*
 DOPOP|3,4|Carnival,Princess,Holland America,*
-USKTN|3,4|Norwegian,*
-BSFPO|3,4,5,6|dock
-ESCAD|2,3|dock
 ITPMO|2|dock
-MTMLA|2|dock
+USBOS|0|Norwegian,Holland America,Princess,Celebrity,Royal Caribbean,*
+USBOS|1|Viking,Oceania,Crystal,Azamara,*
+USBOS|2|Royal Caribbean,Seabourn,AIDA,Viking,Azamara,*
+USPWM|0|Holland America,Norwegian,Royal Caribbean,Princess,Celebrity,*
+USKTN|0|Holland America,*
+USKTN|1|Holland America,*
+USKTN|3|Princess,*
+USKTN|4|Norwegian,*
+USKTN|5|Norwegian,*
+USHNL|0|Norwegian,Princess,Holland America,Carnival,Royal Caribbean,*
+USHNL|1|Carnival,Holland America,*
+CAVAN|0|Princess,Celebrity,Norwegian,Royal Caribbean,Silversea,*
+CAVAN|1|Holland America,Disney,Seabourn,Crystal,*
+CAVAN|2|Royal Caribbean,Viking,Regent,Ritz-Carlton,Azamara,*
+CAVIC|0|Royal Caribbean,Princess,Norwegian,Carnival,Holland America,*
+CAVIC|1|Celebrity,Cunard,MSC,Oceania,Regent,*
+CAVIC|2|Norwegian,Cunard,Azamara,Oceania,Crystal,*
+CAHAL|0|Norwegian,Princess,Royal Caribbean,Holland America,Celebrity,*
+CAHAL|1|Norwegian,Holland America,Seabourn,Viking,Celebrity,*
+CAMTR|0|Holland America,Regent,Azamara,*
+CAMTR|1|Regent,Azamara,*
+CAMTR|2|Seabourn,*
+BSNAS|0|Carnival,Disney,MSC,Celebrity,*
+BSNAS|1|Carnival,Disney,*
+BSNAS|2|Royal Caribbean,Celebrity,Norwegian,*
+BSNAS|3|MSC,Margaritaville,*
+BSNAS|4|Royal Caribbean,*
+BSNAS|5|Norwegian,*
+BSFPO|0|Margaritaville,Royal Caribbean,Norwegian,Celebrity,Princess,*
+BSFPO|1|Norwegian,*
+BSFPO|2,3,4,5|dock
+BSCOC|0|Royal Caribbean,Celebrity,*
+BSCOC|1|Celebrity,*
+BSCEL|0|Carnival,Princess,*
+BSCEL|1|Carnival,Princess,*
+BSGSC|0|Norwegian,*
+BMBDA|0|Norwegian,*
+BMBDA|1|Norwegian,*
+MXESE|0|Carnival,Royal Caribbean,Disney,*
+MXESE|1|Carnival,Disney,*
+MXPVR|0|Princess,Norwegian,Holland America,Disney,*
+MXPVR|1|Carnival,Norwegian,Holland America,Royal Caribbean,*
+MXPVR|2|Royal Caribbean,*
+PAONX|0|TUI Cruises,AIDA,*
+PAONX|1|Viking,*
+PAFAM|0|Princess,*
+COCTG|0|Royal Caribbean,Norwegian,Princess,AIDA,TUI Cruises,*
+TCGDT|0|Carnival,*
+VISTX|0|Royal Caribbean,Carnival,Virgin,Oceania,*
+VISTX|1|Viking,Virgin,*
+VGTOV|0|Norwegian,Celebrity,*
+VGTOV|1|Norwegian,Celebrity,*
+SXPHI|0|Royal Caribbean,Princess,Carnival,Norwegian,Celebrity,*
+SXPHI|1|Virgin,AIDA,Oceania,MSC,Viking,*
+SXPHI|2|Virgin,MSC,Azamara,TUI Cruises,*
+SXPHI|3|Viking,Holland America,AIDA,Regent,Azamara,*
+SXPHI|4|P&O Cruises,Cunard,*
+SXPHI|5|Cunard,*
+DMRSU|0|Royal Caribbean,*
+LCCAS|0|P&O Cruises,Celebrity,*
+LCCAS|1|Celebrity,*
+GDSTG|0|Carnival,*
+GDSTG|1|Carnival,*
+BRSSZ|0|MSC,*
+BRSSZ|1|MSC,*
+BRSSZ|2|MSC,*
+BRRIO|0|MSC,*
+BRMCZ|0|MSC,*
+ARBUE|0|MSC,*
+ARBUE|2|MSC,*
+GBSOU|0|P&O Cruises,Cunard,AIDA,*
+GBSOU|1|MSC,Disney,Royal Caribbean,Norwegian,Celebrity,*
+GBSOU|2|Cunard,Princess,AIDA,*
+GBSOU|3|Royal Caribbean,Celebrity,Oceania,*
+GBSOU|4|Cunard,Princess,*
+FRLEH|0|MSC,AIDA,Viking,Princess,Norwegian,*
+FRLEH|1|TUI Cruises,Royal Caribbean,Norwegian,*
+DEHAM|0|AIDA,MSC,Cunard,Costa,TUI Cruises,*
+DEHAM|1|Costa,*
+DEHAM|2|TUI Cruises,*
 DEHAM|3|dock
-FRMRS|2|dock
-FRBES|2|dock
+DEKEL|0|AIDA,TUI Cruises,Norwegian,*
+DEKEL|1|MSC,*
+DEKEL|2|Norwegian,*
+DEWAR|0|MSC,Norwegian,Viking,TUI Cruises,Oceania,*
+DEWAR|1|AIDA,*
+DKCPH|0|MSC,AIDA,*
+DKCPH|1|AIDA,Princess,Norwegian,Silversea,Carnival,*
+DKCPH|2|Princess,Oceania,Norwegian,Regent,*
+DKCPH|3|Viking,Oceania,TUI Cruises,*
+DKCPH|4|Holland America,TUI Cruises,Regent,*
+SESTO|0|AIDA,TUI Cruises,*
+SESTO|1|MSC,*
+FIHEL|0|AIDA,TUI Cruises,*
+FIHEL|1|TUI Cruises,*
+EETLL|0|Norwegian,AIDA,TUI Cruises,*
+EETLL|1|TUI Cruises,*
+NOOSL|0|AIDA,MSC,Princess,Holland America,TUI Cruises,*
+NOOSL|1|Viking,AIDA,TUI Cruises,Regent,*
+NOBGO|0|Viking,*
+NOBGO|1|AIDA,*
+NOSVG|0|AIDA,P&O Cruises,MSC,TUI Cruises,*
+NOAES|0|AIDA,TUI Cruises,Cunard,Holland America,P&O Cruises,*
+NOAES|1|MSC,P&O Cruises,AIDA,Holland America,*
+PTLIS|0|Norwegian,MSC,Celebrity,TUI Cruises,Royal Caribbean,*
+PTLIS|1|MSC,Oceania,Celebrity,TUI Cruises,Cunard,*
+PTLIS|2|Oceania,Viking,Crystal,AIDA,*
+PTFNC|0|MSC,*
+PTFNC|1|AIDA,*
+ESBCN|0|MSC,Explora Journeys,*
+ESBCN|1|Celebrity,Norwegian,TUI Cruises,Silversea,Oceania,*
+ESBCN|2|Costa,AIDA,Princess,Carnival,P&O Cruises,*
+ESBCN|3|Viking,Celebrity,TUI Cruises,Regent,Ritz-Carlton,*
+ESBCN|4|Costa,AIDA,P&O Cruises,Holland America,*
+ESBCN|5|Royal Caribbean,Norwegian,Ritz-Carlton,Regent,*
+ESBCN|6|Oceania,Azamara,Holland America,Ritz-Carlton,*
+ESPMI|0|TUI Cruises,AIDA,Costa,Royal Caribbean,MSC,*
+ESPMI|1|MSC,Silversea,Oceania,Celebrity,Viking,*
+ESPMI|2|Norwegian,Silversea,Regent,Cunard,Explora Journeys,*
+ESPMI|3|Azamara,Regent,Ritz-Carlton,*
+ESPMI|4|Four Seasons,*
+ESVLC|0|MSC,Silversea,TUI Cruises,Costa,Norwegian,*
+ESVLC|1|Silversea,AIDA,Oceania,Viking,*
+ESALC|0|MSC,Oceania,Norwegian,*
+ESALC|1|Oceania,*
+ESMLG|0|MSC,AIDA,TUI Cruises,Viking,Costa,*
+ESMLG|1|Silversea,Viking,Celebrity,Oceania,Regent,*
+ESMLG|2|Viking,Regent,*
+ESMLG|3|Oceania,*
+ESMLG|4|Holland America,*
+ESCAD|0|Norwegian,MSC,Celebrity,Viking,Costa,*
+ESCAD|1|Norwegian,TUI Cruises,AIDA,Silversea,*
+ESCAD|2|Viking,AIDA,Silversea,*
+ESCAD|3,4|dock
+ESCAR|0|AIDA,Silversea,Viking,Celebrity,Cunard,*
+ESCAR|1|Silversea,Holland America,Oceania,Viking,Ritz-Carlton,*
+ESLCG|0|P&O Cruises,AIDA,Oceania,Royal Caribbean,MSC,*
+ESLCG|1|Royal Caribbean,TUI Cruises,*
+ESLCG|2|TUI Cruises,*
+ESBIO|0|Royal Caribbean,MSC,TUI Cruises,Silversea,*
+ESBIO|1|Silversea,TUI Cruises,*
+ESACE|0|AIDA,P&O Cruises,Costa,MSC,TUI Cruises,*
+ESACE|1|Cunard,Oceania,Celebrity,*
+ESSCT|0|AIDA,Celebrity,TUI Cruises,MSC,Norwegian,*
+ESSCT|1|P&O Cruises,AIDA,Costa,Cunard,*
+ESSCT|2|TUI Cruises,MSC,Norwegian,Oceania,*
+ESLPA|0|AIDA,Costa,P&O Cruises,MSC,Celebrity,*
+ESLPA|1|TUI Cruises,AIDA,MSC,*
+ESIBZ|0|MSC,*
+GIGIB|0|Norwegian,Celebrity,Princess,Costa,Silversea,*
+GIGIB|1|Silversea,*
+FRBES|1|dock
+FRMRS|0|MSC,Costa,Royal Caribbean,*
+FRMRS|1|Viking,TUI Cruises,Norwegian,Silversea,Princess,*
+FRMRS|2|Viking,Norwegian,AIDA,TUI Cruises,Explora Journeys,*
+FRMRS|3|MSC,*
+FRMRS|4|Holland America,*
+FRMRS|5|dock
+FRMRS|7|dock
+FRTLN|0|Oceania,*
+FRTLN|1|Costa,*
+ITGOA|0|MSC,Costa,Princess,Viking,*
+ITGOA|1|Princess,Viking,*
+ITSVN|0|Costa,*
+ITSPE|0|Celebrity,AIDA,TUI Cruises,MSC,Oceania,*
+ITSPE|1|MSC,TUI Cruises,Oceania,Princess,*
+ITLIV|0|MSC,Norwegian,Explora Journeys,*
+ITLIV|1|Viking,Oceania,*
+ITLIV|2|Celebrity,Explora Journeys,Oceania,*
+ITLIV|3|Azamara,Oceania,*
+ITLIV|4|Azamara,*
+ITCVV|0|MSC,Royal Caribbean,Costa,Princess,Celebrity,*
+ITCVV|1|MSC,Viking,Costa,Explora Journeys,Oceania,*
+ITCVV|2|Norwegian,Costa,AIDA,Celebrity,Royal Caribbean,*
+ITCVV|3|AIDA,TUI Cruises,Holland America,Oceania,*
+ITCVV|4|TUI Cruises,Holland America,*
+ITCVV|5|Explora Journeys,*
+ITNAP|0|Royal Caribbean,Viking,Princess,MSC,Celebrity,*
+ITNAP|1|MSC,Viking,Costa,Celebrity,Explora Journeys,*
+ITNAP|2|Viking,Regent,Holland America,*
+ITNAP|3|Oceania,*
+ITSAL|0|Norwegian,*
+ITMSN|0|Viking,MSC,Celebrity,Oceania,Princess,*
+ITMSN|1|Viking,Princess,Royal Caribbean,Norwegian,Oceania,*
+ITCTA|0|Norwegian,TUI Cruises,Costa,Virgin,Oceania,*
+ITCTA|1|Azamara,*
+ITCAG|0|MSC,Costa,AIDA,Silversea,*
+ITCAG|1|Costa,Oceania,Silversea,*
+ITBDS|0|MSC,*
+ITTRS|0|MSC,TUI Cruises,Norwegian,AIDA,*
+ITTRS|1|Norwegian,*
+ITTRS|2|AIDA,*
+ITVCE|0|Viking,Explora Journeys,Silversea,Ritz-Carlton,Azamara,*
+ITVCE|1|MSC,*
+ITVCE|2|Azamara,Silversea,*
+ITRAN|0|Norwegian,Royal Caribbean,Celebrity,*
+MTMLA|0|MSC,Celebrity,Viking,Regent,*
+MTMLA|1|Oceania,Regent,*
+MTMLA|2|Oceania,*
+MTMLA|3|dock
+GRPIR|0|Celebrity,MSC,Royal Caribbean,Princess,Norwegian,*
+GRPIR|1|MSC,Viking,Silversea,AIDA,Explora Journeys,*
+GRPIR|2|Norwegian,TUI Cruises,Explora Journeys,Royal Caribbean,Holland America,*
+GRPIR|3|Viking,Seabourn,Azamara,Regent,Ritz-Carlton,*
+GRPIR|4|TUI Cruises,Oceania,Carnival,Costa,*
+GRKAK|0|MSC,Norwegian,Princess,Carnival,Oceania,*
+GRKAK|1|Viking,AIDA,Silversea,Oceania,Regent,*
+GRKAK|2|Viking,*
+GRRHO|0|Celebrity,Viking,MSC,Silversea,Princess,*
+GRRHO|1|AIDA,Azamara,*
+GRRHO|2|Azamara,*
+TRIST|0|MSC,*
+TRIST|1|Viking,MSC,*
+TRIZM|0|MSC,Oceania,*
+TRIZM|1|Oceania,*
+CYLMS|0|MSC,*
+CYLMS|1|MSC,*
+SGSIN|0|Princess,Celebrity,Carnival,*
+SGSIN|2|Seabourn,*
+SGSIN|3|Princess,*
+HKHKG|0|Royal Caribbean,Princess,*
+HKHKG|2|Royal Caribbean,*
+TWKEL|0|MSC,Princess,Costa,*
+TWKEL|1|Costa,*
+KRPUS|0|Ritz-Carlton,*
+JPYOK|0|Princess,Norwegian,*
+JPTYO|0|MSC,Holland America,Celebrity,Silversea,Ritz-Carlton,*
+JPTYO|1|Ritz-Carlton,Silversea,*
+AUSYD|0|Carnival,Princess,Celebrity,Royal Caribbean,Oceania,*
+AUSYD|1|Oceania,Viking,*
+AUSYD|2|Oceania,Viking,*
+AUMEL|0|Princess,Viking,*
+AUMEL|1|Viking,*
+AUHBA|0|Viking,*
+AUHBA|1|Viking,*
+NZAKL|0|Princess,*
+NZAKL|1|Celebrity,Princess,*
+NZPTZ|0|Princess,*
+PFPPT|0|Ritz-Carlton,*
+FRAJA|0|AIDA,Princess,TUI Cruises,Viking,*
+FRAJA|1|Oceania,Viking,*
+ESTAR|0|MSC,Viking,Oceania,*
+ESTAR|1|Viking,*
+DKAAR|0|AIDA,Oceania,Regent,MSC,*
+DKAAR|1|AIDA,MSC,*
+PTLEI|0|TUI Cruises,Celebrity,AIDA,Oceania,Viking,*
+DKSKA|0|AIDA,Princess,Viking,Silversea,*
+DKSKA|1|Viking,*
+NOTRD|0|AIDA,Holland America,*
+DKRNN|0|AIDA,Viking,TUI Cruises,Oceania,Silversea,*
+DKRNN|1|Silversea,Oceania,*
+NOMAY|0|AIDA,*
+SEGOT|0|AIDA,*
+SEGOT|1|Seabourn,*
+GRSKG|0|Celebrity,Viking,*
+ITTPS|0|Silversea,Oceania,*
+SEVBY|0|TUI Cruises,AIDA,*
+SEVBY|1|AIDA,*
+GBABD|0|Viking,*
+GBABD|1|Viking,*
+FRSET|0|Viking,*
+NLIJM|0|Oceania,*
+NLIJM|1|Oceania,*
+ESGIJ|0|Oceania,*
+ESGIJ|1|Oceania,*
