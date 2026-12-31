@@ -3417,6 +3417,29 @@ final class MapView extends View {
         buttons.add(new Button(new RectF(bx - 30, by - 30, bx + 30, by + 30), action));
     }
 
+    /** A loudspeaker that shows whether it is on, and turns it on or off. */
+    void speaker(Canvas c, float bx, float by, boolean on, Runnable action) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(held(bx, by) ? 0x66ffffff : 0x33ffffff);
+        c.drawCircle(bx, by, 24, paint);
+        paint.setColor(on ? TEXT : SOFT);
+        Path p = new Path();
+        p.moveTo(bx - 12, by - 4); p.lineTo(bx - 7, by - 4); p.lineTo(bx, by - 10); p.lineTo(bx, by + 10); p.lineTo(bx - 7, by + 4); p.lineTo(bx - 12, by + 4);
+        p.close();
+        c.drawPath(p, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(2.2f);
+        if (on) {
+            c.drawArc(new RectF(bx - 4, by - 5.5f, bx + 7, by + 5.5f), -50, 100, false, paint);
+            c.drawArc(new RectF(bx - 8.5f, by - 10.5f, bx + 12.5f, by + 10.5f), -50, 100, false, paint);
+        } else {
+            c.drawLine(bx + 5, by - 4, bx + 13, by + 4, paint);
+            c.drawLine(bx + 13, by - 4, bx + 5, by + 4, paint);
+        }
+        buttons.add(new Button(new RectF(bx - 32, by - 32, bx + 32, by + 32), action));
+    }
+
     /** What is landing at an airport, and what has just left. */
     private void airportCard(Canvas c, final Board b, boolean draw) {
         List<Board.Move> in = b.list(true), out = b.list(false);
