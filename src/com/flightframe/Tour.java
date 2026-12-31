@@ -18,7 +18,7 @@ import java.util.TreeSet;
 final class Tour {
     static final long STAY_MS = 15 * 60000;
     private static final long HOUR_MS = 3600000, FRESH_MS = 3 * 60000, LIST_MS = HOUR_MS, AGAIN_MS = 24 * HOUR_MS, KIND_MS = 3 * HOUR_MS, OLD_MS = 60000;
-    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 90, MOST_TAILS = 300, DRAWS = 4, SHIP_EVERY = 3;
+    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 90, MOST_TAILS = 300, DRAWS = 4, SHIP_EVERY = 3, AT_ONCE = 12;
 
     static final class Stop {
         final Plane plane;   // One of these two.
@@ -26,9 +26,20 @@ final class Tour {
         final String title, about;
         final boolean rare;
         private final String kind;  // Those of one kind take turns with others.
+        long at;  // When it was last known to be there.
 
         Stop(Plane plane, Ship ship, String title, String about, String kind, boolean rare) {
             this.plane = plane; this.ship = ship; this.title = title; this.about = about; this.kind = kind; this.rare = rare;
+        }
+
+        /** The same one where it flies now, or null when it isn't among these or not worth a visit any more. */
+        Stop now(List<Plane> flying, long now) {
+            for (Plane p : flying) if (p.hex.equals(plane.hex) && worth(p, now)) {
+                Stop s = new Stop(p, null, title, about, kind, rare);
+                s.at = now;
+                return s;
+            }
+            return null;
         }
     }
 
@@ -36,7 +47,7 @@ final class Tour {
     Random random = new Random();
     private final Map<String, Long> been = new HashMap<>();  // Addresses, ships and kinds, and when. Running time, as all here.
     private List<Stop> stops = new ArrayList<>();
-    private long foundAt = -FRESH_MS, listedAt;
+    private long foundAt = -LIST_MS, listedAt;
     private List<Plane> listed;    // What adsb.lol said last about who flies.
     private Livery.Book tailsOf;
     private final List<String> tails = new ArrayList<>();
@@ -105,7 +116,31 @@ final class Tour {
 
     // ------------------------------------------------------------ what was found
 
-    boolean stale(long now) { return now - foundAt >= FRESH_MS; }
+    /** Whether to look all over the world again. Until then, those that were found last are asked about, a few at a time. */
+    boolean stale(long now) { return now - foundAt >= LIST_MS || !any(now); }
+
+    /** The addresses of a few that it may go to but that weren't heard of for a while. */
+    String some(long now) {
+        List<Stop> all = left(now, LIST_MS);
+        Collections.shuffle(all, random);
+        Set<String> kinds = new HashSet<>();
+        List<Stop> first = new ArrayList<>(), rest = new ArrayList<>();
+        for (Stop s : all) (kinds.add(s.kind) ? first : rest).add(s);  // One of each kind before others.
+        first.addAll(rest);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < Math.min(AT_ONCE, first.size()); i++) out.append(i > 0 ? "," : "").append(first.get(i).plane.hex);
+        return out.toString();
+    }
+
+    /** What was answered about those: where they are now. The ones that are gone, or about to land, are left out from here on. */
+    void heard(String asked, List<Plane> flying, long now) {
+        for (int i = stops.size() - 1; i >= 0; i--) {
+            Stop s = stops.get(i);
+            if (!asked.contains(s.plane.hex)) continue;
+            Stop n = s.now(flying, now);
+            if (n == null) stops.remove(i); else stops.set(i, n);
+        }
+    }
 
     /** listed: a new list of who flies, or null. flying: those to choose from, or null when nobody could be asked. */
     void found(List<Plane> listed, List<Plane> flying, Livery livery, Rare rare, long now) {
@@ -121,7 +156,11 @@ final class Tour {
         offer(all, now);
     }
 
-    void offer(List<Stop> all, long now) { stops = all; foundAt = now; }
+    void offer(List<Stop> all, long now) {
+        stops = all;
+        foundAt = now;
+        for (Stop s : all) s.at = now;
+    }
 
     /** Whether it will be up for a while yet, as far as that can be told. */
     static boolean worth(Plane p, long now) {
@@ -157,9 +196,10 @@ final class Tour {
     Stop next(long now, List<Ship> ships, boolean asking) {
         List<Ship> fresh = new ArrayList<>();
         for (Ship s : ships) if (!recent(s.id(), now, AGAIN_MS)) fresh.add(s);
-        List<Stop> planes = stale(now) ? new ArrayList<Stop>() : left(now);
-        if (planes.isEmpty() && asking) return null;
-        if (!fresh.isEmpty() && (planes.isEmpty() || sinceShip >= SHIP_EVERY - 1)) {
+        List<Stop> planes = left(now, FRESH_MS);
+        boolean turn = sinceShip >= SHIP_EVERY - 1;
+        if (planes.isEmpty() && asking && (fresh.isEmpty() || !turn)) return null;
+        if (!fresh.isEmpty() && (planes.isEmpty() || turn)) {
             Ship s = null;
             for (int i = 0; i < DRAWS; i++) {
                 Ship o = fresh.get(random.nextInt(fresh.size()));
@@ -189,13 +229,13 @@ final class Tour {
     }
 
     /** Whether there is an aircraft that it hasn't been to. */
-    boolean any(long now) { return !left(now).isEmpty(); }
+    boolean any(long now) { return !left(now, LIST_MS).isEmpty(); }
 
-    /** Those it may go to: rare ones if there are any, else of kinds that it hasn't been to for hours, else of any. */
-    private List<Stop> left(long now) {
+    /** Those it may go to: rare ones if there are any, else of kinds that it hasn't been to for hours, else of any. known: how long ago they were heard of at most. */
+    private List<Stop> left(long now, long known) {
         List<Stop> rare = new ArrayList<>(), other = new ArrayList<>(), any = new ArrayList<>();
         for (Stop s : stops) {
-            if (recent(s.plane.hex, now, AGAIN_MS)) continue;
+            if (now - s.at >= known || recent(s.plane.hex, now, AGAIN_MS)) continue;
             any.add(s);
             if (!recent(s.kind, now, KIND_MS)) (s.rare ? rare : other).add(s);
         }
