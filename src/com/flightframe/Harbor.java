@@ -207,6 +207,7 @@ final class Harbor {
             places.clear();
             lying.clear();
             for (Ship s : Ship.all) {
+                s.onward(now);
                 Ship.Place p = s.place(now);
                 places.put(s, p);
                 if (p.in == null || p.how == Ship.LOST) continue;
@@ -220,7 +221,7 @@ final class Harbor {
         if (heardFor != source.version) {
             heardFor = source.version;
             for (Ship s : Ship.all) {
-                if (s.at == 0 || s.rough) continue;
+                if (s.at == 0 || s.rough || s.supposed()) continue;
                 boolean tracked = m.prefs.sails(s) || s.id().equals(t.guest) && !t.touring;
                 if (news.heard(s, now, tracked) && tracked && t.sounds != null) t.sounds.ship();
             }
@@ -736,7 +737,7 @@ final class Harbor {
         switch (p.how) {
             case Ship.DOCKED: return (p.anchored ? "Off " : "In ") + p.in.name;
             case Ship.LATE: return time ? "Was due in " + p.in.name : "In " + p.in.name;
-            case Ship.SAILING: return s.to == null ? "At sea" : "To " + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands, s.to) : "");
+            case Ship.SAILING: return s.to == null ? "At sea" : (s.usual ? "Likely to " : "To ") + s.to.name + (time && p.lands > 0 ? ", " + when(p.lands, s.to) : "");
             case Ship.STILL: return p.guess ? "Last seen " + ago(s) : "Not moving";
             default: return s.at == 0 ? "No location yet" : "Last seen " + ago(s);
         }
@@ -752,7 +753,7 @@ final class Harbor {
     private String when(long at, Ship.Port p) { return m.prefs.when(at, p.zone()); }
 
     private static String ago(Ship s) {
-        long min = Math.max(0, System.currentTimeMillis() - s.at) / 60000;
+        long min = Math.max(0, System.currentTimeMillis() - s.heard) / 60000;
         return min < 2 ? "just now" : min < 60 ? min + " min ago" : min < 120 ? "an hour ago" : min < 48 * 60 ? min / 60 + " hours ago" : min / 1440 + " days ago";
     }
 
@@ -930,7 +931,7 @@ final class Harbor {
         float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, body = 226;
         String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands, s.to) : "");
         String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : origin == null ? null : new String[] {"From", origin.name},
-            {docked ? "Next" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
+            {docked ? s.usual ? "Likely next" : "Next" : s.usual ? "Likely to" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
         float tight = 1;
         if (listed) {
             body -= 46;
@@ -966,7 +967,7 @@ final class Harbor {
             }
             line(c, lines[1][0], lines[1][1], x, y, inner);
         }
-        m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (listed ? ". Port times, can change" : p.guess && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
+        m.say(c, m.fit((p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s) + (listed ? ". Port times, can change" : p.guess && !s.supposed() && !s.said.isEmpty() ? ", bound for " + s.said : ""), 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);
         float half = (inner - 10) / 2, foot = top + tall - 68;
         m.textButton(c, watched ? "Watching \u2713" : "Watch", new RectF(x, foot, x + half, foot + 48), false, () -> watch(s, !watched));
