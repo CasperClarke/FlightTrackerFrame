@@ -616,7 +616,7 @@ final class Space {
     /** Stands for what the list and the card show. The scene counts the seconds by itself. */
     long showing() {
         long now = System.currentTimeMillis(), k = m.tracker.guest.hashCode() + source.version * 7L;
-        for (Launch l : shown) k = k * 31 + l.id.hashCode() + l.status * 3 + l.net + (long) Math.floor(l.since(now) / 60) + next(l.steps(), time(l, now)) * 5 + (time(l, now) >= 0 ? 1 : 0);
+        for (Launch l : shown) k = k * 31 + l.id.hashCode() + l.status * 3 + (m.tracker.sounds != null && m.tracker.sounds.hears(l) ? 11 : 0) + l.net + (long) Math.floor(l.since(now) / 60) + next(l.steps(), time(l, now)) * 5 + (time(l, now) >= 0 ? 1 : 0);
         for (Homecoming h : coming) k = k * 31 + h.id.hashCode() + (long) Math.floor(h.left(now) / 60);
         for (Orbit.Pass p : passes.values()) k = k * 31 + (p == null ? 1 : p.rises);
         return k;
@@ -749,7 +749,10 @@ final class Space {
             }
             m.say(c, l != null ? "Times and path are estimates" : "The path is an estimate", x, top + tall - 82, 12.5f, 0xffaeb7b5, m.regular);
         }
-        m.textButton(c, ahead(id) ? "Close" : "Stop following", new RectF(x, top + tall - 68, x + inner, top + tall - 20), true, m.tracker::stopGuest);
+        final Sounds sounds = m.tracker.sounds;
+        boolean heard = l != null && !ahead(id) && sounds != null;
+        if (heard) m.speaker(c, x + inner - 24, top + tall - 44, sounds.hears(l), () -> { sounds.turn(l); m.panels.invalidate(); });
+        m.textButton(c, ahead(id) ? "Close" : "Stop following", new RectF(x, top + tall - 68, x + inner - (heard ? 62 : 0), top + tall - 20), true, m.tracker::stopGuest);
     }
 
     private void title(Canvas c, String s, String beside, float x, float y, float inner) {

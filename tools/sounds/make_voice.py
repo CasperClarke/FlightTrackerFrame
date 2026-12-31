@@ -1,6 +1,6 @@
-"""Makes the voice of the rocket launches, assets/sounds/voice. Needs numpy, scipy, soundfile, sherpa-onnx and ffmpeg.
+"""Makes the voice of the rocket launches, assets/sounds_voice_*.ogg. Needs numpy, scipy, soundfile, sherpa-onnx and ffmpeg.
 
-    python make_voice.py kokoro-en-v0_19 ../../assets/sounds/voice
+    python make_voice.py kokoro-en-v0_19 ../../assets
 
 The voice is no real person's: it is worked out by Kokoro 82M (https://huggingface.co/hexgrad/Kokoro-82M, Apache 2.0), and mixed from
 two of its made-up voices. The first argument is the folder in kokoro-en-v0_19.tar.bz2, from
@@ -87,7 +87,7 @@ if __name__ == '__main__':
     os.makedirs(out, exist_ok=True)
     tts, all = speaker(folder, mix), 0
     for name, x in [('count', count(tts))] + [(n, say(tts, w)) for n, w in LINES.items()]:
-        f = os.path.join(out, name + '.ogg')
+        f = os.path.join(out, 'sounds_voice_' + name + '.ogg')
         write(clear(x), f)
         all += os.path.getsize(f)
         print(name, round(len(x) / R, 2), 's', os.path.getsize(f))

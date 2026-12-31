@@ -28,6 +28,8 @@ final class Sounds {
     private final Player effect = new Player(), voice = new Player();
     private String next = "";                   // What the voice says after this.
     private String trying = "", about = "";     // trying: only to hear what it is like. about: the launch that is spoken of.
+    private String picked = "";                 // The launch whose sound was turned on or off by hand, on its card.
+    private boolean loud;                       // Which of the two.
     private boolean shown;
 
     Sounds(Context context, Prefs prefs) {
@@ -56,8 +58,9 @@ final class Sounds {
 
     /** About once a second: the launch the map follows, or null. drawn: seconds since its liftoff as the map shows them. real: by the planned time. */
     void launch(Launch l, double drawn, double real) {
-        boolean heard = l != null && (l.practice ? prefs.sounds && shown : on());  // One that is tried out is heard at night too: somebody is there.
-        if (!about.isEmpty() && (!heard || !about.equals(l.id))) { about = ""; announcer.forget(); stop(); }  // The map has left it.
+        if (l == null && picked.equals("practice")) picked = "";  // The next one is tried out anew.
+        boolean heard = l != null && hears(l);
+        if (!about.isEmpty() && (!heard || !about.equals(l.id))) leave();
         if (!heard) return;
         about = l.id;
         for (Announcer.Line line : announcer.hear(l, drawn, real)) {
@@ -66,8 +69,28 @@ final class Sounds {
         }
     }
 
+    private void leave() {
+        about = "";
+        announcer.forget();
+        stop();
+    }
+
+    /** Whether this launch can be heard: as anything else, unless somebody has turned its sound on or off. */
+    boolean hears(Launch l) { return l.id.equals(picked) ? loud && shown : on(); }
+
+    /** Turns the sound on or off for this launch alone. In the night hours, or with sounds switched off, it is off until then. */
+    void turn(Launch l) {
+        loud = !hears(l);
+        picked = l.id;
+        if (!loud && about.equals(l.id)) leave();
+    }
+
+    /** Whether somebody has turned the sound on for the launch on the map, and so wants to go on seeing it. */
+    boolean wanted() { return loud && !about.isEmpty() && about.equals(picked); }
+
     /** The launch the map followed is over, by itself. word: the last thing to be said about it, or empty. */
     void over(String word) {
+        picked = "";
         if (about.isEmpty()) return;
         about = "";
         announcer.forget();
@@ -140,7 +163,7 @@ final class Sounds {
         void start(String name) {
             stop();
             MediaPlayer p = new MediaPlayer();
-            try (AssetFileDescriptor f = app.getAssets().openFd("sounds/" + name + ".ogg")) {
+            try (AssetFileDescriptor f = app.getAssets().openFd("sounds_" + name.replace('/', '_') + ".ogg")) {  // No folders in assets: aapt2 on Windows writes them with a backslash, and Android then finds nothing there.
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
                 p.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength());
                 p.setOnPreparedListener(x -> { if (x == player) x.start(); });
