@@ -312,7 +312,7 @@ final class Ships {
             main.post(() -> {
                 asking = false;
                 Plans.took(g, got, gone, now, SystemClock.elapsedRealtime());
-                if (refused) Plans.refused(g.source, SystemClock.elapsedRealtime());
+                if (refused) Plans.refused(g.source, now);
                 planned = true;
                 if (got == null) return;
                 version++;

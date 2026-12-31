@@ -191,7 +191,7 @@ public class PlansChecks {
         }
         int[] night = new int[10];
         for (long o : at) night[(int) ((o - now) / (24 * HOUR))]++;
-        is("every ship, at most 8 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 8 && night[0] <= 90 && night[1] <= 90 && night[3] > 0, true);
+        is("every ship, at most 6 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 6 && night[0] <= 62 && night[1] <= 62 && night[4] > 0, true);
         int seldom = 9, often = 0;
         for (Map.Entry<String, Integer> e : times.entrySet()) if (e.getKey().endsWith(String.valueOf(jan))) { seldom = Math.min(seldom, e.getValue()); often = Math.max(often, e.getValue()); }
         is("each every five nights", seldom + " " + often, "2 2");
@@ -200,8 +200,19 @@ public class PlansChecks {
         Plans.took(new Plans.Page(1, "SHIP0", jan, ""), new ArrayList<Plans.Stop>(), false, now, 1);
         Plans.took(new Plans.Page(1, "SHIP1", jan, ""), new ArrayList<Plans.Stop>(), false, now - 2 * 24 * HOUR, 1);
         is("the oldest first", Plans.due(many(2), now + 5 * 24 * HOUR, 1000000).key(), "1 SHIP1 " + jan);
-        Plans.refused(1, 1000000);
-        is("refused: not before the next night", Plans.due(many(2), now + 5 * 24 * HOUR, 1000000 + 11 * HOUR) + " " + (Plans.due(many(2), now + 5 * 24 * HOUR, 1000000 + 13 * HOUR) != null), "null true");
+        long day = 24 * HOUR, when = now + 5 * day;
+        Plans.refused(1, when);
+        is("refused: not before the next night", Plans.due(many(2), when + 11 * HOUR, 1000000 + 11 * HOUR) + " " + (Plans.due(many(2), when + 13 * HOUR, 1000000 + 13 * HOUR) != null), "null true");
+        Plans.refused(1, when += day);
+        Plans.refused(1, when += 2 * day);
+        String shut = Plans.text(Plans.keep());
+        Plans.forget();
+        Plans.on[0] = Plans.on[2] = false;
+        Plans.open(Plans.parse(shut));
+        is("the third time in a row for four nights, over a restart too", Plans.due(many(2), when + 3 * day, 9 * day) + " " + (Plans.due(many(2), when + 4 * day, 10 * day) != null), "null true");
+        Plans.took(new Plans.Page(1, "SHIP0", jan, ""), new ArrayList<Plans.Stop>(), false, when += 4 * day, 10 * day);
+        Plans.refused(1, when);
+        is("one that answered again begins anew", Plans.due(many(2), when + 13 * HOUR, 12 * day) != null, true);
 
         // ---- the livery file's plans, for days that no page of its own covers
         Plans.forget();

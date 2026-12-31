@@ -24,12 +24,12 @@ final class Plans {
     static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, COUNT = 3;  // The later ones go before the earlier ones.
     static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live"};
     static final boolean[] on = {true, true, true};
-    static final int MOST = 80;  // Pages of CruiseTimetables.com in a night. Each of the 290 ships comes round every five nights, and once in the second half of a month for the next.
+    static final int MOST = 60;  // Pages of CruiseTimetables.com in a night, so that each of the 290 ships comes round about every five nights. The site refused a reader on December 31, 2026, after 108 pages at nine a minute.
     static boolean quiet = true;  // Nobody uses the frame, and it isn't getting an update. Pages are only read then.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.
 
     private static final long MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-    static final long APART = MINUTE / 2, PAUSE = 3 * MINUTE, NIGHT = 20 * HOUR, FIRST_REST = HOUR, LAST_REST = DAY;
+    static final long APART = MINUTE / 2, PAUSE = 5 * MINUTE, NIGHT = 20 * HOUR, FIRST_REST = HOUR, LAST_REST = DAY;
     private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 7 * HOUR;
     private static final long[] GOOD = {12 * HOUR, 5 * DAY - 4 * HOUR, 36 * HOUR};
     static int ahead = 40;  // Days that are kept, and the past ones, which say where a ship is that nobody hears, after a restart too.
@@ -66,6 +66,8 @@ final class Plans {
     private static final Map<String, Long> tried = new HashMap<>();  // When a page was read or asked for in vain, by its key.
     private static final long[] next = new long[COUNT], rest = new long[COUNT];
     private static Map<String, String> listed = new HashMap<>();  // The ships that Cruise Port Live has a page for, and what it is called there.
+    private static final long[] until = new long[COUNT];  // How long a site that refused is left alone, and how often in a row it did.
+    private static final int[] times = new int[COUNT];
     private static long ranAt;    // When the last look through the sites began.
     private static boolean done;  // That one is over.
     private static int pair;       // CruiseTimetables.com is asked for two pages, then left alone for some minutes.
@@ -171,7 +173,7 @@ final class Plans {
             ranAt = now;
             done = false;
         }
-        for (int i = 0; i < COUNT; i++) if (on[i] && real >= next[i]) return true;
+        for (int i = 0; i < COUNT; i++) if (on[i] && real >= next[i] && !shut(i, now)) return true;
         return false;
     }
 
@@ -183,7 +185,7 @@ final class Plans {
         int today = (int) (now / DAY), month = month(today);
         boolean waits = false;
         for (int i = 0; i < COUNT; i++) waits |= on[i] && real < next[i];
-        if (on[LIVE] && real >= next[LIVE]) {
+        if (on[LIVE] && real >= next[LIVE] && !shut(LIVE, now)) {
             Page g = new Page(LIVE, "", month, "https://cruiseportlive.com/ships/");
             Long t = tried.get(g.key());
             if (t == null || now - t > 7 * DAY || listed.isEmpty() && old(g, now)) return g;
@@ -192,8 +194,8 @@ final class Plans {
                 if (slug != null && old(g = new Page(LIVE, name, 0, "https://cruiseportlive.com/ships/" + slug + "/"), now)) return g;
             }
         }
-        if (on[CARIBBEAN] && real >= next[CARIBBEAN]) for (Page g : caribbean(today, today + 7)) if (old(g, now)) return g;
-        if (on[TIMETABLES] && real >= next[TIMETABLES] && lately(now) < MOST) for (int k = 0; k < 3; k++) {  // The pages never read, then the oldest: what one night has no time for comes first in the next.
+        if (on[CARIBBEAN] && real >= next[CARIBBEAN] && !shut(CARIBBEAN, now)) for (Page g : caribbean(today, today + 7)) if (old(g, now)) return g;
+        if (on[TIMETABLES] && real >= next[TIMETABLES] && !shut(TIMETABLES, now) && lately(now) < MOST) for (int k = 0; k < 3; k++) {  // The pages never read, then the oldest: what one night has no time for comes first in the next.
             Page best = null;
             long since = 0;
             for (Ship s : wanted) {
@@ -248,6 +250,7 @@ final class Plans {
         rest[g.source] = stops != null || gone ? 0 : Math.min(LAST_REST, Math.max(FIRST_REST, rest[g.source] * 2));
         next[g.source] = real + (long) ((rest[g.source] > 0 ? rest[g.source] : g.source == TIMETABLES && ++pair % 2 == 0 ? PAUSE : APART) * (1 + 0.3 * random.nextDouble()));
         if (stops == null) return;
+        times[g.source] = 0;
         if (g.source == LIVE && g.of.isEmpty()) {  // The list of ships.
             Map<String, String> m = new HashMap<>();
             for (Stop t : stops) m.put(t.ship, t.port);
@@ -280,8 +283,15 @@ final class Plans {
         version++;
     }
 
-    /** The site doesn't want to be asked: it is left alone until the next night, and what was read before stays. */
-    static void refused(int source, long real) { next[source] = real + 12 * HOUR; }
+    /** The site doesn't want to be asked: it is left alone until the next night, then for two nights, four, eight and at most sixteen. What was read before stays. */
+    static void refused(int source, long now) {
+        times[source] = Math.min(times[source] + 1, 5);
+        until[source] = now + (DAY << times[source] - 1) - 12 * HOUR;
+    }
+
+    /** Whether the site has to be left alone. */
+    private static boolean shut(int source, long now) { return now < until[source] && until[source] - now < 17 * DAY; }
+
 
     private static void fill(Stop o, Stop t) {
         if (o.comes < 0) o.comes = t.comes;
@@ -629,13 +639,14 @@ final class Plans {
     static Object[] keep() {
         List<Stop> l = new ArrayList<>();
         for (List<Stop> x : all.values()) l.addAll(x);
-        return new Object[] {l, new HashMap<>(tried), listed, ranAt};
+        return new Object[] {l, new HashMap<>(tried), listed, ranAt, until.clone(), times.clone()};
     }
 
     /** That, to be kept in a file. Any thread. */
     @SuppressWarnings("unchecked")
     static String text(Object[] kept) {
         StringBuilder b = new StringBuilder("1\nR\t").append(kept[3]);
+        for (int i = 0; i < COUNT; i++) b.append("\nU\t").append(i).append('\t').append(((long[]) kept[4])[i]).append('\t').append(((int[]) kept[5])[i]);
         for (Map.Entry<String, String> e : ((Map<String, String>) kept[2]).entrySet()) b.append("\nL\t").append(e.getKey()).append('\t').append(e.getValue());
         for (Map.Entry<String, Long> e : ((Map<String, Long>) kept[1]).entrySet()) b.append("\nP\t").append(e.getKey()).append('\t').append(e.getValue());
         String ship = "";
@@ -653,12 +664,15 @@ final class Plans {
         Map<String, Long> at = new HashMap<>();
         Map<String, String> list = new HashMap<>();
         long ran = 0;
+        long[] shut = new long[COUNT];
+        int[] often = new int[COUNT];
         Map<String, String> same = new HashMap<>();  // One copy of each name.
         try {
             for (String l : kept.split("\n")) {
                 String[] f = l.split("\t", -1);
                 if (f[0].equals("P")) at.put(f[1], Long.parseLong(f[2]));
                 if (f[0].equals("R")) ran = Long.parseLong(f[1]);
+                if (f[0].equals("U")) { int i = Integer.parseInt(f[1]); shut[i] = Long.parseLong(f[2]); often[i] = Math.max(0, Math.min(5, Integer.parseInt(f[3]))); }
                 if (f[0].equals("L")) list.put(f[1], f[2]);
                 if (!f[0].equals("S")) continue;
                 List<Stop> its = new ArrayList<>();
@@ -676,7 +690,7 @@ final class Plans {
                 out.put(f[1], its);
             }
         } catch (RuntimeException e) { return null; }
-        return new Object[] {out, at, list, ran};
+        return new Object[] {out, at, list, ran, shut, often};
     }
 
     /** Without effect once a page was read. */
@@ -687,6 +701,8 @@ final class Plans {
         tried.putAll((Map<String, Long>) had[1]);
         listed = (Map<String, String>) had[2];
         ranAt = (Long) had[3];
+        System.arraycopy((long[]) had[4], 0, until, 0, COUNT);
+        System.arraycopy((int[]) had[5], 0, times, 0, COUNT);
         made.clear();
         version++;
     }
@@ -699,7 +715,7 @@ final class Plans {
         listed = new HashMap<>();
         ranAt = 0;
         done = false;
-        for (int i = 0; i < COUNT; i++) { next[i] = rest[i] = 0; on[i] = true; }
+        for (int i = 0; i < COUNT; i++) { next[i] = rest[i] = until[i] = times[i] = 0; on[i] = true; }
     }
 
     private Plans() {}

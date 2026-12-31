@@ -1,8 +1,8 @@
 # Reads the planned port calls of the big cruise lines' ships from CruiseTimetables.com, once, for the flight frames.
-# One page at a time with a pause between, about 45 minutes. It keeps dates, times and ports only, in one file on the desktop:
+# One page at a time with a pause between, two hours for each month. It keeps dates, times and ports only, in one file on the desktop:
 #     flight-tracker-schedules.txt
-# It stops by itself when the site refuses. Started again, it goes on where it stopped.
-param([string]$Site = 'https://www.cruisetimetables.com', [string]$To = '', [int]$Pause = 5, [int]$Most = 0)
+# It stops by itself when the site refuses: on December 31, 2026, it did after 108 pages at one every 7 seconds. Started again, it goes on where it stopped.
+param([string]$Site = 'https://www.cruisetimetables.com', [string]$To = '', [int]$Pause = 30, [int]$Most = 0)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
