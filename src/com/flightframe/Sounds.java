@@ -140,7 +140,7 @@ final class Sounds {
         void start(String name) {
             stop();
             MediaPlayer p = new MediaPlayer();
-            try (AssetFileDescriptor f = app.getAssets().openFd("sounds/" + name + ".ogg")) {
+            try (AssetFileDescriptor f = app.getAssets().openFd("sounds_" + name.replace('/', '_') + ".ogg")) {  // No folders in assets: aapt2 on Windows writes them with a backslash, and Android then finds nothing there.
                 p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
                 p.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength());
                 p.setOnPreparedListener(x -> { if (x == player) x.start(); });

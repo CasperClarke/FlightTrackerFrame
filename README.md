@@ -202,7 +202,7 @@ python tools/check_api.py
 ```
 
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
-over a copy signed with the same key.
+over a copy signed with the same key. `assets` has no folders: on Windows the build writes them so that Android can't open what is in them, and then stops.
 
 `tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):

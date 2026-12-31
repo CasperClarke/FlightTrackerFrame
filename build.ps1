@@ -16,6 +16,8 @@ $src = Get-ChildItem src -Recurse -Filter *.java | ForEach-Object FullName
 & "$bt\d8.bat" --release --min-api 23 --lib $jar --output build\dex build\classes.jar $conscrypt; Assert-Ok 'd8'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::Open((Resolve-Path build\base.apk), 'Update')
+# aapt2 on Windows writes a folder in assets with a backslash, and Android then can't open what is in it. So assets has no folders.
+if ($z.Entries | Where-Object { $_.FullName.Contains('\') }) { $z.Dispose(); throw 'assets must not have folders: Android would not find the files in them' }
 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Resolve-Path build\dex\classes.dex), 'classes.dex')
 Get-ChildItem libs\lib -Recurse -Filter *.so | ForEach-Object {
     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $_.FullName, "lib/$($_.Directory.Name)/$($_.Name)")
