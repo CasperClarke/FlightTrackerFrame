@@ -298,3 +298,6 @@ MXCZM|2,3|*
 MXCZM|4|Carnival,Princess,Holland America,*
 MXCZM|5|MSC,Disney,Royal Caribbean,Norwegian,Celebrity,*
 MXCZM|6|Norwegian,Viking,Virgin,Oceania,Regent,*
+MATNG|0|Celebrity,TUI Cruises,Norwegian,Carnival,*
+MATNG|1|Ritz-Carlton,Viking,Explora Journeys,Oceania,*
+BEZEE|1|Cunard,Viking,Oceania,*

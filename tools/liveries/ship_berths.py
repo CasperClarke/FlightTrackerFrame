@@ -363,6 +363,7 @@ IEDUB|2|*|53.34606,-6.20627,4|
 NLAMS|1|*|52.37862,4.91536,106|
 NLRTM|1|*|51.90601,4.48550,230|
 BEZEE|1|*|51.33978,3.20739,314|
+BEZEE|2|Cunard,Viking,Oceania,*|51.33790,3.21050,134|
 FRLEH|1|MSC,AIDA,Viking,Princess,Norwegian,Royal Caribbean,*|49.48019,0.10910,288|
 FRLEH|2|TUI Cruises,Royal Caribbean,Norwegian,*|49.47890,0.11622,281|
 FRCER|1|*|49.64743,-1.61600,173|
@@ -425,10 +426,11 @@ ESBCN|5|Costa,AIDA,P&O Cruises,Holland America,Princess,*|41.35455,2.17557,26|
 ESBCN|6|Royal Caribbean,Norwegian,Ritz-Carlton,Regent,*|41.35813,2.17777,26|
 ESBCN|7|Oceania,Azamara,Holland America,Ritz-Carlton,*|41.37073,2.18081,120|
 ESPMI|1|TUI Cruises,AIDA,Costa,Royal Caribbean,Princess,Cunard,Explora Journeys,*|39.54814,2.63191,226|
-ESPMI|2|MSC,Silversea,Oceania,Celebrity,Viking,Princess,Explora Journeys,*|39.55427,2.63094,92|
+ESPMI|2|MSC,Silversea,Oceania,Celebrity,Viking,Princess,Explora Journeys,*|39.55425,2.63165,92|
 ESPMI|3|Norwegian,Silversea,Regent,Cunard,Explora Journeys,Viking,Ritz-Carlton,*|39.55387,2.63496,49|
 ESPMI|4|Azamara,Regent,Ritz-Carlton,*|39.55153,2.62596,44|
 ESPMI|5|Four Seasons,*|39.55275,2.63174,271|
+ESPMI|6|*|39.55436,2.62852,272|
 ESVLC|1|MSC,Silversea,TUI Cruises,Costa,Norwegian,Viking,*|39.45472,-0.32450,112|
 ESVLC|2|Silversea,AIDA,Oceania,Viking,*|39.45654,-0.32525,39|
 ESALC|1|MSC,Oceania,Norwegian,*|38.33238,-0.48513,226|
@@ -454,6 +456,7 @@ ESBIO|1|Royal Caribbean,MSC,TUI Cruises,*|43.34076,-3.02542,279|
 ESBIO|2|Silversea,TUI Cruises,*|43.33855,-3.02386,99|
 ESACE|1|AIDA,P&O Cruises,Costa,MSC,TUI Cruises,Celebrity,*|28.96583,-13.53315,30|
 ESACE|2|Cunard,AIDA,Oceania,TUI Cruises,Celebrity,*|28.96790,-13.52758,196|
+ESACE|3|*|28.96552,-13.52832,196|
 ESSCT|1|AIDA,Celebrity,TUI Cruises,MSC,Norwegian,Cunard,Oceania,*|28.47121,-16.24202,27|
 ESSCT|2|P&O Cruises,AIDA,Costa,Cunard,*|28.47271,-16.24532,20|
 ESSCT|3|TUI Cruises,MSC,Norwegian,Oceania,Cunard,*|28.47484,-16.23961,36|
@@ -562,8 +565,9 @@ GRJMK|anchorage|*|37.45491,25.30840,-1|a
 GRJMK|anchorage 2|*|37.46468,25.31569,-1|a
 GRJMK|anchorage 3|*|37.45515,25.32239,-1|a
 GRJMK|anchorage 4|*|37.44667,25.31929,-1|a
-GRCFU|1|*|39.62738,19.90655,140|
-GRCFU|2|*|39.62912,19.90213,174|
+GRCFU|1|*|39.63315,19.90342,87|
+GRCFU|2|*|39.63245,19.90338,87|
+GRCFU|3|*|39.63327,19.90723,268|
 GRKAK|1|MSC,Norwegian,Princess,Carnival,Oceania,*|37.64613,21.32091,240|
 GRKAK|2|Viking,AIDA,Silversea,Oceania,Regent,Carnival,*|37.64576,21.32497,207|
 GRKAK|3|Viking,Oceania,*|37.64544,21.32129,61|
@@ -712,7 +716,8 @@ BRBEL|1|*|-1.30129,-48.49022,171|
 GBBEL|1|*|54.62606,-5.88500,36|
 FRAJA|1|AIDA,Princess,TUI Cruises,Viking,*|41.92081,8.74239,106|
 FRAJA|2|Oceania,Viking,*|41.92247,8.74245,91|
-MATNG|1|*|35.79090,-5.79648,95|
+MATNG|1|Celebrity,TUI Cruises,Norwegian,Carnival,*|35.79090,-5.79648,95|
+MATNG|2|Ritz-Carlton,Viking,Explora Journeys,Oceania,*|35.79113,-5.79980,95|
 THKSM|anchorage|*|9.53000,99.92000,-1|a
 KHKOS|1|*|10.64695,103.50330,25|
 KHKOS|2|*|10.64758,103.50590,115|
