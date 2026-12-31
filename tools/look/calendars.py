@@ -142,7 +142,19 @@ def san_francisco():
         yield 'USSFO', a, clock(m[5] or ''), clock(m[10] or '') + ('+%d' % (b - a).days if b > a else ''), m[1], m[6].replace('N/A', ''), m[11].replace('N/A', '')
 
 
-ALL = dict(virgin_islands=virgin_islands, nassau=nassau, san_juan=san_juan, aruba=aruba, alaska=alaska, san_diego=san_diego, galveston=galveston, san_francisco=san_francisco)
+def cozumel():
+    """All piers there and the anchorage, from the state's port authority. It knows only about ten days ahead, but also what was called off (red)."""
+    for i in range(3):
+        m = TODAY.month - 1 + i
+        t = get('https://servicios.apiqroo.com.mx/programacion/controller.php?anio=%d&mes=%02d&status=0&doAction=arribos.history.get' % (TODAY.year + m // 12, m % 12 + 1)).decode()
+        for row in re.findall(r'<tr id="tr-id-.*?</tr>', t, re.S):
+            c = [html.unescape(re.sub('<[^>]+>', '', x)).strip() for x in re.findall(r'<td>(.*?)</td>', row, re.S)]
+            if 'circle_red' in row: continue
+            a, b = clock(c[4]), clock(c[5])
+            yield 'MXCZM', D.datetime.strptime(c[3], '%d/%m/%Y').date(), a, b + ('+1' if '-' not in (a, b) and b < a else ''), re.sub(r'^M/?[SVY]\.? ', '', c[2]), '', ''
+
+
+ALL = dict(virgin_islands=virgin_islands, nassau=nassau, san_juan=san_juan, aruba=aruba, alaska=alaska, san_diego=san_diego, galveston=galveston, san_francisco=san_francisco, cozumel=cozumel)
 
 
 def main(which):
