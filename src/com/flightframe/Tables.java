@@ -65,7 +65,7 @@ final class Tables {
             case "rare": case "tour": full(f, 4); if (!f[0].matches("[TRA]")) throw new IllegalArgumentException(kind); return true;
             case "lane": full(f, 2); Sea.lane(f[1]); return true;
             case "pace": full(f, 3); return Sea.Way.check(f);
-            case "usual": full(f, 2); Long.parseLong(f[0]); return true;  // For Habits.
+            case "usual": full(f, 2); return true;  // For Habits.
             case "calls": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Calls.
             default: return false;
         }
