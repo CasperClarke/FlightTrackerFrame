@@ -58,8 +58,8 @@ def conquest_top(kind='conquest'):
     if kind == 'splendor': o += [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(540, 628, -40, 40, 6)), *[S('#f4f8fa', 1.2, (540 + i * 15, 40), (540 + i * 15, -40)) for i in range(1, 6)]]
     return o + roof(642 + fx, 772 + fx, -30, 30) + court(782 + fx, 838 + fx, 28) + (tailtop(708 + fx, 1) if kind != 'fortuna' else stack(706, 0, 20, 20, '#4fb3b8', '#1f7f8a', 5)) + aftpool(886, b - 9, x1=984)
 
-def spirit(costa=False, isle=False):
-    """Spirit's class, and Luminosa, which Costa built from the same plan. isle: Costa Atlantica, now with Margaritaville."""
+def spirit(costa=False, isle=False, deli=False):
+    """Spirit's class, and Luminosa, which Costa built from the same plan. isle: Costa Atlantica, now with Margaritaville. deli: Costa Deliziosa, still with Costa, her yellow funnel further aft."""
     q, h = hull(64, 48, 46, 66, 250); look = dict(wall='#ece9dd', room='#5a6f79', rl='#8fb3bd') if costa else BLACK
     front = [(58, 60), (82, 76), (98, 96), (106, 118), (134, 136), (152, 146)]; aft = [(996, 44), (984, 70), (974, 96), (962, 120), (950, 142)]
     o = terraces(944, 994, 46, 8.6, 2, 6) + [G('#f4f6f6', '#c6d0d6', 66, 44, (36, 52), (50, 66), (280, 66), (280, 44)), G('#f4f6f6', '#c6d0d6', 66, 42, (850, 42), (850, 66), (980, 66), (990, 42))]
@@ -70,6 +70,10 @@ def spirit(costa=False, isle=False):
     o += rail(190, 940, d, 4) + house(196, 330, d, d + 11, 14, 12, 'win') + tower(236, d + 11, 46, 24) + [S('#dfe5e8', 1, (x, d + 4), (x, d + 24)) for x in (184, 344)]
     if isle:
         o += dome(424, d, 8) + dome(442, d, 8) + house(556, 850, d, d + 9, 6, 14, 'win') + house(620, 760, d + 9, d + 18, 8, 6, 'win') + dome(578, d + 9, 7) + dome(790, d + 9, 7)
+    elif deli:
+        o += dome(548, d, 8) + dome(568, d, 8) + house(600, 812, d, d + 9, 6, 10, 'win') + house(650, 770, d + 9, d + 17, 6, 6, 'win') + house(330, 480, d, d + 8, 10, 10)
+        o += [G('#33404b', '#0f1418', d + 60, d + 48, (668, d + 48), (666, d + 60), (729, d + 60), (727, d + 48)), H('#f6c93f', '#c08f12', 670, 725, (670, d + 9), (671, d + 50), (724, d + 50), (725, d + 9)), R('#1a3a6b', 666, 729, d + 50, d + 53), *pipes(676, d + 60, 6, 8, 6, 5), text(684, d + 19, 32, '#1f3f8f', 'C', 0)]
+        o += [H('#f6c93f', '#c08f12', 834, 844, (834, d), (835, d + 24), (843, d + 24), (844, d)), G('#f6c93f', '#c08f12', d + 12, d, (878, d), (890, d + 5, 893, d + 12), (896, d + 5, 910, d))]
     elif costa:
         o += dome(420, d, 9) + dome(452, d, 9) + dome(640, d, 8) + house(500, 690, d, d + 10, 6, 14, 'win') + dome(516, d + 10, 9) + house(740, 850, d, d + 9, 5, 8, 'win')
         # A round funnel in Carnival's colors, under a black crown.
@@ -79,13 +83,14 @@ def spirit(costa=False, isle=False):
         o += dome(424, d, 8) + dome(442, d, 8) + dome(530, d, 7) + house(556, 850, d, d + 9, 6, 14, 'win') + dome(578, d + 9, 7) + dome(593, d + 9, 7)
         o += [G('#cf3442', '#8e1622', d + 50, d + 9, (612, d + 9), (650, d + 24), (674, d + 48), (690, d + 48), (690, d + 9)), *[S('#e8949c', .8, (626 + i * 12, d + 10), (626 + i * 12, d + 12 + i * 5)) for i in range(5)], S('#ffffff', .9, (612, d + 9), (650, d + 24))]
         o += tail(696, d + 9, 66, .92)
-    o += [RG('#22303b', '#7e8e99', 262, 852, 47, 64), win(270, 850, 64, 39, 2.4, 17, '#eef2f3')] + (boats([328, 364, 400, 436], 61, 33, '#e6ebee') + boats([474, 511, 548, 750, 787, 824], 61, 35, ORANGE) if isle else boats([296 + i * 41 for i in range(6)], 61, 37, '#f0b45a' if costa else ORANGE) + boats([700 + i * 44 for i in range(3)], 61, 39, '#e6ebee' if costa else ORANGE)) + [R('#f6f7f6', 254, 900, 63.2, 65.4)]
+    o += [RG('#22303b', '#7e8e99', 262, 852, 47, 64), win(270, 850, 64, 39, 2.4, 17, '#eef2f3')] + (boats([328, 364, 400, 436], 61, 33, '#e6ebee') + boats([474, 511, 548, 750, 787, 824], 61, 35, ORANGE) if isle else boats([296 + i * 41 for i in range(6)], 61, 37, '#f0b51f' if deli else '#f0b45a' if costa else ORANGE) + boats([700 + i * 44 for i in range(3)], 61, 39, '#f0b51f' if deli else '#e6ebee' if costa else ORANGE)) + [R('#f6f7f6', 254, 900, 63.2, 65.4)]
     o += h + [PAINT] + (ports(330, 780, 27, 8, 3) if not isle else bowports(330, 420, 27, 8, 3) + ports(424, 780, 27, 8, 3) + bowports(330, 420, 16, 12, 2.4)) + [w for x in ((420, 520, 640, 770, 850) if not isle else (330, 420, 520, 640, 770, 850)) for w in ports(x, x + 60, 39, 9, 5.4)] + ports(480, 780, 16, 12, 2.2) + (ports(152, 250, 47, 14, 4.4) if not isle else [])
-    return o + boot('#8e1622' if not isle else '#1f4f9f', 66, h=2) + [OWN] + ([] if isle else carnivallogo(800, 5, .72))
-def spirit_top(costa=False, isle=False):
+    return o + boot('#8e1622' if not isle else '#1f4f9f', 66, h=2) + [OWN] + ([] if isle or deli else carnivallogo(800, 5, .72))
+def spirit_top(costa=False, isle=False, deli=False):
     b = 55
     o = base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#e9a94c' if costa else '#de5528', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + globe(392, 18, 7) + globe(420, -14, 7) + lido(440, 502, b - 9, 1)
     if isle: return o + roof(556, 760, -30, 30) + stack(690, 0, 19, 19, '#4fb3b8', '#1f7f8a', 5) + lido(772, 850, b - 9, 1) + aftpool(884, b - 9, x1=970)
+    if deli: return base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#f0b51f', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + roof(334, 480, -34, 34, bars=8) + lido(488, 592, b - 9, 1) + globe(548, 34, 7) + globe(568, -34, 7) + roof(600, 812, -34, 34, bars=12) + stack(698, 0, 29, 20, '#f3c53c', '#b98a14', 6) + stack(839, 0, 6, 6, '#f3c53c', '#b98a14', 1) + [P('#e0aa24', *circle(888, 0, 13))] + aftpool(910, b - 9, x1=975)
     if costa: o += roof(508, 690, -34, 34, bars=14) + stack(586, 0, 26, 22, '#c33a48', '#7e1522', 5) + globe(520, 10, 7) + globe(652, -14, 7)
     else: return o + [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(446, 498, -45, 45, 6)), *[S('#f4f8fa', 1.2, (446 + i * 13, 45), (446 + i * 13, -45)) for i in range(1, 4)]] + roof(556, 700, -30, 30) + roof(612, 690, -20, 20, '#c5333f', '#7e1522', 8) + tailtop(698, .92) + lido(738, 800, b - 9, 1) + slidestop(840, .85, ('#58a83c', '#8cc152', '#f0b51f')) + aftpool(884, b - 9, x1=970)
     return o + lido(704, 786, b - 9, 1) + court(800, 860, 32) + aftpool(880, b - 9, x1=970)
