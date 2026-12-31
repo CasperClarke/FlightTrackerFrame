@@ -409,7 +409,7 @@ don't talk to each other. Instead, each
 - goes to adsb.lol, with its 500 requests a day for the whole house, only when adsb.fi doesn't work, or for a question that has gone without an
   answer for 50 seconds (the view), 60 (a followed aircraft) or 100 (watched ones). Aircraft leave the map after 75, and a watched one counts as gone after 120.
 
-A frame takes adsb.fi 11 requests a minute with watched tails, with or without an airport nearby, and about 18 while the map is moved all over the place, so about five fit at full speed if it counts over a minute. It doesn't say how
+A frame takes adsb.fi 11 requests a minute with watched tails, with or without an airport nearby, and about 22 while the map is moved all over the place, so about five fit at full speed if it counts over a minute. It doesn't say how
 strictly it counts. More frames get slower news, and aircraft move along their course in between.
 
 ## From and to

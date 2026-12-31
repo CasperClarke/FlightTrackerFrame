@@ -1485,6 +1485,8 @@ final class MapView extends View {
             double col = 360.0 / around, half = (j & 1) * col / 2;
             for (int i = (int) Math.floor((lon - across - half) / col); i <= Math.ceil((lon + across - half) / col); i++) {
                 double x = i * col + half;
+                // Every place belongs to the circle whose middle is nearest: at most 4.2 degrees north or south of it, or half a column to the side.
+                if (Math.abs(at - lat) > tall - 3 + 4.5 || Math.abs(x - lon) > across - 3 + col / 2 + 0.3) continue;
                 x -= 360 * Math.floor((x + 180) / 360);
                 out.add(new double[] {at, x});
             }
