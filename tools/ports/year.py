@@ -7,8 +7,9 @@ python3 year.py write [CODES]         changes fixes.txt, lines.txt and chosen.js
                                       it starts from what final.py made of the old lines.
 python3 year.py missing               places where three or more calls were made and no port of ours is within 9 km
 
-A place with 3 calls of the same course is a berth, if land or a pier is beside it. Berths nobody used in a port with 12 calls go. The most used comes
-first, and a line is put at the berths that take a quarter or more of its calls. Berths in HAND and docks stay as they are."""
+A place with 3 calls of the same course is a berth, if land or a pier is beside it; with 1 or 2 only right at a quay, and with 1 only in ports with
+fewer than 12 calls. A berth more than 40 m along or 9 m aside of where 3 or more ships lay moves there. Berths nobody used in a port with 12 calls go. The most used comes
+first, and a line is put at the berth it uses most and at later ones that take a fifth or more of its calls (the app takes the first row that names it). Berths in HAND and docks stay as they are."""
 import collections,datetime,glob,json,math,os,pickle,statistics as S,subprocess,sys,time
 A_=sys.argv[1:]; sys.argv=sys.argv[:1]; W='write' in A_; only=[a for a in A_ if a.isupper()]
 from geo import *; from lib import *; from tempo import km,clock
@@ -109,11 +110,12 @@ lp=HERE+'/lines.txt'; LN=[l for l in open(lp).read().split('\n') if l]; cp=HERE+
 for k in only or P:
     q=f'{OUT}/f/{k}.pkl'
     if k in HAND or not os.path.exists(q): continue
-    g,a,an=groups(k); o=pickle.load(open(q,'rb')); dock={int(i) for l in LN if l.startswith(k+'|') and l.endswith('|dock') for i in l.split('|')[1].split(',')}
+    g,a,an=groups(k); allc=[1 for c in a for _ in range(c['n'])]; o=pickle.load(open(q,'rb')); dock={int(i) for l in LN if l.startswith(k+'|') and l.endswith('|dock') for i in l.split('|')[1].split(',')}
     B=[dict(b=list(map(float,b[:5])),n=0,who=collections.Counter(),old=i,mv=0) for i,b in enumerate(o['b'])]; A=[tuple(map(float,b[:2])) for b in o['anc']]; log=[]
     for c in a:
         H=hl(c['x'],c['y'],c['c'],c['L']); hit=sorted([(H.intersection(hl(b['b'][0],b['b'][1],b['b'][2],b['b'][4])).area/H.area,i) for i,b in enumerate(B)],reverse=True); hit=[h for h in hit if h[0]>.12]
         big=c['n']>=3 and c['L']>=180
+        if not big and c['L']>=170 and (c['n']==2 or len(allc)<12): big=quay(k,g,c)<30
         if hit:
             b=B[hit[0][1]]; l,w=rel((b['b'][0],b['b'][1]),(c['x'],c['y'],c['c']))
             if big and b['n']==0 and (l>60 or w>16) and hit[0][1] not in dock:
@@ -123,8 +125,15 @@ for k in only or P:
             b['n']+=c['n']; b['who']+=c['who']; continue
         if not big: continue
         dq=quay(k,g,c)
-        if dq>45: an+=[(c['x'],c['y'])]*c['n']; continue
+        if dq>45 and not (c['n']>=10 and dq<90): an+=[(c['x'],c['y'])]*c['n']; continue
         B.append(dict(b=[c['x'],c['y'],c['c'],0,c['L']],n=c['n'],who=c['who'],old=None,mv=1)); log.append(f"new {c['x']:.0f},{c['y']:.0f},{c['c']:.0f} ({c['n']})")
+    if 1:
+        for i,b in enumerate(B):   # placed by eye, but ships lie a little farther along
+            if b['mv'] or i in dock or b.get('out'): continue
+            H=hl(b['b'][0],b['b'][1],b['b'][2],b['b'][4]); m=[c for c in a if c['n']>=3 and H.intersection(hl(c['x'],c['y'],c['c'],c['L'])).area>.5*H.area]
+            if not m: continue
+            c=max(m,key=lambda c:c['n']); l,w=rel((b['b'][0],b['b'][1]),(c['x'],c['y'],c['c']))
+            if l>40 or w>9: b['b']=[c['x'],c['y'],c['c'],0,max(b['b'][4],c['L'])]; b['mv']=1; log.append(f"shifted {i} {l:.0f}/{w:.0f} ({c['n']})")
     for b in B:
         if b['mv']:
             b['b'],sh=off(k,g,b['b'])
@@ -146,11 +155,11 @@ for k in only or P:
     # lines: each line at the berths that take a quarter or more of its calls
     tl=collections.Counter()
     for b in K: tl+=b['who']
-    ll=[]
+    ll=[]; best=lambda s:max(range(len(K)),key=lambda j:(K[j]['who'][s],-j))
     if len([b for b in K if b['old'] not in dock])>1:
         for i,b in enumerate(K):
             if b['old'] in dock: continue
-            w=[s for s,n in b['who'].most_common() if s!='?' and tl[s]>=3 and n/tl[s]>=.25][:5]
+            w=[s for s,n in b['who'].most_common() if s!='?' and tl[s]>=3 and (best(s)==i or n/tl[s]>=.2 and i>best(s))][:7]
             if w: ll.append(f"{k}|{i}|{','.join(w)},*")
     dk=[i for i,b in enumerate(K) if b['old'] in dock]
     if dk: ll.append(f"{k}|{','.join(map(str,dk))}|dock")

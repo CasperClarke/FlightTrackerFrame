@@ -1,10 +1,9 @@
 """Where cruise ships tie up: port, terminal, the lines that use it with the most usual first ("*" is any), the middle of a ship there, and
 where its bow points. The first row of a port is taken first. The app uses it for ships in port that nobody hears; one that is heard lies where it says.
 
-The 15 ports from Miami to San Juan were made by hand: which line uses which terminal is from the ports' own pages and port guides, December 2026;
-an "m" means measured from ships lying there (reported place, moved from the antenna to the middle). The others came from the tool described in
-docs/drawings/ports.md: a hull laid along the quays of OpenStreetMap's map (Overture Maps, December 2026), chosen by eye, moved to where ships really
-lay on December 30, 2026 wherever one was seen. Celebration Key, Great Stirrup Cay, Half Moon Cay
+Where cruise ships called in 2026, berths and lines are those of a year of real stops (reported place, moved from the antenna to the middle of the
+ship; tools/ports/year.py). The 15 ports from Miami to San Juan are kept by hand, and there an "m" means measured that way. Where no ship with a drawing
+called, a hull was laid along the quays of OpenStreetMap's map (Overture Maps, December 2026) and chosen by eye: see docs/drawings/ports.md. Celebration Key, Great Stirrup Cay, Half Moon Cay
 and all dry docks were measured on satellite pictures (Sentinel-2, 10 m a pixel, 2026) from ships lying there.
 The line "dock" is for shipyards, dry docks and repair piers: no ship has that line, so apps up to 1.13.0 never send one there. From 1.14.0 on a ship
 that can't be at the pier where it was last heard, because another one is there now, goes to one.

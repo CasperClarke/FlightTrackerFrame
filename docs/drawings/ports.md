@@ -32,7 +32,7 @@ In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. 
 
 `python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute; never beside another program that asks there). It prints the speeds of all calls together and writes `MEASURED` in `ship_paces.py`: every port with 3 calls, or 2 of different ships, gets its own lines. The fewer calls, the closer they stay to the usual speeds. Keep FOLDER from month to month, so that more and more calls count; `-n` asks for nothing and only works out the lines again. Do that after every new or corrected way too, because the length of the way counts. Then build the file.
 
-At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 13 against 16 % of the time in and out, with 38 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
+At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 14 against 18 % of the time in and out, with about 150 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
 
 Ports without a receiver nearby have no such tracks and keep the usual speeds. A line in `PACES` made by hand goes before a measured one.
 
@@ -52,7 +52,8 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
 4. **Look and choose**, one line in `fixes.txt`: `CODE|keep|add|anchor|options`. Keep: numbers from the picture, nothing for all, `-` for none. Add: `x,y,course[,length]`, which is moved to the quay, or with `!` in front stays exactly there. Anchor: `x,y`. Options, with `;` between them:
    - `start=lat,lon` and `via=lat,lon`: where to come from and pass, for fjords and the right side of an island
    - `head=x,y x,y` or `lane=x,y x,y`: points through a lock or an entrance; `head` from the sea on
-   - `tail=berth:x,y x,y`: the last points of one berth's way
+   - `tail=berth:x,y x,y`: the last points of one berth's way; for a berth without a way it goes on from a neighbor's
+   - `way=berth:x,y x,y`: one berth's whole way, from the sea on, for ports with harbors on two sides (St. Thomas)
    - `rn=`: meters around the berth where the fine map begins
 5. `lines.txt`: which lines use which berth, `CODE|berth numbers|lines`. Without a line it is `*`.
 6. `final.py CODE`, `turn.py CODE` (basins; delete `b/CODE.pkl` first to make one again), `wide.py` to look at it.
@@ -61,6 +62,12 @@ A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`,
 8. `check.py CODE`: the way, 46 m wide, and the hull at the berth, against land and piers. A few percent of the hull on the quay is the map's own error.
 9. `opt.py` writes the result into `tools/liveries/` (`put.py`), builds the file, has the app sail a ship into and out of every berth both ways round (`look.sh ways`), and holds the **whole hull**, 345 by 42 m, against the map at every place (`hullway.py`). `cross.py` finds ways that go through a ship at the next berth; `tail=` leads them around. Where something touches it tries other ends of the way and other basins, and keeps the best in `chosen.json`. `opt.py -s` only writes and checks. Then compare `git diff`.
 10. Speeds: `tempo.py FOLDER`, see "Speeds in and out".
+
+**Held against real ships.** Two tools, both worth running every few months and after new ships got their drawing:
+- `year.py fetch`, then `year.py`: a year of stops of all ships with a drawing, against the berths. It moves berths to where ships lay, adds and drops some, puts the most used first and gives each line the berths it really used. Read its list before `write`, and look at the ports it changes. `year.py missing` lists places ships went to that have no port yet.
+- `channels.py FOLDER`, with the folder of `tempo.py`: how far real ships pass from our ways. Where they agree with each other and not with us, `write` puts their track into `fixes.txt`.
+
+Then `final.py`, `turn.py`, `opt.py`, `cross.py`, and the speeds again, since the ways changed.
 
 The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
@@ -76,7 +83,7 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 - More ships than berths: ships then lie at places that aren't in the data. Compare the calls of one day with the number of berths, and look for ships at the quay on satellite pictures. An `anchor` only where ships were really seen at anchor; Roatan's are off Coxen Hole.
 - Some ships turn the long way round. Virgin's at Miami's Terminal V lie bow out, go ahead and then turn left through 260 degrees. The app takes the shorter way round in a basin, so there the way itself is drawn as the loop, wide enough that the bow follows it, and the pier has slow speeds of its own in `ship_paces.py`. Read the reported headings of a few real departures before drawing such a way: `.../vessels/NUMBER/track?from=&to=` has them.
 
-**Known to be rough:** in seven tight harbors (Corfu, Doha, Dublin, Casablanca, Gibraltar, Katakolon, Savona) a ship of 345 m still touches a little on the map; such long ships hardly go there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in.
+**Known to be rough:** a ship of 345 m still touches a little on the map in tight harbors (Savona, Livorno, Brindisi, Thessaloniki, Icy Strait Point, La Reunion, Kiel and some more: `opt.py -s` lists them); such long ships hardly go there. Venice's cruise ships of today lie at Fusina and Marghera in slips narrower than that. Leith is behind a lock 34 m wide. The map lacks Le Havre's basin, so everything there counts as land, though ships do lie there. Dry docks at Genoa, Bremerhaven, Singapore and New York aren't in. Ports no ship with a drawing called at in 2026 are as good as the map.
 
 **How good it is:** of 48 cruise ships in port on one day in December 2026, half lay within 33 m of the worked out berth, nine of ten within 143 m, before the berths were corrected with them.
 
@@ -84,7 +91,7 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
 ## 6. What stands behind it
 
-A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. One simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
+A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. Ports outside America: `ship_world.py`, the same way. Compare each with photos before it goes out. One simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
 
 ```
 bash tools/look/look.sh build
