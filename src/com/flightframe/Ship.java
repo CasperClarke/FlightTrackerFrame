@@ -462,8 +462,9 @@ final class Ship {
             double home = from == null || from == to ? 0 : Geo.km(lat, lon, from.lat, from.lon);
             if (speed > 8 && course >= 0 && home > 5 && home < 300 && off(from) < 20 && off(to) > 110) { to = from; due = 0; usual = true; return; }
             Port ahead = ahead(to);
-            if (ahead != null || due <= at && speed > 8 && km > 5 && km < 60 && off(to) > 110) {
-                if (ahead == null && from == null) left(to, at);
+            boolean away = speed > 8 && course >= 0 && (due <= at && km > 5 && km < 60 && off(to) > 110 || due > 0 && due < at - 2 * HOUR && km >= 60 && off(to) > 100);  // It has been there.
+            if (ahead != null || away) {
+                if (ahead == null && (from == null || leftAt < due)) left(to, at);
                 to = ahead; due = 0; usual = ahead != null;
                 if (ahead != null) return;
             }

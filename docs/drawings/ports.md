@@ -46,6 +46,18 @@ A new ship, and any ship in a port where it hasn't been, does what most ships of
 
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
+## Sea lanes
+
+Ships sail nearly the same line between two ports every time. From 1.18.0 on the app takes that line, in either direction and also from halfway, and only looks for the shortest way over the water where nobody sails. The lines are `Q way`: the ports, then the places in between.
+
+```
+python tools/ports/year.py fetch                                    # places every 2 hours over a year, slowly; never beside another program that asks there
+python tools/liveries/ship_lanes.py reports REPORTS CALLS.json      # weather reports, for the holes far from land; two minutes for each 20 days
+python tools/liveries/ship_lanes.py STOPS.json TRACKS REPORTS       # writes lanes.txt
+```
+
+Tried in December 2026 on every second sailing, with lanes made from the others: half of the real places were within 4 km of the lane, against 22 km for the shortest way; nine in ten within about 75 km, against 105. What is left are pairs with several ways, such as north or south of the Bahamas: there the app takes the one closest to where the ship was last heard. Once or twice a year is enough; new ports are what makes it worth it.
+
 ## 5. Anchorages
 
 A port with boats instead of a pier: a row in `ship_berths.py` that ends in `a`, with the course -1, and a track to it. Apps use them from version 1.14.0 on. A port with piers can have them too: ships that find no free pier go there. From 1.16.0 on such ships anchor along the way in when a port has none, but a real anchorage is better.
@@ -134,11 +146,12 @@ The first writes `tools/liveries/calls.txt`, everything the calendars have. The 
 | San Diego, portofsandiego.org | the season, days without times |
 | Galveston, portofgalveston.com | a year, days without times |
 | San Francisco, sfport.com | a PDF for each year, with the port before and after. Its page keeps programs out, the PDF doesn't: search the web for the new year's one and put its address into `san_francisco()` |
+| Cozumel, servicios.apiqroo.com.mx, by the state's port authority | all piers and the anchorage, only about ten days ahead, without the calls that were called off. The page names no terms and has no robots.txt. Any month since 2010 can be read the same way, to check what a ship did |
 
-**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and Cozumel. They are marked `~`, and the card says "Likely". Tried on nine days of 2026: 96 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. Ships nobody hears have none.
+**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and, after its ten days, Cozumel. They are marked `~`, and the card says "Likely". Tried on nine days of 2026: 96 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. Ships nobody hears have none.
 
 A calendar that fails, or has less than half of what it had, keeps its old lines, and the tool says so. Then look at the page: a new address or a new layout is fixed in its function in `calendars.py`. Two names that mean the same go into `SHIPS` or `NEAR` in `ship_calls.py`, which drops calls that no ship could make in time and says how many.
 
-**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Also not to be used, looked at on December 31, 2026: Cozumel's Puerta Maya, bestcruiseports.com (robots.txt), Los Angeles, Sydney, Barcelona, Grand Cayman, Hawaii, and the sites Global Ports runs for Antigua, Saint Lucia, Barcelona, Valletta, Malaga and Las Palmas (their terms). New York, New Orleans and Boston have nothing a program can read, Miami only a report of the day. Melbourne (ports.vic.gov.au) may be used with its name under CC BY 4.0, but isn't read yet. Miami, New York and Cozumel are the ones most missed.
+**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Also not to be used, looked at on December 31, 2026: bestcruiseports.com for Cozumel's Puerta Maya (robots.txt; the port authority's list has that pier too), Los Angeles, Sydney, Barcelona, Grand Cayman, Hawaii, and the sites Global Ports runs for Antigua, Saint Lucia, Barcelona, Valletta, Malaga and Las Palmas (their terms). New York, New Orleans and Boston have nothing a program can read, Miami only a report of the day. Melbourne (ports.vic.gov.au) may be used with its name under CC BY 4.0, but isn't read yet. Miami and New York are the ones most missed.
 
 Most ships have gaps. One or two days between ports that far apart are "At sea" on the card. A longer gap, or one between ports close together, usually hides a port without a calendar, such as the home port, and says "At sea or not listed". What is heard of a ship goes before the calendar.

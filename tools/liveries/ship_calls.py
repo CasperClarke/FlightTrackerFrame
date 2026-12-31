@@ -19,8 +19,8 @@ ZONES = [('USJNU|USKTN|USSGY|USSIT|USICY|USWHT|USSWD', 'America/Anchorage'), ('U
          ('PA', 'America/Panama'), ('COCTG|COSMR', 'America/Bogota'), ('BZ', 'America/Belize'), ('HN', 'America/Tegucigalpa'), ('BRSSZ|BRRIO', 'America/Sao_Paulo'), ('ESLPA|ESSCT|ESFUE|ESACE|ESSPC', 'Atlantic/Canary'), ('PTLIS|PTFNC', 'Europe/Lisbon'), ('GB', 'Europe/London'),
          ('ES|FR(AJA|BES|BIA|BOD|CEQ|CER|LEH|LVE|MRS|NCE|TLN|VFM)|IT|MC|MT|BE|NL|DE|DK|NO|SE', 'Europe/Paris'), ('GR', 'Europe/Athens'), ('TR', 'Europe/Istanbul'), ('HK', 'Asia/Hong_Kong'), ('SG', 'Asia/Singapore'), ('VN', 'Asia/Ho_Chi_Minh')]
 # How the calendars call ships and ports, where that isn't what the lists here call them.
-SHIPS = {'^NCL ': 'NORWEGIAN ', '^NG ': 'NATIONAL GEOGRAPHIC ', '^POESIA$': 'MSC POESIA', '^OCEANIA ': '', '^(BEACHCOMBER|ISLANDER|PARADISE)$': r'MARGARITAVILLE AT SEA \1', '^MARGARITAVILLE (?!AT)': 'MARGARITAVILLE AT SEA ', '/SEAS': ' OF THE SEAS', 'QUEEN MARY II': 'QUEEN MARY 2'}
-LISTED = {'galveston': 'USGLS', 'nassau': 'BSNAS', 'san_juan': 'USSJU', 'aruba': 'AWORJ', 'san_diego': 'USSAN', 'san_francisco': 'USSFO'}  # These calendars have every ship that comes, until their last day.
+SHIPS = {'^NCL ': 'NORWEGIAN ', '^NG ': 'NATIONAL GEOGRAPHIC ', '^POESIA$': 'MSC POESIA', '^BLISS$': 'NORWEGIAN BLISS', '^OCEANIA ': '', '^(BEACHCOMBER|ISLANDER|PARADISE)$': r'MARGARITAVILLE AT SEA \1', '^MARGARITAVILLE (?!AT)': 'MARGARITAVILLE AT SEA ', '/SEAS': ' OF THE SEAS', 'QUEEN MARY II': 'QUEEN MARY 2'}
+LISTED = {'galveston': 'USGLS', 'nassau': 'BSNAS', 'san_juan': 'USSJU', 'aruba': 'AWORJ', 'san_diego': 'USSAN', 'san_francisco': 'USSFO', 'cozumel': 'MXCZM'}  # These calendars have every ship that comes, until the day before their last, which may still be filling up.
 WEST = 'USJNU|USKTN|USSGY|USSIT|USICY|USWHT|USSWD|USSEA|USAST|USSFO|USSAN|USLAX|USLGB|USSBA|USAVX|CAV|CAPRR|MX(ESE|CSL|MZT|LAP|PVR|ZLO|ACA|HUX)|USHNL|USITO|USKOA|USNWW|USOGG'  # From the Atlantic it is a week more, through Panama.
 NEAR = dict(ANT='AGSJO', PR='USSJU', SXM='SXPHI', SK='KNBAS', STT='VISTT', DOM='DMRSU', BVI='VGTOV', FL='', NV='', BIMINI='BSBIM')
 
@@ -57,12 +57,12 @@ def lines(today=None, say=print):
         n = (day - today).days * 24 - zone
         return n + (int(t[:2]) + int(t[2:4]) / 60 + 24 * int(t[5:] or 0) if t != '-' else other)
 
-    ships, unknown, until = {}, set(), {}
+    ships, unknown, nowhere, until = {}, set(), set(), {}
     with open(os.path.join(HERE, 'calls.txt'), encoding='utf-8') as f: rows = [l.rstrip('\n').split('|') for l in f if l[0] != '#']
     for cal, code, day, a, b, ship, before, after in rows:
         for x, y in SHIPS.items(): ship = re.sub(x, y, ship)
         day = D.date.fromisoformat(day)
-        if cal in LISTED: until[LISTED[cal]] = max(day, until.get(LISTED[cal], day))
+        if cal in LISTED: until[LISTED[cal]] = max(day - D.timedelta(1), until.get(LISTED[cal], day - D.timedelta(1)))
         if not 0 <= (day - today).days < DAYS: continue
         if plain(ship) not in ids:  # Cut or lengthened names count when only one ship fits.
             fits = {i for n, i in ids.items() if len(plain(ship)) > 9 and (n.startswith(plain(ship)) or plain(ship).startswith(n))}
@@ -90,6 +90,7 @@ def lines(today=None, say=print):
         for i, x in enumerate(some):
             for name, step in ((x[4], -1), (x[5], 1)):
                 p = port(name) if name else ''
+                if name and not p and name not in NEAR: nowhere.add(name)
                 if not p or p == x[1] or x[2] == '-' or x[3] == '-' or hours(p, x[0]) is None: continue
                 room = 7 + int(x[2][:2]) if step < 0 else 24 - int(x[3][:2]) + 9  # As if it had left the port before at 5 PM, or comes to the next one by 9 AM.
                 day = x[0] + D.timedelta(step)
@@ -102,6 +103,7 @@ def lines(today=None, say=print):
             if not 0 <= (day - today).days < DAYS or p not in spots or hours(p, day) is None or (p, day.weekday()) in over: continue
             sure = some + more
             if any(z[1].strip('~') == p and abs((z[0] - day).days) <= 1 for z in sure): continue
+            if day <= until.get(p, day - D.timedelta(1)) and any(z[1] == p and z[0] > day and z[0].weekday() == day.weekday() for z in sure): continue  # Left out once, but the calendar has it back.
             # A calendar that knows better ends the habit: the ship is elsewhere that day, or can't get here from there or there from here.
             x = [day, '~' + p, '-', '-', '', '', '']
             if day <= until.get(p, today - D.timedelta(1)) or any(z[0] <= day <= z[0] + D.timedelta('+' in z[3]) for z in sure) or any(
@@ -111,6 +113,7 @@ def lines(today=None, say=print):
         if text: out.append('Q calls\t%s\t%s\t%s' % (mmsi, today.strftime('%Y%m%d'), text))
     say('%d ships with %d calls, %d likely ones and %d out of habit, %d KB; dropped as impossible: %d%s' % (len(out), calls, guessed, weekly, sum(map(len, out)) / 1024, len(dropped), ''.join('\n  ' + d for d in dropped)))
     say('no drawing: ' + ', '.join(sorted(unknown)))
+    say('names that lead to no port: ' + ', '.join(sorted(nowhere)))
     return out
 
 

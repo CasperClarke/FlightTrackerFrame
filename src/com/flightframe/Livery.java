@@ -135,9 +135,27 @@ final class Livery {
             return out;
         }
 
-        final List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>(), tables = new ArrayList<>();  // For Rocket, Craft and Tables.
+        List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>(), tables = new ArrayList<>();  // For Rocket, Craft and Tables.
         int shores;  // How many ports have something standing there.
         List<String> ships = new ArrayList<>(), ports = new ArrayList<>(), hulls = new ArrayList<>();  // For Ship.
+
+        // How many of each there were. Those they are for keep what they need of them, so a book in use has only the numbers.
+        private int rocketsHad, craftsHad, hullsHad;
+        private Map<String, Integer> tablesHad;
+
+        /** Before it comes into use. Any thread. */
+        private void count() {
+            rocketsHad = rockets.size(); craftsHad = crafts.size(); hullsHad = hulls.size();
+            tablesHad = Tables.count(tables);
+        }
+
+        private void handOut() {
+            Rocket.take(rockets, pieces);
+            Craft.take(crafts);
+            Tables.take(tables);
+            Ship.take(ships, ports, hulls);
+            rockets = pieces = crafts = tables = ships = ports = hulls = java.util.Collections.emptyList();
+        }
 
         Book(InputStream from) throws IOException {
             try (BufferedReader in = new BufferedReader(new InputStreamReader(from, "UTF-8"), 65536)) {
@@ -295,7 +313,8 @@ final class Livery {
     }
 
     private void use(final Book b) {
-        main.post(() -> { book = b; Rocket.take(b.rockets, b.pieces); Craft.take(b.crafts); Tables.take(b.tables); Ship.take(b.ships, b.ports, b.hulls); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        b.count();
+        main.post(() -> { book = b; b.handOut(); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -333,12 +352,12 @@ final class Livery {
         for (String s : b.paints.values()) draw(usual, null, new JSONObject(s), "N1", 40).recycle();
         for (Above.Form f : new HashSet<>(b.above.values())) Above.body(f, 28, Above.PLAIN, true).recycle();
         for (Map.Entry<String, String> e : b.paints.entrySet()) seen(new JSONObject(b.shapes.get("a320")), new JSONObject(e.getValue()), e.getKey());
-        whole(b.rockets.size(), old.rockets.size(), "rockets");
-        whole(b.crafts.size(), old.crafts.size(), "spacecraft");
+        whole(b.rockets.size(), old.rocketsHad, "rockets");
+        whole(b.crafts.size(), old.craftsHad, "spacecraft");
         whole(b.shores, old.shores, "shores");
         Map<String, Integer> lists = Tables.count(b.tables);  // How many ships have calls goes with the season.
-        for (Map.Entry<String, Integer> e : Tables.count(old.tables).entrySet()) if (!e.getKey().equals("calls")) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
-        whole(b.hulls.size(), old.hulls.size(), "ship classes");
+        for (Map.Entry<String, Integer> e : old.tablesHad.entrySet()) if (!e.getKey().equals("calls")) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
+        whole(b.hulls.size(), old.hullsHad, "ship classes");
         whole(Ship.readShips(b.ships).size(), Ship.fleet, "ships");
         whole(Ship.readPorts(b.ports).size(), Ship.harbors, "ports");
         if (b.ships.isEmpty() || b.ports.isEmpty() || b.hulls.isEmpty()) ownShips(b); else ShipArt.check(new FileInputStream(file), font);
