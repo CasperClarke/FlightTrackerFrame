@@ -1,7 +1,7 @@
 """Which ship is of which class, and what makes her different: MMSI, name, line, year, length and beam in meters."""
 from ships import *
 from ship_kit import *
-import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f, ship_lux as u, ship_euro as e, ship_small as z
+import ships, ship_royal as r, ship_carnival as c, ship_msc as m, ship_ncl as n, ship_more as x, ship_lines as l, ship_fine as f, ship_lux as u, ship_euro as e, ship_small as z, ship_rest as t
 from ship_boats import BOATS
 
 # Class: side, from above, length, beam.
@@ -30,6 +30,10 @@ CLASSES = {
     'meinschiff': (e.meinschiff, e.mein_top, 295, 36), 'meinlong': (e.meinschiff, e.mein_top, 316, 36), 'britannia': (e.britannia, e.britannia_top, 330, 38), 'concordia': (e.concordia, e.concordia_top, 290, 36),
     **{k: (f_, lambda k=k: z.small_top(k), a, b) for k, f_, a, b in (('windsurf', z.windsurf, 187, 20), ('starpride', z.starpride, 159, 19), ('octantis', z.octantis, 205, 23), ('mississippi', z.mississippi, 144, 23), ('american', z.american, 105, 18), ('silverspirit', z.silverspirit, 211, 27), ('shadow', z.shadow, 186, 25), ('prestige', z.prestige, 257, 33), ('windstar', z.windstar, 134, 16), ('ponant', z.ponant, 131, 18), ('emerald', z.emerald, 110, 16), ('seadream', z.seadream, 105, 15))},
     'deliziosa': (lambda: c.spirit(True, deli=True), lambda: c.spirit_top(True, deli=True), 294, 32), 'starflyer': (z.starflyer, lambda: z.small_top('starflyer'), 115, 15), 'marella': (lambda: r.vision(True), lambda: r.vision_top(True), 264, 32), 'royalclipper': (z.royalclipper, lambda: z.small_top('royalclipper'), 134, 16), 'clubmed': (lambda: z.windsurf(True), lambda: z.small_top('windsurf'), 187, 20),
+    'adventure': (t.adventure, t.adventure_top, 342, 46), 'relax': (t.relax, t.relax_top, 333, 42), 'aurora': (t.aurora, lambda: t.pando_top('aurora'), 270, 32), 'arcadia': (t.arcadia, lambda: t.pando_top('arcadia'), 285, 32), 'venture': (t.venture, t.venture_top, 170, 24),
+    **{k: (f_, lambda k=k: t.rest_top(k), a, b) for k, f_, a, b in (('endeavour', t.endeavour, 164, 23), ('cloud', t.cloud, 157, 21), ('wind', lambda: t.cloud(True), 157, 21), ('flora', t.flora, 101, 16), ('origin', t.origin, 101, 16))},
+    'azura': (t.azura, t.azura_top, 290, 36), 'ventura': (lambda: t.azura('ventura'), lambda: t.azura_top('ventura'), 289, 36), 'diadema': (t.diadema, lambda: c.dream_top('diadema'), 306, 37), 'navigator': (t.navigator, lambda: t.rest_top('navigator'), 171, 25),
+    'europa': (t.europa, lambda: t.rest_top('europa'), 199, 24), 'europa2': (lambda: t.europa(True), lambda: t.rest_top('europa2'), 225, 27), 'hanseatic': (t.hanseatic, lambda: t.rest_top('hanseatic'), 139, 22),
     'pinnacle': (l.pinnacle, lambda: l.hal_top('pinnacle'), 299, 35), 'signature': (l.vistad, lambda: l.hal_top('vista'), 285, 32), 'zuider': (lambda: l.vistad(False), lambda: l.hal_top('vista'), 285, 32), 'rclass': (l.rclass, lambda: l.hal_top('rclass'), 238, 32),
 }
 bow = {'newtail': (84, 68, 47), 'vista': (70, 62, 47), 'dream': (70, 62, 47), 'venezia': (70, 62, 47), 'firenze': (70, 62, 47), 'splendor': (84, 68, 47), 'conquest': (84, 68, 47), 'sunshine': (84, 68, 47), 'spirit': (66, 64, 48), 'luminosa': (66, 64, 48), 'grand': (88, 70, 54), 'fantasy': (66, 82, 66)}
@@ -148,6 +152,19 @@ def fleet():
     yield '259144000', 'Viking Polaris', 'Viking', 'octantis', '2022', z.octantis_name('Viking Polaris')
     yield '368261120', 'Viking Mississippi', 'Viking', 'mississippi', '2022', z.mississippi_name('Viking Mississippi')
     for i, a, k, y in rows(RIVERS): yield i, a, 'American Cruise Lines', k, y, z.american_name(a)
+    yield '311000934', 'Disney Adventure', 'Disney', 'adventure', '2026', t.adventure_name('Disney Adventure')
+    for i, a, y in (('249129000', 'Mein Schiff Relax', '2025'), ('249712000', 'Mein Schiff Flow', '2026')): yield i, a, 'TUI Cruises', 'relax', y, t.relax_name(a)
+    for i, a, k, y in (('310556000', 'Aurora', 'aurora', '2000'), ('310459000', 'Arcadia', 'arcadia', '2005')): yield i, a, 'P&O Cruises', k, y, t.pando_name(a)
+    for i, a, y in (('311000930', 'Seabourn Venture', '2022'), ('311001081', 'Seabourn Pursuit', '2023')): yield i, a, 'Seabourn', 'venture', y, t.venture_name(a)
+    yield '311000932', 'Silver Endeavour', 'Silversea', 'endeavour', '2021', t.endeavour_name('Silver Endeavour')
+    for i, a, k, y in (('309027000', 'Silver Cloud', 'cloud', '1994'), ('308814000', 'Silver Wind', 'wind', '1995')): yield i, a, 'Silversea', k, y, t.cloud_name(a)
+    yield '735060058', 'Silver Origin', 'Silversea', 'origin', '2020', t.origin_name('Silver Origin')
+    yield '735059945', 'Celebrity Flora', 'Celebrity', 'flora', '2019', t.flora_name('Celebrity Flora')
+    for i, a, k, y in (('310610000', 'Azura', 'azura', '2010'), ('310562000', 'Ventura', 'ventura', '2008')): yield i, a, 'P&O Cruises', k, y, t.azura_name(a)
+    yield '247353700', 'Costa Diadema', 'Costa', 'diadema', '2014', t.diadema_name('Costa Diadema')
+    yield '311050600', 'Seven Seas Navigator', 'Regent', 'navigator', '1999', t.navigator_name('Seven Seas Navigator')
+    for i, a, k, y in (('215767000', 'Europa', 'europa', '1999'), ('229378000', 'Europa 2', 'europa2', '2013')): yield i, a, 'Hapag-Lloyd', k, y, t.europa_name(a)
+    for i, a, y in (('215768000', 'Hanseatic Nature', '2019'), ('215766000', 'Hanseatic Inspiration', '2019'), ('215973000', 'Hanseatic Spirit', '2021')): yield i, a, 'Hapag-Lloyd', 'hanseatic', y, t.hanseatic_name(a)
     for i, a, k, y in rows(LADIES): yield i, a + ' Lady', 'Virgin', k, y, [SPLIT] + lady_paint(a)
 
 def lines():

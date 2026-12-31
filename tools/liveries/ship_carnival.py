@@ -75,9 +75,10 @@ def spirit(costa=False, isle=False, deli=False):
         o += [G('#33404b', '#0f1418', d + 60, d + 48, (668, d + 48), (666, d + 60), (729, d + 60), (727, d + 48)), H('#f6c93f', '#c08f12', 670, 725, (670, d + 9), (671, d + 50), (724, d + 50), (725, d + 9)), R('#1a3a6b', 666, 729, d + 50, d + 53), *pipes(676, d + 60, 6, 8, 6, 5), text(684, d + 19, 32, '#1f3f8f', 'C', 0)]
         o += [H('#f6c93f', '#c08f12', 834, 844, (834, d), (835, d + 24), (843, d + 24), (844, d)), G('#f6c93f', '#c08f12', d + 12, d, (878, d), (890, d + 5, 893, d + 12), (896, d + 5, 910, d))]
     elif costa:
-        o += dome(420, d, 9) + dome(452, d, 9) + dome(640, d, 8) + house(500, 690, d, d + 10, 6, 14, 'win') + dome(516, d + 10, 9) + house(740, 850, d, d + 9, 5, 8, 'win')
-        # A round funnel in Carnival's colors, under a black crown.
-        o += [H('#d13b46', '#a51d29', 560, 590, (560, d + 10), (562, d + 54), (592, d + 54), (588, d + 30, 590, d + 10)), P('#ffffff', (590, d + 10), (588, d + 30, 592, d + 54), (598, d + 54), (595, d + 30, 598, d + 10)), H('#2f56ab', '#152d69', 598, 612, (598, d + 10), (595, d + 30, 598, d + 54), (610, d + 54), (612, d + 10)), R('#1c2126', 558, 613, d + 54, d + 57), RG('#2a3138', '#11161a', 559, 612, d + 57, d + 67), win(560, 612, d + 67, 4, 1, 10, '#66727b'), R('#1c2126', 557, 614, d + 66, d + 68.6)]
+        # Like Costa Deliziosa, her sister, but the round funnel is in Carnival's colors under a black crown.
+        o += dome(548, d, 8) + dome(568, d, 8) + house(600, 812, d, d + 9, 6, 10, 'win') + house(650, 770, d + 9, d + 17, 6, 6, 'win') + house(330, 480, d, d + 8, 10, 10)
+        o += [H('#d13b46', '#a51d29', 670, 702, (670, d + 9), (671, d + 50), (704, d + 50), (699, d + 30, 702, d + 9)), P('#ffffff', (702, d + 9), (699, d + 30, 704, d + 50), (710, d + 50), (706, d + 30, 710, d + 9)), H('#2f56ab', '#152d69', 710, 725, (710, d + 9), (706, d + 30, 710, d + 50), (724, d + 50), (725, d + 9)), G('#33404b', '#0f1418', d + 60, d + 48, (668, d + 48), (666, d + 60), (729, d + 60), (727, d + 48)), *pipes(676, d + 60, 6, 8, 6, 5)]
+        o += [H('#d13b46', '#a51d29', 834, 844, (834, d), (835, d + 24), (843, d + 24), (844, d)), R('#1c2126', 834, 844, d + 22, d + 25), G('#4f7fc4', '#1f3f7f', d + 12, d, (878, d), (890, d + 5, 893, d + 12), (896, d + 5, 910, d))]
     else:
         # The red glass house in front of the funnel, over the atrium.
         o += dome(424, d, 8) + dome(442, d, 8) + dome(530, d, 7) + house(556, 850, d, d + 9, 6, 14, 'win') + dome(578, d + 9, 7) + dome(593, d + 9, 7)
@@ -91,13 +92,12 @@ def spirit_top(costa=False, isle=False, deli=False):
     o = base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#e9a94c' if costa else '#de5528', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + globe(392, 18, 7) + globe(420, -14, 7) + lido(440, 502, b - 9, 1)
     if isle: return o + roof(556, 760, -30, 30) + stack(690, 0, 19, 19, '#4fb3b8', '#1f7f8a', 5) + lido(772, 850, b - 9, 1) + aftpool(884, b - 9, x1=970)
     if deli: return base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#f0b51f', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + roof(334, 480, -34, 34, bars=8) + lido(488, 592, b - 9, 1) + globe(548, 34, 7) + globe(568, -34, 7) + roof(600, 812, -34, 34, bars=12) + stack(698, 0, 29, 20, '#f3c53c', '#b98a14', 6) + stack(839, 0, 6, 6, '#f3c53c', '#b98a14', 1) + [P('#e0aa24', *circle(888, 0, 13))] + aftpool(910, b - 9, x1=975)
-    if costa: o += roof(508, 690, -34, 34, bars=14) + stack(586, 0, 26, 22, '#c33a48', '#7e1522', 5) + globe(520, 10, 7) + globe(652, -14, 7)
-    else: return o + [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(446, 498, -45, 45, 6)), *[S('#f4f8fa', 1.2, (446 + i * 13, 45), (446 + i * 13, -45)) for i in range(1, 4)]] + roof(556, 700, -30, 30) + roof(612, 690, -20, 20, '#c5333f', '#7e1522', 8) + tailtop(698, .92) + lido(738, 800, b - 9, 1) + slidestop(840, .85, ('#58a83c', '#8cc152', '#f0b51f')) + aftpool(884, b - 9, x1=970)
-    return o + lido(704, 786, b - 9, 1) + court(800, 860, 32) + aftpool(880, b - 9, x1=970)
+    if costa: return base(b, [296 + i * 41 for i in range(6)] + [700 + i * 44 for i in range(3)], 37, '#e9a94c', 130) + roof(196, 326, -32, 32, '#f2f4f4', '#c7d0d6', 12, 14) + roof(334, 480, -34, 34, bars=8) + lido(488, 592, b - 9, 1) + globe(548, 34, 7) + globe(568, -34, 7) + roof(600, 812, -34, 34, bars=12) + stack(698, 0, 29, 20, '#c33a48', '#7e1522', 6) + stack(839, 0, 6, 6, '#c33a48', '#7e1522', 1) + [P('#2f56ab', *circle(888, 0, 13))] + aftpool(910, b - 9, x1=975)
+    return o + [G('#c7dde6', '#88a8b8', 40, -40, *slabpts(446, 498, -45, 45, 6)), *[S('#f4f8fa', 1.2, (446 + i * 13, 45), (446 + i * 13, -45)) for i in range(1, 4)]] + roof(556, 700, -30, 30) + roof(612, 690, -20, 20, '#c5333f', '#7e1522', 8) + tailtop(698, .92) + lido(738, 800, b - 9, 1) + slidestop(840, .85, ('#58a83c', '#8cc152', '#f0b51f')) + aftpool(884, b - 9, x1=970)
 
 def dream(kind='dream'):
     """Dream, Vista and the Venice class; traced from Carnival Horizon."""
-    vista, costa = kind != 'dream', kind in ('venezia', 'firenze')
+    vista, costa = kind != 'dream', kind in ('venezia', 'firenze', 'diadema')
     q, h = hull(62, 47, 45, 70, 250); look = dict(wall='#e6ebee', room='#46697e', rl='#7ea1b4') if costa else BLACK
     front = [(44, 60), (66, 78), (118, 98), (134, 124), (166, 146), (196, 160), (222, 171)]; aft = [(996, 44), (962, 66), (948, 80), (914, 100), (880, 122), (868, 132)] if vista else [(996, 44), (980, 66), (972, 88), (962, 112), (950, 124), (944, 134)]
     o = terraces(940, 996, 47, 9.6, 2, 8)
@@ -109,7 +109,8 @@ def dream(kind='dream'):
     o += bridge(112, 250, 97, 9, 9) + tower(282, 171, 42, 26) + [S('#dfe5e8', 1, (x, 171), (x, 186)) for x in (236, 330, 346)]
     # The open middle, a long dark window in it, and the house with the funnel.
     o += [R('#f4f6f6', house_, 872 if vista else 948, 133, 137), RG('#1f2c37', '#475863', 520, 640, 125, 134), R('#f4f6f6', 506, 520, 124, 136), R('#f4f6f6', 640, 656, 124, 136), *rail(house_ + 12, 500, 137, 4)]
-    if costa:
+    if kind == 'diadema': o += dome(486, 137, 8) + house(520, 846, 137, 150, 5, 10, 'win') + house(610, 770, 150, 158, 6, 8) + dome(566, 150, 7) + dome(590, 150, 7) + dome(816, 150, 9)
+    elif costa:
         o += house(520, 826, 137, 150, 5, 10, 'win') + dome(560, 150, 7) + dome(806, 148, 6) + cage(740, 796, 150, 14)
         o += slidetower(house_ + 22, 137, 40, ('#f0b51f', '#3f9f8f', '#2f7fc4'), .9, 1)
     elif vista:
@@ -127,12 +128,12 @@ def dream(kind='dream'):
     if kind == 'dream': o += [R('#ffffff', 700, 800, 126.6, 133.6)]
     return o + boot('#8e1622' if not costa else BLUE, 70, h=2) + [OWN] + ([] if costa else carnivallogo(808, 5, .72))
 def dream_top(kind='dream'):
-    vista, costa = kind != 'dream', kind in ('venezia', 'firenze'); b = 59; m = 392 if not vista else 378
+    vista, costa = kind != 'dream', kind in ('venezia', 'firenze', 'diadema'); b = 59; m = 392 if not vista else 378
     bx = [222 + i * 45 for i in range(4)] + [420 + i * 47 for i in range(9)] if not vista else [230, 275, 320, 402, 452, 502, 552, 602, 652, 702, 752]
     o = base(b, bx, 41, '#e9a94c' if costa else '#de5528', 128, blunt=.6)
     o += roof(206, m, -40, 40, '#f2f4f4', '#c7d0d6', 12, 16) + [slab(224, 300, -26, 26, TEAK, 10), *water(240, 268, -10, 10), *chairs(228, 296, 24)] + globe(m - 26, 12, 8 if not vista else 5)
-    o += slidestop(m + 38, .85) + lido(m + 78, 560, b - 9, 1)
-    if costa: o += roof(572, 820, -32, 32, '#f2f4f4', '#c7d0d6', 14) + stack(696, 0, 24, 18, *(('#f0c23a', '#b98a14') if kind == 'firenze' else ('#c33a48', '#7e1522')), 5) + court(748, 804, 24)
+    o += (slidestop(m + 38, .85) if kind != 'diadema' else []) + lido(m + 78, 560, b - 9, 1)
+    if costa: o += roof(572, 820, -32, 32, '#f2f4f4', '#c7d0d6', 14) + stack(696, 0, 24, 18, *(('#f0c23a', '#b98a14') if kind != 'venezia' else ('#c33a48', '#7e1522')), 5) + court(748, 804, 24)
     else: o += roof(566 if not vista else 520, 826, -30, 30, bars=14) + court(746, 812, 26) + tailtop(696 if not vista else 672, 1.02)
     if vista and not costa: ride = [(508, 40), (600, 48), (740, 48), (820, 38), (832, 0), (820, -38), (740, -48), (600, -48), (508, -40), (494, 0)]; o += [['s', flow(ride, True, 1), '#dfe5e8', 5], ['s', flow(ride, True, 1), '#2f7fc4', 2.2]]
     return o + aftpool(850, b - 9, x1=940)
