@@ -879,7 +879,7 @@ final class Tracker implements Feed.Listener {
         inTheAir(w.tail, p);
     }
 
-    boolean taxiing(Plane p) { return Stage.taxiing(p, airports, SystemClock.elapsedRealtime()); }
+    boolean taxiing(Plane p) { return p.ground && Stage.taxiing(p, airports, SystemClock.elapsedRealtime()); }
 
     private static String place(Airports.Airport a) { return a.place.isEmpty() ? a.shown() : a.place; }
 
