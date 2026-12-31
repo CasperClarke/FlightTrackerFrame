@@ -32,7 +32,7 @@ In the livery file they are lines `Q pace`, tab, where, tab, what, tab, values. 
 
 `python tools/ports/tempo.py FOLDER` measures them from two weeks of real tracks (Open Waters, no key, about an hour, at most 12 questions a minute; never beside another program that asks there). It prints the speeds of all calls together and writes `MEASURED` in `ship_paces.py`: every port with 3 calls, or 2 of different ships, gets its own lines. The fewer calls, the closer they stay to the usual speeds. Keep FOLDER from month to month, so that more and more calls count; `-n` asks for nothing and only works out the lines again. Do that after every new or corrected way too, because the length of the way counts. Then build the file.
 
-At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 14 against 18 % of the time in and out, with about 150 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
+At the end it tries the speeds on calls of ships they weren't made from: "own" has to be smaller than "usual". In December 2026 that was 14 against 19 % of the time in and out, with 248 ports. Replayed in the app, ships were about 3 to 13 % closer to the real ones on the way out and up to 5 % on the way in: a small gain, because the app also goes by what a ship was last heard doing.
 
 Ports without a receiver nearby have no such tracks and keep the usual speeds. A line in `PACES` made by hand goes before a measured one.
 
