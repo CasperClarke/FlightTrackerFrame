@@ -1264,7 +1264,7 @@ final class MapView extends View {
         k = k * 31 + tracker.version;
         k = k * 31 + (tracker.feed.limited && real - tracker.feed.lastOk > LIMITED_MS ? 1 : 0);
         k = k * 31 + (messageTitle == null ? 0 : messageAt + (now - messageAt > stay() - 400 ? 1 : 0));
-        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0);
+        k = k * 31 + (now - touchedAt > 8000 ? 1 : 0) + (away() ? 2 : 0) + (prefs.miles ? 4 : 0) + (dayShown ? 8 : 0) + (nightShown ? 16 : 0) + (tracker.wideView ? 32 : 0) + (tracker.onTour() ? 64 : 0);
         k = k * 31 + (prefs.weather ? weather.credit().hashCode() : 0) + (prefs.clouds ? 7 * clouds.credit().hashCode() : 0);
         k = k * 31 + Math.round(centerLat() * 2);
         k = k * 31 + (tracker.open == null ? 0 : tracker.open.hashCode() + tracker.reports.version);
@@ -3738,7 +3738,7 @@ final class MapView extends View {
         float part = watched ? inner * 0.38f : inner / 2 - 5, rest = (inner - part - 20) / 2;
         RectF one = new RectF(x, by, x + part, by + 50), other = watched ? new RectF(x + part + 10, by, x + part + 10 + rest, by + 50) : new RectF(x + inner / 2 + 5, by, x + inner, by + 50);
         if (watched) textButton(c, "Flights", new RectF(x + inner - rest, by, x + inner, by + 50), false, () -> { for (String t : prefs.tails) if (Prefs.sameTail(t, p.reg)) { openLog(t); return; } });
-        if (following) textButton(c, "Stop following", one, true, this::stopFollowing);
+        if (following && !tracker.touring) textButton(c, "Stop following", one, true, this::stopFollowing);  // One that the tour only visits can be followed too. The globe ends the tour.
         else textButton(c, "Follow", one, true, () -> tracker.follow(p));
         if (p.reg.isEmpty()) return;
         if (!watched && prefs.tails.size() >= Prefs.MAX_TAILS) return;
