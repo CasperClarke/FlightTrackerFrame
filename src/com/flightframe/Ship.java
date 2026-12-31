@@ -403,6 +403,7 @@ final class Ship {
     /** A report by radio. Older ones than the last change nothing. */
     boolean report(double lat, double lon, float speed, float course, float heading, int status, String said, long due, long at, Port from) {
         if (radio != null && at < radio.at) return false;
+        if (supposed() && radio != null && at == radio.at && from == null && due == radio.due && said.equals(radio.said) && status == radio.status) return true;  // Nothing new: it sails on.
         Radio r = new Radio();
         r.lat = lat; r.lon = lon; r.speed = speed; r.course = course; r.heading = heading; r.status = status; r.said = said; r.due = due; r.at = at;
         radio = r;
@@ -414,8 +415,10 @@ final class Ship {
 
     /** Weather reports, in any order. */
     void sighted(List<Sightings.Fix> more) {
+        long last = track.isEmpty() ? 0 : track.get(track.size() - 1).at;
         track = Sightings.join(track, more);
         if (past != null) past.see(more);
+        if (supposed() && !track.isEmpty() && track.get(track.size() - 1).at == last) return;
         settle();
     }
 
@@ -672,6 +675,8 @@ final class Ship {
         boolean anchored;     // The same, and it lies off the shore there.
         boolean inside;       // In the channel of a port, close to its berth.
         float knots = -1;     // Its speed there when that is an estimate, or -1.
+        Sea.Way way;          // The one it is on, or null.
+        float shown = 1;      // Less while it fades out in one place and in at another.
         private double x, y, xFor = Double.NaN, yFor = Double.NaN;
 
         // As in Geo, worked out again only once it has moved.
@@ -737,6 +742,7 @@ final class Ship {
 
     private void along(Place p, double km) {
         double[] w = way.after(p.gone = km);
+        p.way = way;
         p.lat = w[0]; p.lon = w[1]; p.course = (float) w[2];
         p.inside = way.inside(km);
     }

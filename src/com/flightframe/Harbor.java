@@ -127,53 +127,165 @@ final class Harbor {
 
     // ------------------------------------------------------------ time
 
-    // A ship that turns out to be somewhere else than it was drawn goes over there instead of jumping.
+    // A ship that turns out to be somewhere else than it was drawn sails over there, calmly and over water, instead of jumping.
     private static final class Glide {
-        double lat, lon, toLat, toLon;
-        float course, to;
-        long at, lasts;
+        double[][] at;          // From where it was drawn to where it is.
+        double[] far;           // In km, from the first.
+        float course, to, now;  // How it lay, will lie, and lies.
+        double done;            // From 0 to 1.
+        long drawn, least;      // It takes that long at least.
+        boolean steps, fades;   // It only goes on as it did; or it can't be sailed there, so it fades out here and in there.
+        double km() { return far[far.length - 1]; }
     }
 
-    private static final long GLIDE_MS = 5000, SLOW_MS = 60000;  // The second a km, for a short way: a ship that is seen to turn or cast off isn't whisked away.
+    private static final long STEP_MS = 1000, GLIDE_MS = 5000, SLOW_MS = 60000, FADE_MS = 1600;  // SLOW: the second a km, for a short way: a ship that is seen to turn or cast off isn't whisked away.
+    private static final double CALM = 16, LONGEST_MS = 75000, TURNS = 25;  // Pixels a second on the screen, whatever the zoom; what would take longer fades. And degrees a second.
     private final Map<Ship, Glide> glides = new HashMap<>();
 
     /** Whether one moves so fast that the map has to be drawn as often as it can. */
-    boolean gliding() { for (Glide g : glides.values()) if (g.lasts <= GLIDE_MS) return true; return false; }
+    boolean gliding() { for (Glide g : glides.values()) if (!g.steps) return true; return false; }
 
     private static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
 
     /** before: where they were drawn a moment ago. */
-    private void glide(Map<Ship, Ship.Place> before, long real) {
-        for (Map.Entry<Ship, Ship.Place> e : before.entrySet()) {
-            Ship.Place a = e.getValue(), b = places.get(e.getKey());
-            if (b == null || a.how == Ship.LOST || b.how == Ship.LOST) { glides.remove(e.getKey()); continue; }
-            Glide g = glides.get(e.getKey());
-            // Under way already: only where to has changed a little.
-            if (g != null && Geo.km(g.toLat, g.toLon, b.lat, b.lon) < 0.3) { g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; continue; }
-            double km = Geo.km(a.lat, a.lon, b.lat, b.lon);
-            boolean seen = put(a.lat, a.lon);
-            float px = x, py = y;
-            seen |= put(b.lat, b.lon);
-            if (!seen || km > 150 || (km < 0.05 || !(Math.hypot(x - px, y - py) > 4)) && !(km < 2 && zoom() > FIRST && Math.abs(turn((float) a.course, b.course)) > 10)) { glides.remove(e.getKey()); continue; }  // Nobody would see it.
-            g = new Glide();
-            g.lat = a.lat; g.lon = a.lon; g.course = a.course; g.toLat = b.lat; g.toLon = b.lon; g.to = b.course; g.at = real;
-            g.lasts = km > 2 ? GLIDE_MS : Math.max(GLIDE_MS, Math.min(SLOW_MS, (long) (Math.max(km, Math.abs(turn((float) a.course, b.course)) / 270) * SLOW_MS)));
-            glides.put(e.getKey(), g);
+    private void glide(Map<Ship, Ship.Place> before, long real, double passed) {
+        for (Map.Entry<Ship, Ship.Place> e : before.entrySet()) glide(e.getKey(), e.getValue(), real, passed);
+    }
+
+    /** a: where it was drawn, so many milliseconds ago. */
+    private void glide(Ship s, Ship.Place a, long real, double passed) {
+        Ship.Place b = places.get(s);
+        if (b == null || a.how == Ship.LOST || b.how == Ship.LOST) { glides.remove(s); return; }
+        Glide g = glides.get(s);
+        if (g != null && !g.steps) {  // Under way already: only where to has changed a little.
+            double[] end = g.at[g.at.length - 1];
+            if (Geo.km(end[0], end[1], b.lat, b.lon) < 0.3) { g.at[g.at.length - 1] = new double[] {b.lat, b.lon}; g.to = b.course; measure(g); return; }
         }
+        glides.remove(s);
+        double km = Geo.km(a.lat, a.lon, b.lat, b.lon), bent = Math.abs(turn(a.course, b.course));
+        boolean seen = put(a.lat, a.lon);
+        float px = x, py = y;
+        seen |= put(b.lat, b.lon);
+        if (!seen) return;  // Nobody would see it.
+        double off = Math.hypot(x - px, y - py);
+        boolean turns = km < 2 && zoom() > FIRST && bent > 10;
+        if (!turns && off < 0.3) return;
+        g = new Glide();
+        g.course = g.now = a.course; g.to = b.course; g.drawn = real;
+        g.at = new double[][] {{a.lat, a.lon}, {b.lat, b.lon}};
+        if (!turns && (km < 0.05 || off <= 4 || km < passed / 3600000 * 45)) { g.steps = true; g.least = STEP_MS; }
+        else {
+            g.least = km > 2 ? GLIDE_MS : Math.max(GLIDE_MS, Math.min(SLOW_MS, (long) (Math.max(km, bent / 270) * SLOW_MS)));
+            double[][] way = over(a, b, km);
+            if (way != null) g.at = way;
+            // One that turns out to be behind doesn't sail backward for miles.
+            boolean back = km > 0.5 && a.how == Ship.SAILING && way != null && Math.abs(turn(a.course, Geo.bearing(a.lat, a.lon, way[1][0], way[1][1]))) > 100;
+            g.fades = off > 12 && (way == null || back);
+        }
+        measure(g);
+        glides.put(s, g);
+    }
+
+    private static void measure(Glide g) {
+        g.far = new double[g.at.length];
+        for (int i = 1; i < g.far.length; i++) g.far[i] = g.far[i - 1] + Geo.km(g.at[i - 1][0], g.at[i - 1][1], g.at[i][0], g.at[i][1]);
+    }
+
+    /** From one place to the other over water, along the way that it was or is on, or null when nobody knows one. */
+    private double[][] over(Ship.Place a, Ship.Place b, double km) {
+        if (a.way != null) {  // It is farther on.
+            double to = nearest(a.way, a.gone, Math.min(a.way.length(), a.gone + 2.5 * km + 1), b);
+            if (to > a.gone && beside(a.way, to, b, km)) return part(a, a.way, a.gone, to, b);
+        }
+        if (b.way != null) {  // Or it is on that way now, and was drawn beside it or at its start.
+            double from = nearest(b.way, Math.max(0, b.gone - 2.5 * km - 1), b.gone, a);
+            if (from < b.gone && beside(b.way, from, a, km)) return part(a, b.way, from, b.gone, b);
+        }
+        boolean open = a.in == null && b.in == null && !a.inside && !b.inside;
+        Sea c = chart;
+        if (km <= 2 || open && km <= 5 || c != null && c.clear(a.lat, a.lon, b.lat, b.lon)) return new double[][] {{a.lat, a.lon}, {b.lat, b.lon}};
+        return null;
+    }
+
+    private static boolean beside(Sea.Way w, double at, Ship.Place p, double km) { double[] o = w.after(at); return Geo.km(o[0], o[1], p.lat, p.lon) <= Math.max(0.3, Math.min(5, 0.25 * km)); }
+
+    /** How far along the way it comes closest to there. */
+    private static double nearest(Sea.Way w, double from, double to, Ship.Place p) {
+        double best = from, least = Double.MAX_VALUE;
+        for (int i = 0; i <= 60; i++) {
+            double at = from + (to - from) * i / 60, off;
+            double[] o = w.after(at);
+            if ((off = Geo.km(o[0], o[1], p.lat, p.lon)) < least) { least = off; best = at; }
+        }
+        return best;
+    }
+
+    private static double[][] part(Ship.Place a, Sea.Way w, double from, double to, Ship.Place b) {
+        int n = (int) Math.max(2, Math.min(40, (to - from) / 0.1));
+        double[][] at = new double[n + 1][];
+        at[0] = new double[] {a.lat, a.lon};
+        for (int i = 1; i < n; i++) at[i] = w.after(from + (to - from) * i / n);
+        at[n] = new double[] {b.lat, b.lon};
+        return at;
     }
 
     private void glided(long real) {
+        double perPx = Geo.kmPerPx(m.centerLat(), zoom());
         for (java.util.Iterator<Map.Entry<Ship, Glide>> i = glides.entrySet().iterator(); i.hasNext(); ) {
             Map.Entry<Ship, Glide> e = i.next();
             Glide g = e.getValue();
             Ship.Place p = places.get(e.getKey());
-            double k = Math.min(1, (real - g.at) / (double) g.lasts);
             if (p == null) { i.remove(); continue; }
-            if (k >= 1) i.remove();
-            k = k * k * (3 - 2 * k);
-            p.lat = g.lat + (g.toLat - g.lat) * k;
-            p.lon = g.lon + turn(g.lon, g.toLon) * k;
-            p.course = (float) ((g.course + turn(g.course, g.to) * k + 360) % 360);
+            // By the zoom of now: a tap brings a new place and the map closer at the same time.
+            double takes = g.steps ? STEP_MS : Math.max(g.least, g.km() / perPx / CALM * 1000), passed = Math.min(2500, Math.max(0, real - g.drawn));
+            g.drawn = real;
+            if (!g.steps && !g.fades && takes * (1 - g.done) > LONGEST_MS) {  // From where it is by now.
+                double[] o = on(g, g.done * g.done * (3 - 2 * g.done));
+                g.at = new double[][] {o, g.at[g.at.length - 1]}; g.course = g.now; g.done = 0; g.fades = true;
+                measure(g);
+            }
+            if (g.fades) takes = FADE_MS;
+            g.done += passed / takes;
+            p.shown = 1;
+            if (g.done >= 1) { i.remove(); p.lat = g.at[g.at.length - 1][0]; p.lon = g.at[g.at.length - 1][1]; p.course = g.to; continue; }
+            if (g.fades) {
+                p.shown = (float) Math.abs(1 - 2 * g.done);
+                double[] there = g.at[g.done < 0.5 ? 0 : g.at.length - 1];
+                p.lat = there[0]; p.lon = there[1]; p.course = g.done < 0.5 ? g.course : g.to;
+                continue;
+            }
+            double k = g.steps ? g.done : g.done * g.done * (3 - 2 * g.done);
+            double[] o = on(g, k);
+            p.lat = o[0]; p.lon = o[1];
+            if (g.steps || g.km() < 0.5 || g.at.length == 2 && g.km() <= 2) g.now = (float) ((g.course + turn(g.course, g.to) * k + 360) % 360);
+            else {  // The bow follows the way, and at the end it lies as it was heard.
+                double most = TURNS * passed / 1000, by = turn(g.now, g.done > 0.85 ? g.to : o[2]);
+                g.now = (float) ((g.now + Math.max(-most, Math.min(most, by)) + 360) % 360);
+            }
+            p.course = g.now;
+        }
+    }
+
+    /** Where it is after this part of the way, and where that leads. */
+    private static double[] on(Glide g, double k) {
+        double km = g.km() * k;
+        int i = 1;
+        while (i < g.far.length - 1 && g.far[i] < km) i++;
+        double[] a = g.at[i - 1], b = g.at[i];
+        double part = g.far[i] > g.far[i - 1] ? Math.min(1, (km - g.far[i - 1]) / (g.far[i] - g.far[i - 1])) : 1;
+        return new double[] {a[0] + (b[0] - a[0]) * part, a[1] + turn(a[1], b[1]) * part, Geo.bearing(a[0], a[1], b[0], b[1])};
+    }
+
+    /** Close in, those under way that can be seen are moved on every second, not every ten. */
+    private void onward(long now, long real) {
+        if (zoom() < FIRST) return;
+        for (Ship s : Ship.all) {
+            Ship.Place a = places.get(s);
+            if (a == null || a.how != Ship.SAILING || !put(a)) continue;
+            Ship.Place b = s.place(now);
+            if (b.how != Ship.SAILING) continue;  // With the others, as the port has to know.
+            places.put(s, b);
+            glide(s, a, real, 1000);
         }
     }
 
@@ -202,6 +314,7 @@ final class Harbor {
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
+            long placed = placedAt;
             Map<Ship, Ship.Place> before = real - placedAt < 30000 ? new HashMap<>(places) : new HashMap<Ship, Ship.Place>();
             placedAt = real;
             places.clear();
@@ -216,8 +329,8 @@ final class Harbor {
                 l.add(s);
             }
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
-            glide(before, real);
-        }
+            glide(before, real, real - placed);
+        } else onward(now, SystemClock.elapsedRealtime());
         if (heardFor != source.version) {
             heardFor = source.version;
             for (Ship s : Ship.all) {
@@ -480,7 +593,7 @@ final class Harbor {
             if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p)) continue;
             boolean chosen = guest.equals(s.id());
             float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
-            if (p.how == Ship.SAILING) wake(c, at, top, p.course, size);
+            if (p.how == Ship.SAILING && p.shown == 1) wake(c, at, top, p.course, size);
             ship(c, s, p, at, top, size, chosen);
             if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + (chosen ? ring(size, p.course) : size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course))))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
         }
@@ -623,7 +736,7 @@ final class Harbor {
         Bitmap b = art.top(s.kind, small);
         if (b == null) return;
         int seen = p.how == Ship.LATE || p.how == Ship.STILL && p.guess ? 120 : p.guess ? 175 : 255;
-        seen = Math.round(seen * fade);
+        seen = Math.round(seen * fade * p.shown);
         float edge = small ? 0 : 1 - (size - ShipArt.SMALL) / 60;  // The pale edge goes little by little, or the ship would seem to get narrower at once.
         Bitmap pale = edge > 0 ? art.top(s.kind, true) : null;
         if (pale != null) top(c, pale, 8, x, y, size, course, Math.round(seen * edge));

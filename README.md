@@ -147,7 +147,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   some of Carnival and MSC, few of Norwegian and Princess. The later of the two counts; places no ship could have reached are left out, and a berth stays exact while weather reports only confirm it.
   In between, the frame moves a ship on at its speed and along the sea way to the port it named, so that it gets there when it said, and then shows it in that port until it is heard again or half a day has passed.
   At a port it takes the usual track through the channel to the berth its line normally has, slowly, and the same way out again. One that names no port keeps its course and speed for 3 hours, but stops before land.
-  When a real position comes, the ship glides over to it.
+  When a real position comes, the ship sails over to it calmly and over water, or fades over when it is very far away.
   Such a place says *Estimated*, and the ship is fainter on the map. After that its card says where it was due, and a ship nobody has heard for days leaves the map until it is heard again.
   Up to 6 ships can be watched: they are in the list at the top right. Ships never take the map from an aircraft you watch or from a launch:
   one that takes off gets the map at once, and one that is already flying when you tap a ship or port gets it back after 5 minutes without a touch. Without either, the map goes home after 3 hours with a ship and 20 minutes with a port, unless it is a [watched one](#where-the-map-stays).
