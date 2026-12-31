@@ -284,7 +284,7 @@ final class MapView extends View {
         px = fx; py = fy;
         return true;
     }
-    private boolean put(Plane p) { return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
+    private boolean put(Plane p) { if (round() > 0) p.ball(); return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
 
     float sx(double x, double y) { place(x, y); return px; }
     float sy(double x, double y) { place(x, y); return py; }
@@ -1675,7 +1675,7 @@ final class MapView extends View {
         spotAtY = (float) ((y - fromY) * fromScale + h / 2);
         return true;
     }
-    private boolean spot(Plane p) { return spot(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
+    private boolean spot(Plane p) { if (round() > 0) p.ball(); return spot(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
     private boolean spotIn() { return spotAtX > 0 && spotAtX < w && spotAtY > 0 && spotAtY < h; }
 
     private final List<RectF> nameSpots = new ArrayList<>();  // Country names on the globe: aircraft keep clear of them.
@@ -3246,6 +3246,9 @@ final class MapView extends View {
 
     private String clockAt = "", clockTime, clockHalf, clockLine;  // As it was written last, and for which minute.
 
+    private String clockSays, clockState;
+    private float clockHours, clockWide, stateWide;
+
     private void clock(Canvas c, boolean draw) {
         Date now = new Date();
         boolean day = prefs.wholeDay;
@@ -3264,10 +3267,16 @@ final class MapView extends View {
         if (unset) { time = "\u2013:\u2013\u2013"; half = ""; line = "Waiting for the time"; }
         boolean waiting = tracker.feed.lastOk == 0, lost = limited || !waiting && quiet > 45000;
         String state = limited ? "Too many requests. Trying again soon" : waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
-        even = false;  // Even spacing looks gappy this large.
-        float x = 46, hours = measure(time, 60, light);
-        even = true;
-        float wide = Math.max(hours + 8 + measure(half, 20, medium), Math.max(measure(line, 16, regular), measure(state, 14, regular))) + 48;
+        String all = time + half + line;
+        if (!all.equals(clockSays)) {  // Measuring words is slow on Android 6, and this is asked twice each time the panels change.
+            clockSays = all;
+            even = false;  // Even spacing looks gappy this large.
+            clockHours = measure(time, 60, light);
+            even = true;
+            clockWide = Math.max(clockHours + 8 + measure(half, 20, medium), measure(line, 16, regular));
+        }
+        if (!state.equals(clockState)) { clockState = state; stateWide = measure(state, 14, regular); }
+        float x = 46, hours = clockHours, wide = Math.max(clockWide, stateWide) + 48;
         RectF box = new RectF(22, 22, 22 + wide, 154);
         taken.add(new RectF(box));
         if (!draw) return;
