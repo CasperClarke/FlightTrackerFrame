@@ -5,17 +5,23 @@
 The MMSI is the first one of the ship's line B. day counts from the first day, 20261230. Times are local ones of the port, 0830; with +1
 when it leaves a day later; - when the calendar has none. hours is how far that port's clock is from UTC then. A ~ in front of the
 port: no calendar of its own, but the next or last port's calendar says that the ship comes from there or goes there, and it is
-close enough to be the day before or after.
+close enough to be the day before or after. Or the ship has been coming to that port every week or two, and no calendar says otherwise
+(rhythm.txt, from ship_rhythm.py, five weeks at most).
 
 From the day the file is made on, four months. Used from version 1.14.0 on.
 """
 import datetime as D, difflib, math, os, re, zoneinfo
 DAYS, KNOT = 122, 1.852
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZONES = [('USSJU|VI|VG|AG|DM|KN|SX|AW|LC|BB|CW|BQ|DO|GP|MQ|GD|MS|AI', 'America/Puerto_Rico'), ('USJNU|USKTN|USSGY|USSIT|USICY|USWHT|USSWD', 'America/Anchorage'), ('USSEA|USAST|USSFO|USSAN|USLAX|USLGB|CAV|CAPRR|MXENS', 'America/Los_Angeles'),
-         ('BS', 'America/Nassau'), ('TC', 'America/Grand_Turk'), ('USMIA|USPEF|USPCV|USTPA|USJAX|USNYC|USBYC|USBKN|USBAL|USBOS|USEYW|USORF|USCHS', 'America/New_York'), ('USGLS|USMSY|USMOB', 'America/Chicago'), ('JM', 'America/Jamaica'), ('KY', 'America/Cayman')]
+ZONES = [('USJNU|USKTN|USSGY|USSIT|USICY|USWHT|USSWD', 'America/Anchorage'), ('USHNL|USITO|USKOA|USNWW|USOGG|USLHN', 'Pacific/Honolulu'), ('USSEA|USAST|USSFO|USSAN|USLAX|USLGB|USSBA|USAVX|CAV|CAPRR|MXESE', 'America/Los_Angeles'),
+         ('USMIA|USPEF|USPCV|USTPA|USJAX|USNYC|USBYC|USBKN|USBAL|USBOS|USEYW|USORF|USCHS', 'America/New_York'), ('USGLS|USMSY|USMOB', 'America/Chicago'), ('USSJU|VI|VG|AG|DM|KN|SX|AW|LC|BB|CW|BQ|DO|GP|MQ|GD|MS|AI|TT', 'America/Puerto_Rico'),
+         ('MXCZM|MXCTM', 'America/Cancun'), ('MXCSL|MXMZT|MXLAP', 'America/Mazatlan'), ('MXPVR|MXZLO|MXACA|MXHUX|MXPGO', 'America/Mexico_City'), ('BS', 'America/Nassau'), ('TC', 'America/Grand_Turk'), ('JM', 'America/Jamaica'), ('KY', 'America/Cayman'),
+         ('PA', 'America/Panama'), ('COCTG|COSMR', 'America/Bogota'), ('BZ', 'America/Belize'), ('HN', 'America/Tegucigalpa'), ('BRSSZ|BRRIO', 'America/Sao_Paulo'), ('ESLPA|ESSCT|ESFUE|ESACE|ESSPC', 'Atlantic/Canary'), ('PTLIS|PTFNC', 'Europe/Lisbon'), ('GB', 'Europe/London'),
+         ('ES|FR(AJA|BES|BIA|BOD|CEQ|CER|LEH|LVE|MRS|NCE|TLN|VFM)|IT|MC|MT|BE|NL|DE|DK|NO|SE', 'Europe/Paris'), ('GR', 'Europe/Athens'), ('TR', 'Europe/Istanbul'), ('HK', 'Asia/Hong_Kong'), ('SG', 'Asia/Singapore'), ('VN', 'Asia/Ho_Chi_Minh')]
 # How the calendars call ships and ports, where that isn't what the lists here call them.
 SHIPS = {'^NCL ': 'NORWEGIAN ', '^NG ': 'NATIONAL GEOGRAPHIC ', '^POESIA$': 'MSC POESIA', '^OCEANIA ': '', '^(BEACHCOMBER|ISLANDER|PARADISE)$': r'MARGARITAVILLE AT SEA \1', '^MARGARITAVILLE (?!AT)': 'MARGARITAVILLE AT SEA ', '/SEAS': ' OF THE SEAS', 'QUEEN MARY II': 'QUEEN MARY 2'}
+LISTED = {'galveston': 'USGLS', 'nassau': 'BSNAS', 'san_juan': 'USSJU', 'aruba': 'AWORJ', 'san_diego': 'USSAN', 'san_francisco': 'USSFO'}  # These calendars have every ship that comes, until their last day.
+WEST = 'USJNU|USKTN|USSGY|USSIT|USICY|USWHT|USSWD|USSEA|USAST|USSFO|USSAN|USLAX|USLGB|USSBA|USAVX|CAV|CAPRR|MX(ESE|CSL|MZT|LAP|PVR|ZLO|ACA|HUX)|USHNL|USITO|USKOA|USNWW|USOGG'  # From the Atlantic it is a week more, through Panama.
 NEAR = dict(ANT='AGSJO', PR='USSJU', SXM='SXPHI', SK='KNBAS', STT='VISTT', DOM='DMRSU', BVI='VGTOV', FL='', NV='', BIMINI='BSBIM')
 
 
@@ -25,6 +31,7 @@ def plain(s): return re.sub('[^A-Z0-9]', '', s.upper())
 def lines(today=None, say=print):
     from ship_fleet import fleet
     from ship_ports import ports
+    from ship_rhythm import calls as regular
     today = today or D.date.today()
     spots = {p[0]: (float(p[2]), float(p[3])) for p in ports()}
     words = {plain(w): p[0] for p in ports() for w in [p[1]] + p[4].split(',') if w}
@@ -33,6 +40,8 @@ def lines(today=None, say=print):
     def km(a, b):
         (a, b), (c, d) = ((math.radians(v) for v in spots[p]) for p in (a, b))
         return 12742 * math.asin(math.sqrt(math.sin((c - a) / 2) ** 2 + math.cos(a) * math.cos(c) * math.sin((d - b) / 2) ** 2))
+
+    def far(a, b): return km(a, b) + 6000 * (bool(re.match(WEST, a)) != bool(re.match(WEST, b)))
 
     def hours(port, day):
         z = next((z for p, z in ZONES if re.match(p, port)), None)
@@ -48,11 +57,12 @@ def lines(today=None, say=print):
         n = (day - today).days * 24 - zone
         return n + (int(t[:2]) + int(t[2:4]) / 60 + 24 * int(t[5:] or 0) if t != '-' else other)
 
-    ships, unknown = {}, set()
+    ships, unknown, until = {}, set(), {}
     with open(os.path.join(HERE, 'calls.txt'), encoding='utf-8') as f: rows = [l.rstrip('\n').split('|') for l in f if l[0] != '#']
     for cal, code, day, a, b, ship, before, after in rows:
         for x, y in SHIPS.items(): ship = re.sub(x, y, ship)
         day = D.date.fromisoformat(day)
+        if cal in LISTED: until[LISTED[cal]] = max(day, until.get(LISTED[cal], day))
         if not 0 <= (day - today).days < DAYS: continue
         if plain(ship) not in ids:  # Cut or lengthened names count when only one ship fits.
             fits = {i for n, i in ids.items() if len(plain(ship)) > 9 and (n.startswith(plain(ship)) or plain(ship).startswith(n))}
@@ -62,8 +72,9 @@ def lines(today=None, say=print):
         else: mmsi = ids[plain(ship)]
         assert code in spots and hours(code, day) is not None, code
         ships.setdefault(mmsi, []).append([day, code, a, b, before, after, cal])
-    out, calls, guessed, dropped = [], 0, 0, []
-    for mmsi, c in sorted(ships.items()):
+    out, calls, guessed, weekly, dropped, often = [], 0, 0, 0, [], regular()
+    for mmsi in sorted(set(ships) | {i for i in often if i in ids.values()}):
+        c = ships.get(mmsi, [])
         c.sort(key=lambda x: (x[0], x[2] if x[2] != '-' else x[3], x[1]))
         some = []
         for x in c:  # An evening one day and a morning the next, in two lines, are one call; the same call twice is one too.
@@ -86,9 +97,19 @@ def lines(today=None, say=print):
                 if any(z[0] <= day <= z[0] + D.timedelta('+' in z[3]) for z in some + more): continue
                 more.append([day, '~' + p, '-', '-', '', '', ''])
         guessed += len(more); calls += len(some)
+        over = set()
+        for day, p in often.get(mmsi, []):
+            if not 0 <= (day - today).days < DAYS or p not in spots or hours(p, day) is None or (p, day.weekday()) in over: continue
+            sure = some + more
+            if any(z[1].strip('~') == p and abs((z[0] - day).days) <= 1 for z in sure): continue
+            # A calendar that knows better ends the habit: the ship is elsewhere that day, or can't get here from there or there from here.
+            x = [day, '~' + p, '-', '-', '', '', '']
+            if day <= until.get(p, today - D.timedelta(1)) or any(z[0] <= day <= z[0] + D.timedelta('+' in z[3]) for z in sure) or any(
+                    far(p, z[1].strip('~')) > max(24 * abs((z[0] - day).days) - 8, 0) * 20 * KNOT for z in sure): over.add((p, day.weekday())); continue
+            more.append(x); weekly += 1
         text = ';'.join('%s %d %s %s %g' % (p, (d - today).days, a, b, hours(p.strip('~'), d)) for d, p, a, b, *_ in sorted(some + more, key=lambda x: (x[0], x[2])))
         if text: out.append('Q calls\t%s\t%s\t%s' % (mmsi, today.strftime('%Y%m%d'), text))
-    say('%d ships with %d calls and %d likely ones, %d KB; dropped as impossible: %d%s' % (len(out), calls, guessed, sum(map(len, out)) / 1024, len(dropped), ''.join('\n  ' + d for d in dropped)))
+    say('%d ships with %d calls, %d likely ones and %d out of habit, %d KB; dropped as impossible: %d%s' % (len(out), calls, guessed, weekly, sum(map(len, out)) / 1024, len(dropped), ''.join('\n  ' + d for d in dropped)))
     say('no drawing: ' + ', '.join(sorted(unknown)))
     return out
 
