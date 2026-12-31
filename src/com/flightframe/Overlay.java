@@ -61,7 +61,7 @@ final class Overlay {
             try {
                 if (whole == null || whole.getWidth() != w || whole.getHeight() != h) {
                     whole = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                    dots = new int[w * h];
+                    dots = new int[w * SIDE];
                     parts = new Part[] {};
                     to = h;
                 }
@@ -69,7 +69,6 @@ final class Overlay {
                 c.clipRect(0, 0, w, to);
                 c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
                 p.draw(c);
-                whole.getPixels(dots, 0, w, 0, 0, w, to);
                 if (cut(whole, dots, w, h, to)) changed.run();
             } catch (OutOfMemoryError e) {
                 Log.w("FlightFrame", "board: " + e);
@@ -79,22 +78,23 @@ final class Overlay {
         }
     }
 
-    /** Looks at what is above to, and keeps the parts that are as they were. Returns whether any are new or gone. */
+    /** Looks at what is above to, and keeps the parts that are as they were. Returns whether any are new or gone. dots: room for one row of parts, as all of the screen would take 4 MB. */
     private boolean cut(Bitmap whole, int[] dots, int w, int h, int to) {
         Part[] old = parts, now = new Part[((w + SIDE - 1) / SIDE) * ((h + SIDE - 1) / SIDE)];
         int n = 0, made = 0;
         for (Part q : old) if (q.y >= to) now[n++] = q;
         for (int y0 = 0; y0 < to; y0 += SIDE) for (int x0 = 0; x0 < w; x0 += SIDE) {
+            if (x0 == 0) whole.getPixels(dots, 0, w, 0, y0, w, Math.min(h, y0 + SIDE) - y0);
             int x1 = Math.min(w, x0 + SIDE), y1 = Math.min(h, y0 + SIDE), left = x1, right = x0, top = y1, bottom = y0;
             long sum = 7;
-            for (int y = y0; y < y1; y++) for (int i = y * w + x0, x = x0; x < x1; x++, i++) {
+            for (int y = y0; y < y1; y++) for (int i = (y - y0) * w + x0, x = x0; x < x1; x++, i++) {
                 int d = dots[i];
                 if (d == 0) continue;
                 if (x < left) left = x;
                 if (x >= right) right = x + 1;
                 if (y < top) top = y;
                 bottom = y + 1;
-                sum = (sum * 1000003 ^ d) * 31 + i;
+                sum = (sum * 1000003 ^ d) * 31 + i;  // i: where in its row of parts.
             }
             if (right <= left) continue;
             Part p = null;
