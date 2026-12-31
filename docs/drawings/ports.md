@@ -40,6 +40,10 @@ Ports without a receiver nearby have no such tracks and keep the usual speeds. A
 
 Many ships are heard by nobody for days, most of all in the western Caribbean. From 1.17.0 on such a ship leaves the port it was bound for after its usual stay and sails to the port it usually goes to next, for five days at most, marked as estimated. A real report always wins, then the ports' calendars, then this.
 
+A ship last heard coming slowly toward a port right ahead of it counts as bound for that port, even when it names no destination, or one that lies elsewhere. A ship last heard lying in a port leaves it the same way, by the calendar or after its usual stay, but never from a dry dock. A frame that was off for days works all of this out when it starts.
+
+A new ship, and any ship in a port where it hasn't been, does what most ships of its line do from there, then what most ships of all do. Those are the lines `Q usual` with the name of the line or `*` where the number goes.
+
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
 ## 5. Anchorages

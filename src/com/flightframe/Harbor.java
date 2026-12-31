@@ -308,6 +308,7 @@ final class Harbor {
         }
         own();
         source.busy = busy(now);
+        source.shown = shown();
         source.tick(now, sought != null ? sought : ship(t.guest));
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
@@ -351,6 +352,13 @@ final class Harbor {
         if (s == null && port(t.guest) == null) t.guestOver("It isn't on the list any more");
         else if (s != null && place(s).how == Ship.LOST) t.guestOver(s.name + " hasn't been heard for a while");
         else if (since > (s != null ? SHIP_MS : PORT_MS) && !t.resting() || since > LOOK_MS && real - t.touchedAt > LOOK_MS && t.watchedUp()) t.guestOver(s != null ? "Enough of " + s.name : "Enough of the port");
+    }
+
+    /** Those on the screen. Not when there are very many: from so far out nobody sees them move. */
+    private List<Ship> shown() {
+        List<Ship> all = new ArrayList<>();
+        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
+        return all.size() > 40 ? Collections.<Ship>emptyList() : all;
     }
 
     /** Those on the screen that leave a port or come in, and then those that lie in one that is looked at from close by: they may cast off any minute. */

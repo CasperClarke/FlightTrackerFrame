@@ -26,7 +26,7 @@ import org.json.JSONObject;
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    private static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, KEEP = 10 * MINUTE, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -44,9 +44,11 @@ final class Ships {
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
     private long roundAt, askAt, nearAt, pierAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
+    private long shownAt;
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
     private String nearFor = "";
+    List<Ship> shown = Collections.emptyList();  // Those on the map, asked for every five minutes.
     List<Ship> busy = Collections.emptyList();  // Those that just leave or come in where the map is: asked for with the watched ones, as far as they fit in that question.
 
     Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
@@ -72,6 +74,13 @@ final class Ships {
                 nearFor = looked.id();
                 nearAt = real + NEAR;
                 if (now - looked.at > MINUTE) { List<Ship> one = new ArrayList<>(); one.add(looked); ask(one, -1); return; }
+            }
+            if (real >= shownAt) {
+                List<Ship> some = new ArrayList<>();
+                int ids = 0;
+                for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < 12 * Ship.HOUR && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
+                if (!some.isEmpty()) { ask(some, -1); return; }
+                shownAt = real + MINUTE / 2;
             }
             if (next < Ship.all.size() && real >= roundAt) {
                 List<Ship> some = new ArrayList<>();
@@ -190,6 +199,7 @@ final class Ships {
         asking = true;
         final int of = fleet;
         final StringBuilder ids = new StringBuilder();
+        for (Ship s : some) s.askedAt = SystemClock.elapsedRealtime();
         for (Ship s : some) for (long id : s.ids) ids.append(ids.length() > 0 ? "," : "").append(id);
         worker.execute(() -> {
             JSONArray got = null;

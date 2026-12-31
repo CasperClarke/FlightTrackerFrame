@@ -21,17 +21,17 @@ final class Habits {
         double trip;                 // Or how long after it left that next port, its home, it is back there. 0 when not known.
     }
 
-    private static final Map<Long, List<Step>> read = new HashMap<>();
+    private static final Map<String, List<Step>> read = new HashMap<>();
     private static Object from;
 
-    /** Main thread. */
-    private static List<Step> of(Ship s) {
+    /** Of a ship by its number, or of a cruise line by its name, or of all as "*". Main thread. */
+    private static List<Step> of(String who) {
         if (from != Tables.mark()) { read.clear(); from = Tables.mark(); }
-        List<Step> l = read.get(s.ids[0]);
+        List<Step> l = read.get(who);
         if (l == null) {
             l = Collections.emptyList();
-            for (String[] f : Tables.of("usual")) if (f[0].equals(String.valueOf(s.ids[0]))) l = read(f[1]);
-            read.put(s.ids[0], l);
+            for (String[] f : Tables.of("usual")) if (f[0].equals(who)) l = read(f[1]);
+            read.put(who, l);
         }
         return l;
     }
@@ -57,13 +57,16 @@ final class Habits {
     /** What it does in that port when it comes from the other, which may be null. Null when nobody knows. */
     static Step in(Ship s, Ship.Port p, Ship.Port before) {
         Step any = null, home = null;
-        for (Step t : of(s)) {
+        for (Step t : of(String.valueOf(s.ids[0]))) {
             if (t.next.equals(p.code) || Ship.port(t.next) == null) continue;
             if (t.at.equals(p.code) && before != null && t.before.equals(before.code)) return t;
             if (t.at.equals(p.code) && t.before.isEmpty() && any == null) any = t;
             if (t.at.equals("*") && home == null && Geo.km(p.lat, p.lon, Ship.port(t.next).lat, Ship.port(t.next).lon) < FAR) home = t;
         }
-        return any != null ? any : home;
+        if (any != null) return any;
+        // A new ship, or one that hasn't been there: like most of its line, or most of all.
+        for (String who : new String[] {s.line, "*"}) for (Step t : of(who)) if (t.at.equals(p.code) && !t.next.equals(p.code) && Ship.port(t.next) != null) return t;
+        return home;
     }
 
     private Habits() {}
