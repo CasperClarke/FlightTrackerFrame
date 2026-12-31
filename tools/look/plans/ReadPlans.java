@@ -30,7 +30,7 @@ public final class ReadPlans {
         Plans.ahead = DAYS;
         long now = System.currentTimeMillis(), real = 1;
         int today = (int) (now / 86400000L), read = 0, bad = 0;
-        for (Plans.Page g; (g = Plans.due(Ship.all, now, real)) != null; real += 86400000L) { if (one(g, a[2], now, real)) read++; else bad++; }
+        for (Plans.Page g; (g = Plans.due(Ship.all, now, real)) != null; real += 3 * 86400000L) { if (one(g, a[2], now, real)) read++; else bad++; }
         LocalDate last = LocalDate.ofEpochDay(today + DAYS);
         for (Plans.Page g : Plans.caribbean(today, today + DAYS)) { if (Plans.asked(g)) continue; if (one(g, a[2], now, real += 86400000L)) read++; else bad++; }
         if (a.length > 3 && new File(a[3]).exists()) System.out.println(list(a[3], now) + " ships from the list of CruiseTimetables.com");

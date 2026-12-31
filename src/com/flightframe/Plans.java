@@ -543,22 +543,25 @@ final class Plans {
         return out;
     }
 
-    /** A row per call: "1-Jan-27", "Philipsburg St Maarten", "08:00", "17:00", other ships there. 00:00 stands for the night in port, or for nothing. */
+    /** A row per call: "1-Jan-27" or "2027-01-01", "Philipsburg St Maarten", "08:00", "17:00", other ships there. Some have the ship first and no times. 00:00 stands for the night in port, or for nothing. */
     private static List<Stop> crew(Page g, String page) {
         Map<String, Ship.Port> ports = ports();
         List<Stop> all = new ArrayList<>(), out = new ArrayList<>();
-        int rows = 0;
+        if (!page.contains("tinerar")) return null;
         for (int a = 0; (a = page.indexOf("<tr", a)) >= 0; ) {
             int b = page.indexOf("</tr>", a);
             if (b < 0) return null;
             List<String> f = Boards.cells(page.substring(a, b), "<td", "</td>");
             a = b;
-            String[] d = f.size() < 4 ? new String[0] : f.get(0).split("-");
-            int day = d.length == 3 ? day(d[1], d[0], 2000 + number(d[2])) : 0;
+            int day = 0, c = -1;  // c: the column of the day. Before it stands the ship's name on some pages.
+            while (day == 0 && ++c < 2 && c + 1 < f.size()) {
+                String[] d = f.get(c).split("-");
+                day = d.length != 3 ? 0 : d[1].length() == 3 ? day(d[1], d[0], 2000 + number(d[2])) : day(f.get(c));
+            }
             if (day == 0) continue;
-            rows++;
-            Ship.Port p = port(ports, f.get(1));
-            String[] words = f.get(1).split("[ ,-]+");
+            String port = f.get(c + 1), from = c + 2 < f.size() ? f.get(c + 2) : "", to = c + 3 < f.size() ? f.get(c + 3) : "";
+            Ship.Port p = port(ports, port);
+            String[] words = port.split("[ ,-]+");
             for (int n = words.length - 1; p == null && n > 0; n--) {
                 StringBuilder w = new StringBuilder();
                 for (int i = 0; i < n; i++) w.append(words[i]);
@@ -576,11 +579,11 @@ final class Plans {
             t.ship = g.of;
             t.port = p.code;
             t.day = day;
-            t.comes = f.get(2).equals("00:00") ? -1 : clock(f.get(2));
-            t.goes = f.get(3).equals("00:00") || f.get(3).equals("23:59") ? -1 : clock(f.get(3));
+            t.comes = from.equals("00:00") ? -1 : clock(from);
+            t.goes = to.equals("00:00") || to.equals("23:59") ? -1 : clock(to);
             if (t.comes >= 0 && t.goes >= 0 && t.goes <= t.comes) t.goes += 1440;
             Stop o = all.isEmpty() ? null : all.get(all.size() - 1);
-            if (o != null && o.port.equals(t.port) && o.goes < 0 && t.comes < 0 && t.day == o.day + 1 + (o.nights)) {  // Over night.
+            if (o != null && o.port.equals(t.port) && o.goes < 0 && t.comes < 0 && t.day == o.day + 1 + o.nights && (o.comes >= 0 || t.goes >= 0 || o.nights == 0 && from.isEmpty())) {  // Over night.
                 o.nights++;
                 if (t.goes >= 0) o.goes = t.goes + 1440 * o.nights;
                 continue;
@@ -588,7 +591,7 @@ final class Plans {
             all.add(t);
         }
         for (Stop t : all) if (!odd(t, all)) out.add(t);
-        return rows == 0 ? null : out;
+        return out;  // Some ships' pages have no days.
     }
 
     /** Too far from the calls before and after it for a ship: a port of the same name somewhere else. At an end of the trip, too far from most. */

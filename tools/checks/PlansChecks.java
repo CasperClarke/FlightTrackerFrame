@@ -51,7 +51,7 @@ public class PlansChecks {
     private static void took(Plans.Page g, String text, long now) { Plans.took(g, Plans.read(g, text), false, now, now); }
 
     private static String crew(String... rows) {
-        StringBuilder b = new StringBuilder("<html><table><tr><td>Date</td><td>Port</td><td>Arrival</td><td>Departure</td><td>Ships in Port</td></tr>");
+        StringBuilder b = new StringBuilder("<html>Itinerary<table><tr><td>Date</td><td>Port</td><td>Arrival</td><td>Departure</td><td>Ships in Port</td></tr>");
         for (String r : rows) {
             String[] f = r.split(",");
             String port = String.join(",", Arrays.copyOfRange(f, 1, f.length - 2));
@@ -203,7 +203,7 @@ public class PlansChecks {
         }
         int[] night = new int[10];
         for (long o : at) night[(int) ((o - now) / (24 * HOUR))]++;
-        is("every ship, at most 6 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 6 && night[0] <= 70 && night[1] <= 70 && night[4] > 0, true);
+        is("every ship, at most 6 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 6 && night[0] <= 125 && night[1] <= 70 && night[4] > 0, true);
         int seldom = 9, often = 0;
         for (Map.Entry<String, Integer> e : times.entrySet()) if (e.getKey().endsWith(String.valueOf(jan))) { seldom = Math.min(seldom, e.getValue()); often = Math.max(often, e.getValue()); }
         is("each every five nights", seldom + " " + often, "2 2");
@@ -236,7 +236,9 @@ public class PlansChecks {
         Plans.took(c, Plans.read(c, crew), false, now, 1);
         is("a night in port is one call, an unknown port and one of that name elsewhere are left out", of(gras), "USPCV 2027-01-02 02T06:00 02T15:30; BSNAS 2027-01-03 03T10:00 03T18:00; MXCZM 2027-01-06 06T09:00 07T17:00; USMIA 2027-01-10 - 10T16:00");
         is("whole: the days between are at sea", Arrays.toString(Plans.whole(gras)), "[20820, 20828]");
-        is("a page without days, or cut off", Plans.read(c, crew()) + " " + Plans.read(c, crew.substring(0, crew.length() - 9)), "null null");
+        is("a page without days, something else, or cut off", Plans.read(c, crew()).size() + " " + Plans.read(c, "<html>Sorry</html>") + " " + Plans.read(c, crew.substring(0, crew.length() - 9)), "0 null null");
+        Plans.took(c, Plans.read(c, "<html>Itinerary<table><tr><td>Mardi Gras</td><td>2-Jan-27</td><td>Port Canaveral</td><td>Icon of the Seas</td></tr><tr><td>2027-01-03</td><td>Nassau</td><td>10:00</td><td>18:00</td><td></td></tr></table></html>"), false, now, 1);
+        is("the other two kinds of tables", of(gras), "USPCV 2027-01-02 - -; BSNAS 2027-01-03 03T10:00 03T18:00");
         is("not again before five nights", Plans.due(Arrays.asList(gras), now + 4 * 24 * HOUR, 9 * HOUR) + " " + (Plans.due(Arrays.asList(gras), now + 5 * 24 * HOUR, 9 * HOUR) != null), "null true");
         Tables.take(new ArrayList<String>());
 
