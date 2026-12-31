@@ -71,6 +71,8 @@ final class Tiles {
         Bitmap bitmap;
         List<Label> labels = Collections.emptyList();
         long shownAt;  // When it first appeared, for the fade-in. 0: not yet.
+        volatile int used;  // With which drawing the map last asked for it, as Tiles.asked.
+        volatile long cameAt;
         boolean partial, unsaved;
         boolean passing;  // Only read to be mixed: nothing else uses it.
         private int held;  // Threads that are reading it. Under the lock of used.
@@ -223,7 +225,7 @@ final class Tiles {
     private static final long DUSK = 1L << 51;
 
     Tile peek(int z, int x, int y, boolean dark) { return peek(key(z, x, y, dark)); }
-    Tile peek(long key) { return memory.get(key); }
+    Tile peek(long key) { Tile t = memory.get(key); if (t != null) t.used = asked; return t; }  // Asked hundreds of times a second: no place for a look at the clock, which is slow on Android 6.
 
     /** Whether this one still has to be loaded, or loaded again. */
     boolean due(Tile t) { return t == null || t.partial; }
@@ -237,6 +239,7 @@ final class Tiles {
 
     /** The tiles the screen needs now, most important first. Replaces the last list. */
     void want(List<Long> keys) {
+        asked++;
         synchronized (lock) {
             wanted = keys;
             if (!keys.isEmpty()) lock.notifyAll();
@@ -283,6 +286,7 @@ final class Tiles {
                 if (old != null && old.shownAt != 0) handOver(tile.bitmap);
                 tile.shownAt = old != null ? old.shownAt : 0;
                 boolean saving = tile.unsaved && hold(tile);
+                tile.cameAt = SystemClock.elapsedRealtime();
                 memory.put(key, tile);
                 if (old == null || old.partial) version++;  // The names stay the same as it gets darker.
                 changed.run();
@@ -317,6 +321,27 @@ final class Tiles {
         memory.resize(most());
         if (all) memory.evictAll();
         synchronized (retired) { retired.clear(); unused.clear(); }
+    }
+
+    private volatile int asked;  // Drawings of the map so far.
+    private static final int YOUNG_MS = 10000, WORTH_IT = 4;
+
+    /**
+     * Lets go of the pictures the map isn't made of now. Kept for whoever moves it back, but after a while nobody does, and they are
+     * most of what the app takes. They are still on disk.
+     */
+    void rest() {
+        List<Long> idle = new ArrayList<>();
+        long now = SystemClock.elapsedRealtime();
+        for (Map.Entry<Long, Tile> e : memory.snapshot().entrySet()) if (asked - e.getValue().used > 3 && now - e.getValue().cameAt > YOUNG_MS && e.getValue().held == 0) idle.add(e.getKey());
+        if (idle.size() < WORTH_IT) return;
+        for (long key : idle) memory.remove(key);
+        synchronized (retired) { while (retired.size() > 1) retired.poll(); }
+        Log.i("FlightFrame", idle.size() + " map pictures let go, " + memory.size() / 1024 + " MB stay");
+        // The map at rest makes so little that Android wouldn't get round to it for a long time.
+        Thread t = new Thread(() -> Runtime.getRuntime().gc(), "clearing");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     private boolean low;

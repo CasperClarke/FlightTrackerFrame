@@ -7,6 +7,7 @@ import android.graphics.Picture;
 import android.graphics.PorterDuff;
 import android.os.Process;
 import android.util.Log;
+import java.nio.IntBuffer;
 
 /**
  * The clock, the buttons and the cards as pictures for the graphics chip, which lays them over the map itself. In Android's own
@@ -47,8 +48,8 @@ final class Overlay {
 
     private void work() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 1);
-        Bitmap whole = null;
-        int[] dots = null;
+        Bitmap row = null;
+        IntBuffer dots = null;
         while (true) {
             Picture p;
             int w, h, to;
@@ -59,42 +60,51 @@ final class Overlay {
                 next = null;
             }
             try {
-                if (whole == null || whole.getWidth() != w || whole.getHeight() != h) {
-                    whole = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                    dots = new int[w * h];
+                if (row == null || row.getWidth() != w || h != high) {
+                    row = Bitmap.createBitmap(w, SIDE, Bitmap.Config.ARGB_8888);
+                    dots = IntBuffer.allocate(w * SIDE);
                     parts = new Part[] {};
-                    to = h;
+                    high = to = h;
                 }
-                Canvas c = new Canvas(whole);
-                c.clipRect(0, 0, w, to);
-                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
-                p.draw(c);
-                whole.getPixels(dots, 0, w, 0, 0, w, to);
-                if (cut(whole, dots, w, h, to)) changed.run();
+                if (cut(p, row, dots, w, h, to)) changed.run();
             } catch (OutOfMemoryError e) {
                 Log.w("FlightFrame", "board: " + e);
-                whole = null;
+                row = null;
                 dots = null;
             }
         }
     }
 
-    /** Looks at what is above to, and keeps the parts that are as they were. Returns whether any are new or gone. */
-    private boolean cut(Bitmap whole, int[] dots, int w, int h, int to) {
+    private int high;  // The screen the parts are for. Only the painter's.
+
+    /**
+     * Paints what is above to, one row of parts after the other, as all of the screen and its dots would take 8 MB. Keeps the parts that are
+     * as they were. Returns whether any are new or gone.
+     */
+    private boolean cut(Picture all, Bitmap row, IntBuffer into, int w, int h, int to) {
         Part[] old = parts, now = new Part[((w + SIDE - 1) / SIDE) * ((h + SIDE - 1) / SIDE)];
+        int[] dots = into.array();
         int n = 0, made = 0;
         for (Part q : old) if (q.y >= to) now[n++] = q;
         for (int y0 = 0; y0 < to; y0 += SIDE) for (int x0 = 0; x0 < w; x0 += SIDE) {
+            if (x0 == 0) {
+                Canvas c = new Canvas(row);
+                c.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+                c.translate(0, -y0);
+                all.draw(c);
+                into.rewind();
+                row.copyPixelsToBuffer(into);  // As they are kept: turning them into colors takes longer than all the rest.
+            }
             int x1 = Math.min(w, x0 + SIDE), y1 = Math.min(h, y0 + SIDE), left = x1, right = x0, top = y1, bottom = y0;
             long sum = 7;
-            for (int y = y0; y < y1; y++) for (int i = y * w + x0, x = x0; x < x1; x++, i++) {
+            for (int y = y0; y < y1; y++) for (int i = (y - y0) * w + x0, x = x0; x < x1; x++, i++) {
                 int d = dots[i];
                 if (d == 0) continue;
                 if (x < left) left = x;
                 if (x >= right) right = x + 1;
                 if (y < top) top = y;
                 bottom = y + 1;
-                sum = (sum * 1000003 ^ d) * 31 + i;
+                sum = (sum * 1000003 ^ d) * 31 + i;  // i: where in its row of parts.
             }
             if (right <= left) continue;
             Part p = null;
@@ -104,7 +114,7 @@ final class Overlay {
                 p.x = x0; p.y = y0; p.sum = sum;
                 p.left = left - x0; p.top = top - y0; p.right = right - x0; p.bottom = bottom - y0;
                 p.picture = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888);
-                new Canvas(p.picture).drawBitmap(whole, -x0, -y0, null);
+                new Canvas(p.picture).drawBitmap(row, -x0, 0, null);
                 made++;
             }
             now[n++] = p;

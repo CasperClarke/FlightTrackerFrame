@@ -37,7 +37,7 @@ final class Plane {
     double showLat, showLon;
     float showTrack;
     private double mapX, mapY;
-    float ballX, ballY, ballZ;  // The same place on a ball of size 1.
+    float ballX, ballY, ballZ;  // The same place on a ball of size 1, once ball() was asked.
     static long every;          // Zoomed out they hardly move, and working out hundreds of places takes a weak frame long.
     private long settledAt;
     double drift;               // How fast it moves on the flat map, in widths of the world a millisecond.
@@ -108,7 +108,7 @@ final class Plane {
         in.endObject();
         if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
-        if (!p.reg.isEmpty() && p.callsign.startsWith("N") && p.callsign.matches("N[0-9][0-9A-Z]*")) p.callsign = p.reg;
+        if (!p.reg.isEmpty() && p.callsign.startsWith("N") && OWN_CALL.matcher(p.callsign).matches()) p.callsign = p.reg;
         if (Float.isNaN(p.altFt)) p.altFt = geometric;
         if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
         if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;
@@ -195,6 +195,8 @@ final class Plane {
         place(now);
     }
 
+    private static final java.util.regex.Pattern OWN_CALL = java.util.regex.Pattern.compile("N[0-9][0-9A-Z]*");
+
     private double[] predicted(long now) {
         if (onward != null) {
             onward.at(now - fixAt);
@@ -204,10 +206,17 @@ final class Plane {
         if (reachMs > 0) hours = Math.min(hours, reachMs);  // Not on beyond the airport.
         hours /= 3600000.0;
         if (Float.isNaN(speedKt) || Float.isNaN(trackDeg) || (ground && speedKt < 3)) return new double[] {lat, lon};
-        double nm = speedKt * hours, r = Math.toRadians(trackDeg);
-        return new double[] {lat + nm * Math.cos(r) / 60,
-                lon + nm * Math.sin(r) / 60 / Math.max(0.05, Math.cos(Math.toRadians(lat)))};
+        double nm = speedKt * hours;
+        if (trackDeg != aimedDeg || lat != aimedLat) {  // Only with a new report. This is asked for every aircraft with every drawing.
+            aimedDeg = trackDeg; aimedLat = lat;
+            double r = Math.toRadians(trackDeg);
+            north = Math.cos(r); east = Math.sin(r); narrow = Math.max(0.05, Math.cos(Math.toRadians(lat)));
+        }
+        return new double[] {lat + nm * north / 60, lon + nm * east / 60 / narrow};
     }
+
+    private float aimedDeg = Float.NaN;
+    private double aimedLat, north, east, narrow;  // The way it flies, and how much closer together the meridians are there than at the equator.
 
     /** It is about to touch down here. */
     void approaching(Airports.Airport a) {
@@ -258,21 +267,30 @@ final class Plane {
         settledAt = now;
         urgent = drill || squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
         double[] at = predicted(now);
-        double left = Math.exp(-(now - offAt) / (double) offMs);
+        double past = (now - offAt) / (double) offMs, left = past > 20 ? 0 : Math.exp(-past);  // By then it is a few millimeters.
         showLat = at[0] + offLat * left;
         showLon = at[1] + offLon * left;
         double wasX = mapX, wasY = mapY;
         mapX = Geo.x(showLon);
         mapY = Geo.y(showLat);
         if (since > 0) drift = Math.hypot(mapX - wasX, mapY - wasY) / since;
-        double la = Math.toRadians(showLat), lo = Math.toRadians(showLon), c = Math.cos(la);
-        ballX = (float) (c * Math.cos(lo)); ballY = (float) (c * Math.sin(lo)); ballZ = (float) Math.sin(la);
+        onBall = false;
         if (!Float.isNaN(trackDeg)) {
             float turn = (((onward != null ? (float) onward.course : trackDeg) - showTrack) % 360 + 540) % 360 - 180;
             turn *= 1 - (float) Math.exp(-Math.min(since, 2000) / 625.0);  // The same however often it is drawn.
             showTrack += turn;
             turning = since > 0 ? Math.abs(turn) > 0.5f : turning;
         }
+    }
+
+    private boolean onBall;
+
+    /** Works out its place on the ball. Only the globe needs it. */
+    void ball() {
+        if (onBall) return;
+        onBall = true;
+        double la = Math.toRadians(showLat), lo = Math.toRadians(showLon), c = Math.cos(la);
+        ballX = (float) (c * Math.cos(lo)); ballY = (float) (c * Math.sin(lo)); ballZ = (float) Math.sin(la);
     }
 
     long age(long now) { return now - fixAt; }
