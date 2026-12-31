@@ -967,7 +967,7 @@ final class Harbor {
         boolean here = false, said = s.listed || s.to == null || s.to == in || p.how == Ship.LATE || p.lands <= now;  // Whether these two already have a line.
         for (Calls.Call c : all) {
             if (c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR) here = true;
-            if (c.port == s.to && Math.abs(c.begins() - p.lands) < Calls.DAY) said = true;
+            if (c.port == s.to && c.begins() - Calls.DAY < p.lands && p.lands < c.over() + Calls.DAY) said = true;
         }
         int bare = -1;  // The first of the days without anything.
         for (int d = today; d <= today + DAYS; d++) {

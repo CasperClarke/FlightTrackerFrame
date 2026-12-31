@@ -7,7 +7,7 @@ Then make_liveries.py, which takes from calls.txt the ships that have a drawing 
 Only calendars that the port or its agent publishes itself, and whose terms don't forbid it. docs/drawings/ports.md, part 8, says which
 were looked at and must not be used. One that fails or shrank by half keeps its old lines, and says so.
 """
-import datetime as D, html, os, re, subprocess, sys, tempfile, time, urllib.request
+import datetime as D, html, json, os, re, subprocess, sys, tempfile, time, urllib.request
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'liveries', 'calls.txt')
 TODAY = D.date.today()
 MONTHS = 'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split()
@@ -117,7 +117,32 @@ def san_diego():
         if m: yield 'USSAN', D.date(2000 + int(m[3]), int(m[1]), int(m[2])), '-', '-', m[4], '', ''
 
 
-ALL = dict(virgin_islands=virgin_islands, nassau=nassau, san_juan=san_juan, aruba=aruba, alaska=alaska, san_diego=san_diego)
+def galveston():
+    """Days only: when each cruise begins, and when it ends. The page's own calendar asks for a month, but a year is one question too."""
+    for e in json.loads(get('https://www.portofgalveston.com/wp-admin/admin-ajax.php?action=meeting_calender&start=%s&end=%s' % (TODAY - D.timedelta(20), TODAY + D.timedelta(400)))):
+        ship, text = (html.unescape(re.sub('<[^>]+>', '', s)).strip() for s in (e['title'], e['content']))
+        line = html.unescape(re.findall('<h3>(.*?)</h3>', e['content'])[0]).strip().upper()
+        day = D.date.fromisoformat(e['start'][:10])
+        if line in ('CARNIVAL', 'MSC', 'NORWEGIAN', 'DISNEY') and not ship.upper().startswith(line): ship = line + ' ' + ship
+        yield 'USGLS', day, '-', '-', ship, '', ''
+        m = re.search(r'to\s+\w+ (\w{3}) (\d+)', text)
+        if m:  # The year there is the one it begins in.
+            end = D.date(day.year, MONTHS.index(m[1].upper()) + 1, int(m[2]))
+            if end < day: end = end.replace(year=day.year + 1)
+            if (end - day).days < 40: yield 'USGLS', end, '-', '-', ship, '', ''
+
+
+def san_francisco():
+    """A year in one PDF. The page that links to it refuses programs, the file doesn't: put a new one's address here (search the web for "2028 San Francisco cruise schedule pdf sfport")."""
+    for l in pdf('https://www.sfport.com/files/2026-08/2027_san_francisco_cruise_schedule_8-13-26.pdf', '-layout').splitlines():
+        day, at = r'([A-Z][a-z]{2})-(\d\d)-(\d{4})', r'(\d+:\d\d [AP]M)?'
+        m = re.match(r'\s*\d+\s+(.+?)\s{2,}\w+day\s+%s\s+%s\s+(.*?)\s*\b\w+day\s+%s\s+%s\s+(.*?)\s*Pier' % (day, at, day, at), l)
+        if not m: continue
+        a, b = (D.date(int(m[i + 2]), MONTHS.index(m[i].upper()) + 1, int(m[i + 1])) for i in (2, 7))
+        yield 'USSFO', a, clock(m[5] or ''), clock(m[10] or '') + ('+%d' % (b - a).days if b > a else ''), m[1], m[6].replace('N/A', ''), m[11].replace('N/A', '')
+
+
+ALL = dict(virgin_islands=virgin_islands, nassau=nassau, san_juan=san_juan, aruba=aruba, alaska=alaska, san_diego=san_diego, galveston=galveston, san_francisco=san_francisco)
 
 
 def main(which):

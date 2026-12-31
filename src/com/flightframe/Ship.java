@@ -545,14 +545,16 @@ final class Ship {
             in = to; at = p.lands; sails = leaves; to = null; due = 0;
             lat = goal != null ? goal.lat : in.lat; lon = goal != null ? goal.lon : in.lon;
             Calls.Call next = Calls.next(this);
-            if (next != null) { to = next.port; due = next.arrives; }
-            else if (s != null) {
+            if (next == null && s != null) {
                 to = port(s.next);
                 if (s.sails > 0) due = leaves + (long) (s.sails * HOUR);
                 else if (s.trip > 0 && (from == to || from == null && radio != null)) {  // Not seen leaving home: it came straight from there, then.
                     due = (from == to ? leftAt : radio.at - (long) (Geo.km(radio.lat, radio.lon, to.lat, to.lon) / 1.852 / USUAL * HOUR)) + (long) (s.trip * HOUR);
                 }
             }
+            // The calendars go before the habit, also with days between, when it would still be on its way there by then.
+            if (next == null) next = Calls.before(this, Math.max(due, sails + (to == null ? 0 : (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / USUAL * HOUR))));
+            if (next != null) { to = next.port; due = next.arrives > 0 ? next.arrives : next.begins() + 7 * HOUR; }  // In the morning, like most.
             if (to == null) {  // Nobody knows: there it stays for the time being.
                 in = was; to = bound; at = oldAt; sails = oldSails; due = oldDue; lat = old[0]; lon = old[1];
                 break;

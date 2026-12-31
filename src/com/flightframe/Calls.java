@@ -16,7 +16,7 @@ final class Calls {
 
     static final class Call {
         final Ship.Port port;
-        final boolean likely;        // Only from the calendar of the port before or after.
+        final boolean likely;        // Only from the calendar of the port before or after, or because it has been coming there every week or two.
         final int day;               // Since 1970, on the port's clock.
         final long arrives, leaves;  // 0 when not known.
         final int zone;              // How far that clock is from UTC, in milliseconds.
@@ -97,6 +97,12 @@ final class Calls {
                     && Math.abs(Sea.turn(s.course, (float) Geo.bearing(s.lat, s.lon, c.port.lat, c.port.lon))) > 100) return null;  // Going somewhere else.
             return c;
         }
+        return null;
+    }
+
+    /** The first call after it left the port it is in, when that begins before then, or null. */
+    static Call before(Ship s, long then) {
+        for (Call c : of(s)) if (c.begins() > s.sails && c.port != s.in) return c.begins() < then && fits(s, c) ? c : null;
         return null;
     }
 

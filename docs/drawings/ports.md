@@ -113,11 +113,12 @@ Between ports ships take the shortest way over water on `assets/coast.bin`: the 
 A ship's card shows its next seven days, and the app uses them to tell where a ship is headed that doesn't say. Both come from the calendars that ports publish. **Every month:**
 
 ```
-python tools/look/calendars.py            # 2 minutes; needs pdftotext, from poppler-utils
+python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
+python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops
 python tools/make_liveries.py
 ```
 
-The first writes `tools/liveries/calls.txt`, everything the calendars have. The second takes from it the next four months of the ships that have a drawing (`ship_calls.py`, lines `Q calls`). So the livery file has to come out at least every three months, or the days run out. Older days in it do no harm. Used from version 1.14.0 on.
+The first writes `tools/liveries/calls.txt`, everything the calendars have. The second writes `rhythm.txt`: ships that have been coming to a port every week or two, for the five weeks after the last stop in the file. The third takes from both the next four months of the ships that have a drawing (`ship_calls.py`, lines `Q calls`). So the livery file has to come out at least every three months, or the days run out. Older days in it do no harm. Used from version 1.14.0 on.
 
 | Calendar | What it covers |
 |---|---|
@@ -127,9 +128,13 @@ The first writes `tools/liveries/calls.txt`, everything the calendars have. The 
 | Aruba, arubaports.com | a sheet for each month |
 | Alaska, claalaska.com, by the ships' agents | the whole season, with Seattle and Vancouver |
 | San Diego, portofsandiego.org | the season, days without times |
+| Galveston, portofgalveston.com | a year, days without times |
+| San Francisco, sfport.com | a PDF for each year, with the port before and after. Its page keeps programs out, the PDF doesn't: search the web for the new year's one and put its address into `san_francisco()` |
+
+**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and Cozumel. They are marked `~`, and the card says "Likely". Tried on nine days of 2026: 96 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. Ships nobody hears have none.
 
 A calendar that fails, or has less than half of what it had, keeps its old lines, and the tool says so. Then look at the page: a new address or a new layout is fixed in its function in `calendars.py`. Two names that mean the same go into `SHIPS` or `NEAR` in `ship_calls.py`, which drops calls that no ship could make in time and says how many.
 
-**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Miami, Galveston, New York and Cozumel are the ones most missed.
+**Another port:** take it only if the port or its agent publishes the calendar itself, robots.txt lets programs read it, and its terms don't forbid using it. Not to be used, looked at in December 2026: Port Canaveral (only with written permission), Port Everglades and Seattle's own page (keep programs out), CruisesFromUSA (its pages contradict each other), CruiseMapper, CruiseDig, CruiseSheet, CruiseDirect, and the cruise lines' own pages (they bar copying or allow personal use only). Also not to be used, looked at on December 31, 2026: Cozumel's Puerta Maya, bestcruiseports.com (robots.txt), Los Angeles, Sydney, Barcelona, Grand Cayman, Hawaii, and the sites Global Ports runs for Antigua, Saint Lucia, Barcelona, Valletta, Malaga and Las Palmas (their terms). New York, New Orleans and Boston have nothing a program can read, Miami only a report of the day. Melbourne (ports.vic.gov.au) may be used with its name under CC BY 4.0, but isn't read yet. Miami, New York and Cozumel are the ones most missed.
 
 Most ships have gaps. One or two days between ports that far apart are "At sea" on the card. A longer gap, or one between ports close together, usually hides a port without a calendar, such as the home port, and says "At sea or not listed". What is heard of a ship goes before the calendar.
