@@ -115,7 +115,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Stop following** goes home for 3 minutes.
   The globe at the top of the map starts it at once,
   also with the setting off and while aircraft on the list are up: those don't interrupt it, but one that takes off after that does, and then the tour goes on. A second tap ends it, and so do **Stop following** and anything
-  picked by hand. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
+  picked by hand: an aircraft, a ship, an airport, or an aircraft on an airport's card. With the setting on, the tour comes back once that is over. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. adsb.lol is asked at most once an hour who flies those types, adsb.fi twice
   for each stop where they are.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
