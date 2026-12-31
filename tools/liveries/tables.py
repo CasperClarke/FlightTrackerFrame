@@ -25,6 +25,7 @@ anywhere in the name; the first line that fits counts.
     way       port>port, places          which way ships really sail between two ports (from 1.18.0 on). See ship_lanes.py.
     been      ship, day, stops            where ships have been lying lately, to see what they do next (from 1.19.0 on). See ship_been.py.
     party     name, latitude, longitude, berths     where lost ships go (from 1.19.0 on). See ship_party.py.
+    plan      ship, day, stops            what two web sites say of the coming weeks (from the version after 1.19.0 on). See ship_plans.py.
     listed    port, day                   until when a port's calendar has every ship (from 1.19.0 on). See ship_calls.py.
     lane      name, places                from assets/lanes.txt: a way for ships that the coastline has no room for, such as a canal, from one open end to the other. Edit them there.
     sea       row, lengths                sea.bin with FIXES, for version 1.14.0 only: for each row from the north how many squares are water, land, water and so on

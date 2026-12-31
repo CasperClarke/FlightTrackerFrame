@@ -94,7 +94,7 @@ final class Ships {
         if (round && next == 0 && real >= weatherAt && weather(now)) return;
         int board = Boards.due(now, real);
         if (board >= 0) { board(board, now); return; }
-        if (round && next == 0 && Plans.ready(now, real)) { Plans.Page g = Plans.due(wanted(looked, now), now, real); if (g != null) { plan(g, now); return; } }
+        if (round && next == 0 && Plans.quiet && Plans.ready(now, real)) { Plans.Page g = Plans.due(wanted(looked, now), now, real); if (g != null) { plan(g, now); return; } }
         if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
@@ -283,7 +283,7 @@ final class Ships {
         });
     }
 
-    /** All ships, those first whose plan is worth most: watched or on the map; the big lines', the ones without a page at Cruise Port Live first and those that nobody hears; the others. */
+    /** All ships, those first whose plan is worth most: watched or on the map; the big lines', the ones without a page at Cruise Port Live first and those that nobody hears. The small lines' come last. */
     private List<Ship> wanted(Ship looked, long now) {
         List<List<Ship>> by = new ArrayList<>();
         for (int i = 0; i < 6; i++) by.add(new ArrayList<Ship>());
@@ -303,15 +303,16 @@ final class Ships {
         asking = true;
         worker.execute(() -> {
             List<Plans.Stop> l = null;
-            boolean none = false;
+            boolean none = false, no = false;
             try { l = Plans.read(g, new String(source.get(g.url), "UTF-8")); if (l == null) Log.i("FlightFrame", "plan can't be read: " + g.url); }
-            catch (Net.HttpError e) { none = e.code == 404 || e.code == 410; Log.i("FlightFrame", "plan " + e.code + ": " + g.url); }
+            catch (Net.HttpError e) { none = e.code == 404 || e.code == 410; no = e.code == 401 || e.code == 403 || e.code == 429 || e.code == 451 || e.code == 503; Log.i("FlightFrame", "plan " + e.code + ": " + g.url); }
             catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "plan: " + e); }
             final List<Plans.Stop> got = l;
-            final boolean gone = none;
+            final boolean gone = none, refused = no;
             main.post(() -> {
                 asking = false;
                 Plans.took(g, got, gone, now, SystemClock.elapsedRealtime());
+                if (refused) Plans.refused(g.source, SystemClock.elapsedRealtime());
                 planned = true;
                 if (got == null) return;
                 version++;

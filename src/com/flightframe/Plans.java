@@ -24,14 +24,16 @@ final class Plans {
     static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, COUNT = 3;  // The later ones go before the earlier ones.
     static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live"};
     static final boolean[] on = {true, true, true};
-    static final int ALLOWED = 10, FIRST = 40;  // Pages of CruiseTimetables.com in a night, and while there are ships that it was never asked for.
+    static final int MOST = 80;  // Pages of CruiseTimetables.com in a night. Each of the 290 ships comes round every five nights, and once in the second half of a month for the next.
+    static boolean quiet = true;  // Nobody uses the frame, and it isn't getting an update. Pages are only read then.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.
 
     private static final long MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-    static final long APART = MINUTE / 2, FIRST_REST = HOUR, LAST_REST = DAY;
-    private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 5 * HOUR;
-    private static final long[] GOOD = {12 * HOUR, 21 * DAY, 36 * HOUR};
-    private static final int BEFORE = 35, AHEAD = 40, SOON = 15;  // Days that are kept. The past ones say where a ship is that nobody hears, after a restart too.
+    static final long APART = MINUTE / 2, PAUSE = 3 * MINUTE, NIGHT = 20 * HOUR, FIRST_REST = HOUR, LAST_REST = DAY;
+    private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 7 * HOUR;
+    private static final long[] GOOD = {12 * HOUR, 5 * DAY - 4 * HOUR, 36 * HOUR};
+    static int ahead = 40;  // Days that are kept, and the past ones, which say where a ship is that nobody hears, after a restart too.
+    private static final int BEFORE = 35, SOON = 15;
     private static final double FAST = 55;            // In km/h. More than any cruise ship makes from port to port.
     private static final String MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
     private static final String[] LONG = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"};
@@ -58,19 +60,29 @@ final class Plans {
     static int version;  // Goes up when a page has something new.
     private static Map<String, List<Stop>> all = new HashMap<>();  // By ship.
     private static final Map<String, List<Calls.Call>> made = new HashMap<>();
-    private static Object harbors;
+    private static Object harbors, file;
+    private static final int FILE = -1;  // Stops of the livery file, which the monthly job reads from the same sites. A new frame begins with them.
+    private static final Map<String, String[]> filed = new HashMap<>();  // By ship.
     private static final Map<String, Long> tried = new HashMap<>();  // When a page was read or asked for in vain, by its key.
     private static final long[] next = new long[COUNT], rest = new long[COUNT];
     private static Map<String, String> listed = new HashMap<>();  // The ships that Cruise Port Live has a page for, and what it is called there.
     private static long ranAt;    // When the last look through the sites began.
     private static boolean done;  // That one is over.
+    private static int pair;       // CruiseTimetables.com is asked for two pages, then left alone for some minutes.
     private static final int late = random.nextInt(60);  // Minutes, so that a dozen frames don't all begin at once.
 
     // ------------------------------------------------------------ for the ships
 
     /** Its planned calls, by day. Where both sites have it on one day, the one with a page of its own for the ship goes first. */
     static List<Calls.Call> of(Ship s) {
-        if (harbors != Ship.ports) { made.clear(); harbors = Ship.ports; }
+        if (harbors != Ship.ports || file != Tables.mark()) {
+            made.clear();
+            filed.clear();
+            harbors = Ship.ports; file = Tables.mark();
+            Map<String, String[]> ids = new HashMap<>();
+            for (String[] f : Tables.of("plan")) if (!f[2].equals("-")) ids.put(f[0], f);
+            for (Ship x : Ship.all) { String[] f = ids.get(String.valueOf(x.ids[0])); if (f != null) filed.put(Boards.plain(x.name), f); }
+        }
         String name = Boards.plain(s.name);
         List<Calls.Call> l = made.get(name);
         if (l != null) return l;
@@ -103,8 +115,9 @@ final class Plans {
         List<Stop> out = new ArrayList<>();
         Set<Integer> days = new HashSet<>();
         List<Stop> its = all.get(name);
-        for (int source = COUNT - 1; its != null && source >= 0; source--) {
-            if (!on[source]) continue;
+        for (int source = COUNT - 1; source >= FILE; source--) {
+            if (source == FILE) its = file(name, its);
+            if (its == null || source >= 0 && !on[source]) continue;
             int had = out.size();
             for (Stop t : its) if (t.source == source) {
                 if (!days.contains(t.day)) { out.add(t); continue; }
@@ -121,6 +134,24 @@ final class Plans {
             for (Stop t : out.subList(had, out.size())) for (int d = t.day; d <= t.day + Math.max(0, t.goes) / 1440; d++) days.add(d);
         }
         Collections.sort(out, (x, y) -> x.day != y.day ? Integer.compare(x.day, y.day) : Integer.compare(x.comes, y.comes));
+        return out;
+    }
+
+    /** What the livery file has for that ship, but for the days that its pages at CruiseTimetables.com cover: those are newer and leave nothing out. */
+    private static List<Stop> file(String name, List<Stop> its) {
+        String[] f = filed.get(name);
+        if (f == null) return null;
+        int from = Integer.MAX_VALUE, to = 0, first = Calls.first(f[1]);
+        if (its != null && on[TIMETABLES]) for (Stop t : its) if (t.source == TIMETABLES) { from = Math.min(from, t.day); to = Math.max(to, t.day); }
+        List<Stop> out = new ArrayList<>();
+        for (String c : f[2].split(";")) try {
+            String[] w = c.split(" ");
+            Stop t = new Stop();
+            t.source = FILE;
+            t.ship = name; t.port = w[0];
+            t.day = first + Integer.parseInt(w[1]); t.comes = Integer.parseInt(w[2]); t.goes = Integer.parseInt(w[3]);
+            if (t.day < from || t.day > to) out.add(t);
+        } catch (RuntimeException e) { }  // One that makes no sense is left out.
         return out;
     }
 
@@ -161,29 +192,41 @@ final class Plans {
                 if (slug != null && old(g = new Page(LIVE, name, 0, "https://cruiseportlive.com/ships/" + slug + "/"), now)) return g;
             }
         }
-        if (on[CARIBBEAN] && real >= next[CARIBBEAN]) for (int m = month; m <= month(today + 7); m++) for (String[] p : PORTS) {
-            Page g = new Page(CARIBBEAN, p[1], m, "https://caribbeanshoreexcursion.com/ship-schedules/" + p[0] + "/" + LONG[m % 12] + "-" + m / 12 + "/");
-            if (old(g, now)) return g;
-        }
-        int read = on[TIMETABLES] && real >= next[TIMETABLES] ? lately(now) : FIRST;
-        for (int k = 0; k < 3 && read < (k == 0 ? FIRST : ALLOWED); k++) for (Ship s : wanted) {  // Ships never asked for, then the month to come, then old pages once more.
-            Page g = need(Boards.plain(s.name), today, month, now, k);
-            if (g != null) return g;
+        if (on[CARIBBEAN] && real >= next[CARIBBEAN]) for (Page g : caribbean(today, today + 7)) if (old(g, now)) return g;
+        if (on[TIMETABLES] && real >= next[TIMETABLES] && lately(now) < MOST) for (int k = 0; k < 3; k++) {  // The pages never read, then the oldest: what one night has no time for comes first in the next.
+            Page best = null;
+            long since = 0;
+            for (Ship s : wanted) {
+                Page g = need(Boards.plain(s.name), today, month, now, k);
+                Long t = g == null ? null : tried.get(g.key());
+                if (g != null && (best == null || (t == null ? 0 : t) < since)) { best = g; since = t == null ? 0 : t; }
+            }
+            if (best != null) return best;
         }
         if (!waits) done = true;
         return null;
     }
 
-    /** A page lists the cruises that begin in its month. So the first days of a month are on the page before, and the last ones can reach into the month after. */
+    /** That site's pages for those days. */
+    static List<Page> caribbean(int from, int to) {
+        List<Page> l = new ArrayList<>();
+        for (int m = month(from); m <= month(to); m++) for (String[] p : PORTS) l.add(new Page(CARIBBEAN, p[1], m, "https://caribbeanshoreexcursion.com/ship-schedules/" + p[0] + "/" + LONG[m % 12] + "-" + m / 12 + "/"));
+        return l;
+    }
+
+    /** For the monthly job: whether a page was read or asked for in vain, and all stops of a ship by day. */
+    static boolean asked(Page g) { return tried.containsKey(g.key()); }
+    static List<Stop> stops(Ship s) { return one(Boards.plain(s.name)); }
+
+    /** A page lists the cruises that begin in its month. So the first days of a month are on the page before, which is read once, and the last ones can reach into the month after. */
     private static Page need(String ship, int today, int month, long now, int round) {
-        Page g = page(ship, month);
-        boolean asked = tried.containsKey(g.key());
-        if (round == 2) return asked && old(g, now) ? g : null;
-        if (round == 0 && !asked) return g;
-        int first = Integer.MAX_VALUE, last = 0;
-        if (all.get(ship) != null) for (Stop t : all.get(ship)) if (t.source == TIMETABLES) { if (t.month == month) first = Math.min(first, t.day); last = Math.max(last, t.day); }
-        if (round == 0) return first > today && first < Integer.MAX_VALUE && old(g = page(ship, month - 1), now) ? g : null;
-        return last > 0 && last < today + SOON && month(today + SOON) > month && old(g = page(ship, month + 1), now) ? g : null;
+        Page g = page(ship, month + (round == 0 ? 0 : round == 1 ? -1 : 1));
+        if (!old(g, now) || round == 2 && tried.containsKey(g.key())) return null;
+        if (round == 0) return g;
+        if (round == 2) return month(today + SOON) > month ? g : null;
+        int first = Integer.MAX_VALUE;
+        if (all.get(ship) != null) for (Stop t : all.get(ship)) if (t.source == TIMETABLES && t.month == month) first = Math.min(first, t.day);
+        return first > today && first < Integer.MAX_VALUE && !tried.containsKey(g.key()) ? g : null;
     }
 
     private static Page page(String ship, int month) {
@@ -200,10 +243,10 @@ final class Plans {
 
     /** Takes over what read() made of a page; null when there was none or it made no sense. gone: the site has no such page, which isn't a fault. */
     static void took(Page g, List<Stop> stops, boolean gone, long now, long real) {
-        tried.put(g.key(), stops != null || gone ? now : now - GOOD[g.source] + LAST_REST);  // One that failed is due again a day later.
+        tried.put(g.key(), stops != null || gone ? now : now - Math.max(0, GOOD[g.source] - NIGHT));  // One that failed is due again the next night.
         for (Iterator<Long> i = tried.values().iterator(); i.hasNext(); ) if (Math.abs(now - i.next()) > 40 * DAY) i.remove();
         rest[g.source] = stops != null || gone ? 0 : Math.min(LAST_REST, Math.max(FIRST_REST, rest[g.source] * 2));
-        next[g.source] = real + (long) ((rest[g.source] > 0 ? rest[g.source] : APART) * (1 + 0.3 * random.nextDouble()));
+        next[g.source] = real + (long) ((rest[g.source] > 0 ? rest[g.source] : g.source == TIMETABLES && ++pair % 2 == 0 ? PAUSE : APART) * (1 + 0.3 * random.nextDouble()));
         if (stops == null) return;
         if (g.source == LIVE && g.of.isEmpty()) {  // The list of ships.
             Map<String, String> m = new HashMap<>();
@@ -223,7 +266,7 @@ final class Plans {
             if (l.isEmpty()) i.remove();
         }
         for (Stop t : stops) {
-            if (t.day < today - BEFORE || t.day > today + AHEAD) continue;
+            if (t.day < today - BEFORE || t.day > today + ahead) continue;
             List<Stop> l = all.get(t.ship);
             if (l == null) all.put(t.ship, l = new ArrayList<>());
             boolean twice = false;  // The day that a cruise ends in one month's page and the next begins in another's.
@@ -236,6 +279,9 @@ final class Plans {
         made.clear();
         version++;
     }
+
+    /** The site doesn't want to be asked: it is left alone until the next night, and what was read before stays. */
+    static void refused(int source, long real) { next[source] = real + 12 * HOUR; }
 
     private static void fill(Stop o, Stop t) {
         if (o.comes < 0) o.comes = t.comes;
@@ -649,7 +695,7 @@ final class Plans {
     static void forget() {
         all = new HashMap<>();
         made.clear(); tried.clear();
-        harbors = null;
+        harbors = null; file = null;
         listed = new HashMap<>();
         ranAt = 0;
         done = false;

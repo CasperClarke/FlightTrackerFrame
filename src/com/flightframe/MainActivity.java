@@ -150,6 +150,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         boolean idle = panel == null && android.os.SystemClock.elapsedRealtime() - touched > 10 * 60000;
         if (prefs.autoUpdate) Updates.tick(this, idle);
         if (prefs.autoUpdate && tracker.livery != null) tracker.livery.tick(idle);
+        Plans.quiet = idle && !Updates.busy() && !LiveryFile.busy();
         map.letGo();
         handler.postDelayed(chores, 60000);
     }

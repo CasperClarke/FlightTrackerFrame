@@ -7,6 +7,7 @@ import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -148,7 +149,7 @@ public class PlansChecks {
             if (g == null) continue;
             pages[g.source]++;
             int hour = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.of("America/New_York")).getHour();
-            if (t > now + 3 * HOUR && (hour < 1 || hour > 4)) quiet = false;
+            if (t > now + 3 * HOUR && (hour < 1 || hour > 8)) quiet = false;
             if (g.source == 1 && first == null) first = g.url;
             asked.add(g.url);
             Plans.took(g, new ArrayList<Plans.Stop>(), false, t, real);
@@ -169,6 +170,47 @@ public class PlansChecks {
         is("this month first", g.key(), "1 MARDIGRAS " + jan);
         Plans.took(g, Plans.read(g, times(trip("Sat, Jan 9, 2027", "[Miami, Florida](Jan 9 dep 4pm); [Nassau, Bahamas](Jan 10 8am-5pm)"))), false, now, 1);
         is("then the month before, for the cruise it is on", Plans.due(Arrays.asList(gras), now, 200000).key(), "1 MARDIGRAS " + (jan - 1));
+
+        // ---- ten nights for 290 ships: each every five nights, a few pages every few minutes
+        Plans.forget();
+        Plans.on[0] = Plans.on[2] = false;
+        List<Ship> big = many(290);
+        t = now; real = 1000;
+        Map<String, Integer> times = new HashMap<>();
+        long busiest = 0;
+        List<Long> at = new ArrayList<>();
+        for (int i = 0; i < 24 * 360 * 10; i++, t += 10000, real += 10000) {
+            Plans.Page p = Plans.ready(t, real) ? Plans.due(big, t, real) : null;
+            if (p == null) continue;
+            at.add(t);
+            int n = 0;
+            for (long o : at) if (t - o < 10 * 60000) n++;
+            busiest = Math.max(busiest, n);
+            times.put(p.key(), 1 + (times.containsKey(p.key()) ? times.get(p.key()) : 0));
+            Plans.took(p, new ArrayList<Plans.Stop>(), false, t, real);
+        }
+        int[] night = new int[10];
+        for (long o : at) night[(int) ((o - now) / (24 * HOUR))]++;
+        is("every ship, at most 8 pages in ten minutes; by day " + Arrays.toString(night) + ", " + times.size() + " pages", times.size() >= 290 && busiest <= 8 && night[0] <= 90 && night[1] <= 90 && night[3] > 0, true);
+        int seldom = 9, often = 0;
+        for (Map.Entry<String, Integer> e : times.entrySet()) if (e.getKey().endsWith(String.valueOf(jan))) { seldom = Math.min(seldom, e.getValue()); often = Math.max(often, e.getValue()); }
+        is("each every five nights", seldom + " " + often, "2 2");
+        Plans.forget();
+        Plans.on[0] = Plans.on[2] = false;
+        Plans.took(new Plans.Page(1, "SHIP0", jan, ""), new ArrayList<Plans.Stop>(), false, now, 1);
+        Plans.took(new Plans.Page(1, "SHIP1", jan, ""), new ArrayList<Plans.Stop>(), false, now - 2 * 24 * HOUR, 1);
+        is("the oldest first", Plans.due(many(2), now + 5 * 24 * HOUR, 1000000).key(), "1 SHIP1 " + jan);
+        Plans.refused(1, 1000000);
+        is("refused: not before the next night", Plans.due(many(2), now + 5 * 24 * HOUR, 1000000 + 11 * HOUR) + " " + (Plans.due(many(2), now + 5 * 24 * HOUR, 1000000 + 13 * HOUR) != null), "null true");
+
+        // ---- the livery file's plans, for days that no page of its own covers
+        Plans.forget();
+        Tables.take(Arrays.asList("plan\t" + gras.ids[0] + "\t20270101\tBSNAS 1 480 1020;MXCZM 9 420 -1;NOWHERE 11 1 2;x", "plan\t" + marina.ids[0] + "\t20270101\t-"));
+        is("from the file", of(gras), "BSNAS 2027-01-02 02T08:00 02T17:00; MXCZM 2027-01-10 10T07:00 -");
+        is("a ship without", of(marina), "");
+        Plans.took(new Plans.Page(1, "MARDIGRAS", jan, ""), Plans.read(new Plans.Page(1, "MARDIGRAS", jan, ""), times(trip("Sat, Jan 9, 2027", "[Miami, Florida](Jan 9 dep 4pm); [Nassau, Bahamas](Jan 11 8am-5pm)"))), false, now, 1);
+        is("its own page goes first, and has a day at sea", of(gras), "BSNAS 2027-01-02 02T08:00 02T17:00; USMIA 2027-01-09 - 09T16:00; BSNAS 2027-01-11 11T08:00 11T17:00");
+        Tables.take(new ArrayList<String>());
 
         // ---- a ship's page of Cruise Port Live
         Plans.forget();
