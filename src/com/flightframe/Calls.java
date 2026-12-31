@@ -198,7 +198,8 @@ final class Calls {
         for (Call c : of(s)) {
             long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
             if (c.port != p || c.begins() < s.sails || comes < then - 30 * Ship.HOUR || !fits(s, c)) continue;
-            return comes - then < 8 * DAY ? comes : then;
+            // Days later only where every ship is listed. Elsewhere it may well call there twice, and the first one is missing.
+            return comes - then < (full(p, then) ? 8 * DAY : DAY * 3 / 2) ? comes : then;
         }
         return then;
     }
