@@ -60,6 +60,10 @@ Tried on 320 trips of 2026 in the app, each with only what was known by then; ho
 | It left a port out, 1.18.0 | 210 | 843 | 956 |
 | It left a port out, 1.19.0 | 144 | 344 | 297 |
 
+## Where lost ships go
+
+From 1.19.0 on a ship that nobody has heard for three days, and that nobody can place any more, lies at a port that doesn't exist: "No man's land" at 0, 0. All lost ships have a party there until they are heard again. It is no line D but line `Q party`, so earlier versions don't know it, no ship is ever sent there, and neither the search nor the map from far away shows it. Its docks, berths, picture and name are in `tools/liveries/ship_party.py`, the lamps, balloons and confetti in `Party.java`. Sixteen ships fit at the piers and 48 at anchor around them.
+
 ## Sea lanes
 
 Ships sail nearly the same line between two ports every time. From 1.18.0 on the app takes that line, in either direction and also from halfway, and only looks for the shortest way over the water where nobody sails. The lines are `Q way`: the ports, then the places in between.

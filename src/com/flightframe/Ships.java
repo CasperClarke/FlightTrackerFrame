@@ -348,12 +348,13 @@ final class Ships {
                         .put(s.from == null ? "" : s.from.code).put(s.leftAt).put(s.call));
             }
         } catch (JSONException e) { return; }
-        final String text = all.toString(), been = Been.keep();
+        final String text = all.toString();
+        final Object[] been = Been.keep();
         worker.execute(() -> {
             File f = new File(folder, "ships.new");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
             if (!f.renameTo(new File(folder, "ships.json"))) Log.i("FlightFrame", "ships not kept");
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(been.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "stops: " + e); return; }
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(Been.text(been).getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "stops: " + e); return; }
             if (!f.renameTo(new File(folder, "stops.txt"))) Log.i("FlightFrame", "stops not kept");
         });
     }
