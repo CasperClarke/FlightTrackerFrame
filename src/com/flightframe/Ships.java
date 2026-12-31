@@ -176,6 +176,7 @@ final class Ships {
                 if (done == null) return;
                 v.line = done;
                 if (!done.stops.isEmpty()) { Voyage.Stop last = done.stops.get(done.stops.size() - 1); s.left(last.port, last.until); }
+                for (Voyage.Stop o : done.stops) Been.saw(s, o.port, o.from, o.until);
                 version++;
             });
         });
@@ -347,26 +348,37 @@ final class Ships {
                         .put(s.from == null ? "" : s.from.code).put(s.leftAt).put(s.call));
             }
         } catch (JSONException e) { return; }
-        final String text = all.toString();
+        final String text = all.toString(), been = Been.keep();
         worker.execute(() -> {
             File f = new File(folder, "ships.new");
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(text.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships: " + e); return; }
             if (!f.renameTo(new File(folder, "ships.json"))) Log.i("FlightFrame", "ships not kept");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write(been.getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "stops: " + e); return; }
+            if (!f.renameTo(new File(folder, "stops.txt"))) Log.i("FlightFrame", "stops not kept");
         });
+    }
+
+    /** What was kept in that file, or "". */
+    private String kept(String name) {
+        File f = folder == null ? null : new File(folder, name);
+        if (f == null || !f.exists() || f.length() > 600000) return "";
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0;
+            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+            return new String(b, 0, n, "UTF-8");
+        } catch (IOException e) { Log.i("FlightFrame", name + ": " + e); return ""; }
     }
 
     private void open() {
         JSONArray had = null;
-        File f = folder == null ? null : new File(folder, "ships.json");
-        if (f != null && f.exists() && f.length() < 200000) try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int n = 0;
-            for (int k; n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
-            had = new JSONArray(new String(b, 0, n, "UTF-8"));
-        } catch (IOException | JSONException e) { Log.i("FlightFrame", "ships: " + e); }
+        final String stops = kept("stops.txt");
+        String text = kept("ships.json");
+        if (!text.isEmpty()) try { had = new JSONArray(text); } catch (JSONException e) { Log.i("FlightFrame", "ships: " + e); }
         final JSONArray all = had;
         main.post(() -> {
             asking = false;
+            Been.open(stops);
             for (int i = 0; all != null && i < all.length(); i++) try {
                 JSONArray a = all.getJSONArray(i);
                 Ship s = Ship.of(a.getLong(0));

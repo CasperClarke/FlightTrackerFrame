@@ -46,6 +46,20 @@ A new ship, and any ship in a port where it hasn't been, does what most ships of
 
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
 
+## Where ships have been
+
+`python tools/liveries/ship_been.py STOPS.json` writes `been.txt` from the same stops as `ship_usual.py`: where each ship lay in the last four months (lines `Q been`, 150 KB). For a ship that nobody hears, versions from 1.19.0 on look for the time in it that is most like now, by the ports before, the one it is bound for and the day of the week, and go on as the ship did then. Every frame adds the stops that it sees itself (`stops.txt` in its own files). What ships usually do (`Q usual`) only counts when nothing fits. Renew it every month.
+
+Tried on 320 trips of 2026 in the app, each with only what was known by then; how far off a ship that had said where it goes was, half of the time, in km:
+
+| Not heard for | 48 h | 72 h | 100 h |
+|---|---|---|---|
+| Normal trip, 1.18.0 | 78 | 142 | 297 |
+| Normal trip, 1.19.0 | 42 | 44 | 78 |
+| The same with stops that end three weeks before | 41 | 42 | 79 |
+| It left a port out, 1.18.0 | 210 | 843 | 956 |
+| It left a port out, 1.19.0 | 144 | 344 | 297 |
+
 ## Sea lanes
 
 Ships sail nearly the same line between two ports every time. From 1.18.0 on the app takes that line, in either direction and also from halfway, and only looks for the shortest way over the water where nobody sails. The lines are `Q way`: the ports, then the places in between.
@@ -131,6 +145,7 @@ A ship's card shows its next seven days, and the app uses them to tell where a s
 ```
 python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
 python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops
+python tools/liveries/ship_been.py STOPS.json        # the same again
 python tools/make_liveries.py
 ```
 
@@ -148,7 +163,9 @@ The first writes `tools/liveries/calls.txt`, everything the calendars have. The 
 | San Francisco, sfport.com | a PDF for each year, with the port before and after. Its page keeps programs out, the PDF doesn't: search the web for the new year's one and put its address into `san_francisco()` |
 | Cozumel, servicios.apiqroo.com.mx, by the state's port authority | all piers and the anchorage, only about ten days ahead, without the calls that were called off. The page names no terms and has no robots.txt. Any month since 2010 can be read the same way, to check what a ship did |
 
-**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and, after its ten days, Cozumel. They are marked `~`, and the card says "Likely". Tried on nine days of 2026: 96 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. Ships nobody hears have none.
+**Habits** fill in what no calendar has, most of all Miami, Port Canaveral, Port Everglades and, after its ten days, Cozumel. They are marked `~`, and the card says "Likely". Tried on twelve days of 2026: 95 of 100 were right in the first two weeks, 91 in the next two, 87 in the fifth, among those where the ship was heard that day. A calendar always wins, and ends a habit it contradicts. From 1.19.0 on the app also leaves a likely call out when the ship can't make it and be where it says it goes, or has just left that port. For the ports in lines `Q listed`, whose calendar has every ship, it doesn't guess a ship into the port that isn't in there.
+
+**Two days in a row** in one port, leaving in between, is nearly always an old date that is still in the calendar: `ship_calls.py` keeps the day that fits what the ship does two weeks before or after, and says which it left out. When nothing tells them apart it is shown as one stay. Ships nobody hears have none.
 
 A calendar that fails, or has less than half of what it had, keeps its old lines, and the tool says so. Then look at the page: a new address or a new layout is fixed in its function in `calendars.py`. Two names that mean the same go into `SHIPS` or `NEAR` in `ship_calls.py`, which drops calls that no ship could make in time and says how many.
 

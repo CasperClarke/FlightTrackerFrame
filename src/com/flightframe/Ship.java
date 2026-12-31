@@ -316,7 +316,7 @@ final class Ship {
 
     static final String PLAIN = "plain";
     static final long HOUR = 3600000, HEARD = HOUR, SEEN = 5 * HOUR / 2, CALL = 12 * HOUR;  // Heard so lately that nothing is an estimate; the same for one in port by its weather reports; how long a call in a port may last at most.
-    private static final long SILENT = 5 * 24 * HOUR;  // So long after its last report it is thought to go on with its voyage.
+    private static final long SILENT = 8 * 24 * HOUR;  // So long after its last report it is thought to go on with its voyage.
     private static final long ALONG = 3 * HOUR;  // So long one is thought to keep its course.
     private static final double CLOSE = 35, USUAL = Sea.Way.USUAL, MOST = 24;  // In knots.
 
@@ -340,6 +340,8 @@ final class Ship {
     boolean usual;        // Or only from what it usually does.
     long askedAt;         // When the service was last asked about it, by the time since the start.
     long heard;           // When it was last really heard. "at" can be later: when it is thought to have come into "in", see onward().
+    Port told;            // Where it said that it goes, and when it wants to be there. Null without a time.
+    long toldDue;
     private Sea.Way had;  // Before the last report, and what for.
     private String hadFor = "";
     private long looked;  // When onward() last found nothing to do.
@@ -401,6 +403,9 @@ final class Ship {
     /** Where it lay at that time. */
     void left(Port p, long at) { if (p != null && at >= leftAt) { from = p; leftAt = at; } }
 
+    /** It lies in "in" at that time. */
+    private void lies(long at) { left(in, at); Been.saw(this, in, at, at); }
+
     /** A report by radio. Older ones than the last change nothing. */
     boolean report(double lat, double lon, float speed, float course, float heading, int status, String said, long due, long at, Port from) {
         if (radio != null && at < radio.at) return false;
@@ -431,15 +436,15 @@ final class Ship {
 
     /** Puts together what the radio and the weather reports say. The later one counts, but a berth stays exact while weather reports only confirm it. */
     private void settle() {
-        in = to = null;
-        sails = 0;
+        in = to = told = null;
+        sails = toldDue = 0;
         if (at > heard) { had = way; hadFor = wayFor; }
         seen = rough = listed = usual = false;
         Radio r = radio;
         if (r != null) {
             lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
             in = speed < 1.5 && (speed < 0.7 || moored()) ? near(lat, lon, 14) : null;
-            if (in != null) left(in, at);
+            if (in != null) lies(at);
             else if (said.indexOf('>') > 0) left(bound(said.substring(0, said.indexOf('>')), lat, lon), at);  // "USMIA>BSCOC"
             to = bound(said, lat, lon);
             if (to == in) to = null;
@@ -448,6 +453,7 @@ final class Ship {
         if (!track.isEmpty()) weigh(r);
         heard = at;
         looked = 0;
+        if (to != null && due > at) { told = to; toldDue = due; }
         if (at > 0) plan();
         if (!wayFor.equals(leg())) way = null;
     }
@@ -493,14 +499,14 @@ final class Ship {
         }
         at = last.at;
         seen = true;
-        if (!wrong && in != null && last.km(heard) < 12) { left(in, at); return; }  // Still there.
+        if (!wrong && in != null && last.km(heard) < 12) { lies(at); return; }  // Still there.
         rough = true;
         Port berth = wrong ? null : in, wanted = to;
         in = null;
         lat = last.lat; lon = last.lon; status = 15; heading = course = -1; speed = 0;
         if (Sightings.still(track)) {
             in = Sightings.port(last, line, wanted);
-            left(in, at);
+            if (in != null) lies(at);
         } else {
             Sightings.Fix e = Sightings.earlier(track);
             if (e == null && !wrong && heard != null && last.at - r.at < 6 * HOUR && last.at - r.at > HOUR / 2) e = heard;
@@ -553,15 +559,57 @@ final class Ship {
     /** Under way and it doesn't say where to: the port it usually goes to from the last one, unless it sails away from it. */
     private void likely() {
         if (in != null || speed < 1.5) return;
+        if (from == null) before();
         Port last = from != null && leftAt >= 2 && at - leftAt <= 4 * 24 * HOUR ? from : null;
         if (last == null && !rough && course >= 0) { last = near(lat, lon, 60); if (last != null && off(last) < 90) last = null; }  // The one it sails away from.
-        if (last == null) return;
-        Habits.Step s = Habits.in(this, last, null);
-        Port p = s == null ? null : port(s.next);
-        if (p == null || Geo.km(lat, lon, p.lat, p.lon) < 1) return;
-        if (course >= 0 && Geo.km(lat, lon, p.lat, p.lon) > 100 && Math.abs(Sea.turn(course, Geo.bearing(lat, lon, p.lat, p.lon))) > 60) return;
-        to = p; due = 0; usual = true;
+        Been.Next n = last != null && last == from ? next(last, leftAt, null, 0) : null;
+        Habits.Step s = last == null ? null : Habits.in(this, last, null);
+        Calls.Call c = Calls.coming(this, 4);
+        if (n != null && toward(n.port, n.comes)) return;
+        if (s != null && toward(port(s.next), 0)) return;
+        if (c != null) toward(c.port, c.arrives > 0 ? c.arrives : c.begins() + 7 * HOUR);
     }
+
+    /** Takes that for the port ahead, unless it sails away from it, or its calendar doesn't have it. */
+    private boolean toward(Port p, long then) {
+        double km = p == null ? 0 : Geo.km(lat, lon, p.lat, p.lon);
+        if (km < 1 || course >= 0 && km > 100 && off(p) > 60) return false;
+        long comes = Math.max(then, at + (long) (km * 1.1 / 1.852 / USUAL * HOUR));
+        if (Calls.absent(this, p, Calls.day(this, p, comes))) return false;
+        to = p; due = then > at ? then : 0; usual = true;
+        return true;
+    }
+
+    /** The frame didn't see it there itself, but the livery file may know. */
+    private void before() {
+        List<Been.Stop> l = Been.of(this);
+        for (int i = l.size() - 1; i >= 0; i--) {
+            Been.Stop x = l.get(i);
+            if (x.goes > heard) continue;
+            if (heard - x.goes < 4 * 24 * HOUR && x.port != to) left(x.port, x.goes);
+            return;
+        }
+    }
+
+    private String nextFor = "";
+    private Been.Next next;
+
+    /** What it did after that at times like this. */
+    private Been.Next next(Port a, long left, Port b, long comes) {
+        String k = heard + " " + (a == null ? "" : a.code) + left + (b == null ? "" : b.code) + comes / HOUR;
+        if (!k.equals(nextFor)) { nextFor = k; next = Been.after(this, a, left, b, comes); }
+        return next;
+    }
+
+    /** The call that a port's calendar has for it and that it would miss by way of that other port, where it would come in then. Or null. */
+    private Calls.Call instead(Port by, long then) {
+        Calls.Call c = Calls.coming(this, 5);
+        if (c == null || c.port == by || sails + (long) (apart(in, c.port) * USUAL / MOST * HOUR) > c.latest()) return null;
+        return by == null || by == in || then + (long) ((5 + apart(by, c.port) * USUAL / MOST) * HOUR) > c.latest() ? c : null;
+    }
+
+    /** Hours at sea between two ports, at an easy speed. */
+    private static double apart(Port a, Port b) { return Geo.km(a.lat, a.lon, b.lat, b.lon) * 1.2 / 1.852 / USUAL; }
 
     /**
      * Nobody heard it leave the port it was bound for: after its usual stay there it sails on to the next one, and so forth, for some days.
@@ -571,12 +619,14 @@ final class Ship {
         if (now >= looked && now - looked < 60000) return false;  // Once a minute is enough.
         boolean any = false;
         if (!supposed()) any = quiet(now);
-        for (int i = 0; i < 8 && at > 0 && to != null && now - heard < SILENT && (way != null || due > at); i++) {
+        for (int i = 0; i < 16 && at > 0 && to != null && now - heard < SILENT && (way != null || due > at); i++) {
             Place p = place(now);
             // One that would have been lost by now too: the frame may just have been switched on.
             if (p.how != DOCKED && p.how != LATE && p.how != LOST || p.in != to || !p.guess || p.lands <= at) break;
+            if (in == null && from == null) before();
+            Been.Next then = in != null ? next(in, sails > 0 ? sails : at, to, p.lands) : next(from, from == null ? 0 : leftAt, to, p.lands);
             Habits.Step s = Habits.in(this, to, in != null ? in : from);
-            long leaves = p.lands + (long) ((s == null ? Habits.STAY : s.stays) * HOUR);
+            long leaves = p.lands + (long) ((then != null && then.stays > 0 ? then.stays : s == null ? Habits.STAY : s.stays) * HOUR);
             for (Calls.Call c : Calls.of(this)) if (c.port == to && c.leaves > p.lands && c.begins() < p.lands + 6 * HOUR) { leaves = c.leaves; break; }
             if (now < leaves) break;
             Port was = in, bound = to;
@@ -585,21 +635,39 @@ final class Ship {
             in = to; at = p.lands; sails = leaves; to = null; due = 0;
             lat = goal != null ? goal.lat : in.lat; lon = goal != null ? goal.lon : in.lon;
             Calls.Call next = Calls.next(this);
-            if (next == null && s != null) {
+            if (next == null && then != null) {
+                to = then.port;
+                due = then.comes;
+            } else if (next == null && s != null) {
                 to = port(s.next);
                 if (s.sails > 0) due = leaves + (long) (s.sails * HOUR);
                 else if (s.trip > 0 && (from == to || from == null && radio != null)) {  // Not seen leaving home: it came straight from there, then.
                     due = (from == to ? leftAt : radio.at - (long) (Geo.km(radio.lat, radio.lon, to.lat, to.lon) / 1.852 / USUAL * HOUR)) + (long) (s.trip * HOUR);
                 }
             }
+            if (next == null && to != null && to != in) {
+                due = Calls.day(this, to, Math.max(due, sails + (long) (apart(in, to) * HOUR)));
+                if (Calls.absent(this, to, due)) {  // Home, then.
+                    Port home = Habits.home(this);
+                    to = home == in || home == to ? null : home;
+                    due = to == null ? 0 : Calls.day(this, to, sails + (long) (apart(in, to) * HOUR));
+                }
+            }
             // The calendars go before the habit, also with days between, when it would still be on its way there by then.
-            if (next == null) next = Calls.before(this, Math.max(due, sails + (to == null ? 0 : (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / USUAL * HOUR))));
+            if (next == null) next = Calls.before(this, Math.max(due, sails + (to == null ? 0 : (long) (apart(in, to) * HOUR))));
+            if (next == null) next = instead(to, due);
+            Port home = next == null ? null : to != null && to != next.port && to != in ? to : Habits.home(this);
+            if (home != null && home != in && home != next.port) {
+                // Far too early for that one: it calls at home first, which has no calendar, and leaves there just in time.
+                long latest = (next.arrives > 0 ? next.arrives : next.begins() + 7 * HOUR) - (long) ((apart(home, next.port) + Habits.STAY) * HOUR);
+                if (latest > sails + (long) (apart(in, home) * HOUR) && next.begins() - sails > (long) ((apart(in, next.port) + 24) * HOUR)) { next = null; due = to == home && due > 0 ? Math.min(due, latest) : latest; to = home; }
+            }
             if (next != null) { to = next.port; due = next.arrives > 0 ? next.arrives : next.begins() + 7 * HOUR; }  // In the morning, like most.
             if (to == null) {  // Nobody knows: there it stays for the time being.
                 in = was; to = bound; at = oldAt; sails = oldSails; due = oldDue; lat = old[0]; lon = old[1];
                 break;
             }
-            due = Math.max(due, sails + (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / (next == null && s.sails == 0 ? USUAL : MOST) * HOUR));
+            due = Math.max(due, sails + (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / (next == null && then == null && s != null && s.sails == 0 ? USUAL : MOST) * HOUR));
             speed = 0; heading = course = -1; rough = false; listed = next != null; usual = next == null;
             goal = null;
             boolean same = hadFor.equals(leg());
@@ -612,17 +680,33 @@ final class Ship {
 
     /** Last heard lying in a port, and then no more: it leaves by the calendar or after its usual stay. Not from a dry dock. True when it has left. */
     private boolean quiet(long now) {
-        if (in == null || at == 0 || now - heard < 4 * HOUR || now - heard > SILENT || due > at && to != null) return false;
+        if (in == null || at == 0 || now - heard < 4 * HOUR || now - heard > SILENT) return false;
         for (Berth b : in.berths) if (b.lines.contains("dock") && Geo.km(lat, lon, b.lat, b.lon) < 0.4) return false;
         Habits.Step s = Habits.in(this, in, from == in ? null : from);
-        long leaves = sails > at ? sails : at + (long) ((s == null ? Habits.STAY : s.stays) * HOUR);  // Nobody knows how long it had been there: rather too late.
+        long came = Been.came(this, in, at);
+        double stays = s == null ? Habits.STAY : s.stays;
+        // When nobody knows how long it had been there, rather too late.
+        long leaves = sails > at ? sails : came > 0 && at - came > HOUR ? Math.max(at + HOUR, came + (long) ((stays + 1) * HOUR)) : at + (long) (stays * HOUR);
+        if (due > at && to != null) {  // It said when it will be in the next one: it leaves in time, not at the last moment.
+            if (sails > 0 || leaves >= due) return false;
+            sails = leaves;
+            return true;
+        }
         if (now < leaves) return false;
         Calls.Call next = to != null ? null : Calls.next(this);
-        Port then = to != null ? to : next != null ? next.port : s != null ? port(s.next) : null;
+        Been.Next n = to != null || next != null ? null : next(in, leaves, null, 0);
+        if (to == null && next == null) {
+            long old = sails;
+            sails = leaves;
+            Port p = n != null ? n.port : s != null ? port(s.next) : null;
+            next = instead(p, p == null ? 0 : n != null ? n.comes : leaves + (long) (apart(in, p) * HOUR));
+            sails = old;
+        }
+        Port then = to != null ? to : next != null ? next.port : n != null ? n.port : s != null ? port(s.next) : null;
         if (then == null || then == in) return false;
         boolean said = to != null;
         to = then; sails = leaves;
-        due = Math.max(next != null ? next.arrives : !said && s.sails > 0 ? leaves + (long) (s.sails * HOUR) : 0, leaves + (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / USUAL * HOUR));
+        due = Math.max(next != null ? next.arrives : n != null ? n.comes : !said && s.sails > 0 ? leaves + (long) (s.sails * HOUR) : 0, leaves + (long) (Geo.km(in.lat, in.lon, to.lat, to.lon) * 1.2 / 1.852 / USUAL * HOUR));
         listed = next != null; usual = !said && next == null;
         at = heard + 1;  // supposed(): the same report coming again doesn't bring it back.
         way = null; wayFor = "";
@@ -747,7 +831,7 @@ final class Ship {
 
     Place place(long now) {
         Place p = new Place();
-        if (at == 0) return p;
+        if (at == 0 || supposed() && now - heard > SILENT) return p;
         double age = Math.max(0, now - at);
         p.lat = lat; p.lon = lon;
         p.course = heading >= 0 ? heading : course >= 0 ? course : 270;
@@ -793,7 +877,7 @@ final class Ship {
             along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.after(way.bend, rest)));
         } else {
             double all = (lands - leaves) / (double) HOUR, knots = way.knots(all);
-            along(p, way.gone((now - leaves) / (double) HOUR * Math.max(1, way.hours(knots) / Math.max(0.01, all)), knots));
+            along(p, way.gone((now - leaves) / (double) HOUR * way.hours(knots) / Math.max(0.01, all), knots));  // With days to spare it goes slowly, and doesn't wait outside.
             if (p.inside) p.knots = (float) Math.max(1, way.pace(p.gone, knots));
         }
         // It may be turning otherwise than the way does: first as it said, and within minutes as the way runs.

@@ -65,8 +65,21 @@ final class Habits {
         }
         if (any != null) return any;
         // A new ship, or one that hasn't been there: like most of its line, or most of all.
-        for (String who : new String[] {s.line, "*"}) for (Step t : of(who)) if (t.at.equals(p.code) && !t.next.equals(p.code) && Ship.port(t.next) != null) return t;
+        for (String who : new String[] {s.line, "*"}) for (Step t : of(who)) if (t.at.equals(p.code) && !t.next.equals(p.code) && Ship.port(t.next) != null && (!who.equals("*") || goes(s, t.next))) return t;
         return home;
+    }
+
+    /** Its home port, or null. */
+    static Ship.Port home(Ship s) {
+        for (Step t : of(String.valueOf(s.ids[0]))) if (t.at.equals("*")) return Ship.port(t.next);
+        return null;
+    }
+
+    /** Whether that ship has been there lately. One that nothing is known about may go anywhere. */
+    private static boolean goes(Ship s, String port) {
+        List<Step> own = of(String.valueOf(s.ids[0]));
+        for (Step t : own) if (t.at.equals(port) || t.next.equals(port)) return true;
+        return own.isEmpty();
     }
 
     private Habits() {}

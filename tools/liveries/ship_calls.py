@@ -8,6 +8,8 @@ port: no calendar of its own, but the next or last port's calendar says that the
 close enough to be the day before or after. Or the ship has been coming to that port every week or two, and no calendar says otherwise
 (rhythm.txt, from ship_rhythm.py, five weeks at most).
 
+    Q listed <tab> PORT <tab> day      until then that port's calendar has every ship that comes (from version 1.19.0 on)
+
 From the day the file is made on, four months. Used from version 1.14.0 on.
 """
 import datetime as D, difflib, math, os, re, zoneinfo
@@ -72,7 +74,7 @@ def lines(today=None, say=print):
         else: mmsi = ids[plain(ship)]
         assert code in spots and hours(code, day) is not None, code
         ships.setdefault(mmsi, []).append([day, code, a, b, before, after, cal])
-    out, calls, guessed, weekly, dropped, often = [], 0, 0, 0, [], regular()
+    out, calls, guessed, weekly, dropped, twice, often = [], 0, 0, 0, [], [], regular()
     for mmsi in sorted(set(ships) | {i for i in often if i in ids.values()}):
         c = ships.get(mmsi, [])
         c.sort(key=lambda x: (x[0], x[2] if x[2] != '-' else x[3], x[1]))
@@ -81,6 +83,12 @@ def lines(today=None, say=print):
             y = some[-1] if some else None
             if y and y[1] == x[1] and y[3] == '-' and x[2] == '-' and x[3] != '-' and (x[0] - y[0]).days == 1: y[3] = x[3] + '+1'
             elif not (y and y[1] == x[1] and y[0] == x[0] and (y[2] == x[2] or '-' in (y[2], x[2]))): some.append(x)
+        for x, y in list(zip(some, some[1:])):  # Off in the evening and back in the same port the next morning: a change of plan, mostly, and the old day is still in the list.
+            if x[1] != y[1] or (y[0] - x[0]).days != 1 or '-' in (x[3], y[2]) or '+' in x[3]: continue
+            # The one that fits what it does two weeks before or after goes on. When neither or both do, it stays overnight.
+            fits = [any(z[1] == x[1] and abs((z[0] - w[0]).days) in (7, 14) for z in some) for w in (x, y)]
+            if fits[0] != fits[1]: w = y if fits[0] else x; some.remove(w); twice.append('%s %s %s' % (w[5 + 1], w[0], w[1]) + ' ' + mmsi)
+            elif not fits[0]: x[3] = y[3] + '+1'; some.remove(y)
         bad = set()
         for i, (x, y) in enumerate(zip(some, some[1:])):  # Two that no ship can manage: neither is to be trusted.
             gap = when(y[0], y[2], hours(y[1], y[0]), 24) - when(x[0], x[3], hours(x[1], x[0]), 0)
@@ -102,7 +110,7 @@ def lines(today=None, say=print):
         for day, p in often.get(mmsi, []):
             if not 0 <= (day - today).days < DAYS or p not in spots or hours(p, day) is None or (p, day.weekday()) in over: continue
             sure = some + more
-            if any(z[1].strip('~') == p and abs((z[0] - day).days) <= 1 for z in sure): continue
+            if any(z[1].strip('~') == p and abs((z[0] - day).days) <= 2 for z in sure): continue
             if day <= until.get(p, day - D.timedelta(1)) and any(z[1] == p and z[0] > day and z[0].weekday() == day.weekday() for z in sure): continue  # Left out once, but the calendar has it back.
             # A calendar that knows better ends the habit: the ship is elsewhere that day, or can't get here from there or there from here.
             x = [day, '~' + p, '-', '-', '', '', '']
@@ -111,7 +119,9 @@ def lines(today=None, say=print):
             more.append(x); weekly += 1
         text = ';'.join('%s %d %s %s %g' % (p, (d - today).days, a, b, hours(p.strip('~'), d)) for d, p, a, b, *_ in sorted(some + more, key=lambda x: (x[0], x[2])))
         if text: out.append('Q calls\t%s\t%s\t%s' % (mmsi, today.strftime('%Y%m%d'), text))
-    say('%d ships with %d calls, %d likely ones and %d out of habit, %d KB; dropped as impossible: %d%s' % (len(out), calls, guessed, weekly, sum(map(len, out)) / 1024, len(dropped), ''.join('\n  ' + d for d in dropped)))
+    out += ['Q listed\t%s\t%s' % (p, d.strftime('%Y%m%d')) for p, d in sorted(until.items()) if d > today]
+    say('%d ships with %d calls, %d likely ones and %d out of habit, %d KB; dropped as impossible: %d%s' % (sum(l.startswith('Q calls') for l in out), calls, guessed, weekly, sum(map(len, out)) / 1024, len(dropped), ''.join('\n  ' + d for d in dropped)))
+    say('two days in a row, one left out: ' + ', '.join(twice))
     say('no drawing: ' + ', '.join(sorted(unknown)))
     say('names that lead to no port: ' + ', '.join(sorted(nowhere)))
     return out
