@@ -617,6 +617,7 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
         glClear(GL_COLOR_BUFFER_BIT);
         if (filled > 0) draw(s, soft > 1 ? soft : 0, going);
         if (heldKb > ROOM_KB) tidy();
+        if (resting) { resting = false; forget(OLD_DRAWINGS); }
         long sendAt = System.nanoTime();
         deliver(sendAt + (s != null && s.moving ? 4000000 : 12000000));
         sending += System.nanoTime() - sendAt;
@@ -970,15 +971,22 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
 
     /** Forgets pictures that haven't been drawn for a while, or all but those in this drawing if that isn't enough. */
     private void tidy() {
-        for (int old = OLD_DRAWINGS; old >= 0 && heldKb > ROOM_KB; old -= OLD_DRAWINGS) {
-            for (Iterator<Held> it = held.values().iterator(); it.hasNext(); ) {
-                Held h = it.next();
-                if (h == null || h.paged || h.used >= drawings - old) continue;
-                it.remove();
-                drop(h);
-            }
+        for (int old = OLD_DRAWINGS; old >= 0 && heldKb > ROOM_KB; old -= OLD_DRAWINGS) forget(old);
+    }
+
+    private void forget(int old) {
+        for (Iterator<Held> it = held.values().iterator(); it.hasNext(); ) {
+            Held h = it.next();
+            if (h == null || h.paged || h.used >= drawings - old) continue;
+            it.remove();
+            drop(h);
         }
     }
+
+    private volatile boolean resting;
+
+    /** Nobody has moved the map for a while: with the next drawing the chip forgets what isn't on it. */
+    void rest() { resting = true; }
 
     // How many it draws, for the log.
     private final Pace pace = new Pace("gpu");

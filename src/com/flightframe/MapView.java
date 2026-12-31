@@ -1405,6 +1405,15 @@ final class MapView extends View {
 
     int tint() { return tint; }
 
+    private static final int UNTOUCHED_MS = 2 * 60000;
+
+    /** Every minute: after a while without a touch, only the pictures on the screen are kept. */
+    void letGo() {
+        if (fingers || SystemClock.uptimeMillis() - touchedAt < UNTOUCHED_MS) return;
+        tiles.rest();
+        if (ground != null) ground.rest();
+    }
+
     /** Android is short of memory: what isn't on the screen can be made again. */
     void trim() {
         harbor.art.trim();
