@@ -592,7 +592,7 @@ final class Space {
             if (put(h.lat, h.lon)) mark(c, "Lands about here", HOME);
             Launch.Spot s = h.at(left);
             if (!put(s.lat, s.lon)) continue;
-            m.sketch(c, "home " + h.id, x, y, 90, on -> {
+            m.sketch(c, "home " + h.id, x, y, 130, on -> {
                 on.scale(4, 4);
                 art.capsule(on, h.ship, 2.5f, left < Homecoming.CHUTES && left > 0 ? 0.5f : 0, left < Homecoming.AIR && left > Homecoming.CHUTES + 60 ? 1 : 0, beat);
             });
