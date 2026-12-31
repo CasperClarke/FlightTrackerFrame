@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reads what Crew Center, Cruise Port Live and the Caribbean Shore Excursion Planner say of the coming ten weeks into tools/liveries/plans.txt. For the monthly job.
+# Reads what Crew Center, OnShore, Schiffsradar24, Cruise Port Live and the Caribbean Shore Excursion Planner say of the coming ten weeks into tools/liveries/plans.txt. For the monthly job.
 #     ANDROID_JAR=.../android.jar bash tools/look/plans.sh [FOLDER]      FOLDER: keeps the pages; delete it for new ones
 set -e
 cd "$(dirname "$0")/../.."

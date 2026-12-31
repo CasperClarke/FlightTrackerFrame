@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads the plans of Crew Center, Cruise Port Live and the Caribbean Shore Excursion Planner with the app's own code, for the livery file. tools/look/plans.sh runs it. */
+/** Reads the plans of Crew Center, OnShore, Schiffsradar24, Cruise Port Live and the Caribbean Shore Excursion Planner with the app's own code, for the livery file. tools/look/plans.sh runs it. */
 public final class ReadPlans {
     private static final int DAYS = 70;
 
@@ -34,7 +34,7 @@ public final class ReadPlans {
         LocalDate last = LocalDate.ofEpochDay(today + DAYS);
         for (Plans.Page g : Plans.caribbean(today, today + DAYS)) { if (Plans.asked(g)) continue; if (one(g, a[2], now, real += 86400000L)) read++; else bad++; }
         if (a.length > 3 && new File(a[3]).exists()) System.out.println(list(a[3], now) + " ships from the list of CruiseTimetables.com");
-        StringBuilder out = new StringBuilder("# MMSI, port, day, arrives and leaves in minutes on the port's clock. From crew-center.com, cruiseportlive.com, caribbeanshoreexcursion.com, and timetables.txt, " + LocalDate.now() + ". See ship_plans.py.\n");
+        StringBuilder out = new StringBuilder("# MMSI, port, day, arrives and leaves in minutes on the port's clock. From crew-center.com, onshoreday.com, schiffsradar24.de, cruiseportlive.com, caribbeanshoreexcursion.com, and timetables.txt, " + LocalDate.now() + ". See ship_plans.py.\n");
         int n = 0, ships = 0;
         for (Ship s : Ship.all) {
             if (s.guest()) continue;

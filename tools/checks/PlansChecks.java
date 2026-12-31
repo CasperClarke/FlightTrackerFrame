@@ -102,7 +102,7 @@ public class PlansChecks {
         Ship.all = Arrays.asList(gras, joy, marina);
         long now = at("2027-01-04T15:00:00Z");
         int jan = 2027 * 12;
-        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true, true]");
+        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true, true, true, true]");
         Plans.forget();
 
         // ---- CruiseTimetables.com
@@ -242,6 +242,33 @@ public class PlansChecks {
         is("not again before five nights", Plans.due(Arrays.asList(gras), now + 4 * 24 * HOUR, 9 * HOUR) + " " + (Plans.due(Arrays.asList(gras), now + 5 * 24 * HOUR, 9 * HOUR) != null), "null true");
         Tables.take(new ArrayList<String>());
 
+        // ---- OnShore and Schiffsradar24: a page per ship
+        Plans.forget();
+        Plans.on[0] = Plans.on[1] = Plans.on[2] = false;
+        List<Ship.Port> few = Ship.ports;
+        Ship.ports = new ArrayList<>(few);
+        Ship.ports.addAll(Arrays.asList(port("JMOCJ", "Ocho Rios", 18.41, -77.11, ""), port("CWWIL", "Curacao", 12.11, -68.94, ""), port("AWORJ", "Aruba", 12.52, -70.04, ""), port("ESPMI", "Palma", 39.55, 2.63, "PALMA DE MALLORCA"), port("ITSPE", "La Spezia", 44.1, 9.84, ""),
+            port("ESBCN", "Barcelona", 41.36, 2.18, ""), port("ESSPC", "La Palma", 28.675, -17.766, "SANTA CRUZ DE LA PALMA"), port("ESSCT", "Tenerife", 28.47, -16.24, "SANTA CRUZ")));
+        Tables.take(Arrays.asList("page\t" + gras.ids[0] + "\tshore\tcarnival/mardi-gras", "page\t" + joy.ids[0] + "\tradar\taida/aidanova"));
+        Plans.Page shore = Plans.due(Arrays.asList(gras, joy), now, 1);
+        is("OnShore's page", shore.url, "https://www.onshoreday.com/carnival/mardi-gras");
+        String ashore = shore("Leaves <a href=\"/x\">Miami</a>,Sat; Jan 2; 2027 | home port", "Nassau,Sun; Jan 3; 2027 | 9:00 AM to 5:30 PM | Berth 3", "Jamaica,Tue; Jan 5; 2027 | 8:00 AM to 12:00 AM next day | Ocho Rios", "Jamaica,Wed; Jan 6; 2027 | 12:01 AM to 5:00 PM | Ocho Rios",
+            "Cura\u00e7ao,Fri; Jan 8; 2027 | docks 8:00 AM, sailing time not published | x", "Aruba,Sat; Jan 9; 2027 | 7:00 PM to 7:00 PM next day | x", "Back at Miami,Tue; Jan 12; 2027 | its other days are at sea", "Leaves Miami,Tue; Jan 12; 2027 | home port", "Nowhere,Wed; Jan 13; 2027 | 9:00 AM to 5:30 PM | x");
+        Plans.took(shore, Plans.read(shore, ashore), false, now, 1);
+        is("its calls", of(gras), "USMIA 2027-01-02 - -; BSNAS 2027-01-03 03T09:00 03T17:30; JMOCJ 2027-01-05 05T08:00 06T17:00; CWWIL 2027-01-08 08T08:00 -; AWORJ 2027-01-09 - -; USMIA 2027-01-12 - -");
+        is("it leaves ports out, so it doesn't say that a ship is at sea", Plans.whole(gras), null);
+        is("something else, or cut off", Plans.read(shore, "<html>Sorry</html>") + " " + Plans.read(shore, ashore.substring(0, ashore.length() - 9)), "null null");
+        Plans.Page radar = Plans.due(Arrays.asList(gras, joy), now, 1);
+        is("Schiffsradar24's page", radar.url, "https://schiffsradar24.de/kreuzfahrtschiffe/aida/aidanova/");
+        String german = "<html>schiffsradar24<ol class=\"sr24b-route\">" + leg("Palma (Mallorca)", null, "2026-12-27 22:00") + leg("La Spezia", "2026-12-29 07:00", "2026-12-29 17:00") + leg("Barcelona", "2026-12-31 07:00", "2027-01-01 17:00") + leg("Palma (Mallorca)", "2027-01-03 04:00", null) + "</ol></html>";
+        Plans.took(radar, Plans.read(radar, german), false, now, 1);
+        is("a cruise, one night in port", of(joy), "ESPMI 2026-12-27 - 27T22:00; ITSPE 2026-12-29 29T07:00 29T17:00; ESBCN 2026-12-31 31T07:00 01T17:00; ESPMI 2027-01-03 03T04:00 -");
+        is("two places of one name", port(leg("Santa Cruz (La Palma)", "2027-01-03 08:00", null), radar) + " " + port(leg("Santa Cruz (Teneriffa)", "2027-01-03 08:00", null), radar), "ESSPC ESSCT");
+        is("no cruise on the page, something else", Plans.read(radar, "<html>schiffsradar24</html>").size() + " " + Plans.read(radar, "<html>Sorry</html>"), "0 null");
+        is("the next night again, OnShore after five", Plans.due(Arrays.asList(gras, joy), now + 24 * HOUR, 9 * HOUR).url, radar.url);
+        Ship.ports = few;
+        Tables.take(new ArrayList<String>());
+
         // ---- the livery file's plans, for days that no page of its own covers
         Plans.forget();
         Tables.take(Arrays.asList("plan\t" + gras.ids[0] + "\t20270101\tBSNAS 1 480 1020;MXCZM 9 420 -1;NOWHERE 11 1 2;x", "plan\t" + marina.ids[0] + "\t20270101\t-"));
@@ -331,4 +358,16 @@ public class PlansChecks {
     }
 
     private static List<Ship> many(int n) { List<Ship> l = new ArrayList<>(); for (int i = 0; i < n; i++) l.add(ship(100 + i, "Ship " + i)); return l; }
+
+    private static String shore(String... calls) {
+        StringBuilder b = new StringBuilder("<html>onshoreday.com<ol>");
+        for (String c : calls) { int i = c.indexOf(','); b.append("<li><b>").append(c.substring(0, i)).append("</b><small class=\"cd-small\">").append(c.substring(i + 1).replace(';', ',').replace(" | ", "<!-- --> \u00b7 ")).append("</small></li>"); }
+        return b + "</ol></html>";
+    }
+
+    private static String leg(String port, String comes, String goes) {
+        return "<li><b>" + port + "</b> <span>" + (comes == null ? "" : "an <time data-ts=\"1\" data-lokal=\"" + comes + "\"><span>x</span></time>" + (goes == null ? "" : ", ")) + (goes == null ? "" : "ab <time data-ts=\"1\" data-lokal=\"" + goes + "\"><span>x</span></time>") + "</span></li>";
+    }
+
+    private static String port(String leg, Plans.Page g) { return Plans.read(g, "<html>schiffsradar24<ol class=\"sr24b-route\">" + leg + "</ol></html>").get(0).port; }
 }

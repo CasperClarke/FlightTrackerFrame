@@ -14,18 +14,18 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * What three web sites say of the coming weeks: Cruise Port Live, a page per ship with its next cruise and its calls by the calendars of ports;
- * CruiseTimetables.com, a page per ship and month; and the Caribbean Shore Excursion Planner, a page per port and month. No key. These are
+ * What web sites say of the coming weeks: Cruise Port Live, a page per ship with its next cruise and its calls by the calendars of ports;
+ * CruiseTimetables.com, a page per ship and month; Crew Center, OnShore and Schiffsradar24, a page per ship; and the Caribbean Shore Excursion Planner, a page per port and month. No key. These are
  * plans, days or months old, so they come after everything that is heard or posted by a port, and never count as a report. A frame looks
  * through them once a night, one page at a time and not at the same minute as other frames. Each site can be switched off by itself in "on".
  * read() may run on any thread, the rest is for the main thread.
  */
 final class Plans {
-    static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, CREW = 3, COUNT = 4;
+    static final int CARIBBEAN = 0, TIMETABLES = 1, LIVE = 2, CREW = 3, SHORE = 4, RADAR = 5, COUNT = 6;
     private static final int FILE = -1;  // Stops of the livery file, which the monthly job reads from the same sites. A new frame begins with them.
-    private static final int[] ORDER = {LIVE, TIMETABLES, CREW, CARIBBEAN, FILE};  // Best first.
-    static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live", "Crew Center"};
-    static final boolean[] on = {true, false, true, true};  // CruiseTimetables.com is off: it refused on December 31, 2026. Zack's list from there is in the livery file and stays.
+    private static final int[] ORDER = {LIVE, TIMETABLES, RADAR, CREW, SHORE, CARIBBEAN, FILE};  // Best first.
+    static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live", "Crew Center", "OnShore", "Schiffsradar24"};
+    static final boolean[] on = {true, false, true, true, true, true};  // CruiseTimetables.com is off: it refused on December 31, 2026. Zack's list from there is in the livery file and stays.
     static int most = 60;  // Pages of CruiseTimetables.com in a night, and of Crew Center, so that each of the 290 ships comes round about every five nights. The site refused a reader on December 31, 2026, after 108 pages at nine a minute.
     static boolean quiet = true;  // Nobody uses the frame, and it isn't getting an update. Pages are only read then.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.
@@ -33,7 +33,8 @@ final class Plans {
     private static final long MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
     static final long APART = MINUTE / 2, PAUSE = 5 * MINUTE, NIGHT = 20 * HOUR, FIRST_REST = HOUR, LAST_REST = DAY;
     private static final long AGAIN = 12 * HOUR, MISSED = 30 * HOUR, LONG_RUN = 7 * HOUR;
-    private static final long[] GOOD = {12 * HOUR, 5 * DAY - 4 * HOUR, 36 * HOUR, 5 * DAY - 4 * HOUR};
+    private static final long[] GOOD = {12 * HOUR, 5 * DAY - 4 * HOUR, 36 * HOUR, 5 * DAY - 4 * HOUR, 5 * DAY - 4 * HOUR, 20 * HOUR};  // The last one only has the cruise that a ship is on.
+    private static final String[][] PAGES = {{"crew", "https://crew-center.com/", ""}, {"shore", "https://www.onshoreday.com/", ""}, {"radar", "https://schiffsradar24.de/kreuzfahrtschiffe/", "/"}};  // From CREW on: what "Q page" calls the site, and its addresses.
     static int ahead = 40;  // Days that are kept, and the past ones, which say where a ship is that nobody hears, after a restart too.
     private static final int BEFORE = 35, SOON = 15;
     private static final double FAST = 55;            // In km/h. More than any cruise ship makes from port to port.
@@ -197,15 +198,16 @@ final class Plans {
             }
         }
         if (on[CARIBBEAN] && real >= next[CARIBBEAN] && !shut(CARIBBEAN, now)) for (Page g : caribbean(today, today + 7)) if (old(g, now)) return g;
-        if (on[CREW] && real >= next[CREW] && !shut(CREW, now) && lately(CREW, now) < most) {
+        for (int i = CREW; i < COUNT; i++) if (on[i] && real >= next[i] && !shut(i, now) && lately(i, now) < most) {
+            String[] site = PAGES[i - CREW];
             Map<String, String> slugs = new HashMap<>();
-            for (String[] f : Tables.of("page")) if (f[1].equals("crew")) slugs.put(f[0], f[2]);
+            for (String[] f : Tables.of("page")) if (f[1].equals(site[0])) slugs.put(f[0], f[2]);
             Page best = null;
             long since = 0;
             for (Ship s : wanted) {
                 String slug = slugs.get(String.valueOf(s.ids[0]));
                 if (slug == null) continue;
-                Page g = new Page(CREW, Boards.plain(s.name), 0, "https://crew-center.com/" + slug);
+                Page g = new Page(i, Boards.plain(s.name), 0, site[1] + slug + site[2]);
                 Long t = tried.get(g.key());
                 if (old(g, now) && (best == null || (t == null ? 0 : t) < since)) { best = g; since = t == null ? 0 : t; }
             }
@@ -322,7 +324,7 @@ final class Plans {
     /** Null when the page isn't what it should be. */
     static List<Stop> read(Page g, String page) {
         if (!page.contains("</html>")) return null;
-        List<Stop> l = g.source == CARIBBEAN ? caribbean(g, page) : g.source == TIMETABLES ? timetables(g, page) : g.source == CREW ? crew(g, page) : g.of.isEmpty() ? list(page) : live(g, page);
+        List<Stop> l = g.source == CARIBBEAN ? caribbean(g, page) : g.source == TIMETABLES ? timetables(g, page) : g.source == CREW ? crew(g, page) : g.source == SHORE ? shore(g, page) : g.source == RADAR ? radar(g, page) : g.of.isEmpty() ? list(page) : live(g, page);
         if (l != null) for (Stop t : l) { t.source = g.source; t.month = g.month; }
         return l;
     }
@@ -594,6 +596,102 @@ final class Plans {
         return out;  // Some ships' pages have no days.
     }
 
+    /**
+     * OnShore has the Caribbean's ports and the American home ports: "<b>Nassau</b><small>Sat, Jan 2, 2027 &middot; 9:00 AM to 5:30 PM &middot; Berth 3</small>", also "7:00 AM to 5:00 AM next
+     * day", "docks 7:00 AM, sailing time not published", "Leaves Miami" and "Back at Miami" without a time.
+     */
+    private static List<Stop> shore(Page g, String page) {
+        if (!page.contains("onshoreday.com")) return null;
+        page = page.replace("<!-- -->", "");
+        Map<String, Ship.Port> ports = ports();
+        List<Stop> all = new ArrayList<>(), out = new ArrayList<>();
+        int today = (int) (System.currentTimeMillis() / DAY);
+        for (int a = 0; (a = page.indexOf("<b>", a)) >= 0; ) {
+            int b = page.indexOf("</b><small", a), e = b < 0 ? -1 : page.indexOf("</small>", b);
+            if (e < 0) break;
+            int inner = page.lastIndexOf("<b>", b);
+            String name = Boards.clean(page.substring(inner + 3, b)), text = Boards.clean(page.substring(b + 4, e));
+            a = e;
+            String[] f = text.split(" \u00b7 ");
+            String[] d = f[0].split("[ ,]+");
+            int day = d.length == 4 ? day(d[1], d[2], number(d[3])) : d.length == 3 ? day(f[0], today) : 0;  // Without a year: the current one.
+            if (day == 0) continue;
+            for (String w : new String[] {"Leaves ", "Back at ", "Ends at "}) if (name.startsWith(w)) name = name.substring(w.length());
+            Ship.Port p = port(ports, name);
+            if (p == null && f.length > 2) p = port(ports, f[2]);  // "Jamaica", then "Ocho Rios".
+            if (p == null) continue;
+            Stop t = new Stop();
+            t.ship = g.of; t.port = p.code; t.day = day;
+            String when = f.length > 1 ? f[1] : "";
+            int to = when.indexOf(" to ");
+            if (to > 0) {
+                boolean night = when.endsWith(" next day");
+                t.comes = clock(when.substring(0, to));
+                t.goes = clock(when.substring(to + 4, when.length() - (night ? 9 : 0)));
+                if (t.comes == t.goes) t.comes = t.goes = -1;  // Two times that say nothing.
+                else if (t.goes >= 0 && (night || t.goes < t.comes)) t.goes += 1440;
+            }
+            else if (when.startsWith("docks ")) t.comes = clock(when.substring(6, Math.max(6, when.indexOf(','))));
+            else if (when.startsWith("sails ")) t.goes = clock(when.substring(6, Math.max(6, when.indexOf(','))));
+            Stop o = all.isEmpty() ? null : all.get(all.size() - 1);
+            if (o != null && o.port.equals(t.port) && o.day == t.day) { fill(o, t); continue; }  // One cruise ends and the next begins.
+            if (o != null && o.port.equals(t.port) && t.day == o.day + 1 + o.nights && o.goes == 1440 * (o.nights + 1) && t.comes <= 1 && t.goes >= 0) {  // Over night.
+                o.nights++;
+                o.goes = t.goes + 1440 * o.nights;
+                continue;
+            }
+            all.add(t);
+        }
+        for (Stop t : all) if (!odd(t, all)) out.add(t);
+        return out;
+    }
+
+    /** Schiffsradar24 has the cruise that a German ship is on, by its line: a list, in each row the port, "an" and "ab", each with data-lokal="2026-12-29 07:00". */
+    private static List<Stop> radar(Page g, String page) {
+        if (!page.contains("schiffsradar24")) return null;
+        List<Stop> all = new ArrayList<>(), out = new ArrayList<>();
+        int at = page.indexOf("<ol class=\"sr24b-route\""), until = at < 0 ? -1 : page.indexOf("</ol>", at);
+        if (until < 0) return at < 0 ? out : null;  // Some ships have none.
+        Map<String, Ship.Port> ports = ports();
+        while ((at = page.indexOf("<li", at)) >= 0 && at < until) {
+            int end = Math.min(until, page.indexOf("</li>", at) < 0 ? until : page.indexOf("</li>", at));
+            String row = page.substring(at, end);
+            at = end;
+            List<String> name = Boards.cells(row, "<b>", "</b>");
+            Ship.Port p = name.isEmpty() ? null : german(ports, name.get(0));
+            if (p == null) continue;
+            Stop t = new Stop();
+            t.ship = g.of; t.port = p.code;
+            for (int a = 0; (a = row.indexOf("data-lokal=\"", a)) >= 0; ) {
+                a += 12;
+                if (a + 16 > row.length()) break;
+                int day = day(row.substring(a, a + 10)), clock = clock(row.substring(a + 11, a + 16));
+                if (day == 0 || clock < 0) continue;
+                boolean goes = row.lastIndexOf("ab ", a) > row.lastIndexOf("an ", a);
+                if (t.day == 0) t.day = day;
+                if (!goes) t.comes = clock; else if (day >= t.day && day < t.day + 5) t.goes = clock + (day - t.day) * 1440;
+            }
+            if (t.day > 0) all.add(t);
+        }
+        for (Stop t : all) if (!odd(t, all)) out.add(t);
+        return all.isEmpty() ? null : out;
+    }
+
+    /** "Palma (Mallorca)", "Santa Cruz (Teneriffa)", "Lissabon": what is in brackets tells ports of one name apart. */
+    private static Ship.Port german(Map<String, Ship.Port> ports, String name) {
+        for (String[] w : GERMAN) if (name.equals(w[0]) && Ship.port(w[1]) != null) return Ship.port(w[1]);
+        int a = name.indexOf('('), b = name.indexOf(')');
+        String town = a < 0 ? name : name.substring(0, a).trim(), land = a < 0 || b < a ? "" : name.substring(a + 1, b);
+        for (String[] w : GERMAN) { if (town.equals(w[0])) town = w[1]; if (land.equals(w[0])) land = w[1]; }
+        if (land.isEmpty()) return port(ports, town);
+        Ship.Port p = ports.get(letters(town + land));
+        return p != null ? p : port(ports, town + ", " + land);
+    }
+
+    private static final String[][] GERMAN = {{"Santa Cruz (La Palma)", "ESSPC"}, {"Isla Catalina", "DOCAT"}, {"Pir\u00e4us (Athen)", "GRPIR"}, {"Pir\u00e4us", "GRPIR"}, {"Uturoa", "PFRFP"}, {"Lissabon", "Lisbon"}, {"Kopenhagen", "Copenhagen"}, {"Singapur", "Singapore"}, {"A Coru\u00f1a", "La Coruna"}, {"Osterinsel", "Easter Island"}, {"G\u00f6teborg", "Gothenburg"}, {"Neapel", "Naples"}, {"Genua", "Genoa"}, {"Venedig", "Venice"},
+            {"Korfu", "Corfu"}, {"Rhodos", "Rhodes"}, {"Danzig", "Gdansk"}, {"Br\u00fcgge", "Zeebrugge"}, {"Teneriffa", "Tenerife"}, {"Jamaika", "Jamaica"}, {"Reykjav\u00edk", "Reykjavik"},
+            {"Ibiza-Stadt", "Ibiza"}, {"Kapstadt", "Cape Town"}, {"Hongkong", "Hong Kong"}, {"Antwerpen", "Antwerp"}, {"Travem\u00fcnde", "Travemunde"}, {"Warnem\u00fcnde", "Warnemunde"}};
+
     /** Too far from the calls before and after it for a ship: a port of the same name somewhere else. At an end of the trip, too far from most. */
     private static boolean odd(Stop t, List<Stop> trip) {
         Stop before = null, after = null;
@@ -643,6 +741,7 @@ final class Plans {
     /** As the ports are named: "St. Johns" is "ST JOHNS". */
     private static String letters(String s) {
         StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) > 127) { s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD); break; }  // "Roat\u00e1n" as Roatan.
         for (int i = 0; i < s.length(); i++) { char c = Character.toUpperCase(s.charAt(i)); if (c >= 'A' && c <= 'Z') b.append(c); }
         return b.toString();
     }
