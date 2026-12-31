@@ -322,7 +322,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         long now = android.os.SystemClock.elapsedRealtime();
         boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null, clocked = night && prefs.night == Prefs.CLOCK;
         // Not before there is a place, nor while the frame doesn't know the time.
-        showClock(clocked && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && System.currentTimeMillis() > 1735689600000L);
+        showClock(clocked && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && !tracker.sounds.wanted() && System.currentTimeMillis() > 1735689600000L);
         if (map.dim != night) { map.dim = night; map.refresh(); }
         float day = prefs.brightness < 0 ? Prefs.eye(system()) : prefs.brightness, dimmed = prefs.dimmed(day, System.currentTimeMillis(), panel == null);
         float want = clock != null ? 0.03f : dimmed < day || prefs.brightness >= 0 ? Prefs.light(dimmed) : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
