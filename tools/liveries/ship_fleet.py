@@ -179,6 +179,7 @@ def lines():
     out = ['W' + k + '\t%d\t%d\t' % (l, b) + js(side(k, a)) + '\t' + js(whole(t())) for k, (a, t, l, b) in {**CLASSES, **BOATS, **PARTS}.items()]
     out += ['\t'.join(('B' + i, a, l, k, y, js(whole(own)))) for i, a, l, k, y, own in fleet()]
     from ship_shores import SHORES
-    out += ['I' + k + '\t' + js(whole(f())) for k, f in {**SHORES, 'party': shore}.items()]
+    from ship_scenes import DRAWINGS
+    out += ['I' + k + '\t' + js(whole(f())) for k, f in {**SHORES, 'party': shore, **{'at-' + k: f for k, f in DRAWINGS.items()}}.items()]
     from ship_berths import berths, turning, anchors
     return out + ['\t'.join(['D' + p[0]] + p[1:] + [p[0] if p[0] in SHORES else '', berths(p[0]), turning(p[0]), anchors(p[0])]).rstrip('\t') for p in harbors()]
