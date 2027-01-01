@@ -950,6 +950,7 @@ final class MapView extends View {
         if (still) return false;
         Plane f = tracker.followed;
         boolean fast = false, leader = leader();
+        behind = -1;
         double[] guest = tracker.guest.isEmpty() ? null : Harbor.mine(tracker.guest) ? harbor.aim() : Railway.mine(tracker.guest) ? railway.aim() : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
                 && (leader || tracker.selected == null && (tracker.open == null || visiting))) {
@@ -1007,7 +1008,7 @@ final class MapView extends View {
             if (zoomedByHand && targetZoom > MAX_ZOOM && !harbor.near(tx, ty)) targetZoom = MAX_ZOOM;
             double dx = tx - cx, dy = ty - cy;
             if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
-            double px = Math.hypot(dx, dy) * scale();
+            double px = behind = Math.hypot(dx, dy) * scale();
             if (px > 6000) {  // Too far to glide over a map that isn't loaded.
                 cx = tx; cy = ty; zoom = zoomedByHand || tracker.touring ? targetZoom : targetZoom - 1.5f;  // The tour has loaded the pictures of that zoom.
             } else {
@@ -1163,6 +1164,21 @@ final class MapView extends View {
     /** Whether the graphics chip draws the map by itself, and all that moves on it. */
     private boolean chip() { return ground != null && !ground.broken; }
 
+    private boolean steady;  // The map stays with something that moves, and that is all it does.
+    private double behind = -1;  // How far the map is from where it should be, in pixels, or -1 when it isn't on its way anywhere.
+    private double goesX, goesY;  // How fast it goes then, in parts of the world a second, over the last few seconds.
+
+    /** Before rushX and rushY are those of this drawing. */
+    private void heading(float gone) {
+        double dx = cx - rushX, dy = cy - rushY;
+        steady = behind >= 0 && behind < 80 && !fingers && !moved && Math.abs(zoom - lastZoom) <= GENTLE * 1.1f * gone + 0.0005f && Math.abs(dx) < 0.5;
+        if (!steady) { goesX = goesY = 0; return; }
+        if (!(gone > 0)) return;
+        double k = 1 - Math.exp(-gone / 4);
+        goesX += (dx / gone - goesX) * k;
+        goesY += (dy / gone - goesY) * k;
+    }
+
     private long rushedAt;
     private boolean moving;  // The map is, in this drawing.
     private final Ground.Pace pace = new Ground.Pace("old");
@@ -1216,8 +1232,9 @@ final class MapView extends View {
         boolean fast = drive(dt, gone, now) || fingers;
         // While it rushes past, no new pictures are fetched: there would be fifty requests a second for places already gone.
         double hurry = gone > 0 ? Math.hypot(cx - rushX, cy - rushY) * scale() / gone + Math.abs(zoom - lastZoom) / gone * 800 : 0;
+        heading(gone);
         rushX = cx; rushY = cy;
-        if (hurry > (chip ? 60 : 900)) tiles.hold(250);
+        if (hurry > (chip && !steady ? 60 : 900)) tiles.hold(250);
         if (hurry > 60) rushedAt = now;
         rushing = hurry > 60 || chip && now - rushedAt < 900;
         look(now);
@@ -1845,7 +1862,7 @@ final class MapView extends View {
             dayShown = true;
             nightShown = sun.on;
             sharpTiles.clear();
-            tiles.want(Collections.<Long>emptyList());
+            tiles.want(Collections.<Long>emptyList(), Collections.<Long>emptyList());
             boolean fading = drawWeather(c, now, 1);
             drawAir(c, k);
             return fading;
@@ -2056,7 +2073,15 @@ final class MapView extends View {
             if (to == null) return;
             x = to[0]; y = to[1]; at = to[2];
         }
-        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, (int) Math.round(at))), n = 1 << z, up = Math.max(Tiles.MIN_Z, z - 3), few = 1 << up;
+        int z = Math.max(Tiles.MIN_Z, Math.min(Tiles.MAX_Z, (int) Math.round(at))), up = Math.max(Tiles.MIN_Z, z - 3), few = 1 << up;
+        // First the wider one: what is missing is shown from that.
+        aheadKeys.add(Tiles.key(up, Math.min(few - 1, (int) ((x - Math.floor(x)) * few)), Math.max(0, Math.min(few - 1, (int) (y * few))), sun.dark(x - Math.floor(x), y) > 0.5f));
+        screen(aheadKeys, x, y, at, z);
+    }
+
+    /** All pictures of level z that the screen shows with its middle there, the nearest first. */
+    private void screen(List<Long> keys, double x, double y, double at, int z) {
+        int n = 1 << z;
         double size = Geo.TILE * Math.pow(2, at) / n, mx = x * n, my = y * n, halfX = w / 2 / size, halfY = h / 2 / size;
         List<long[]> all = new ArrayList<>();
         for (int j = Math.max(0, (int) Math.floor(my - halfY)); j <= Math.min(n - 1, (int) Math.floor(my + halfY)); j++) for (int i = (int) Math.floor(mx - halfX); i <= (int) Math.floor(mx + halfX); i++) {
@@ -2066,9 +2091,39 @@ final class MapView extends View {
             all.add(new long[] {key, (long) (Math.hypot(i + 0.5 - mx, j + 0.5 - my) * 1000)});
         }
         Collections.sort(all, (a, b) -> Long.compare(a[1], b[1]));
-        // First the wider one: what is missing is shown from that.
-        aheadKeys.add(Tiles.key(up, Math.min(few - 1, (int) ((x - Math.floor(x)) * few)), Math.max(0, Math.min(few - 1, (int) (y * few))), sun.dark(x - Math.floor(x), y) > 0.5f));
-        for (long[] k : all) aheadKeys.add(k[0]);
+        for (long[] k : all) keys.add(k[0]);
+    }
+
+    private static final double SOON_S = 120, SOON_TILES = 1.4, SOON_ZOOM = 0.3;
+    private final List<Long> soonKeys = new ArrayList<>();
+    private long soonAt;
+
+    /**
+     * What the map will need in a moment while it stays with something that moves: the pictures on the side it goes to, and those of the next level
+     * while an aircraft climbs or comes down. They would be asked for a little later anyway.
+     */
+    private List<Long> soon(int z, long now) {
+        List<Long> out = new ArrayList<>();
+        if (!steady || !tiles.roomy()) { soonKeys.clear(); soonAt = 0; return out; }
+        if (now - soonAt > 500) {
+            soonAt = now;
+            soonKeys.clear();
+            double by = Math.hypot(goesX, goesY), far = Math.min(by * SOON_S, SOON_TILES * Geo.TILE / scale());
+            if (far * scale() > 8) {
+                double x = cx + goesX / by * far, y = cy + goesY / by * far;
+                screen(soonKeys, x, y, zoom, z);
+                if (sharpZ > Tiles.MAX_Z) {
+                    List<Long> close = new ArrayList<>();
+                    screen(close, x, y, zoom, sharpZ);
+                    for (long key : close) if (tiles.aerial(sharpZ, (int) (key >> 20 & 0xfffff), (int) (key & 0xfffff))) soonKeys.add(key);
+                }
+            }
+            Plane f = tracker.followed;
+            int next = f == null || zoomedByHand || !f.airborne() ? z : f.climbFpm < -300 ? z + 1 : f.climbFpm > 300 ? z - 1 : z;
+            if (next != z && next <= Tiles.MAX_Z && next >= Tiles.MIN_Z && Math.abs(zoom - (z + next) / 2.0) < SOON_ZOOM) screen(soonKeys, cx, cy, (z + next) / 2.0, next);
+        }
+        for (long key : soonKeys) if (tiles.due(tiles.peek(key)) && !out.contains(key)) out.add(key);
+        return out;
     }
 
     private boolean drawTiles(Canvas c, long now, float strength) {
@@ -2119,13 +2174,14 @@ final class MapView extends View {
         int px = Math.min(pn - 1, (int) (cx * pn)), py = Math.min(pn - 1, (int) (cy * pn));
         boolean late = sun.dark(cx, cy) > 0.5f;
         if (tiles.due(tiles.peek(pz, px, py, late))) keys.add(0, Tiles.key(pz, px, py, late));
-        loadAhead(keys, now);
+        List<Long> soon = soon(z, now);
+        if (soon.isEmpty()) { int here = keys.size(); loadAhead(keys, now); while (keys.size() > here) soon.add(0, keys.remove(keys.size() - 1)); }
         drawSharp(c);
         Ground.solid(c, false);
         tiles.shown(count);
         dayShown = day;
         nightShown = night;
-        tiles.want(keys);
+        tiles.want(keys, soon);
         return fading;
     }
 
