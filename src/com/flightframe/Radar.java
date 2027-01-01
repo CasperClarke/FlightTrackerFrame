@@ -22,6 +22,7 @@ final class Radar extends Look {
             + "000cffff 0009ffff 0006ffff 0002ffff 0000ffff";
 
     private static final int DRY = -10, STORM = 25;
+    private static final int RAIN_SEEN = 20, SNOW_SEEN = 11;  // From here on one can surely see it on the map.
     private static final float FEATHER = 2.2f;
     // Strength, then the color there, as on the usual weather map: green, yellow, orange, red. Snow is icy blue.
     // Drizzle that hardly reaches the ground isn't shown.
@@ -78,6 +79,22 @@ final class Radar extends Look {
             }
         }
         return p;
+    }
+
+    /** How strong the rain is in the middle of these few pixels of what read() made, in dBZ, or 0 for none. Less than 0 for snow. shown: whether the map shows something there, 1 or 0, or -1 when that isn't known. */
+    static int echo(byte[] levels, int size, int x, int y, int shown) {
+        int all = 0, snow = 0, n = 0;
+        for (int j = Math.max(0, y - 2); j <= Math.min(size - 1, y + 2); j++) for (int i = Math.max(0, x - 2); i <= Math.min(size - 1, x + 2); i++) {
+            byte b = levels[j * size + i];
+            n++;
+            all += b & 127;
+            if (b < 0) snow += b & 127;
+        }
+        boolean white = snow * 2 > all;
+        int dbz = all / n - 1 + DRY;
+        if (shown == 0 || shown < 0 && dbz < (white ? SNOW_SEEN : RAIN_SEEN)) return 0;
+        dbz = Math.max(1, dbz);
+        return white ? -dbz : dbz;
     }
 
     @Override byte[] read(int[] from) {

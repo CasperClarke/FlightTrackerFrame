@@ -288,7 +288,7 @@ public class Look {
         int k = -1;
         for (int i = 0; i < 7; i++) if (how.contains(new String[] {"drizzle", "rain", "snow", "fog", "thunder", "gray", "clouds"}[i])) k = i;
         Skies skies = new Skies();
-        if (k >= 0) skies.set(new Skies.Now(Skies.kind(codes[k][0]), Skies.much(codes[k][0]), codes[k][1] / 100f, 15, 0, 0), 0.4f, 0);
+        if (k >= 0) skies.set(new Skies.Now(Skies.kind(codes[k][0]), Skies.much(codes[k][0]), codes[k][1] / 100f, 15, 0, 0, 0), 0.4f, 0);
         String ship = f.length > 1 ? f[1] : "Norwegian Sun", own = there(ships.get(ship), "ship " + ship), hull = own.split("\t")[3];
         Map<String, String> all = new HashMap<>(lines);
         all.put("Bx", own);

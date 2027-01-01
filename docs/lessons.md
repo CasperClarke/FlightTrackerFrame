@@ -54,6 +54,12 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Look ships up by MMSI number.** Names arrive cut short and misspelled.
 - **Old positions sometimes come again as new ones.** `Ship.really()` catches them.
 
+## Weather on cards
+
+- **An answer counts only close by.** 1.21.0 used one from up to 60 km away as if it were from there, and up to 150 km while it waited. On January 1, 2027 it snowed in the San Gabriel Mountains at 1.6 degrees, so it also snowed on the cards at Los Angeles airport, 67 km on, at 15 degrees. Now 20 km, and never snow above 3 degrees.
+- **Radar and forecast often disagree about rain.** That evening the forecast had heavy rain in Ontario, California, and the radar nothing. Somebody who looks at the map and a card sees both, so the radar on the map decides what falls, read from the very sheet that is painted over the map. Over the open sea there is no radar, so with the map's weather on it doesn't rain there on cards either.
+- **Not known isn't clear.** Without an answer a card has a few clouds.
+
 ## Words and times
 
 - **Settings:** the label says what it does, verb first. At most one line below it, about 70 letters. Say "plane" and "you"; no clever fragments.

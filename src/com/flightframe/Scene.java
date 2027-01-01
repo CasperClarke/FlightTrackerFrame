@@ -72,6 +72,7 @@ final class Scene extends View {
     void show(PlaneScene with, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null; ship = null; train = null; shown = "";
+        unrail();
         plane = with; this.less = less;
         put(left, top);
     }
@@ -83,6 +84,7 @@ final class Scene extends View {
         launch = null; home = null; orbit = null; train = null;
         ship = s; place = p;
         land();
+        unrail();
         this.less = less;
         sea.side(side, lit, shore, lamps);
         hull = side; windows = lit;
@@ -96,7 +98,10 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; setVisibility(INVISIBLE); if (rail != null) { rail.close(); rail = null; train = null; } land(); }
+    void rest() { shown = ""; setVisibility(INVISIBLE); unrail(); land(); }
+
+    /** The train's card made way for another one: its large pictures go. */
+    private void unrail() { if (rail != null) { rail.close(); rail = null; train = null; } }
 
     private void put(float left, float top) {
         setTranslationX(left * m.unit);
@@ -201,7 +206,8 @@ final class Scene extends View {
             c.restore();
             String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
             if (sight != null) { waves = sight.name; if (ship.in == null && place.how == Ship.STILL) knots = 0; }
-            if (lost) words(c, "Lost", "At the party", "Until it's heard again");
+            if (seen == 0) { }  // Together with its picture, or they would stand on the card before this one for a moment.
+            else if (lost) words(c, "Lost", "At the party", "Until it's heard again");
             else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : sight != null ? sight.text : high < 0 ? "" : SeaArt.called(high));
             wait = 0;
         } else if (train != null) {

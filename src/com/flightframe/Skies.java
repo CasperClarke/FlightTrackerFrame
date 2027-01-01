@@ -19,7 +19,9 @@ import org.json.JSONObject;
 final class Skies {
     static final int DRY = 0, RAIN = 1, SNOW = 2, FOG = 3, THUNDER = 4;
     static final long GOOD = 2 * 3600000L;  // So long it counts.
-    private static final String SERVICE = "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn";
+    private static final String SERVICE = "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,temperature_2m&wind_speed_unit=kn";
+
+    private static final float THAW = 3;    // Warmer than this at the ground, in degrees Celsius, nothing falls as snow.
 
     /** The weather at one place. */
     static final class Now {
@@ -27,9 +29,16 @@ final class Skies {
         final float much;          // Of the rain or snow: from 0.35 to 1.
         final float clouds;        // From 0 to 1.
         final float knots, from;   // The wind.
+        final float warm;          // At the ground, in degrees Celsius, or NaN.
         final long at;
 
-        Now(int kind, float much, float clouds, float knots, float from, long at) { this.kind = kind; this.much = much; this.clouds = clouds; this.knots = knots; this.from = from; this.at = at; }
+        Now(int kind, float much, float clouds, float knots, float from, float warm, long at) {
+            this.kind = kind == SNOW && warm > THAW ? RAIN : kind;
+            this.much = much; this.clouds = clouds; this.knots = knots; this.from = from; this.warm = warm; this.at = at;
+        }
+
+        /** The same clouds and wind, but nothing falls: what is known of a place some way off. */
+        Now dry() { return kind == DRY ? this : new Now(DRY, 0, clouds, knots, from, warm, at); }
 
         /** How far rain leans in a picture whose left is that course, for somebody who goes there so fast: to the right when more than 0. */
         float lean(float course, float speed) { return (float) Math.max(-1, Math.min(1, (speed + knots * Math.cos(Math.toRadians(from - course))) / 40)); }
@@ -42,7 +51,19 @@ final class Skies {
         int code = c.getInt("weather_code");
         double clouds = c.optDouble("cloud_cover", 0), knots = c.optDouble("wind_speed_10m", 0), from = c.optDouble("wind_direction_10m", 0);
         int kind = kind(code);
-        return new Now(kind, much(code), (float) Math.max(kind == DRY ? 0 : 0.9, Math.max(0, Math.min(1, clouds / 100))), (float) Math.max(0, Math.min(120, knots)), (float) from, at);
+        return new Now(kind, much(code), (float) Math.max(kind == DRY ? 0 : 0.9, Math.max(0, Math.min(1, clouds / 100))), (float) Math.max(0, Math.min(120, knots)), (float) from, (float) c.optDouble("temperature_2m"), at);
+    }
+
+    /**
+     * The same as the radar on the map: where that shows rain it rains, and where it shows nothing, nothing falls. said: by the forecast, or null. echo: see Weather.at().
+     * Only snow where it's too warm for it isn't taken over.
+     */
+    static Now seen(Now said, int echo, long time) {
+        if (echo == Weather.UNKNOWN) return said;
+        if (echo == 0) return said == null || said.kind == FOG ? said : said.dry();
+        int dbz = Math.abs(echo), kind = dbz >= 52 || said != null && said.kind == THUNDER ? THUNDER : echo < 0 ? SNOW : RAIN;
+        float much = dbz < 26 ? 0.35f : dbz < 36 ? 0.65f : 1;
+        return said == null ? new Now(kind, much, 1, 0, 0, Float.NaN, time) : new Now(kind, much, Math.max(0.9f, said.clouds), said.knots, said.from, said.warm, said.at);
     }
 
     /** The codes of the World Meteorological Organization. */
@@ -65,7 +86,10 @@ final class Skies {
     private Now now;              // Null or old: none of this is drawn.
     private float lean;
 
-    Skies() { line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); }
+    private final float bold;     // How much thicker and brighter than usual what falls is.
+
+    Skies() { this(1.45f); }
+    Skies(float bold) { this.bold = bold; line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); }
 
     void set(Now n, float lean, long time) { now = n != null && Math.abs(time - n.at) < GOOD ? n : null; this.lean = lean; }
 
@@ -127,9 +151,9 @@ final class Skies {
         fill.setColor(color & 0xff000000 | mix(color | 0xff000000, 0xff141b22, dark) & 0xffffff);
         c.drawRect(0, top, w, h, fill);
         if (now.kind != FOG) return;
-        int pale = mix(0xffcbd3d7, 0xff2a333b, dark) & 0xffffff;
+        int pale = mix(0xffcbd3d7, 0xff424c55, dark) & 0xffffff;
         fill.setColor(0xff000000);
-        fill.setShader(new LinearGradient(0, 20, 0, horizon + 20, new int[] {0x50 << 24 | pale, 0xe4 << 24 | pale, 0xa0 << 24 | pale}, null, Shader.TileMode.CLAMP));
+        fill.setShader(new LinearGradient(0, 20, 0, horizon + 20, new int[] {0xa8 << 24 | pale, 0xf0 << 24 | pale, 0xa8 << 24 | pale}, null, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, fill);
         fill.setShader(null);
     }
@@ -137,31 +161,33 @@ final class Skies {
     /** In front of everything. floor: from there down drops splash, or h for nowhere. */
     void front(Canvas c, int w, int h, float floor, float dark, float t) {
         if (now == null || now.kind == DRY) return;
-        float dim = 1 - 0.45f * dark;
+        float dim = 1 - 0.25f * dark;
         if (now.kind == RAIN || now.kind == THUNDER) {
             for (int q = 0; q < 3; q++) {  // Far, nearer, near.
-                int n = (int) ((70 - q * 16) * now.much);
-                float length = 9 + q * 5, fast = 190 + q * 90;
-                for (int i = 0; i < n; i++) {
-                    float y = (i * 53.7f + t * fast) % (h + 40) - 20, x = ((i * 97.3f + y * lean) % (w + 30) + w + 30) % (w + 30) - 15;
+                int n = (int) ((70 - q * 16) * (0.3f + 0.7f * now.much));
+                float length = (9 + q * 5) * (0.5f + bold / 2), fast = 190 + q * 90;
+                for (int i = 0; i < n; i++) {  // Spread evenly, without rows one could see.
+                    float y = (i * 0.7549f % 1 * (h + 40) + t * fast) % (h + 40) - 20, x = ((i * 0.5698f % 1 * (w + 30) + y * lean) % (w + 30) + w + 30) % (w + 30) - 15;
                     drops[4 * i] = x; drops[4 * i + 1] = y; drops[4 * i + 2] = x + length * lean; drops[4 * i + 3] = y + length;
                 }
-                line.setColor((int) ((70 + q * 35) * dim) << 24 | 0xe4eef4);
-                line.setStrokeWidth(0.6f + q * 0.28f);
+                line.setColor((int) Math.min(235, (70 + q * 35) * dim * bold) << 24 | 0xe4eef4);
+                line.setStrokeWidth((0.6f + q * 0.28f) * bold);
                 c.drawLines(drops, 0, 4 * n, line);
             }
-            line.setStrokeWidth(0.8f);
+            line.setStrokeWidth(0.8f * bold);
             if (floor < h) for (int i = 0; i < 16 * now.much; i++) {
-                float at = t * 2.2f + i * 0.37f, go = at % 1, x = (i * 131 + (int) at * 67) % w, y = floor + (i * 47 + (int) at * 29) % (int) (h - floor), wide = 1 + 3.4f * go;
-                line.setColor((int) (120 * (1 - go) * dim) << 24 | 0xffffff);
+                float at = t * 2.2f + i * 0.37f, go = at % 1, x = (i * 131 + (int) at * 67) % w, y = floor + (i * 47 + (int) at * 29) % (int) (h - floor), wide = (1 + 3.4f * go) * (0.5f + bold / 2);
+                line.setColor((int) (120 * (1 - go) * dim * (0.5f + bold / 2)) << 24 | 0xffffff);
                 c.drawLine(x - wide, y, x + wide, y, line);
             }
         } else if (now.kind == SNOW) {
             for (int i = 0; i < 150 * now.much; i++) {
                 int q = i % 3;
-                float y = (i * 41.3f + t * (14 + q * 10)) % (h + 10) - 5, x = ((i * 77.7f + (float) Math.sin(t * 0.9 + i) * 7 + (y + t * 14) * lean) % (w + 20) + w + 20) % (w + 20) - 10;
-                fill.setColor((int) ((130 + q * 50) * dim) << 24 | 0xffffff);
-                c.drawCircle(x, y, 0.8f + q * 0.6f, fill);
+                float y = (i * 0.7549f % 1 * (h + 10) + t * (14 + q * 10)) % (h + 10) - 5, x = ((i * 0.5698f % 1 * (w + 20) + (float) Math.sin(t * 0.9 + i) * 7 + (y + t * 14) * lean) % (w + 20) + w + 20) % (w + 20) - 10;
+                float round = (0.8f + q * 0.6f) * (0.4f + 0.6f * bold);
+                if (bold > 1) { fill.setColor((int) (70 * dim) << 24 | 0x3c5064); c.drawCircle(x + 0.5f, y + 0.7f, round + 0.5f, fill); }  // An edge, or nobody sees it in front of a white aircraft.
+                fill.setColor((int) Math.min(250, (130 + q * 50) * dim * (0.5f + bold / 2)) << 24 | 0xffffff);
+                c.drawCircle(x, y, round, fill);
             }
         } else {
             paint();
