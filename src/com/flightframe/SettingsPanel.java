@@ -93,6 +93,7 @@ final class SettingsPanel extends FrameLayout {
     private int tab;
     private int shownTab = -1;
     private String removed;  // What was just removed, an airport with AIRPORT before its code, while it can still be brought back.
+    private static final String HALT = "#";  // Before a station, which shares its page with trains.
     private static final String AIRPORT = "@";  // Planes and airports share a page, and a tail can look like a code.
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
@@ -379,7 +380,11 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout g = group(page);
         toggle(g, "Passenger trains", "Show Amtrak, Brightline and VIA Rail trains on the map", prefs.trains, true, () -> prefs.trains = !prefs.trains);
         toggle(g, "City trains", "Show subways and local trains when the map is over Boston, Denver or Pittsburgh", prefs.metro, true, () -> prefs.metro = !prefs.metro);
-        if (!prefs.trains) return;
+        if (prefs.trains) ridesPart(page);
+        if (prefs.trains || prefs.metro) stationsPart(page);
+    }
+
+    private void ridesPart(LinearLayout page) {
         int n = prefs.rides.size();
         TextView tip = label(n == 0 ? "Add a train and the map will follow it whenever it runs" : "Tap a train to find it on the map", 15, SOFT, regular);
         tip.setPadding(px(4), 0, 0, 0);
@@ -389,10 +394,76 @@ final class SettingsPanel extends FrameLayout {
             for (int j = i; j < i + 2; j++) line.addView(j < n ? train(prefs.rides.get(j)) : j == n && n < Prefs.MAX_TRAINS ? add("+  Add a train", this::showTrain) : new View(activity), cell(j > i));
             page.addView(line, spaced(10));
         }
-        if (removed != null && removed.indexOf(' ') > 0) {
+        if (removed != null && removed.indexOf(' ') > 0 && !removed.startsWith(HALT)) {
             final String[] r = removed.split(" ", 2);
             undo(page, r[1] + " " + Railway.number(r[0]), () -> prefs.ride(r[0], r[1], true));
         }
+    }
+
+    /** The watched stations, on the same page as the trains. */
+    private void stationsPart(LinearLayout page) {
+        host.railway().places();
+        int n = prefs.stations.size();
+        TextView tip = label(n == 0 ? "Watch a station to know when trains come and go" : "Tap a station to go to it", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(22));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_STATIONS); i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? station(prefs.stations.get(j)) : j == n && n < Prefs.MAX_STATIONS ? add("+  Add a station", this::showStation) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
+        }
+        if (removed != null && removed.startsWith(HALT)) {
+            final String[] r = removed.substring(1).split(" ", 2);
+            undo(page, r[1], () -> prefs.station(r[0], r[1], true));
+        }
+        if (n == 0) return;
+        LinearLayout g = group(page);
+        toggle(g, "Station chimes", prefs.sounds ? "Play when a train arrives at a watched station or leaves it" : "Sounds are off. Turn them on under Frame to hear the chimes", prefs.stationChimes, () -> prefs.stationChimes = !prefs.stationChimes);
+        if (prefs.trains) toggle(g, "Notify on the map", "Show a message when a passenger train arrives there or leaves", prefs.stationAlerts, () -> prefs.stationAlerts = !prefs.stationAlerts);
+        if (prefs.metro) toggle(g, "Notify about city trains", "Show a message for subways and local trains too. There can be many", prefs.metroAlerts, () -> prefs.metroAlerts = !prefs.metroAlerts);
+    }
+
+    private View station(final String kept) {
+        final String id = Prefs.first(kept), name = kept.substring(id.length() + 1);
+        boolean off = id.startsWith("V") ? !prefs.trains : !prefs.metro;
+        LinearLayout t = chip(name, off ? "Turned off" : id.startsWith("V") ? "Passenger trains" : Transit.of(id).name, "Remove " + name, () -> {
+            prefs.station(id, "", false);
+            removed = HALT + kept;
+            host.settingsChanged();
+        });
+        t.setBackground(touchable(0x1fffffff, 0x40ffffff, 22));
+        if (!off) t.setOnClickListener(v -> { host.close(); host.train(id); });
+        return t;
+    }
+
+    private void showStation() {
+        at = OTHER;
+        keyboard("Add a station", "Enter the station's name, like " + (prefs.trains ? "South Station" : "Union Station"), true, "Search", this::findStation);
+    }
+
+    private void findStation(String s) {
+        results.removeAllViews();
+        List<String[]> found = host.railway().stations(s);
+        if (found.isEmpty()) { warn(s.trim().length() < 2 ? "Enter a name first." : "No station with that name. Check the spelling."); return; }
+        if (found.size() == 1) { addStation(found.get(0)); return; }
+        note.setTextColor(SOFT);
+        note.setText(found.size() > 4 ? found.size() + " stations. Choose one, or enter more of its name" : "Choose the station");
+        for (final String[] one : found.subList(0, Math.min(4, found.size()))) {
+            TextView b = button(one[1] + ", " + one[2], false, v -> addStation(one));
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = px(6);
+            results.addView(b, lp);
+        }
+    }
+
+    private void addStation(String[] one) {
+        if (prefs.station(one[0])) { warn(one[1] + " is already on your list."); return; }
+        if (prefs.stations.size() < Prefs.MAX_STATIONS) { prefs.station(one[0], one[1], true); prefs.held = one[0]; }  // The map goes there, as after Watch on its card.
+        prefs.save();
+        removed = null;
+        host.settingsChanged();
+        showMain();
     }
 
     private View train(final String kept) {
@@ -864,11 +935,11 @@ final class SettingsPanel extends FrameLayout {
         row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
 
         LinearLayout s = group(page);
-        toggle(s, "Sounds", "Play when planes, ships or rockets you follow leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
+        toggle(s, "Sounds", "Play when planes, ships or rockets you follow leave or arrive, and for trains at stations you watch", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
         if (prefs.sounds) {
             row(s, "Volume", !prefs.nights() ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(Slider.VOLUME), new LinearLayout.LayoutParams(px(330), px(60)));
             LinearLayout listen = row(s, "Test sounds", null);
-            String[][] all = {{"Plane", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
+            String[][] all = {{"Plane or train", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
             for (final String[] one : all) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.leftMargin = px(10);

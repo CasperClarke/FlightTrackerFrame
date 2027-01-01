@@ -1,0 +1,59 @@
+package com.flightframe;
+import java.io.*; import java.util.*; import android.os.SystemClock; import org.junit.*;
+/** Watched stations: what is heard and what is shown when trains come and go, the card's button, the settings, and how often a city that isn't on the map is asked. */
+public class StationTest extends Base {
+  int chimes; final List<String> told = new ArrayList<>(); long now = 1800000000000L, real = 1000000;
+  StationNews news(Prefs p) { return new StationNews(p, new StationNews.Host() { public boolean reading() { return false; } public void tell(String s, String t, String d) { told.add(s + " | " + t + " | " + d); } public void chime() { chimes++; } }); }
+  City boston() throws Exception { try (InputStream in = a.getAssets().open("boston.txt")) { return new City(in); } }
+  City.Car car(City c, String id, String route, String stop, boolean stands) { City.Car o = new City.Car(); o.id = id; o.route = c.routes.get(route); o.stop = stop == null ? null : c.byId.get(stop); o.stands = stands; o.to = "Alewife"; o.at = now; return o; }
+  /** What one answer set off: chimes, and the messages that came within three minutes. */
+  String heard(StationNews n, Runnable answer) { chimes = 0; told.clear(); answer.run(); for (int i = 0; i < 4; i++) n.tick(now, real += 46000); now += 30000; return chimes + " " + told; }
+  String cars(StationNews n, City.Car... all) { return heard(n, () -> n.city(Transit.ALL[0], Arrays.asList(all), null, now)); }
+  static Train.Stop stop(String code, boolean here) { Train.Stop s = new Train.Stop(); s.code = s.name = code; s.here = here; s.left = !here; return s; }
+  Train train(String id, String last, boolean here) { Train t = new Train(); t.id = id; t.number = id.substring(1, id.indexOf('-')); t.route = "Lake Shore"; t.from = "Chicago"; t.to = "New York"; t.last = last == null ? null : stop(last, here); return t; }
+  String trains(StationNews n, Rails r, Train... all) { return heard(n, () -> n.trains(Arrays.asList(all), r, now)); }
+
+  /** Subway trains: heard, and never shown before somebody asks for that. */
+  @Test public void metro() throws Exception { start(0); Prefs p = prefs(); p.metro = true; is("as it comes", p.stationChimes + " " + p.stationAlerts + " " + p.metroAlerts, "true true false"); City c = boston(); String park = c.byId.get("70075").code, other = c.byId.get("70061").code, id = Transit.id(Transit.ALL[0], park);
+    StationNews n = news(p); is("nobody watches", cars(n, car(c, "a", "Red", park, false)) + cars(n, car(c, "a", "Red", park, true)), "0 []0 []"); p.station(id, "Park Street", true); n = news(p);
+    is("the first answer is no news", cars(n, car(c, "a", "Red", park, true)), "0 []"); is("nor is the same again", cars(n, car(c, "a", "Red", park, true)), "0 []"); is("leaves: heard only", cars(n, car(c, "a", "Red", other, false)), "1 []"); is("at another station", cars(n, car(c, "a", "Red", other, true)), "0 []");
+    now += 600000; cars(n, car(c, "b", "Red", park, false)); is("comes in", cars(n, car(c, "b", "Red", park, true)), "1 []"); is("its position wavers", cars(n, car(c, "b", "Red", park, false)) + cars(n, car(c, "b", "Red", park, true)), "1 []0 []");
+    cars(n, car(c, "c", "Red", park, false), car(c, "d", "Red", park, false)); is("one chime for two", cars(n, car(c, "c", "Red", park, true), car(c, "d", "Red", other, false)), "1 []");
+    cars(n, car(c, "e", "Red", park, false)); is("nobody says where it goes next", cars(n, car(c, "e", "Red", null, false)), "0 []"); is("and then it was there meanwhile", cars(n, car(c, "e", "Red", other, false)), "1 []");
+    cars(n, car(c, "f", "Red", park, false)); now += 20 * 60000; is("after a long silence", cars(n, car(c, "f", "Red", park, true)), "0 []");
+    p.stationChimes = false; cars(n, car(c, "g", "Red", park, false)); is("chimes off", cars(n, car(c, "g", "Red", park, true)), "0 []"); p.stationChimes = true;
+    p.metroAlerts = true; cars(n, car(c, "h", "Red", park, false)); is("messages on", cars(n, car(c, "h", "Red", park, true)), "1 [" + id + " | Red Line just arrived at Park Street | To Alewife]");
+    cars(n, car(c, "i", "Red", park, false), car(c, "j", "Red", park, false)); is("two in one message", cars(n, car(c, "i", "Red", park, true), car(c, "j", "Red", park, true)), "1 [" + id + " | 2 trains just arrived at Park Street | Red Line]");
+    p.metro = false; cars(n, car(c, "k", "Red", park, false)); is("switched off before it is told", cars(n, car(c, "k", "Red", park, true)).endsWith("[]"), true); end(); }
+
+  /** Long-distance trains: heard and shown. */
+  @Test public void trains() throws Exception { start(0); Prefs p = prefs(); p.trains = true; Rails r = Rails.load(a); StationNews n = news(p); p.station("VALB", "Albany", true); is("the station is known", r.byCode.get("ALB") != null, true);
+    trains(n, r, train("T48-1", "SDY", false)); is("arrives", trains(n, r, train("T48-1", "ALB", true)), "1 [VALB | Lake Shore 48 just arrived at Albany | From Chicago]"); is("stands there", trains(n, r, train("T48-1", "ALB", true)), "0 []"); is("leaves", trains(n, r, train("T48-1", "ALB", false)), "1 [VALB | Lake Shore 48 just left Albany | To New York]"); is("elsewhere", trains(n, r, train("T48-1", "HUD", true)), "0 []");
+    now += 600000; trains(n, r, train("T49-1", "HUD", false)); is("came and went between two answers", trains(n, r, train("T49-1", "ALB", false)), "1 [VALB | Lake Shore 49 just left Albany | To New York]");
+    Train late = train("T50-1", "ALB", false); late.last.goes = now - 3600000; trains(n, r, train("T50-1", "HUD", false)); is("it left an hour ago", trains(n, r, late), "0 []"); is("one nobody knew", trains(n, r, train("T51-1", "ALB", true)), "0 []");
+    Train w = train("T52-1", "ALB", false); w.waiting = true; trains(n, r, w); is("sets out from its first station", trains(n, r, train("T52-1", "ALB", false)), "1 [VALB | Lake Shore 52 just left Albany | To New York]");
+    p.stationAlerts = false; trains(n, r, train("T53-1", "HUD", false)); is("messages off", trains(n, r, train("T53-1", "ALB", true)), "1 []");
+    p.station("VBOS", "South Station", true); p.metro = true; p.metroAlerts = true; n.places = StationNews.load(a); String both = n.twin(r.byCode.get("BOS")); is("one station of both", both, Transit.id(Transit.ALL[0], boston().byId.get("70079").code)); City c = boston(); String south = both.substring(2);
+    chimes = 0; told.clear(); final StationNews m = n; heard(n, () -> m.city(Transit.ALL[0], Arrays.asList(car(c, "x", "Red", south, false)), r, now)); is("watches the subway too", heard(n, () -> m.city(Transit.ALL[0], Arrays.asList(car(c, "x", "Red", south, true)), r, now)), "1 [VBOS | Red Line just arrived at South Station | To Alewife]"); end(); }
+
+  /** The list on the Trains page, and the search. */
+  @Test public void settings() throws Exception { start(1); Prefs p = prefs(); a.openSettings(); tap("Trains"); is("nothing while both are off", find("+  Add a station"), null); is("nor the chimes", find("Station chimes"), null); p.metro = true; tap("Ships"); tap("Trains"); is("with city trains", find("+  Add a station") != null, true); is("but no trains to follow", find("+  Add a train"), null);
+    Railway w = (Railway) get(map, MapView.class, "railway"); for (int i = 0; i < 100 && w.news.places.isEmpty(); i++) wait_(200); is("stations of every city", w.news.places.size() > 200, true); is("no switch without a station", find("Station chimes"), null);
+    tap("+  Add a station"); type("PARK STREET"); tap("Search"); is("added", p.stations.size() + " " + p.stations.get(0).endsWith(" Park Street"), "1 true"); is("the map goes there", p.held, Prefs.first(p.stations.get(0))); is("says that sounds are off", has("Sounds are off"), true);
+    is("its switches", (find("Station chimes") != null) + " " + (find("Notify on the map") != null) + " " + (find("Notify about city trains") != null), "true false true"); tap("Station chimes"); tap("Notify about city trains"); is("switched", p.stationChimes + " " + p.metroAlerts, "false true"); Prefs kept = new Prefs(a); is("and kept", kept.stations + " " + kept.stationChimes + " " + kept.stationAlerts + " " + kept.metroAlerts, p.stations + " false true true");
+    String name = p.stations.get(0); tap("Remove Park Street"); is("removed", p.stations, "[]"); tap("Undo"); is("and back", p.stations, "[" + name + "]");
+    tap("+  Add a station"); type("UNION"); tap("Search"); is("several to choose from", p.stations.size(), 1); tap("Union Station, Denver"); is("Denver's", p.stations.get(1), "M@den:33727 Union Station"); tap("+  Add a station"); type("NOWHERE"); tap("Search"); is("unknown", has("No station with that name"), true); end(); }
+
+  /** The button on the card, and that the map stays there and comes back. */
+  @Test public void card() throws Exception { start(0); Prefs p = prefs(); p.metro = true; p.setHome(42.3655, -71.06, "Boston"); p.homeZoom = 13; p.save(); Subway s = (Subway) f("subway"); for (int i = 0; i < 100 && get(s, Subway.class, "city") == null; i++) { tr.stopFollowing(false); wait_(200); } City c = (City) get(s, Subway.class, "city"); is("Boston is there", c != null, true); String id = Transit.id(Transit.ALL[0], c.byId.get("70075").code);
+    map.pick(id); wait_(3000); is("its card", tr.guest, id); press("Watch"); is("watched", p.stations + " " + p.held, "[" + id + " Park Street] " + id); wait_(3000); is("rests there", tr.resting(), true); press("Watch"); is("no longer", p.stations + " " + p.held, "[] "); end(); }
+  /** The lowest wide button of the open card. */
+  void press(String what) throws Exception { MapView.Button best = null; for (Object o : (List<?>) f("buttons")) { MapView.Button b = (MapView.Button) o; android.graphics.RectF r = b.area; if (r.left < 60 && r.width() > 300 && r.height() > 46 && r.height() < 90 && r.centerY() > 500) best = b; } if (best == null) { bad++; System.out.println("WRONG no button " + what); return; } android.graphics.RectF r = best.area; float k = map.unit; touch(r.centerX() * k, r.centerY() * k); wait_(500); }
+
+  /** A city that isn't on the map is asked once a minute while somebody can learn of its trains, else never. */
+  @Test public void elsewhere() throws Exception { start(0); Prefs p = prefs(); p.metro = true; p.sounds = false; final int[] asked = {0}; final Transit was = Transit.ALL[1];
+    Transit.ALL[1] = new Transit("Denver", "denver.txt", "den:", "", 60000, 39.72, -104.93, 0.36, 0.42) { List<City.Car> cars(City c) { asked[0]++; City.Car o = new City.Car(); o.id = "z"; o.route = c.routes.get("A"); o.stop = c.byId.get("33727"); o.stands = asked[0] > 1; o.at = System.currentTimeMillis(); return new ArrayList<>(Collections.singletonList(o)); } List<City.Due> ahead(City c, String t) { return new ArrayList<>(); } List<City.Due> leaving(City c, City.Stop s) { return new ArrayList<>(); } };
+    try { wait_(3000); is("nobody watches", asked[0], 0); p.station("M@den:33727", "Union Station", true); wait_(3000); is("neither sound nor messages", asked[0], 0); p.metroAlerts = true; for (int i = 0; i < 50 && asked[0] == 0; i++) wait_(200); is("messages", asked[0], 1); wait_(30000); is("not more often than once a minute", asked[0], 1); wait_(40000); is("again", asked[0], 2); is("the map stays where it is", tr.guest, ""); is("and says it", String.valueOf(f("messageStation")), "M@den:33727"); p.metroAlerts = false; int n = asked[0]; wait_(70000); is("off again", asked[0], n);
+      p.held = "M@den:33727"; tr.stopFollowing(false); for (int i = 0; i < 60 && !tr.guest.equals("M@den:33727"); i++) wait_(500); is("the map goes there", tr.guest, "M@den:33727"); wait_(8000); is("and arrives", Math.abs(map.centerLat() - 39.75) < 0.1 && Math.abs(map.centerLon() + 105) < 0.1, true); } finally { Transit.ALL[1] = was; } end(); }
+  void end() { System.out.println(bad == 0 ? "ALL OK" : bad + " WRONG"); Assert.assertEquals(0, bad); }
+}

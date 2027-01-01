@@ -37,6 +37,7 @@ final class Trains {
     int version;                 // Goes up with every answer.
     long answeredAt;             // Running time of the last answer about all.
     boolean seen;                // Whether any is on the screen.
+    boolean awaited;             // Whether somebody watches a station.
     private final Executor worker;
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking;
@@ -54,7 +55,7 @@ final class Trains {
     void tick(final Rails rails, Train looked, List<String> watched) {
         long real = SystemClock.elapsedRealtime();
         if (asking || real < restUntil || lastAt > 0 && real - lastAt < GAP) return;
-        final boolean whole = answeredAt == 0 || real >= askAt || seen && real - answeredAt >= SEEN;
+        final boolean whole = answeredAt == 0 || real >= askAt || (seen || awaited) && real - answeredAt >= SEEN;
         if (!whole && (looked == null && (watched.isEmpty() || seen) || real < nearAt && (looked == null || looked.all != null))) return;  // The watched ones one after the other: one that starts again is to have the map soon.
         final String number = whole ? null : (looked != null ? looked.key() : watched.get(turn++ % watched.size())).substring(1);
         pause = looked != null ? NEAR : 2 * NEAR;
