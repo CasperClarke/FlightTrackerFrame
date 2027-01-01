@@ -169,8 +169,19 @@ final class LaunchReader {
 
     static long when(String s) {
         if (s.length() < 19) return 0;
-        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
-        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-        try { return f.parse(s.substring(0, 19)).getTime(); } catch (java.text.ParseException e) { return 0; }
+        // By hand: a SimpleDateFormat for each of hundreds of ships held up the map.
+        if (s.charAt(4) != '-' || s.charAt(7) != '-' || s.charAt(10) != 'T' || s.charAt(13) != ':' || s.charAt(16) != ':') return 0;
+        int y = part(s, 0, 4), m = part(s, 5, 7), d = part(s, 8, 10), h = part(s, 11, 13), min = part(s, 14, 16), sec = part(s, 17, 19);
+        if (y < 0 || m < 1 || m > 12 || d < 1 || h < 0 || min < 0 || sec < 0) return 0;
+        if (m < 3) { y--; m += 12; }  // So the day that some years have more comes last.
+        long days = 365L * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 1 - 719468;
+        return ((days * 24 + h) * 60 + min) * 60000 + sec * 1000L;
+    }
+
+    /** The number there, or -1. */
+    private static int part(String s, int from, int to) {
+        int n = 0;
+        for (int i = from; i < to; i++) { char c = s.charAt(i); if (c < '0' || c > '9') return -1; n = n * 10 + c - '0'; }
+        return n;
     }
 }

@@ -26,6 +26,8 @@ final class SettingsPanel extends FrameLayout {
     interface Host {
         void homeChanged();
         void brightnessChanged();
+        /** Shows how dim the night will be. held: a finger is setting it. */
+        void tryNight(boolean held);
         void homeZoomChanged();
         void tailsChanged();
         void settingsChanged();
@@ -90,8 +92,8 @@ final class SettingsPanel extends FrameLayout {
     private LinearLayout results;
     private int tab;
     private int shownTab = -1;
-    private String removed;  // The tail just removed, while it can still be brought back.
-    private static final String FIELD = "airport ";  // Before the code of one in removed, which else is a tail on that page.
+    private String removed;  // What was just removed, an airport with AIRPORT before its code, while it can still be brought back.
+    private static final String AIRPORT = "@";  // Planes and airports share a page, and a tail can look like a code.
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
@@ -290,13 +292,24 @@ final class SettingsPanel extends FrameLayout {
         if (!prefs.planes) return;
         int n = prefs.tails.size();
         int all = n + prefs.trips.size();
-        TextView tip = label(all == 0 ? "Add a tail number and the map will follow that plane whenever it flies" : all == 1 ? "Tap to add a nickname" : "The map follows the first one on this list that's flying. Tap one to add a nickname", 15, SOFT, regular);
-        tip.setPadding(px(4), 0, 0, 0);
-        page.addView(tip, spaced(14));
-        for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
-        for (int i = 0; i < n; i++) page.addView(tail(i, all), listed());
-        if (n < Prefs.MAX_TAILS) page.addView(add("+  Add a tail number", this::showTail), listed());
-        if (removed != null && !removed.startsWith(FIELD)) {
+        if (all == 0) {
+            LinearLayout empty = group(page);
+            empty.setGravity(Gravity.CENTER_HORIZONTAL);
+            empty.setPadding(px(24), px(34), px(24), px(34));
+            empty.addView(label("No planes yet", 22, TEXT, medium));
+            TextView t = label("Add a tail number and the map will follow that plane whenever it flies.", 17, SOFT, regular);
+            t.setPadding(0, px(6), 0, px(20));
+            empty.addView(t);
+            empty.addView(button("Add a tail number", true, v -> showTail()));
+        } else {
+            TextView tip = label(all == 1 ? "Tap to add a nickname" : "The map follows the first one on this list that's flying. Tap one to add a nickname", 15, SOFT, regular);
+            tip.setPadding(px(4), 0, 0, 0);
+            page.addView(tip, spaced(0));
+            for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
+            for (int i = 0; i < n; i++) page.addView(tail(i, all), listed());
+            if (n < Prefs.MAX_TAILS) page.addView(add("+  Add a tail number", this::showTail), listed());
+        }
+        if (removed != null && !removed.startsWith(AIRPORT)) {
             final String tail = removed;
             undo(page, prefs.called(tail), () -> {
                 if (!prefs.watches(tail) && prefs.tails.size() < Prefs.MAX_TAILS) prefs.tails.add(Math.min(removedAt, prefs.tails.size()), tail);
@@ -318,19 +331,21 @@ final class SettingsPanel extends FrameLayout {
         page.addView(line, spaced(10));
     }
 
-    /** Below the planes, as the ports are below the ships. */
+    /** The watched airports, on the same page as the planes. */
     private void airportsPart(LinearLayout page) {
         int n = prefs.airports.size();
-        TextView tip = label(n == 0 ? "Watch an airport to see its arrivals and departures. You can also tap any airport on the map" : "Airports on your list", 15, SOFT, regular);
+        TextView tip = label(n == 0 ? "Add an airport, or tap any airport on the map to see arrivals and departures" : "Tap an airport on the map to see arrivals and departures", 15, SOFT, regular);
         tip.setPadding(px(4), 0, 0, 0);
         page.addView(tip, spaced(22));
         for (int i = 0; i < n || (i == n && n < Prefs.MAX_AIRPORTS); i += 2) {
             LinearLayout line = new LinearLayout(activity);
-            for (int j = i; j < i + 2; j++) line.addView(j < n ? airport(prefs.airports.get(j)) : j == n && n < Prefs.MAX_AIRPORTS ? add("+  Add an airport", this::showAirport) : new View(activity), cell(j > i));
+            for (int j = i; j < i + 2; j++) {
+                line.addView(j < n ? airport(prefs.airports.get(j)) : j == n && n < Prefs.MAX_AIRPORTS ? add("+  Add an airport", this::showAirport) : new View(activity), cell(j > i));
+            }
             page.addView(line, spaced(10));
         }
-        if (removed != null && removed.startsWith(FIELD)) {
-            final String code = removed.substring(FIELD.length());
+        if (removed != null && removed.startsWith(AIRPORT)) {
+            final String code = removed.substring(AIRPORT.length());
             Airports.Airport a = host.airport(code);
             undo(page, a == null ? code : a.shown(), () -> {
                 if (!prefs.airports.contains(code) && prefs.airports.size() < Prefs.MAX_AIRPORTS) prefs.airports.add(code);
@@ -640,7 +655,7 @@ final class SettingsPanel extends FrameLayout {
         return chip(a == null ? code : a.shown(), a == null ? "" : a.place, "Remove " + code, () -> {
             prefs.airports.remove(code);
             prefs.save();
-            removed = FIELD + code;
+            removed = AIRPORT + code;
             host.airportsChanged();
         });
     }
@@ -791,7 +806,7 @@ final class SettingsPanel extends FrameLayout {
         if (prefs.ships) some.add("ships");
         if (prefs.trains) some.add("trains");
         String sights = TextUtils.join(", ", some).replaceFirst(", (\\w+)$", " and $1");
-        toggle(g, "World tour", sights.isEmpty() ? "Turn on aircraft, ships or trains to use it" : "Visit " + sights + " around the world when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
+        toggle(g, "World tour", sights.isEmpty() ? "Turn on aircraft, ships or trains to use it" : "Visit " + sights + " when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
 
         if (prefs.planes) planesPart(g);
 
@@ -839,17 +854,17 @@ final class SettingsPanel extends FrameLayout {
 
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
-        row(g, "Brightness", null).addView(new Slider(false), new LinearLayout.LayoutParams(px(330), px(60)));
-        LinearLayout night = row(g, "At night", new String[] {"Same brightness as daytime", "Dim after sunset, dimmer overnight", "Dim after sunset, clock overnight"}[prefs.night]), kinds = new LinearLayout(activity);
-        segments(kinds, new String[] {"Normal", "Dim", "Clock"}, prefs.night, 0, i -> { prefs.night = i; changed(); });
-        night.addView(kinds, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (prefs.night != Prefs.USUAL) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
+        row(g, "Brightness", null).addView(new Slider(Slider.DAY), new LinearLayout.LayoutParams(px(330), px(60)));
+        toggle(g, "Dim at night", "Lower the brightness a little after sunset and more overnight", prefs.dims, true, () -> prefs.dims = !prefs.dims);
+        if (prefs.dims) row(g, "Night brightness", "Raise it if daytime areas look like night").addView(new Slider(Slider.NIGHT), new LinearLayout.LayoutParams(px(330), px(60)));
+        toggle(g, "Night clock", "Show a clock instead of the map overnight", prefs.clock, true, () -> prefs.clock = !prefs.clock);
+        if (prefs.nights()) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
         row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
 
         LinearLayout s = group(page);
         toggle(s, "Sounds", "Play when planes, ships or rockets you follow leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
         if (prefs.sounds) {
-            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
+            row(s, "Volume", !prefs.nights() ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(Slider.VOLUME), new LinearLayout.LayoutParams(px(330), px(60)));
             LinearLayout listen = row(s, "Test sounds", null);
             String[][] all = {{"Plane", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
             for (final String[] one : all) {
@@ -1362,18 +1377,20 @@ final class SettingsPanel extends FrameLayout {
         });
     }
 
-    /** The screen's brightness, or the volume. The app has its own because Android's crashes on some frames, and has no buttons there. */
+    /** The screen's brightness by day or at night, or the volume. The app has its own because Android's crashes on some frames, and has no buttons there. */
     private final class Slider extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float at;
         private long setAt;
 
-        private final boolean loud;  // It is the volume.
+        static final int DAY = 0, NIGHT = 1, VOLUME = 2;
+        private final int kind;
 
-        Slider(boolean loud) {
+        Slider(int kind) {
             super(activity);
-            this.loud = loud;
-            if (loud) { at = host.sounds().volume(); setContentDescription("Volume"); return; }
+            this.kind = kind;
+            if (kind == VOLUME) { at = host.sounds().volume(); setContentDescription("Volume"); return; }
+            if (kind == NIGHT) { at = prefs.faint; setContentDescription("Night brightness"); return; }
             at = prefs.brightness;
             if (at < 0) at = (float) Math.sqrt(android.provider.Settings.System.getInt(activity.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 255) / 255f);
             at = Math.min(1, at);
@@ -1383,20 +1400,20 @@ final class SettingsPanel extends FrameLayout {
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             int what = e.getActionMasked();
             if (what == android.view.MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
-            if (what == android.view.MotionEvent.ACTION_CANCEL) { prefs.save(); return true; }
+            if (what == android.view.MotionEvent.ACTION_CANCEL) { prefs.save(); if (kind == NIGHT) host.tryNight(false); return true; }
             float r = px(15);
             at = Math.max(0, Math.min(1, (e.getX() - r) / (getWidth() - 2 * r)));
-            if (loud) {
+            if (kind == VOLUME) {
                 host.sounds().volume(at);
                 invalidate();
                 if (what == android.view.MotionEvent.ACTION_UP) { host.sounds().enough(); host.sounds().attempt(Sounds.CHIME); }
                 return true;
             }
-            prefs.brightness = at;
+            if (kind == NIGHT) prefs.faint = at; else prefs.brightness = at;
             // Android lays out the whole window again for each change, which is too much for every step of a finger.
             if (what != android.view.MotionEvent.ACTION_MOVE || android.os.SystemClock.uptimeMillis() - setAt > 120) {
                 setAt = android.os.SystemClock.uptimeMillis();
-                host.brightnessChanged();
+                if (kind == NIGHT) host.tryNight(what != android.view.MotionEvent.ACTION_UP); else host.brightnessChanged();
             }
             invalidate();
             if (what == android.view.MotionEvent.ACTION_UP) prefs.save();
@@ -1463,10 +1480,14 @@ final class SettingsPanel extends FrameLayout {
         operated = null;
         keyboard("Search", prefs.trains ? "Search for a flight, tail number, ship, port, train, station or spacecraft" : "Search for a flight, tail number, cruise ship, port or spacecraft", true, "Search", this::find);
         spots();
+        gather();
+        type(before);
+    }
+
+    private void gather() {
         List<Named.Thing> things = host.space().things(System.currentTimeMillis());
         things.addAll(host.railway().things());
         Named.space(things);
-        type(before);
     }
 
     // What is offered while somebody types: always as much room, so that the keys stay where they are.
@@ -1666,6 +1687,7 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
         if (word != null && !word.matches("S\\d+")) { host.close(); host.space(word); return; }
+        gather();  // The trains may have come since the search was opened.
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         List<Named.Hit> hits = Named.find(s, asked == null && !airline(s.trim()));
         Named.Hit meant = Named.meant(hits, asked != null);

@@ -3,6 +3,7 @@
 # Needs what tools/look/look.sh needs: bash (on Windows in WSL), Java 17 or newer, Python 3, curl and unzip, and about 1 GB the first time.
 #
 #   sim.sh build                compile the app and the tests. After every change.
+#   sim.sh release              the short set for every release, about 2 minutes
 #   sim.sh                      all of them, $JOBS at a time (2). Each takes up to 2 GB of memory.
 #   sim.sh StayTest             those of one class
 #   sim.sh StayTest port        one
@@ -11,7 +12,9 @@
 set -e
 K=$(cd "$(dirname "$0")" && pwd); R=$(cd "$K/../.." && pwd); L=${LOOK:-/tmp/flightframe-look}; O=${SIM:-/tmp/flightframe-sim}
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
-LONG="StepTest:wild1 StepTest:wild2"  # 5 minutes each: only when asked for by name.
+# Before every release. The rest only when its part of the app changed: docs/testing.md.
+RELEASE="TapTest:shipsOn TapTest:shipsOff TapTest:upright StayTest:plane StayTest:ships StayTest:takeoff KeepTest:planes StepTest:crowd StepTest:way StepTest:follow CardTest:picture
+  TourTest:ships TourTest:usual TourTest:nextButton TourTest:stayButton RecallTest:openIt"
 
 path() { echo "$(ls "$L"/libs/*.jar | paste -sd:):$R/libs/conscrypt-2.10.0.jar:$(ls "$L"/platform-35_r02/*/android.jar)"; }
 compile() { local with=$1 to=$2; shift 2; javac -nowarn -Xlint:-options -encoding UTF-8 -cp "$with" -d "$to" "$@" 2> "$O/javac.txt" || { grep -A3 error: "$O/javac.txt"; exit 1; }; }
@@ -41,10 +44,10 @@ tests() { for f in "$K"/${1:-*}Test.java; do c=$(basename "$f" .java); grep -oE 
 case $1 in
   build) build; exit;;
   --one) one "$2" "$3"; exit;;
-  -h|--help) sed -n 2,11p "$0"; exit;;
+  -h|--help) sed -n 2,12p "$0"; exit;;
 esac
 [ -f "$O/ready" ] || build
 if [ -n "$2" ]; then one "$1" "$2"; exit; fi
-tests "${1%Test}" | { [ -n "$LONG" ] && grep -vxF "$(tr ' ' '\n' <<< "$LONG")"; } | tr ':' ' ' | xargs -P "${JOBS:-2}" -L 1 bash "$K/sim.sh" --one | tee "$O/all.txt"
+{ if [ "$1" = release ]; then printf '%s\n' $RELEASE; else tests "${1%Test}"; fi; } | tr ':' ' ' | xargs -P "${JOBS:-2}" -L 1 bash "$K/sim.sh" --one | tee "$O/all.txt"
 echo "$(grep -c ^PASSED "$O/all.txt" || true) passed, $(grep -cE '^(FAILED|STOPPED)' "$O/all.txt" || true) not"
 ! grep -qE '^(FAILED|STOPPED)' "$O/all.txt"

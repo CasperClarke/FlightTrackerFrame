@@ -50,7 +50,7 @@ final class Scene extends View {
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
         launch = l; home = h; orbit = o; ship = null; train = null; less = 0; shown = ""; land();
-        put(left, top);
+        put(l != null ? l : h != null ? h : o, left, top);
     }
 
     private RailScene rail;
@@ -63,7 +63,7 @@ final class Scene extends View {
         launch = null; home = null; orbit = null; ship = null; shown = "";
         rail = r; train = t; this.said = said; this.less = less;
         land();
-        put(left, top);
+        put(t, left, top);
     }
 
     private PlaneScene plane;
@@ -72,8 +72,9 @@ final class Scene extends View {
     void show(PlaneScene with, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null; ship = null; train = null; shown = "";
+        unrail();
         plane = with; this.less = less;
-        put(left, top);
+        put(with.of, left, top);
     }
 
     private void land() { if (plane != null) { plane.close(); plane = null; } }
@@ -83,11 +84,12 @@ final class Scene extends View {
         launch = null; home = null; orbit = null; train = null;
         ship = s; place = p;
         land();
+        unrail();
         this.less = less;
         sea.side(side, lit, shore, lamps);
         hull = side; windows = lit;
         if (ready && !s.id().equals(shown)) { shown = s.id(); shownAt = SystemClock.uptimeMillis(); }
-        put(left, top);
+        put(s, left, top);
     }
 
     /** The place worth seeing where that ship is, and its drawing, or null for both. Before show(). */
@@ -96,12 +98,40 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; setVisibility(INVISIBLE); if (rail != null) { rail.close(); rail = null; train = null; } land(); }
+    void rest() { shown = ""; wrote = ""; written = null; whose = null; due = 0; setVisibility(INVISIBLE); unrail(); land(); }
 
-    private void put(float left, float top) {
-        setTranslationX(left * m.unit);
-        setTranslationY(top * m.unit);
+    /** The train's card made way for another one: its large pictures go. */
+    private void unrail() { if (rail != null) { rail.close(); rail = null; train = null; } }
+
+    // The card below it is painted beside the main thread, which can take a second when there is much to do. Until it is there, a new picture
+    // isn't shown, and one that moves stays: it would lie on the card of the one before.
+    private static final int NEXT = Integer.MAX_VALUE;
+    private Object whose;
+    private float toX, toY;
+    private boolean blank;
+    private int due;  // The board with its card, 0 when that is on the screen, NEXT when it is being drawn.
+
+    private void put(Object of, float left, float top) {
+        boolean other = !of.equals(whose), moved = left != toX || top != toY;
+        whose = of; toX = left; toY = top;
+        if (other) blank = true;
+        if (other || moved) due = NEXT;
+        if (due > 0 && !m.boarded()) come();
         setVisibility(VISIBLE);
+        invalidate();
+    }
+
+    /** The card that was just drawn is on this board. */
+    void on(int board) { if (due == NEXT) due = board; }
+
+    /** So many boards are on the screen: whether the picture can come now, with come(). */
+    boolean ready(int boards) { return due > 0 && due <= boards; }
+
+    void come() {
+        if (due == NEXT && m.boarded()) return;  // Another one meanwhile.
+        due = 0; blank = false;
+        setTranslationX(toX * m.unit);
+        setTranslationY(toY * m.unit);
         invalidate();
     }
 
@@ -120,6 +150,27 @@ final class Scene extends View {
 
     /** Of a time with the frame's own beside it only the first is written: there is no room, and the list on the card has both. */
     private void words(Canvas c, String big, String one, String two) {
+        String all = big + '\n' + one + '\n' + two;
+        if (!all.equals(wrote)) { wrote = all; written = null; write(c, big, one, two); return; }
+        // The same as in the picture before, as nearly always: measuring and writing it twelve times a second took as long as the sea.
+        if (written == null) {
+            written = android.graphics.Bitmap.createBitmap((int) Math.ceil(WIDE * m.unit), (int) Math.ceil((TALL - H) * m.unit), android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas on = new Canvas(written);
+            on.scale(m.unit, m.unit);
+            on.translate(0, -H);
+            write(on, big, one, two);
+        }
+        c.save();
+        c.translate(0, H);
+        c.scale(1 / m.unit, 1 / m.unit);
+        c.drawBitmap(written, 0, 0, null);
+        c.restore();
+    }
+
+    private String wrote = "";
+    private android.graphics.Bitmap written;
+
+    private void write(Canvas c, String big, String one, String two) {
         one = Times.halves(one)[0];
         float room = W - 6 - 4 - 12 - Math.max(m.measure(one, 16, m.medium), m.measure(two, 14, m.regular));
         text.setTextAlign(Paint.Align.LEFT);
@@ -150,6 +201,7 @@ final class Scene extends View {
 
     @Override protected void onDraw(Canvas c) {
         removeCallbacks(again);
+        if (blank) return;
         long now = System.currentTimeMillis();
         int beat = (int) (SystemClock.uptimeMillis() / Lights.STEP_MS % 1000000);
         c.scale(m.unit, m.unit);
@@ -201,7 +253,8 @@ final class Scene extends View {
             c.restore();
             String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
             if (sight != null) { waves = sight.name; if (ship.in == null && place.how == Ship.STILL) knots = 0; }
-            if (lost) words(c, "Lost", "At the party", "Until it's heard again");
+            if (seen == 0) { }  // Together with its picture, or they would stand on the card before this one for a moment.
+            else if (lost) words(c, "Lost", "At the party", "Until it's heard again");
             else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : sight != null ? sight.text : high < 0 ? "" : SeaArt.called(high));
             wait = 0;
         } else if (train != null) {

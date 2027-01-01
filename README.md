@@ -39,7 +39,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   The watched tails, flights and airports are kept for when it is switched on again.
 - **What is around it.** On its card an aircraft flies through a picture of where it is: a sky as light as it is there, the weather there
   (clouds, rain, snow, fog, thunderstorms), and below it farmland, woods, mountains, desert, a city, ice or the sea. Above about 12,000 feet
-  the weather lies below it. Near the ground there is the runway, and parked or taxiing the airport: one of three drawings, by its size.
+  the weather lies below it. Land begins where the coast is, to within a mile. The airport, one of three drawings by its size, and the runway are there on the ground, right after takeoff
+  and just before touching down. While rain and snow are switched on for the map, the card has what the map shows at that place.
 - **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
   5 degrees at most and the faster the more. In level flight it is level.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
@@ -176,7 +177,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   watched or followed cruise ship leaves port or comes in. They go by what was really heard: an aircraft that only turns up low and climbing has just taken off, but one that is first heard high up, or a ship whose
   report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
   with the sound of the engines, the stages, the landing, the orbit, or that it went wrong. A real liftoff is only known a minute or so later. Until then the voice says that it waits, and after it the stages and landing go by the plan, so it says *expected* or *should*
-  unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless **At night** is *Normal*, and while another app
+  unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless both **Dim at night** and **Night clock** are off, and while another app
   is in front there is none. The loudspeaker on a launch's card turns the sound on or off for that launch alone: in the night hours, or while sounds are switched off, it is off until it is tapped. A launch with the sound turned on that way keeps the night clock away until it is over. Stops of the world tour have none either. Type LAUNCH in the search to hear a launch, or LAUNCH HOLD or LAUNCH FAILURE for one with trouble.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
@@ -189,14 +190,16 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Taken off the list, a place stays on the map for another two minutes without a touch.
 - **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
   less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
-  before them and out over the half hour after. **Settings > Frame > At night** has *Normal* for no dimming at all, *Dim*, and *Clock*, which shows only
-  a dim clock in the night hours. A tap on the clock brings the map back, still dim, until it hasn't been touched for 5 minutes. In the night hours a map
+  before them and out over the half hour after. Only the backlight is turned down; the map's colors stay as they are, so on a very dim screen the sunny side of the earth looks like night too.
+  **Settings > Frame > Night brightness** says how dim, and the screen shows it while the slider is moved. In the settings it is always as bright as by day, so that they can be read. **Dim at night** turns the dimming off.
+  **Night clock**, a switch of its own, shows only a clock in the night hours, half as bright as the map would be, or at the brightness of the day when nothing is dimmed.
+  A tap on the clock brings the map back until it hasn't been touched for 5 minutes. In the night hours a map
   that nobody touches and that follows nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (aircraft on or off, tails, automatic following, airports and their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the ones you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+- **Settings.** Six pages: *Aircraft* (aircraft on or off, tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+  (brightness by day and at night, the night clock, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -322,7 +325,7 @@ Optional. A frame without it works just the same, and nothing of this runs. With
 |---|---|
 | Brightness | by day, 0 to 100%. The frame still dims itself at night |
 | Weather, Follow automatically, Night map, Airport news | switches, as in Settings |
-| At night | Normal, Dim or Clock |
+| At night | Normal, Dim, or Clock, which dims too. How dim, and a clock without dimming, is set on the frame |
 | Home view | a button that stops following and goes home |
 | Follow | text: a tail or flight number, or the name of a watched aircraft. The map goes there if it is in the air; it isn't added to the list. Empty goes home |
 | Follow ... | a button for each watched tail and flight |
@@ -368,7 +371,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
 | Cruise ships' calls | the pilots' boards of Port Canaveral and [Miami](https://www.bbpilots.com/), [Cruise Port Live](https://cruiseportlive.com), Cozumel's port, [Crew Center](https://crew-center.com), [OnShore](https://www.onshoreday.com), [Schiffsradar24](https://schiffsradar24.de), Caribbean Shore Excursion Planner | no key; Cruise Port Live wants a visible link, shown on the map. Only with ships switched on. Boards every 20 to 60 minutes, the other sites at night, one page at a time. What is known of their terms: [docs/drawings/ports.md](docs/drawings/ports.md) |
-| Weather in the picture on the card of an aircraft, a ship or a train | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Every 30 minutes while the card is open, and never more than one question in 5 minutes |
+| Weather in the picture on the card of an aircraft, a ship or a train | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. While the card is open every 30 minutes, or sooner when it has moved on; at most 20 questions an hour. Whether it rains or snows is taken from the radar below while the map shows it |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Passenger trains | [Amtraker](https://amtraker.com): Amtrak, VIA Rail Canada and Brightline | ODC-By, credit shown on the map; no key. Only with trains switched on: all of them every 4 minutes while one can be seen, else every 15, the one on the card once a minute |
 | Railroad lines, in the livery file and `assets/rails.bin` | [North American Rail Network](https://catalog.data.gov/dataset/north-american-rail-network-lines1) of the US Department of Transportation | public domain |
@@ -391,7 +394,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Font | [Figtree](https://github.com/erikdkennedy/figtree) | OFL, `assets/Figtree-LICENSE.txt` |
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
-Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
+Imagery is saved on the frame (up to 1.5 GB, while 2 GB stay free), so places seen before load without a connection. The area on screen is
 sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the aircraft or ship on the card to Open-Meteo (for the weather to within about a kilometer), the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
@@ -506,7 +509,7 @@ the listed destination for 191 of 197.
 | `PlaneScene.java`, `Scenery.java` | the moving picture on an aircraft's card, and what passes behind it: `tools/liveries/airside.py`, in the livery file |
 | `Lands.java`, `assets/lands.bin`, `tools/make_lands.py` | the kind of land in every quarter of a degree of the world, for that picture, and the script that makes it |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
-| `Train.java`, `Trains.java` | a train and where it should be by now; when trains are asked for, and reading the answers |
+| `Train.java`, `Run.java`, `Trains.java` | a train and where it should be by now; how it gains speed and brakes; when trains are asked for, and reading the answers |
 | `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |
 | `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |

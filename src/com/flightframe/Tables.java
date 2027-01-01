@@ -44,10 +44,33 @@ final class Tables {
     }
 
     static double number(String s, double least, double most) {
-        double v = Double.parseDouble(s);
+        double v = value(s);
         if (!(v >= least && v <= most)) throw new IllegalArgumentException(s);
         return v;
     }
+
+    /**
+     * What Double.parseDouble gives. There are tens of thousands of short numbers like -80.1749 in the livery file, and on Android 6 each
+     * takes long that way. Up to 15 digits and 22 places a whole number divided by a power of ten is exactly the same.
+     */
+    static double value(String s) {
+        int n = s.length(), i = n > 0 && s.charAt(0) == '-' ? 1 : 0, digits = 0, places = -1;
+        if (n - i > 16) return Double.parseDouble(s);
+        long all = 0;
+        for (int j = i; j < n; j++) {
+            char c = s.charAt(j);
+            if (c == '.' && places < 0) { places = 0; continue; }
+            if (c < '0' || c > '9') return Double.parseDouble(s);
+            all = all * 10 + c - '0';
+            digits++;
+            if (places >= 0) places++;
+        }
+        if (digits == 0 || digits > 15) return Double.parseDouble(s);
+        double v = places > 0 ? all / TENS[places] : all;
+        return i == 1 ? -v : v;
+    }
+
+    private static final double[] TENS = {1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
 
     static boolean yes(String s) { return s.equals("yes"); }
 
@@ -62,7 +85,7 @@ final class Tables {
             case "flame": full(f, 4); if (f[0].length() != 1) throw new IllegalArgumentException(kind); for (int i = 1; i < 4; i++) color(f[i]); return true;
             case "leg": full(f, 4); number(f[1], 0, 20); number(f[2], 0, 100); number(f[3], 0, 180); return true;
             case "catch": full(f, 5); number(f[0], -60, -12); number(f[1], 10, 100); number(f[2], 10, 200); number(f[3], 0, 40); number(f[4], 0, 40); return true;
-            case "rare": case "tour": full(f, 4); if (!f[0].matches("[TRA]")) throw new IllegalArgumentException(kind); return true;
+            case "rare": case "tour": full(f, 4); if (f[0].length() != 1 || "TRA".indexOf(f[0].charAt(0)) < 0) throw new IllegalArgumentException(kind); return true;
             case "lane": full(f, 2); Sea.lane(f[1]); return true;
             case "pace": full(f, 3); return Sea.Way.check(f);
             case "usual": full(f, 2); return true;  // For Habits.

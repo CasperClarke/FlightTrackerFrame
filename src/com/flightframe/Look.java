@@ -8,6 +8,7 @@ package com.flightframe;
 abstract class Look {
     /** Stands for a picture with nothing on it. */
     static final byte[] CLEAR = new byte[0];
+    static final double SMOOTH = 1.3;  // In pixels of the pictures.
 
     /** The picture at this place, CLEAR, or null if it isn't there. */
     interface Pictures { byte[] at(int x, int y); }
@@ -55,7 +56,7 @@ abstract class Look {
                 any |= level[o] > 0;
             }
         }
-        return any && (stop == null || !stop.now()) ? paint(level, snowy ? snow : null, wide, tall, Math.max(least, (float) (1.3 / all / step))) : null;
+        return any && (stop == null || !stop.now()) ? paint(level, snowy ? snow : null, wide, tall, Math.max(least, (float) (SMOOTH / all / step))) : null;
     }
 
     /** One row of pixels, read between the columns. Says whether there is snow in it. */

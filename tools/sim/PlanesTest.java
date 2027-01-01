@@ -5,7 +5,7 @@ import java.util.Arrays;
 import org.junit.Assert;
 import org.junit.Test;
 
-/** Aircraft switched off and on again, and the one settings page that planes and airports share. */
+/** Aircraft switched off and on again. The lists on their settings page: ListTest. */
 public class PlanesTest extends Base {
     private Plane mine, other;
 
@@ -123,38 +123,13 @@ public class PlanesTest extends Base {
         end("tour");
     }
 
-    /** One page for both lists, with an undo for each that doesn't take the other's. */
+    /** Off, the settings page has only the switch. On again, both lists are there as before. */
     @Test public void page() throws Exception {
         start(0);
-        a.openSettings();
-        idle(300);
-        tap("Aircraft");
-        is("no tab of its own", find("Airports") == null, true);
-        is("planes and airports on one page", (says("Remove N123AB") != null) + " " + (says("Remove KSFO") != null), "true true");
-        is("with a place for more", (find("+  Add a tail number") != null) + " " + (find("+  Add an airport") != null), "true true");
-        tap("Remove KSFO");
-        is("airport removed", prefs().airports + " " + prefs().tails, "[] [N123AB, N54321]");
-        tap("Undo");
-        is("and back", prefs().airports + " " + prefs().tails, "[KSFO] [N123AB, N54321]");
-        is("undo is gone", find("Undo") == null, true);
-        tap("Remove N123AB");
-        is("plane removed", prefs().airports + " " + prefs().tails, "[KSFO] [N54321]");
-        tap("Undo");
-        is("and back in its place", prefs().airports + " " + prefs().tails, "[KSFO] [N123AB, N54321]");
-        is("undo is gone again", find("Undo") == null, true);
-        tap("Remove N123AB");
-        tap("Remove KSFO");
-        tap("Undo");
-        is("the last one comes back", prefs().airports + " " + prefs().tails, "[KSFO] [N54321]");
         flip(false);
         is("off: only the switch", (find("+  Add a tail number") == null) + " " + (find("+  Add an airport") == null) + " " + (says("Aircraft, off") != null), "true true true");
         flip(true);
-        is("on: all there again", (says("Remove N54321") != null) + " " + (says("Remove KSFO") != null), "true true");
-        prefs().tails.clear();
-        prefs().airports.clear();
-        tap("Map");
-        tap("Aircraft");
-        is("empty lists", has("Add a tail number and the map will follow") + " " + has("Watch an airport to see its arrivals"), "true true");
+        is("on: all there again", (says("Remove N123AB") != null) + " " + (says("Remove KSFO") != null), "true true");
         end("page");
     }
 }

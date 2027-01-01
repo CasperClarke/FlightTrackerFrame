@@ -152,6 +152,18 @@ final class Rails {
 
         float length() { return far[far.length - 1]; }
 
+        /**
+         * Which way a train points whose nose is there, in degrees: along the track under it. Over the same length at every zoom, so that it
+         * doesn't turn when the map is zoomed, and long enough that it turns steadily where the line on the map has corners.
+         */
+        float course(float km) {
+            float from = Math.max(0, km - LONG), to = Math.min(length(), km + 0.1f);
+            double bx = x(km) - x(from), by = y(km) - y(from), fx = x(to) - x(km), fy = y(to) - y(km);
+            if (to - km > 0.05f && from < start && km >= start && bx * fx + by * fy < 0 || km - from < 0.05f) { bx = fx; by = fy; }  // It has just turned back at a station.
+            return (float) (Math.toDegrees(Math.atan2(bx, -by)) + 360) % 360;
+        }
+        private static final float LONG = 0.6f;
+
         /** The point that lies before this many km. */
         int before(float km) {
             int i = Arrays.binarySearch(far, km);

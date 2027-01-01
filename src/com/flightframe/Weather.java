@@ -29,6 +29,7 @@ final class Weather {
     private static final long CHECK_MS = 5 * 60000;
     private static final int LOW = 2, A_MINUTE = 90;  // RainViewer allows 100 requests a minute.
     private static final float DOT = 4, SOFT = 1.25f, MORE = 0.28f;  // A sheet's dots on the screen; the smoothing, in dots; how much a sheet reaches beyond the view.
+    private static final double ENOUGH = 4;  // Smoothed over this many dots a sheet has no corners.
     static final int FOLDS = 10;  // A sheet is drawn in this many strips each way. The outer ones fade away, so that zooming out never shows its border.
     private static final String RAINVIEWER = "RainViewer", LIBRE = "LibreWXR";
     private static final String[][] RADAR = {{RAINVIEWER, "https://api.rainviewer.com/public/weather-maps.json"}, {LIBRE, "https://api.librewxr.net/public/weather-maps.json"}};
@@ -174,6 +175,66 @@ final class Weather {
         }
     }
 
+    static final int UNKNOWN = Integer.MIN_VALUE;
+    private static final int SEEN = 45;  // So little see-through, from 0 to 255, that one notices it on the map.
+
+    // Where RainViewer has radar at all: a picture of the whole world, one bit for each 20 to 40 km. Its pictures of the rain are just as empty where no radar reaches.
+    private static final int REACH = 1024;
+    private volatile java.util.BitSet reach;
+    private long reachFrom;  // Not asked for before: when it fails, once an hour is enough.
+
+    private void askReach() throws IOException {
+        java.util.BitSet all = new java.util.BitSet(REACH * REACH);
+        for (int i = 0; i < 4; i++) {
+            pace();
+            int[] p = pixels(Net.get("https://tilecache.rainviewer.com/v2/coverage/0/512/1/" + i % 2 + "/" + i / 2 + "/0/0_0.png"), 512);
+            for (int k = 0; k < p.length; k++) if (p[k] >>> 24 < 128) all.set((i / 2 * 512 + k / 512) * REACH + i % 2 * 512 + k % 512);  // Black where there is none.
+        }
+        reach = all;
+    }
+
+    /** Whether nothing on the map means that nothing falls there. Not at the edge of what radar reaches, and not as long as that isn't known. LibreWXR fills its gaps itself. */
+    private boolean reached(double x, double y) {
+        if (source != 0) return true;
+        java.util.BitSet all = reach;
+        if (all == null) return false;
+        int i = (int) (x * REACH), j = (int) (y * REACH);
+        for (int b = Math.max(0, j - 1); b <= Math.min(REACH - 1, j + 1); b++) for (int a = i - 1; a <= i + 1; a++) if (!all.get(b * REACH + (a + REACH) % REACH)) return false;
+        return true;
+    }
+
+    /** What the radar has there, as on the map, in dBZ: 0 for nothing, less than 0 for snow, UNKNOWN where no radar reaches or while the map shows no weather there. Asks for nothing. */
+    int at(double lat, double lon) {
+        int e = echo(lat, lon);
+        double x = Geo.x(lon);
+        return e == 0 && !reached(x - Math.floor(x), Geo.y(lat)) ? UNKNOWN : e;
+    }
+
+    private int echo(double lat, double lon) {
+        Moment now = moment;
+        if (clouds || !active || now == null || stale(now)) return UNKNOWN;
+        double x = Geo.x(lon), y = Geo.y(lat);
+        if (y <= 0 || y >= 1) return UNKNOWN;
+        x -= Math.floor(x);
+        int shown = -1;
+        Sheet s = sheet();  // What is painted over the map has softer edges than the pictures, so that decides.
+        if (s != null && s.covers(x, y, 0, 0, 0)) {
+            if (s.bitmap == null) return 0;
+            double off = x - s.cx;
+            int w = s.bitmap.getWidth(), h = s.bitmap.getHeight();
+            int i = (int) (((off - Math.round(off)) / s.wide + 0.5) * w), j = (int) (((y - s.cy) / s.tall + 0.5) * h);
+            shown = s.bitmap.getPixel(Math.max(0, Math.min(w - 1, i)), Math.max(0, Math.min(h - 1, j))) >>> 24 >= SEEN ? 1 : 0;
+            if (shown == 0) return 0;
+        }
+        for (int z = high; z >= LOW; z--) {
+            double px = x * (1 << z), py = y * (1 << z);
+            Read r = pictures.get(key(z, (int) px, (int) py));
+            if (r == null || !r.moment.base.equals(now.base)) continue;
+            return r.levels == Look.CLEAR ? 0 : Radar.echo(r.levels, size, (int) (px % 1 * size), (int) (py % 1 * size), shown);
+        }
+        return shown > 0 ? 20 : UNKNOWN;
+    }
+
     /** Nothing is asked for from now on. */
     void off() { if (active) synchronized (lock) { active = false; } }
 
@@ -317,8 +378,14 @@ final class Weather {
         synchronized (lock) { return !active || round || !s.covers(cx, cy, w / scale, h / scale, 0) && !(plan != null && plan.cx == s.cx && plan.cy == s.cy && plan.scale == s.scale && !hurry); }
     }
 
+    /**
+     * How much of the world a dot of a sheet is wide. From close by, a pixel of the pictures is smoothed over a hundred dots and more: that took a
+     * minute of work, for what far fewer dots show just as well, as they are drawn softly too. all: so many pixels the pictures have around the world.
+     */
+    static double step(double scale, double wide, long all) { return Math.max(DOT / scale, Math.min(wide / 32, Look.SMOOTH / all / ENOUGH)); }
+
     private void paintSheet(Sheet s, Moment at) {
-        double step = DOT / s.scale;
+        double step = step(s.scale, s.wide, size << s.z);
         int wide = (int) Math.ceil(s.wide / step), tall = (int) Math.ceil(s.tall / step);
         double[] xs = new double[wide], ys = new double[tall];
         for (int i = 0; i < wide; i++) xs[i] = s.cx + ((i + 0.5) / wide - 0.5) * s.wide;
@@ -392,6 +459,7 @@ final class Weather {
             }
             lock.notifyAll();
         }
+        if (found != null && from == 0 && !clouds && reach == null && SystemClock.elapsedRealtime() >= reachFrom) try { reachFrom = SystemClock.elapsedRealtime() + 3600000; askReach(); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "where radar reaches: " + e); }
         changed.run();  // Also when nothing came: what is on the map may have become too old.
     }
 

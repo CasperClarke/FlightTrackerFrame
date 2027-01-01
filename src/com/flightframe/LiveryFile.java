@@ -142,7 +142,7 @@ final class LiveryFile {
         }
     }
 
-    private static File file(Context c) { return new File(c.getFilesDir(), "liveries.txt"); }
+    static File file(Context c) { return new File(c.getFilesDir(), "liveries.txt"); }
     private static SharedPreferences store(Context c) { return c.getSharedPreferences("liveries", Context.MODE_PRIVATE); }
 
     private LiveryFile() {}
