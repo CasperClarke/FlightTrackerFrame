@@ -46,8 +46,8 @@ public class TourTest extends Base {
 
   /** Right after a start no ship is in its place yet: the tour went to one, and was over at once as nobody had heard it. */
   @Test public void afterStart() throws Exception { begin(true); prefs().ships = true; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) o.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); is("one heard", Tour.ships(System.currentTimeMillis()).size(), 1); world(lcf(), big(), cat()); wait_(2500); is("an airplane first", tr.touring && tr.followed != null, true); end("afterStart"); }
-  @Test public void ships() throws Exception { begin(true); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long clock = System.currentTimeMillis(); is("none heard", Tour.ships(clock).size(), 0);
-    s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, clock, null); is("one heard", Tour.ships(clock).size(), 1); feeding = true; world(lcf(), big(), cat()); wait_(2500); is("a ship", on(), s.id()); System.out.println("  " + msg() + " | " + det()); is("touring", tr.touring, true);
+  @Test public void ships() throws Exception { begin(false); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long clock = System.currentTimeMillis(); is("none heard", Tour.ships(clock).size(), 0);
+    s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, clock, null); is("one heard", Tour.ships(clock).size(), 1); prefs().tour = true; wait_(2500); is("a ship", on(), s.id()); feeding = true; world(lcf(), big(), cat()); System.out.println("  " + msg() + " | " + det()); is("touring", tr.touring, true);
     now.add(mine(9000)); report(); wait_(1000); is("the list takes over", on(), "N123AB"); now.clear(); tr.stopFollowing(true); set(tr, Tracker.class, "tourFrom", 0L); pass(20); is("then an airplane", tr.touring && tr.followed != null, true);
     prefs().ships = false; is("ships off", tr.guest, ""); 
     sea(); tr.followGuest(s.id()); pass(1200); is("a ship picked by hand stays", on() + tr.touring, s.id() + "false"); end("ships"); }
