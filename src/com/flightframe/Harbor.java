@@ -612,7 +612,10 @@ final class Harbor {
         List<Ship.Port> ports = Ship.ports;
         // The lost ones can only be found by one of them, or by somebody who looks closely there.
         if (lost != null && (zoom >= HIDDEN || guest.equals(lost.id) || looked != null && Party.at(place(looked))) && put(lost)) { ports = new ArrayList<>(ports); ports.add(lost); }
+        Ship.Port open = port(guest);
+        double edge = zoom >= FIRST ? 80 + 60 * perKm : 80;  // From close by also those with a pier on the screen.
         for (int first = 1; first >= 0; first--) for (Ship.Port p : ports) {
+            if (p != open && m.far(p.x, p.y, edge)) continue;
             List<Ship> in = out(lying.get(p));
             int n = in == null ? 0 : in.size();
             boolean picked = guest.equals(p.id);

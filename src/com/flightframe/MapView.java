@@ -293,6 +293,14 @@ final class MapView extends View {
     }
     private boolean put(Plane p) { if (round() > 0) p.ball(); return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
 
+    /** Surely farther than so many pixels outside the screen. Quick, for going through hundreds of ports and stations at every drawing; on the globe it says nothing. */
+    boolean far(double x, double y, double edge) {
+        aim();
+        if (curl != 0) return false;
+        double d = Math.abs(x - cx);
+        return Math.min(d, 1 - d) * scale > w / 2f + edge || Math.abs(y - cy) * scale > h / 2f + edge;
+    }
+
     float sx(double x, double y) { place(x, y); return px; }
     float sy(double x, double y) { place(x, y); return py; }
 

@@ -508,6 +508,7 @@ final class Railway {
         Rails.Station picked = station(guest);
         for (Rails.Station s : rails.stations) {
             boolean chosen = s == picked;
+            if (!chosen && m.far(s.x, s.y, 20)) continue;
             if (s.twin && !chosen) continue;
             if (zoom < 8 && !chosen && !(at.containsKey(s.code) && at.get(s.code).size() > 1) || !onScreen(s.x, s.y, 20)) continue;
             List<Train> in = this.at.get(s.code);
