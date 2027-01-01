@@ -218,6 +218,10 @@ final class Prefs {
                 .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
     }
 
+    /** What the world tour has shown lately, as Tour.keep() packs it. Every quarter of an hour something new, so it isn't saved along with the settings. */
+    String toured() { return store.getString("toured", ""); }
+    void toured(String seen) { if (!gone) store.edit().putString("toured", seen).apply(); }
+
     /** Made the first time it is needed. */
     String remoteId() {
         if (remoteId.isEmpty()) {

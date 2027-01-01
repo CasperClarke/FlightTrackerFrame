@@ -1299,7 +1299,7 @@ final class Tracker implements Feed.Listener {
     private boolean toured;     // Whether it was switched on a moment ago.
     private boolean tourSoon;   // It has just been switched on: somebody wants to see it now.
     private long tourFrom, tourUntil, tourOver, tourAskAt, tourAskedAt, tourRest, roamedAt;  // Running time. Not before; the end of this stop; since when there is nothing left to see there.
-    private boolean tourAsking;
+    private boolean tourAsking, remembered;
 
     private boolean exploring;  // Somebody started it with the button on the map: then it goes on without the setting too, until it is ended by hand or sleeps.
 
@@ -1380,6 +1380,7 @@ final class Tracker implements Feed.Listener {
         }
         if (touring) {
             if (now < tourUntil - AHEAD_MS && tourOver == 0 && !skipping) return;
+            if (!longer && tourOver == 0 && !skipping && next == null) { longer = true; if (stayOn(now)) return; }
         } else {
             if (followed != null || !guest.isEmpty() || santa || santaDue() || waits() || selected != null || open != null || watchedUp()) { tourSoon = false; return; }
             if (!tourSoon && (now < tourFrom || now - touchedAt < IDLE_MS)) return;
@@ -1391,15 +1392,17 @@ final class Tracker implements Feed.Listener {
         if (checking && next != null) next.at = now;  // No answer: the map will see. It isn't asked again.
         checking = false;
         if (skipping && now - skipAt > SKIP_WAIT_MS) { noOther(); return; }
-        if (next != null && (next.plane != null ? watchFor(next.plane) != null || followed != null && next.plane.hex.equals(followed.hex) : !Tour.ships(System.currentTimeMillis()).contains(next.ship) || !prefs.ships)) next(null);
+        if (next != null && (next.plane != null ? watchFor(next.plane) != null || followed != null && next.plane.hex.equals(followed.hex) : !prefs.ships || Tour.sight(next.ship, System.currentTimeMillis()) == null)) next(null);
         if (next == null) {
-            boolean may = tourAsking || asks() && now >= tourAskAt;
-            Tour.Stop s = tour.next(now, prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), may);
+            if (!remembered) { remembered = true; tour.kept(prefs.toured(), now, System.currentTimeMillis()); }  // Not before it is needed: by then the clock is right.
+            boolean may = tourAsking ? now - tourAskedAt < SKIP_WAIT_MS || now - tourAskedAt > GONE_MS : asks() && now >= tourAskAt;  // With no answer for long, a ship will do.
+            Tour.Stop s = tour.next(now, System.currentTimeMillis(), prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), may);
             if (s == null) {
                 if (may) lookAround(now); else if (skipping && tourRest > 5000) noOther();
                 return;
             }
             if (s.plane != null && watchFor(s.plane) != null) return;  // It came onto the list since. Another one in a second.
+            prefs.toured(tour.keep(now, System.currentTimeMillis()));
             next(s);
         }
         boolean soon = due || now >= tourUntil - CHECK_MS;
@@ -1408,12 +1411,25 @@ final class Tracker implements Feed.Listener {
         if (due) visit(next, now);
     }
 
-    private static final long CHECK_MS = 60000, KNOWN_MS = 90000, CHECK_WAIT_MS = 10000, SKIP_WAIT_MS = 40000;
+    private static final long CHECK_MS = 60000, KNOWN_MS = 90000, CHECK_WAIT_MS = 10000, SKIP_WAIT_MS = 40000, GONE_MS = 5 * 60000;
     private Tour.Stop next;      // Where the tour goes from here, once that is chosen.
     private boolean checking, skipping;  // skipping: somebody wants to see something else now.
     private long checkAt, skipAt;
     private String prepared = "";
     private Track ahead;         // The path of the next one.
+
+    private boolean longer;      // Whether it was looked at if this stop should last longer.
+
+    /** One that is just coming down, or a ship that is about to tie up, is seen to its end. Once for each stop, and before the next one is chosen. */
+    private boolean stayOn(long now) {
+        long until = 0;
+        if (followed != null) until = now + Tour.down(followed, airports == null ? followed.altFt : airports.above(followed.lat, followed.lon, followed.altFt));
+        else for (Ship s : Ship.all) if (s.id().equals(guest) && Tour.docks(s, System.currentTimeMillis())) until = now + Tour.LONGEST_MS;
+        until = Math.min(until, tourUntil - Tour.STAY_MS + Tour.LONGEST_MS);
+        if (until <= tourUntil) return false;
+        tourUntil = until;
+        return now < tourUntil - AHEAD_MS;
+    }
 
     /** Where the tour goes next while it is somewhere else yet, or null. The map loads its pictures of that place. */
     Tour.Stop ahead() { return touring ? next : null; }
@@ -1483,15 +1499,17 @@ final class Tracker implements Feed.Listener {
         tourSoon = skipping = false;
         tourOver = 0;
         tourUntil = now + Tour.STAY_MS;
+        longer = false;
         String where = s.ship != null ? "" : near(s.plane);
-        host.onMessage("World tour: " + s.title, s.about + (where.isEmpty() || s.about.isEmpty() ? "" : ". ") + where, true);
+        String about = s.text();
+        host.onMessage("World tour: " + s.title, about + (where.isEmpty() || about.isEmpty() ? "" : ". ") + where, true);
     }
 
     private boolean asks() { return rare != null && tour.more != null && livery != null && livery.book() != null; }
 
     /** Asks where some of those are that were found last or, once an hour or when none is left, who is flying all over the world. */
     private void lookAround(long now) {
-        if (tourAsking && now - tourAskedAt > 5 * 60000) tourAsking = false;  // That answer got lost.
+        if (tourAsking && now - tourAskedAt > GONE_MS) tourAsking = false;  // That answer got lost.
         if (tourAsking || now < tourAskAt || !asks()) return;
         tourAsking = true;
         tourAskedAt = now;
