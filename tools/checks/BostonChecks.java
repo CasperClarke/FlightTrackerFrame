@@ -25,6 +25,24 @@ public class BostonChecks {
         return "{\"type\":\"prediction\",\"id\":\"p\",\"attributes\":{\"arrival_time\":null,\"departure_time\":" + (at == null ? "null" : "\"" + at + "\"") + "},\"relationships\":{" + link("route", route) + "," + link("stop", stop) + "," + link("trip", trip) + "," + link("vehicle", car) + "}}";
     }
 
+    static String seen(String id, String route, String cars) { return "{\"type\":\"vehicle\",\"id\":\"" + id + "\",\"attributes\":{\"latitude\":42.36,\"longitude\":-71.06,\"current_status\":\"STOPPED_AT\",\"updated_at\":\"2027-01-01T01:20:00-05:00\"" + cars + "},\"relationships\":{" + link("route", route) + "," + link("stop", "70061") + "," + link("trip", "t") + "}}"; }
+    static String names(java.util.List<Metro.Coach> l) { StringBuilder b = new StringBuilder(); for (Metro.Coach k : l) b.append(k.kind.name).append(k.number.isEmpty() ? "" : "=" + k.number).append(' '); return b.toString().trim(); }
+    /** Which cars a train is shown with. */
+    static void cars() throws Exception {
+        Metro m; try (InputStream in = new FileInputStream("assets/metros.txt")) { m = new Metro(in); }
+        StringBuilder none = new StringBuilder(); for (City.Route r : c.routes.values()) if (m.has(r.id) == (r.kind == 'c')) none.append(r.id).append(' ');
+        is("a picture for each subway and streetcar line, none for commuter trains", none.length() == 0, none);
+        java.util.List<City.Car> all = c.cars(new ByteArrayInputStream(("{\"data\":[" + seen("R-1", "Red", ",\"carriages\":[{\"occupancy_status\":\"X\",\"label\":\"1938\"},{\"label\":\"1939\"},{\"label\":null},{\"label\":\"a\\\"b\"}]") + "," + seen("R-2", "Red", ",\"carriages\":[]") + "," + seen("R-3", "Blue", "") + "]}").getBytes("UTF-8")));
+        is("the numbers of its cars, and only numbers", all.size() == 3 && String.join(" ", all.get(0).cars).equals("1938 1939") && all.get(1).cars.length == 0 && all.get(2).cars.length == 0, all.size());
+        String[][] t = {{"Red", "1938 1939 1940", "red4=1938 red4.r=1939 red4=1940"}, {"Red", "1857 1743 1522", "red3=1857 red2.r=1743 red1=1522"}, {"Orange", "1432 1433", "orange=1432 orange.r=1433"}, {"Blue", "0713 0712", "blue=0713 blue.r=0712"},
+            {"Green-D", "3647 3821 3904", "type7=3647 type8=3821 type9=3904"}, {"Mattapan", "3265", "pcc=3265"}, {"Red", "", "red3 red3.r red3 red3.r red3 red3.r"}, {"Green-B", "", "type7 type7"}, {"Green-B", "4001", "type7=4001"}, {"CR-Providence", "1938", ""}};
+        for (String[] o : t) { String got = names(m.train(o[0], o[1].isEmpty() ? new String[0] : o[1].split(" "))); is(o[0] + " " + o[1], got.equals(o[2]), got); }
+        is("a number nobody knows isn't called certain", !m.sure("Green-B", new String[] {"4001"}) && !m.sure("Red", new String[0]) && m.sure("Red", new String[] {"1938"}), "");
+        is("below ground, and the one that never is", !m.open("Red") && m.open("Mattapan") && m.land("Red", true) != m.land("Red", false) && m.land("Red", true).signs.length == 2, "");
+        String filled = MetroScene.fill("[\"0####\",\"####\",\"#WIN\",\"#LINE\"]", "1522", 0xfff0544a, true), empty = MetroScene.fill("[\"0####\",\"####\"]", "", 0, false);
+        is("its number, light and the line's color", filled.equals("[\"01522\",\"1522\",\"#f6e3ae\",\"#f0544a\"]") && empty.equals("[\" \",\" \"]"), filled + empty);
+    }
+
     public static void main(String[] a) throws Exception {
         try (InputStream in = new FileInputStream("assets/boston.txt")) { c = new City(in); }
         is("all its lines", c.routes.size() >= 20 && c.stops.size() > 240 && c.byId.containsKey("70061") && c.byId.containsKey("Alewife-01"), c.routes.size() + " " + c.stops.size());
@@ -66,6 +84,7 @@ public class BostonChecks {
         java.util.List<City.Due> next = c.leaving(new ByteArrayInputStream(two.getBytes("UTF-8")));
         is("a station's trains by time, without those that don't leave", next.size() == 2 && next.get(0).to.equals("Providence") && next.get(0).number.equals("845") && next.get(1).car.equals("MO-1") && next.get(1).number.isEmpty(), next.size());
         is("Amtrak's stations are found among them", c.beside(42.3473, -71.0752) == stop("Back Bay") && c.beside(42.3522, -71.0553) == stop("South Station") && c.beside(41.83, -71.41) != stop("Back Bay") && c.beside(40.75, -73.99) == null, c.beside(42.3473, -71.0752));
+        cars();
         boolean threw = false; try { new City(new ByteArrayInputStream(new byte[0])); } catch (IOException e) { threw = true; }
         is("an empty file is refused", threw, "taken");
         System.out.println(bad == 0 ? "ALL OK" : bad + " WRONG"); System.exit(bad == 0 ? 0 : 1);

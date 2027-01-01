@@ -21,7 +21,7 @@ import java.util.Random;
  * units. Main thread only, but for the asking. What is followed is called M and the train's id, or M@ and the station's code. A station that
  * Amtrak has too keeps its name of Railway's, and its card has the trains of both.
  *
- * The MBTA answers without a key, 20 questions a minute for everybody behind one internet connection. So all trains come in one answer, 8 KB, every
+ * The MBTA answers without a key, 20 questions a minute for everybody behind one internet connection. So all trains come in one answer, 11 KB, every
  * half minute, and only while the map shows them; the one on the card adds one a minute. Nothing is read, asked or kept while the map is elsewhere.
  */
 final class Subway {
@@ -32,7 +32,7 @@ final class Subway {
     private static final long FOLLOW_MS = 30 * MINUTE, STATION_MS = 20 * MINUTE, LOOK_MS = 5 * MINUTE;
     private static final int MOST = 4 * 1024 * 1024;
     private static final String SITE = "https://api-v3.mbta.com/";
-    static final String ALL = SITE + "vehicles?filter%5Broute_type%5D=0,1,2&include=trip&fields%5Bvehicle%5D=latitude,longitude,bearing,speed,current_status,updated_at,direction_id&fields%5Btrip%5D=headsign,name";
+    static final String ALL = SITE + "vehicles?filter%5Broute_type%5D=0,1,2&include=trip&fields%5Bvehicle%5D=latitude,longitude,bearing,speed,current_status,updated_at,direction_id,carriages&fields%5Btrip%5D=headsign,name";
     private static final String ONE = SITE + "predictions?fields%5Bprediction%5D=arrival_time,departure_time&filter%5Btrip%5D=";
     private static final String HERE = SITE + "predictions?fields%5Bprediction%5D=arrival_time,departure_time&fields%5Btrip%5D=headsign,name&include=trip&sort=departure_time&page%5Blimit%5D=60&filter%5Broute_type%5D=0,1,2&filter%5Bstop%5D=";
 
@@ -41,6 +41,8 @@ final class Subway {
     private final Random random = new Random();  // Several frames in one house are not to ask in step.
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private City city;
+    private Metro metro;                      // How its cars look.
+    private final MetroScene scene;
     private List<City.Car> cars = Collections.emptyList();
     private final Map<String, City.Car> byId = new HashMap<>();
     private List<City.Due> dues = Collections.emptyList();
@@ -51,7 +53,7 @@ final class Subway {
     private String last = "";                 // What the one that is followed was called.
     private Object zone;
 
-    Subway(Context context, MapView m) { this.context = context.getApplicationContext(); this.m = m; }
+    Subway(Context context, MapView m) { this.context = context.getApplicationContext(); this.m = m; scene = new MetroScene(m.tracker.feed::askTrains, m.medium, () -> m.scene.invalidate()); }
 
     static boolean mine(String id) { return id.startsWith("M"); }
     boolean on() { return m.prefs.boston && m.prefs.hasHome; }
@@ -107,7 +109,7 @@ final class Subway {
     }
 
     private void clear() {
-        city = null; cars = Collections.emptyList(); dues = Collections.emptyList();
+        city = null; metro = null; cars = Collections.emptyList(); dues = Collections.emptyList();
         byId.clear(); spots.clear();
         duesOf = "";
         loading = asking = false;
@@ -120,13 +122,17 @@ final class Subway {
         final int of = round;
         m.tracker.feed.askTrains(() -> {
             City got = null;
+            Metro looks = null;
             try (InputStream in = context.getAssets().open("boston.txt")) { got = new City(in); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", "Boston", e); }
+            try (InputStream in = context.getAssets().open("metros.txt")) { looks = new Metro(in); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", "subway cars", e); }
             final City c = got;
+            final Metro l = looks;
             m.post(() -> {
                 if (of != round) return;
                 loading = false;
                 if (c == null) loadAt = SystemClock.elapsedRealtime() + 10 * MINUTE;
                 city = c;
+                metro = l;
             });
         });
     }
@@ -358,6 +364,7 @@ final class Subway {
         long now = System.currentTimeMillis();
         List<City.Due> next = new ArrayList<>();
         if (duesOf.equals("T" + t.trip)) for (City.Due d : dues) if (d.at > now - 30000 && !(t.stands && d.stop == t.stop)) next.add(d);
+        if (metro != null && metro.has(t.route.id)) { seen(c, t, next, now, draw); return; }
         float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, row = 42;
         int room = Math.max(1, Math.min(6, (int) ((m.h - 40 - 168 - 142 - 76) / row))), rows = Math.min(next.size(), room);
         float tall = 142 + rows * row + 62, top = m.h - tall - 40, x = left + 24, y = top + 48;
@@ -374,16 +381,50 @@ final class Subway {
         m.say(c, m.fit(state, 17, m.medium, inner), x, y + 54, 17, TEXT, m.medium);
         y += 94;
         for (int i = 0; i < rows; i++, y += row) {
-            City.Due d = next.get(i == rows - 1 ? next.size() - 1 : i);  // The last one is where it ends.
-            String[] at = Times.halves(when(d.at));
-            paint.setColor(0xffffffff);
-            c.drawCircle(x + 5, y - 5, 3.4f, paint);
-            m.say(c, m.fit(d.stop.name, 16, m.medium, inner - 28 - m.measure(at[0], 14.5f, m.regular)), x + 20, y, 16, TEXT, m.medium);
-            m.aside(c, at[0], x + inner, y, 14.5f, SOFT, m.regular);
-            if (at[1] != null) m.aside(c, at[1], x + inner, y + 15, 12.5f, 0xffaeb7b5, m.regular);
+            due(c, next.get(i == rows - 1 ? next.size() - 1 : i), x, y, inner);  // The last one is where it ends.
         }
         float foot = top + tall - 64;
         m.say(c, "Reported " + ago(now - t.at), x, foot + 30, 13, 0xffaeb7b5, m.regular);
+        m.textButton(c, "Close", new RectF(x + inner - 120, foot, x + inner, foot + 46), true, m.tracker::stopGuest);
+    }
+
+    private void due(Canvas c, City.Due d, float x, float y, float inner) {
+        String[] at = Times.halves(when(d.at));
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xffffffff);
+        c.drawCircle(x + 5, y - 5, 3.4f, paint);
+        m.say(c, m.fit(d.stop.name, 16, m.medium, inner - 28 - m.measure(at[0], 14.5f, m.regular)), x + 20, y, 16, TEXT, m.medium);
+        m.aside(c, at[0], x + inner, y, 14.5f, SOFT, m.regular);
+        if (at[1] != null) m.aside(c, at[1], x + inner, y + 15, 12.5f, 0xffaeb7b5, m.regular);
+    }
+
+    /** The card of a train of the subway or a streetcar: on top its own cars, moving, as on the card of a long-distance train. */
+    private void seen(Canvas c, City.Car t, List<City.Due> next, long now, boolean draw) {
+        float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, body = 82 + 88, most = m.h - 40 - 168;
+        boolean two = false;
+        for (City.Due d : next) two |= Times.halves(when(d.at))[1] != null;
+        float row = two ? 42 : 30, less = Math.max(0, Math.min(90, 18 + Scene.TALL + body + Math.min(2, next.size()) * row - most));  // Less sky, so that the next station and the last one fit.
+        int rows = Math.min(next.size(), Math.max(1, Math.min(5, (int) ((most - 18 - Scene.TALL + less - body) / row))));
+        float high = Scene.TALL - less, tall = 18 + high + body + rows * row, top = m.h - tall - 40;
+        m.taken.add(new RectF(left, top, left + wide, top + tall));
+        if (!draw) return;
+        m.panel(c, new RectF(left, top, left + wide, top + tall), 36);
+        boolean sure = metro.sure(t.route.id, t.cars);
+        List<Metro.Coach> cars = metro.train(t.route.id, t.cars);
+        String big = t.stands ? "Stopped" : t.speed >= 3 ? Math.round(t.speed / (m.prefs.miles ? 1.609344f : 1)) + (m.prefs.miles ? " mph" : " km/h") : t.speed >= 0 ? "Waiting" : "Moving";
+        scene.show(metro, t);
+        m.scene.show(scene, t.id, new String[] {big, "Reported", ago(now - t.at)}, left + (wide - Scene.WIDE) / 2, top + 18, less);
+        float x = left + 24, y = top + 18 + high + 28;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(t.route.color);
+        c.drawCircle(x + 8, y - 9, 8, paint);
+        m.say(c, m.fit(name(t) + (t.to.isEmpty() ? "" : " to " + t.to), 24, m.medium, inner - 26), x + 26, y, 24, TEXT, m.medium);
+        m.say(c, m.fit(t.stop == null ? "On its way" : (t.stands ? "Stopped at " : "Next ") + t.stop.name, 17, m.medium, inner), x, y + 27, 17, TEXT, m.medium);
+        y += 60;
+        for (int i = 0; i < rows; i++, y += row) due(c, next.get(i == rows - 1 ? next.size() - 1 : i), x, y, inner);
+        float foot = top + tall - 64;
+        m.say(c, m.fit((sure ? "" : "Usually: ") + cars.get(0).kind.label, 13, m.regular, inner), x, foot - 8, 13, 0xffaeb7b5, m.regular);
+        if (t.cars.length > 0) m.say(c, m.fit((t.cars.length == 1 ? "Car " : "Cars ") + android.text.TextUtils.join(", ", t.cars), 13, m.regular, inner - 132), x, foot + 28, 13, 0xffaeb7b5, m.regular);
         m.textButton(c, "Close", new RectF(x + inner - 120, foot, x + inner, foot + 46), true, m.tracker::stopGuest);
     }
 

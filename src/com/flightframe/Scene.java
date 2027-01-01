@@ -61,9 +61,22 @@ final class Scene extends View {
     void show(RailScene r, Train t, String[] said, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null; ship = null; shown = "";
+        if (tube != null) unrail();
         rail = r; train = t; this.said = said; this.less = less;
         land();
         put(t, left, top);
+    }
+
+    private MetroScene tube;
+
+    /** The same for a subway train. of: its id, as the train itself is another object after every report. */
+    void show(MetroScene with, String of, String[] said, float left, float top, float less) {
+        wanted = true;
+        launch = null; home = null; orbit = null; ship = null; shown = "";
+        land();
+        if (rail != null) unrail();
+        tube = with; this.said = said; this.less = less;
+        put(of, left, top);
     }
 
     private PlaneScene plane;
@@ -101,7 +114,10 @@ final class Scene extends View {
     void rest() { shown = ""; wrote = ""; written = null; whose = null; due = 0; setVisibility(INVISIBLE); unrail(); land(); }
 
     /** The train's card made way for another one: its large pictures go. */
-    private void unrail() { if (rail != null) { rail.close(); rail = null; train = null; } }
+    private void unrail() {
+        if (rail != null) { rail.close(); rail = null; train = null; }
+        if (tube != null) { tube.close(); tube = null; }
+    }
 
     // The card below it is painted beside the main thread, which can take a second when there is much to do. Until it is there, a new picture
     // isn't shown, and one that moves stays: it would lie on the card of the one before.
@@ -264,6 +280,12 @@ final class Scene extends View {
             c.restore();
             words(c, said[0], said[1], said[2]);
             wait = 0;
+        } else if (tube != null) {
+            float dark = dark(tube.lat(), tube.lon());
+            sky(c, 0, W, 0, dark);
+            wait = tube.draw(c, W, m.unit, dark);
+            c.restore();
+            words(c, said[0], said[1], said[2]);
         } else if (plane != null) {
             c.translate(0, less);
             double high = sun.high(plane.lat(), plane.lon());

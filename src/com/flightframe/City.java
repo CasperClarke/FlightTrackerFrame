@@ -62,6 +62,7 @@ final class City {
 
     static final class Car {
         String id = "", trip = "", to = "", number = "";
+        String[] cars = {};      // The numbers of its cars, the front one first, when somebody says.
         Route route;
         Stop stop;                // Where it is or goes next; null when nobody said.
         boolean stands, back;     // back: it goes the other way than its line's ways.
@@ -201,6 +202,20 @@ final class City {
         return out;
     }
 
+    /** [{"label": "1938", ...}, ...]: the labels with a space between them. */
+    private static String labels(JsonReader r) throws IOException {
+        StringBuilder out = new StringBuilder();
+        r.beginArray();
+        while (r.hasNext()) {
+            if (r.peek() != JsonToken.BEGIN_OBJECT) { r.skipValue(); continue; }
+            r.beginObject();
+            while (r.hasNext()) if (r.nextName().equals("label")) { String s = text(r); if (s.matches("\\d{1,5}") && out.length() < 70) out.append(out.length() == 0 ? "" : " ").append(s); } else r.skipValue();
+            r.endObject();
+        }
+        r.endArray();
+        return out.toString();
+    }
+
     private interface Thing { void take(Map<String, String> said, String id, Map<String, String> links); }
 
     /** Every thing in the list with this name: what is said of it, its id, and what belongs to it. One at a time. */
@@ -215,7 +230,7 @@ final class City {
                 case "relationships": links = links(r); break;
                 case "attributes":
                     r.beginObject();
-                    while (r.hasNext()) { String k = r.nextName(); said.put(k, text(r)); }
+                    while (r.hasNext()) { String k = r.nextName(); said.put(k, k.equals("carriages") && r.peek() == JsonToken.BEGIN_ARRAY ? labels(r) : text(r)); }
                     r.endObject();
                     break;
                 default: r.skipValue();
@@ -248,6 +263,8 @@ final class City {
                     c.id = "M" + id; c.route = route; c.trip = or(links.get("trip")); c.stop = byId.get(or(links.get("stop")));
                     c.rx = Geo.x(lon); c.ry = Geo.y(lat); c.at = Train.time(said.get("updated_at"));
                     c.stands = "STOPPED_AT".equals(said.get("current_status"));
+                    String cars = or(said.get("carriages"));
+                    if (!cars.isEmpty()) c.cars = cars.split(" ");
                     c.back = "1".equals(said.get("direction_id"));
                     c.speed = Double.isNaN(speed) ? -1 : (float) Math.max(0, Math.min(200, speed * 3.6));
                     c.bearing = Double.isNaN(bearing) ? 0 : (float) bearing;
