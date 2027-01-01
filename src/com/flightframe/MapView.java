@@ -640,7 +640,7 @@ final class MapView extends View {
 
     private List<Recall.One> stops() {
         List<Recall.One> all = tracker.recall.last(System.currentTimeMillis());
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).ship() ? !prefs.ships || ship(all.get(i)) == null : all.get(i).train() && !prefs.trains) all.remove(i);
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).ship() ? !prefs.ships || ship(all.get(i)) == null : all.get(i).train() ? !prefs.trains : !prefs.planes) all.remove(i);
         return all;
     }
 
@@ -1352,7 +1352,7 @@ final class MapView extends View {
     private long showing(long now, long real) {
         Plane p = tracker.shown();
         long k = System.currentTimeMillis() / 60000;
-        k = k * 31 + inView;
+        k = k * 31 + inView + (prefs.planes ? 0 : 1 << 20);
         k = k * 31 + (tracker.feed.lastOk == 0 ? 0 : real - tracker.feed.lastOk > 45000 ? 1 : 2);
         k = k * 31 + tracker.version;
         k = k * 31 + (tracker.feed.limited && real - tracker.feed.lastOk > LIMITED_MS ? 1 : 0);
@@ -2374,14 +2374,14 @@ final class MapView extends View {
 
     /** Picks the airports to mark: the watched ones always, others by size as the map comes closer. */
     private void findAirports() {
-        String key = (int) (zoom * 8) + "/" + (int) (cx * scale() / 200) + "/" + (int) (cy * scale() / 200) + "/" + w + "/" + tracker.airports + "/" + tracker.boards.hashCode();
+        String key = (int) (zoom * 8) + "/" + (int) (cx * scale() / 200) + "/" + (int) (cy * scale() / 200) + "/" + w + "/" + prefs.planes + tracker.airports + "/" + tracker.boards.hashCode();
         if (key.equals(fieldsFor)) return;
         long now = SystemClock.uptimeMillis();
         if (zooming && now - fieldsAt < 300) return;
         fieldsAt = now;
         fieldsFor = key;
         fields = new ArrayList<>();
-        if (tracker.airports == null || zoom < 4) return;
+        if (tracker.airports == null || !prefs.planes || zoom < 4) return;
         for (Board b : tracker.boards) addField(b.airport, true);
         if (zoom < 6) return;
         double lat = centerLat(), degPx = 360 / scale();
@@ -3296,8 +3296,8 @@ final class MapView extends View {
         boolean limited = tracker.feed.limited && quiet > LIMITED_MS;
         boolean unset = now.getTime() < 1735689600000L;  // Before 2025: many frames forget the time without power.
         if (unset) { time = "\u2013:\u2013\u2013"; half = ""; line = "Waiting for the time"; }
-        boolean waiting = tracker.feed.lastOk == 0, lost = limited || !waiting && quiet > 45000;
-        String state = limited ? "Too many requests. Trying again soon" : waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
+        boolean waiting = tracker.feed.lastOk == 0, lost = prefs.planes && (limited || !waiting && quiet > 45000);
+        String state = !prefs.planes ? "" : limited ? "Too many requests. Trying again soon" : waiting ? "Connecting\u2026" : lost ? "No live data. Trying again" : count == 1 ? "1 aircraft in view" : String.format(Locale.US, "%,d aircraft in view", count);
         String all = time + half + line;
         if (!all.equals(clockSays)) {  // Measuring words is slow on Android 6, and this is asked twice each time the panels change.
             clockSays = all;
@@ -3308,7 +3308,7 @@ final class MapView extends View {
         }
         if (!state.equals(clockState)) { clockState = state; stateWide = measure(state, 14, regular); }
         float x = 46, hours = clockHours, wide = Math.max(clockWide, stateWide) + 48;
-        RectF box = new RectF(22, 22, 22 + wide, 154);
+        RectF box = new RectF(22, 22, 22 + wide, state.isEmpty() ? 132 : 154);
         taken.add(new RectF(box));
         if (!draw) return;
         panel(c, box, 30);
@@ -3980,7 +3980,7 @@ final class MapView extends View {
 
     private void legend(Canvas c) {
         float wide = 230, x = w - wide - 26, y = h - 50;
-        mark(c, "altitudes", x + wide / 2, y + 2.5f, wide / 2 + 1, 3.5f, on -> {
+        if (prefs.planes) mark(c, "altitudes", x + wide / 2, y + 2.5f, wide / 2 + 1, 3.5f, on -> {
             paint.setStyle(Paint.Style.FILL);
             for (int i = 0; i < 46; i++) {
                 paint.setColor(Plane.altitudeColor(i / 45f * 40000));
@@ -3990,7 +3990,7 @@ final class MapView extends View {
         even = false;
         text.setShadowLayer(3, 0, 0, 0xe6000000);
         String[] marks = {"0", "10k", "20k", "30k", "40k ft"};
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; prefs.planes && i < 5; i++) {
             text.setTextAlign(i == 0 ? Paint.Align.LEFT : i == 4 ? Paint.Align.RIGHT : Paint.Align.CENTER);
             say(c, marks[i], x + wide * i / 4f, y - 7, 12, 0xffe4e8e7, regular);
         }
@@ -4000,7 +4000,7 @@ final class MapView extends View {
         double[] steps = {0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
         double pick = steps[0];
         for (double s : steps) if (s * per / kmPx <= 130) pick = s;
-        float len = (float) (pick * per / kmPx), sx = x - 34 - len;
+        float len = (float) (pick * per / kmPx), sx = prefs.planes ? x - 34 - len : w - 26 - len;
         if (w > h && round() == 0) {  // One scale can't be right all over a globe.
             paint.setColor(0xffe4e8e7);
             paint.setStyle(Paint.Style.STROKE);
@@ -4016,7 +4016,8 @@ final class MapView extends View {
         for (Tiles.Tile t : sharpTiles) if (t != null) { day += ", USGS The National Map"; break; }
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
-        String credit = "adsb.fi, adsb.lol, FreeFlightMap" + (radar.isEmpty() ? "" : ", " + radar) + (tracker.wideView ? ", OpenSky Network" : "") + railway.credit() + space.credit() + harbor.credit() + "  \u00b7  " + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
+        String live = (prefs.planes ? ", adsb.fi, adsb.lol, FreeFlightMap" : "") + (radar.isEmpty() ? "" : ", " + radar) + (prefs.planes && tracker.wideView ? ", OpenSky Network" : "") + railway.credit() + space.credit() + harbor.credit();
+        String credit = (live.isEmpty() ? "" : live.substring(2) + "  \u00b7  ") + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" + (harbor.on() ? ", \u00a9 OpenStreetMap contributors" : "") : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         text.setTypeface(regular);
         text.setTextSize(10.5f);

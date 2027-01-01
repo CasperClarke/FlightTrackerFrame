@@ -107,10 +107,14 @@ final class Tracker implements Feed.Listener {
     private long followSeen, groundSince, prunedAt, checkedAt;
     private boolean flown;  // The followed one has been in the air while followed.
 
+    private boolean planesOn;  // prefs.planes, as it was last seen here.
+
     Tracker(Prefs prefs, Host host) {
         this.prefs = prefs;
         this.host = host;
         feed = new Feed(this);
+        planesOn = prefs.planes;
+        feed.aircraft(planesOn);
         toured = prefs.tour;
         recall.unpack(prefs.stops(), System.currentTimeMillis());
         heldBefore = held();
@@ -123,15 +127,41 @@ final class Tracker implements Feed.Listener {
         tailsChanged();
     }
 
+    /**
+     * Aircraft may have been switched on or off. While they are off nothing about them is asked for, kept, followed or told: the
+     * lists of watched ones and of airports are empty here, and stay as they are in the settings.
+     */
+    void aircraft() {
+        if (planesOn == prefs.planes) return;
+        planesOn = prefs.planes;
+        feed.aircraft(planesOn);
+        if (!planesOn) {
+            if (open != null) host.onMakeRoom();
+            if (followed != null) stopFollowing(false);
+            select(null);
+            next(next != null && next.plane != null ? null : next);
+            tour.ground();
+            distress.forget();
+            news.clear();
+            pointed = null;
+            sky = null;
+            planes.clear();
+            host.onFollowChanged();  // Also closes a log.
+        }
+        tailsChanged();
+        airportsChanged();
+        version++;
+    }
+
     void tailsChanged() {
         List<Watch> old = new ArrayList<>(watches);
         watches.clear();
-        for (Trip t : prefs.trips) {  // First, so that they are followed before the tails.
+        if (prefs.planes) for (Trip t : prefs.trips) {  // First, so that they are followed before the tails.
             Watch w = null;
             for (Watch o : old) if (o.trip == t) w = o;
             watches.add(w == null ? new Watch(t.number, t) : w);
         }
-        for (String t : prefs.tails) {
+        if (prefs.planes) for (String t : prefs.tails) {
             Watch w = null;
             for (Watch o : old) if (o.trip == null && o.tail.equals(t)) w = o;
             watches.add(w == null ? new Watch(t) : w);
@@ -169,6 +199,7 @@ final class Tracker implements Feed.Listener {
      * whatever the settings say about following by itself. name: the tail or flight number. p: what the search found, or null.
      */
     void goTo(String name, Plane p) {
+        if (!prefs.planes) return;
         Watch w = null;
         for (Watch o : watches) if (o.trip == null ? Prefs.sameTail(o.tail, name) : o.tail.equals(name)) { w = o; break; }
         if (p == null) {  // The next answer about it tells.
@@ -199,6 +230,7 @@ final class Tracker implements Feed.Listener {
     /** Flights that are over go away, and those of an earlier day are let go. */
     private void checkTrips() {
         long now = System.currentTimeMillis();
+        if (!prefs.planes) { for (Trip t : new ArrayList<>(prefs.trips)) if (t.over(now)) remove(t); return; }
         for (Trip t : new ArrayList<>(prefs.trips)) if (t.over(now)) remove(t); else if (arrived(t, now)) finish(t);
         for (Trip t : prefs.trips) {  // On its day, whether the number still leaves at the same time.
             if (t.first > 0 || t.picked || t.calls.isEmpty() || now < t.from - 20 * 3600000L || now > t.until) continue;
@@ -418,8 +450,8 @@ final class Tracker implements Feed.Listener {
         prefs.save();
     }
 
-    /** The place that keeps the map, or "" when there is none, also while ships are switched off. */
-    String held() { return !listed(prefs.held) ? "" : prefs.held.charAt(0) == 'T' ? riding() : listed(prefs.held) && (prefs.held.charAt(0) == 'A' || prefs.ships) ? prefs.held : ""; }
+    /** The place that keeps the map, or "" when there is none, also while what it belongs to is switched off. */
+    String held() { return !listed(prefs.held) ? "" : prefs.held.charAt(0) == 'T' ? riding() : (prefs.held.charAt(0) == 'A' ? prefs.planes : prefs.ships) ? prefs.held : ""; }
 
     /** Whether the map is there now. */
     boolean resting() { String h = held(); return !h.isEmpty() && h.equals(where()); }
@@ -476,7 +508,7 @@ final class Tracker implements Feed.Listener {
         List<Board> old = new ArrayList<>(boards);
         if (open != null) old.add(open);
         boards.clear();
-        for (int i = 0; i < prefs.airports.size(); i++) {
+        for (int i = 0; prefs.planes && i < prefs.airports.size(); i++) {
             Airports.Airport known = airports.named(prefs.airports.get(i), prefs.homeLat, prefs.homeLon);
             if (known != null) prefs.airports.set(i, known.code);  // "ORD" from a computer becomes KORD.
             String code = prefs.airports.get(i);
@@ -1091,6 +1123,7 @@ final class Tracker implements Feed.Listener {
     }
 
     @Override public void onNearby(List<Plane> list) {
+        if (!planesOn) return;  // Asked for before they were switched off. The same below.
         answered();
         for (Plane p : list) take(p);
         version++;
@@ -1098,9 +1131,10 @@ final class Tracker implements Feed.Listener {
         prune();
     }
 
-    @Override public void onSky(Sky s) { sky = s; version++; }
+    @Override public void onSky(Sky s) { if (planesOn) { sky = s; version++; } }
 
     @Override public void onLookup(String id, Plane plane) {
+        if (!planesOn) return;
         long now = SystemClock.elapsedRealtime();
         answered();
         if (plane != null) take(plane);
@@ -1181,13 +1215,14 @@ final class Tracker implements Feed.Listener {
 
     /** Called often: ends a follow that has gone quiet, even while requests are failing. */
     void tick() {
+        aircraft();
         if (SystemClock.elapsedRealtime() - prunedAt > 3000) prune();
         if (SystemClock.elapsedRealtime() - checkedAt > 3000) { checkedAt = SystemClock.elapsedRealtime(); loadRoutes(); checkTrips(); }  // Not along with prune: answers keep putting that off.
         announce(SystemClock.elapsedRealtime());
         Plane card = shown();
         flights.tick(card, card == null ? null : route(card));
         landings.tick(watches);
-        log.tick(watches, prefs.tails);
+        if (planesOn) log.tick(watches, prefs.tails);
         reports.tick(open == null || card != null ? null : open.airport);
         long now = SystemClock.elapsedRealtime();
         dues(now);
@@ -1228,7 +1263,7 @@ final class Tracker implements Feed.Listener {
     private boolean listening;
 
     @Override public boolean onDistress(String code, List<Plane> found) {
-        return prefs.distress && distress.heard(code, found, SystemClock.elapsedRealtime());
+        return prefs.distress && planesOn && distress.heard(code, found, SystemClock.elapsedRealtime());
     }
 
     /** Somebody wants to see something else: the emergencies of now don't take the map any more. */
@@ -1266,11 +1301,11 @@ final class Tracker implements Feed.Listener {
     private void alarm(long now) {
         if (now - alarmedAt < 1000) return;
         alarmedAt = now;
-        boolean on = prefs.distress && prefs.hasHome;
+        boolean on = prefs.distress && planesOn && prefs.hasHome;
         if (on != listening) feed.distress(listening = on);
         if (followed != null && followed.drill && now - drillAt > DRILL_MS) moveOn("The practice is over", "Back to the home view");
         if (followed != null && rushed != null && rushed.over() && watchFor(followed) == null && !host.onBusy()) moveOn(named(followed) + " turned its emergency code off", "Back to the home view");
-        if (!prefs.distress) { distress.forget(); return; }
+        if (!prefs.distress || !planesOn) { distress.forget(); return; }
         Distress.Case c = emergency(now);
         if (c != null) { if (!host.onBusy()) rush(c); return; }
         c = distress.news(now);
@@ -1295,6 +1330,7 @@ final class Tracker implements Feed.Listener {
 
     /** Treats the nearest aircraft in the air as if it had an emergency. Returns why not, or null when it does. */
     String drill() {
+        if (!prefs.planes) return "Aircraft are turned off";
         if (waits() || guest.startsWith("L") || guest.startsWith("R") || followed != null && distress.knows(followed.hex)) return "Something real has the map just now";
         Plane best = null;
         double least = Double.MAX_VALUE;
@@ -1334,6 +1370,9 @@ final class Tracker implements Feed.Listener {
         if (!on) skipping = false;
     }
 
+    /** Whether anything is switched on that the tour could visit. */
+    private boolean sights() { return prefs.planes || prefs.ships || prefs.trains; }
+
     /** Whether the tour has the map, or looks for its first stop. */
     boolean onTour() { return touring || exploring && tourSoon; }
 
@@ -1350,6 +1389,7 @@ final class Tracker implements Feed.Listener {
             tourFrom = now + IDLE_MS;
             return;
         }
+        if (!sights()) { host.onMessage("Nothing to visit", "Turn on aircraft, ships or trains in the settings", true); return; }
         if (santaEve != 0) santaSkip = santaEve;  // He can still be tapped.
         santa = false;
         if (waits()) guestSkips.add(guestDue);
@@ -1394,7 +1434,7 @@ final class Tracker implements Feed.Listener {
         toured = prefs.tour;
         if (touring && followed == null && guest.isEmpty()) touring(false);
         boolean asleep = host.onDim() && now - touchedAt > ASLEEP_MS;  // Nobody sees it in the dark.
-        if (!prefs.tour && !exploring || !prefs.hasHome || asleep) {
+        if (!prefs.tour && !exploring || !prefs.hasHome || asleep || !sights()) {
             tourSoon = exploring = false;
             if (!touring) return;
             guest = "";
@@ -1578,6 +1618,7 @@ final class Tracker implements Feed.Listener {
 
     /** While the list of them is open: where they are now, in one question a minute for all of them. */
     void lookBack() {
+        if (!prefs.planes) return;
         long now = SystemClock.elapsedRealtime();
         if (lookingBack && now - lookedBackAt < GONE_MS || lookedBackAt > 0 && now - lookedBackAt < 60000) return;
         String all = recall.hexes(System.currentTimeMillis());
@@ -1611,7 +1652,7 @@ final class Tracker implements Feed.Listener {
     /** The one in the list as an aircraft on the map, for its card, or null when nobody hears it. */
     Plane again(Recall.One o) { return o.now == null ? null : take(o.now); }
 
-    private boolean asks() { return rare != null && tour.more != null && livery != null && livery.book() != null; }
+    private boolean asks() { return planesOn && rare != null && tour.more != null && livery != null && livery.book() != null; }
 
     /** Asks where some of those are that were found last or, once an hour or when none is left, who is flying all over the world. */
     private void lookAround(long now) {
@@ -1622,7 +1663,7 @@ final class Tracker implements Feed.Listener {
         final String some = tour.stale(now) ? "" : tour.some(now);
         if (!some.isEmpty()) {
             feed.tour(some, (none, flying) -> {
-                if (flying != null) tour.heard(some, flying, SystemClock.elapsedRealtime());
+                if (flying != null && planesOn) tour.heard(some, flying, SystemClock.elapsedRealtime());
                 looked(flying != null, 5000);
             });
             return;
@@ -1630,7 +1671,7 @@ final class Tracker implements Feed.Listener {
         feed.tour(tour.types(rare), tour.listed(now), tour.tails(livery.book(), rare), tour.seen(now), (listed, flying) -> {
             long at = SystemClock.elapsedRealtime();
             if (flying != null) for (Iterator<Plane> it = flying.iterator(); it.hasNext(); ) if (watchFor(it.next()) != null) it.remove();  // Those have rules of their own.
-            tour.found(listed, flying, livery, rare, at);
+            if (planesOn) tour.found(listed, flying, livery, rare, at);
             looked(flying != null, flying != null && !tour.any(at) ? 5 * 60000 : 60000);
         });
     }

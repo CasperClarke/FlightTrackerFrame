@@ -190,12 +190,14 @@ final class Alexa {
     }
 
     private String closest() {
+        if (!prefs.planes) return "Aircraft are turned off";
         if (!commands.atHome()) return "I can only tell while the map is at home. Ask me to go home first";
         Plane p = commands.closest();
         return p == null ? "No aircraft nearby" : "The closest is " + commands.called(p) + about(p);
     }
 
     private String flying() {
+        if (!prefs.planes) return "Aircraft are turned off";
         if (tracker.watches.isEmpty()) return "No aircraft are on the list yet";
         List<String> up = commands.flying();
         if (up.isEmpty()) return "Nobody is in the air";

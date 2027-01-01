@@ -91,6 +91,7 @@ final class Commands {
         if (!prefs.hasHome) { reply.said("The frame isn't set up yet"); return; }
         String s = said.trim();
         if (s.isEmpty()) { home(); reply.said("Back at the home view"); return; }
+        if (!prefs.planes) { say("Aircraft are turned off", "Turn them on in the settings"); reply.said(answer); return; }
         if (s.length() > 64) s = s.substring(0, 64);
         final int mine = ++asked;
         final Livery livery = tracker.livery;

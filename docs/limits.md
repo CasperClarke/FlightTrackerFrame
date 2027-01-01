@@ -67,7 +67,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 
 | Service | It allows | A frame asks |
 |---|---|---|
-| adsb.fi | 1 a second | at least 1.2 s apart. View every 8 s (16 s when wide), watched tails every 20 s. About 11 a minute, 22 while the map is moved; about 5 frames fit. World tour: about 9 an hour, and one a minute while its list of stops is open |
+| adsb.fi | 1 a second | nothing with aircraft switched off, here and at the other services for them. Else at least 1.2 s apart. View every 8 s (16 s when wide), watched tails every 20 s. About 11 a minute, 22 while the map is moved; about 5 frames fit. World tour: about 9 an hour, and one a minute while its list of stops is open |
 | adsb.lol | 500 a day | when adsb.fi fails; abroad once a minute. Stops the extra questions at 200 left |
 | OpenSky | 400 credits a day, 4 a request | every 2 to 15 minutes, only in wide views |
 | FreeFlightMap | 6 a minute | once per card; delays every 10 minutes, a parked tail every 30 |
