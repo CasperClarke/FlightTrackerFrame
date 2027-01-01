@@ -29,6 +29,8 @@ Aims, measured with `tools/sim/emulator.sh memory` or `adb shell dumpsys meminfo
 | At the most, while somebody moves the map all over the place | under 170 MB | 166 MB (1.19), 111 after 900 random taps and swipes (1.20) |
 | Three minutes after the last touch | under 100 MB | 75 MB, from 120 (1.18); 94 since 40 MB of map pictures stay |
 
+**On a real frame the aims of 100 MB are missed**, by 1.22 with Boston and the switch for aircraft as by 1.23. Measured on January 1, 2027, over a city with about 30 aircraft and passenger trains, 4 minutes after a start 106 and 110 MB, at the most 149 and 148 after 36 swipes, and 119 to 130 and 125 to 134 from three to six minutes later. In use after a collection: 89 and 100 MB. So roads, cities and watched stations, all switched on, take about 11 MB, and the rest was there before.
+
 The aims are ours, not Android's. Graphics memory on a real frame comes on top; the emulator doesn't show it. Nobody has measured a whole night on a real frame yet.
 
 Every store has a fixed size. Something new needs one too:
