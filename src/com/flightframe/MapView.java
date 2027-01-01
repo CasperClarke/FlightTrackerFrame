@@ -3427,7 +3427,10 @@ final class MapView extends View {
                 c.drawLine(x + (float) Math.cos(a) * 7, y + (float) Math.sin(a) * 7, x + (float) Math.cos(a) * 13, y + (float) Math.sin(a) * 13, paint);
             }
         }
+        cornerAt = x - 28;
     }
+
+    private float cornerAt;  // How far to the left the round buttons reach, more of them on the world tour.
 
     String clockTime(double unixSeconds) { return prefs.time((long) (unixSeconds * 1000)); }
     /** Of something at an airport. */
@@ -4046,11 +4049,19 @@ final class MapView extends View {
         float wide = text.measureText(messageTitle);
         text.setTypeface(regular);
         text.setTextSize(15);
-        wide = Math.min(w - 44, Math.max(wide, text.measureText(messageDetail)) + 64);
+        wide = Math.max(wide, text.measureText(messageDetail)) + 64;
+        float from = 22, upTo = w - 22;
+        if (w > h && cornerAt > w / 2) {  // Between the clock and the round buttons, as near to the middle as it fits.
+            upTo = cornerAt - 14;
+            for (RectF r : hud) if (r.left < 30 && r.top < 30) from = r.right + 14;
+        }
+        float room = upTo - from;
+        wide = Math.min(room, wide);
+        float mid = Math.max(from + wide / 2, Math.min(upTo - wide / 2, w / 2f));
         float rest = w > h ? 26 : 158;  // Upright, the clock and the watch list are in the way of the top edge.
         if (w < h) for (RectF r : hud) if (r.top < h / 3) rest = Math.max(rest, r.bottom + 16);
         float top = rest - (1 - k) * (rest + 84);
-        rect.set((w - wide) / 2, top, (w + wide) / 2, top + 76);
+        rect.set(mid - wide / 2, top, mid + wide / 2, top + 76);
         messageBottom = rest + 76;
         pane(rect, 28);
         final Airports.Airport to = messageAirport;
@@ -4069,8 +4080,8 @@ final class MapView extends View {
             else look(it);  // Closing its card leads back to the followed one.
         }));
         text.setTextAlign(Paint.Align.CENTER);
-        say(c, messageTitle, w / 2, top + 34, 22, messageImportant ? tint : TEXT, medium);
-        say(c, messageDetail, w / 2, top + 58, 15, SOFT, regular);
+        say(c, fit(messageTitle, 22, medium, wide - 32), mid, top + 34, 22, messageImportant ? tint : TEXT, medium);
+        say(c, fit(messageDetail, 15, regular, wide - 32), mid, top + 58, 15, SOFT, regular);
         text.setTextAlign(Paint.Align.LEFT);
         return age < 400 || stay - age < 400;
     }
