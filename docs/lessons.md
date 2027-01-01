@@ -9,6 +9,9 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Slow on Android 6:** `SystemClock`, `String.matches`, `Paint.measureText`. Ask once per drawing, never per aircraft or label. The simulator doesn't show this, the emulator does.
 - **A map picture waits for the processor, not for the connection.** Coloring it took nine tenths of the work, until `Night.paint` and `Tiles.tone` counted in whole numbers. And a thread with Java's priority 1 to 4 gets a twentieth of the processor on Android 6 while the app draws: use `Process.setThreadPriority` with 1 to 9 for what somebody waits for.
 - **Following isn't rushing.** No map is fetched while somebody flings it about. Behind a fast plane, zoomed in all the way, that rule once stopped loading for good.
+- **Leave the map alone for a minute and look at what still runs.** `am profile start --sampling`, and read it by thread. Found that way after 1.21.0: clouds and rain were smoothed over 166 dots each way when zoomed in to a port, which kept a processor busy for a minute after each move, for a picture that 32 dots show just as well (`Weather.step`). So never let the work grow with the zoom.
+- **A `version` that counts up has everything that looks at it done again.** Each ship's way that was worked out counted one up, every second for minutes, and each time all ships were placed and all cards painted. Count only what somebody sees.
+- **What comes from the livery file is read once** (`Calls.filed`), and ships take turns with what is due every minute (`Ship.onward`). Else a few hundred of them stop the map together.
 - **Every `invalidate()` costs a whole drawing.** At rest the map is drawn a few times a second at most, and less the more aircraft there are. Delayed redraws must not pile up.
 - **While the map moves,** do only what moves. Aircraft that nobody follows are redrawn a few times a second, and no new weather is painted for places passed on the way.
 - **One new map picture per drawing.** More is a visible hitch.
@@ -28,6 +31,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Blur:** before Android 9, `drawPath` under `canvas.scale()` is a small picture stretched. Paint into a bitmap at its real size first, as `Scene.sharp`, `MapView.sketch` and `Overlay` do.
 - **Silently ignored by Android 6 on the screen:** `setMaskFilter`, and `setShadowLayer` on anything but text. Into a bitmap they work.
 - **Since 1.16 the chip draws the map.** `MapView` draws onto a sheet that only notes pictures (`Ground.java`): a path or text drawn there is lost. Put it into a bitmap, or on the panels' layer (`Overlay.java`).
+- **A card's moving picture is a view of its own** (`Scene.java`), the card below it is painted beside the main thread (`Overlay.java`). On a busy frame that took seconds, and the new ship lay on the old card. So the picture waits for its card: `Scene.on`, `Scene.ready`.
 - **The chip can fail.** After two crashes in a day the app draws the old way for a day. Keep both ways working.
 - **Tried and dropped:** aircraft as a hardware layer. The Mali-400 took over a second for each drawing.
 

@@ -73,7 +73,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | OpenSky | 400 credits a day, 4 a request | every 2 to 15 minutes, only in wide views |
 | FreeFlightMap | 6 a minute | once per card; delays every 10 minutes, a parked tail every 30 |
 | Launch Library 2 | 15 an hour | every 6 hours, never more than 7 an hour |
-| RainViewer | 100 a minute | at most 90 a minute; where its radars reach, 4 pictures, once after a start |
+| RainViewer | 100 a minute | at most 90 a minute; where its radars reach, 4 pictures, once after a start, tried again once an hour when that fails |
 | CelesTrak | once per update; it blocks who asks more | once a day |
 | Aviation Weather Center | | every 15 minutes at most |
 | Open Waters (ships) | 120 a minute, 20 for areas and names; a beta | 10 ships a request. All every 15 minutes, up to 40 on the map every 5, the one on the card every 3, a watched one near port every 2 |
