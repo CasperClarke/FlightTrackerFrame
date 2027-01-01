@@ -26,7 +26,7 @@ final class Skies {
     /** The weather at one place. */
     static final class Now {
         final int kind;
-        final float much;          // Of the rain or snow: from 0.35 to 1.
+        final float much;          // Of the rain or snow: from 0.1 to 1.
         final float clouds;        // From 0 to 1.
         final float knots, from;   // The wind.
         final float warm;          // At the ground, in degrees Celsius, or NaN.
@@ -62,7 +62,7 @@ final class Skies {
         if (echo == Weather.UNKNOWN) return said;
         if (echo == 0) return said == null || said.kind == FOG ? said : said.dry();
         int dbz = Math.abs(echo), kind = dbz >= 52 || said != null && said.kind == THUNDER ? THUNDER : echo < 0 ? SNOW : RAIN;
-        float much = dbz < 26 ? 0.35f : dbz < 36 ? 0.65f : 1;
+        float much = dbz < 20 && kind != SNOW ? 0.1f : dbz < 26 ? 0.35f : dbz < 36 ? 0.65f : 1;
         return said == null ? new Now(kind, much, 1, 0, 0, Float.NaN, time) : new Now(kind, much, Math.max(0.9f, said.clouds), said.knots, said.from, said.warm, said.at);
     }
 
@@ -73,7 +73,8 @@ final class Skies {
 
     static float much(int code) {
         switch (code) {
-            case 51: case 53: case 56: case 61: case 66: case 71: case 77: case 80: case 85: return 0.35f;
+            case 51: case 53: case 56: return 0.1f;  // Drizzle.
+            case 61: case 66: case 71: case 77: case 80: case 85: return 0.35f;
             case 55: case 57: case 63: case 73: case 81: return 0.65f;
             default: return 1;
         }
@@ -164,14 +165,15 @@ final class Skies {
         float dim = 1 - 0.25f * dark;
         if (now.kind == RAIN || now.kind == THUNDER) {
             for (int q = 0; q < 3; q++) {  // Far, nearer, near.
+                float light = Math.min(1, 0.45f + 1.57f * now.much);  // Drizzle falls in small, pale drops.
                 int n = (int) ((70 - q * 16) * (0.3f + 0.7f * now.much));
-                float length = (9 + q * 5) * (0.5f + bold / 2), fast = 190 + q * 90;
+                float length = (9 + q * 5) * (0.5f + bold / 2) * light, fast = (190 + q * 90) * (0.4f + 0.6f * light);
                 for (int i = 0; i < n; i++) {  // Spread evenly, without rows one could see.
                     float y = (i * 0.7549f % 1 * (h + 40) + t * fast) % (h + 40) - 20, x = ((i * 0.5698f % 1 * (w + 30) + y * lean) % (w + 30) + w + 30) % (w + 30) - 15;
                     drops[4 * i] = x; drops[4 * i + 1] = y; drops[4 * i + 2] = x + length * lean; drops[4 * i + 3] = y + length;
                 }
-                line.setColor((int) Math.min(235, (70 + q * 35) * dim * bold) << 24 | 0xe4eef4);
-                line.setStrokeWidth((0.6f + q * 0.28f) * bold);
+                line.setColor((int) Math.min(235, (70 + q * 35) * dim * bold * (0.4f + 0.6f * light)) << 24 | 0xe4eef4);
+                line.setStrokeWidth((0.6f + q * 0.28f) * bold * (0.3f + 0.7f * light));
                 c.drawLines(drops, 0, 4 * n, line);
             }
             line.setStrokeWidth(0.8f * bold);
