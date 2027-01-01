@@ -575,14 +575,13 @@ final class Railway {
     }
 
     /** Trains for the world tour: those on lines people travel for, by day, and the fast ones. */
-    private static final List<String> SCENIC = java.util.Arrays.asList("California Zephyr", "Empire Builder", "Coast Starlight", "Southwest Chief", "Sunset Limited", "Texas Eagle", "Canadian", "Ocean", "Adirondack", "Cardinal", "Lake Shore Limited", "Crescent", "City of New Orleans", "Vermonter", "Ethan Allen Express", "Amtrak Cascades", "Pacific Surfliner", "Floridian", "Maple Leaf"), FAST = java.util.Arrays.asList("Acela", "Brightline");
 
     private List<Tour.Stop> sights() {
         List<Tour.Stop> out = new ArrayList<>();
         long now = System.currentTimeMillis();
         for (Train t : on() && rails != null ? source.all : new ArrayList<Train>()) {
-            boolean fast = FAST.contains(t.route);
-            if (!fast && !SCENIC.contains(t.route) || now - t.at > 15 * 60000 || t.sits(now) || t.still > 0 || t.a == null || t.b == null || byKey.get(t.key()) != t) continue;
+            boolean fast = rails.fast.contains(t.route);
+            if (!fast && !rails.scenic.contains(t.route) || now - t.at > 15 * 60000 || t.sits(now) || t.still > 0 || t.a == null || t.b == null || byKey.get(t.key()) != t) continue;
             double lat = Geo.lat(t.y), lon = Geo.lon(t.x);
             if (!fast && m.scene.dark(lat, lon, now) > 0.5f) continue;
             out.add(new Tour.Stop(t.id, lat, lon, t.title(), t.from + " to " + t.to, t.route));

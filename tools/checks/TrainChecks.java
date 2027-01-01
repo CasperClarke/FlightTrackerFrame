@@ -1,0 +1,95 @@
+package com.flightframe;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
+
+/** Tries out where trains are thought to be: standing for hours, late, backward, off their line, on a detour; and what the livery file alone can add. */
+public class TrainChecks {
+    static Rails r; static final long M = 60000, T = 1798800000000L; private static int bad;
+    static void is(String what, boolean ok, Object got) { if (!ok) bad++; System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : ": " + got)); }
+    static Train.Stop stop(String code, long comes, long goes, String how) { Train.Stop s = new Train.Stop(); s.code = s.name = code; s.planned = s.comes = comes; s.leaves = s.goes = goes; s.left = how.equals("left"); s.here = how.equals("here"); return s; }
+    static Train train(long at, double km, float speed) {  // From OTM to OSC, which it leaves at T and comes to two hours later.
+        Rails.Station a = r.byCode.get("OSC"), b = r.byCode.get("CRN"); Rails.Way w = r.way(a, b);
+        Train t = new Train(); t.id = "T5-31"; t.number = "5"; t.route = "California Zephyr"; t.provider = "Amtrak"; t.at = at; t.speed = speed; t.a = a; t.b = b; t.last = stop("OSC", T - 3 * M, T, "left"); t.next.add(stop("CRN", T + 40 * M, T + 42 * M, "")); t.next.add(stop("OMA", T + 180 * M, T + 180 * M, ""));
+        t.x = t.rx = w.x((float) km); t.y = t.ry = w.y((float) km); t.still = speed >= 0 && speed < 4 ? at : 0; return t;
+    }
+    static void judge(Train t) { if (t.way != null || t.judged) return; Rails.Way w = t.a == null || t.b == null ? null : r.way(t.before, t.a, t.b), o = null; if (w == null || !w.known || w.nearest(t.x, t.y, 0)[1] > Train.OFF) { o = r.closest(t.x, t.y, 0.3f, t.heading); if (o == null) o = map(t.x, t.y, t.heading); } t.on(w, o); }
+    static double off(Train t) { return Math.hypot(t.place.x - t.rx, t.place.y - t.ry) * Rails.kmPerWorld(t.ry); }
+    static Train next(Train old, Train t) { Train u = Trains.after(old, t, t.at); judge(u); u.place(t.at); return u; }
+    public static void main(String[] a) throws Exception {
+        try (InputStream in = new FileInputStream("assets/liveries.txt")) { r = new Rails(in); }
+        Train t = train(T + 5 * M, 8, 100); judge(t); t.place(T + 5 * M); float k0 = t.place.km; t.place(T + 7 * M);
+        is("a moving train goes on", t.place.km - k0 > 3 && t.place.km - k0 < 3.6, t.place.km - k0);
+        // Stands on the open line.
+        Train s = next(t, train(T + 7 * M, 11, 0)); s.place(T + 8 * M); float k1 = s.place.km; s.place(T + 30 * M);
+        is("one that stood when last heard isn't rolled on", Math.abs(s.place.km - k1) < 0.01 && s.place.stands, s.place.km - k1);
+        for (int i = 1; i <= 40; i++) s = next(s, train(T + (7 + 4 * i) * M, 11.03, 0));
+        is("stands for 160 minutes, counted", (T + 167 * M - s.still) / M == 160, (T + 167 * M - s.still) / M);
+        is("it sits, so the map may leave", s.sits(T + 167 * M), s.stood + " reports");
+        is("how late it is grows while it stands", s.late(T + 167 * M) == 127, s.late(T + 167 * M));
+        s.place(T + 170 * M - 1000); float was = s.place.km; Train g = next(s, train(T + 170 * M, 12.5, 80));
+        is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); for (int i = 1; i <= 120; i++) g.place(T + 170 * M + i * 1000);
+        is("but it is there soon", Math.abs(g.place.km - (12.5 + 160 / 60.0)) < 0.7 && g.still == 0, g.place.km);
+        // Backward.
+        t.place(T + 9 * M); float k9 = t.place.km, low = k9; Train b = next(t, train(T + 9 * M, 9, 20)); boolean ever = false; for (int i = 1; i <= 2400; i++) { float w0 = b.place.km; b.place(T + 9 * M + i * 1000L); ever |= b.place.km < w0 - 0.0005f; }
+        is("a report farther back: never goes backward", !ever && Math.abs(b.place.km - k9) < 60, k9 + " to " + b.place.km);
+        Train z = train(T + 5 * M, 8, 124); judge(z); z.place(T + 5 * M); z.place(T + 5 * M + 20000); for (int i = 21; i < 120; i++) z.place(T + 5 * M + i * 1000L); float kz = z.place.km; Train y = next(z, train(T + 7 * M, 8.5, 0)); float most = 0; for (int i = 1; i < 500; i++) { float w0 = y.place.km; y.place(T + 7 * M + i * 1000L); most = Math.max(most, w0 - y.place.km); }
+        is("one that ran ahead and then turns out to stand: stays where it was drawn", most < 0.0001 && Math.abs(y.place.km - kz) < 0.1 && y.place.stands, kz + " to " + y.place.km);
+        // Impossible and off the tracks.
+        Train o = train(T + 5 * M, 8, 100); judge(o); o.place(T + 5 * M);
+        Train far = train(T + 7 * M, 8, 100); far.x = far.rx = Geo.x(-80.2); far.y = far.ry = Geo.y(25.8);
+        Train u = next(o, far); is("1,800 km in 2 minutes isn't believed", u == o, u == o);
+        Train mid = train(T + 7 * M, 11, 100); mid.y = mid.ry = Geo.y(Geo.lat(mid.y) + 0.06);  // 6.7 km north, in the fields.
+        is("no line there", map(mid.x, mid.y, 270) == null, "one");
+        Train h = next(t, mid); is("in the fields: held where it was", h.held && off(h) > 5, off(h)); h.place(T + 20 * M); is("and stays there", h.held && h.place.guess, off(h));
+        for (int i = 1; i < 3; i++) { Train m2 = train(T + (7 + i) * M, 11 + i, 100); m2.y = m2.ry = Geo.y(Geo.lat(m2.y) + 0.06); h = next(h, m2); }
+        is("after three such reports it is shown there", h.free && off(h) < 0.01, off(h));
+        Train back = next(h, train(T + 12 * M, 15, 100)); is("and back on its line with the next good one", !back.free && back.way != null && off(back) < 12, back.place.km); back.place(T + 13 * M);
+        // Another line: the other main line across Iowa, 60 km north (Marshalltown).
+        Train d = train(T + 60 * M, 11, 60); d.x = d.rx = Geo.x(-92.908); d.y = d.ry = Geo.y(42.045); Train start = train(T + 5 * M, 8, 100); judge(start); start.place(T + 5 * M);
+        Train e = next(start, d); is("a detour: on that line, not its own", e.away && e.way != null, off(e)); e.place(T + 61 * M); is("on that line, and goes on along it", off(e) < 1.3, off(e));
+        // At a station.
+        Train w = train(T + 5 * M, 0, 0); w.last = stop("OSC", T - 3 * M, T + 90 * M, "here"); w.x = w.rx = w.a.x; w.y = w.ry = w.a.y; judge(w); w.place(T + 20 * M); float p0 = w.place.km;
+        is("stands at a station until its time", w.place.stands && w.sits(T + 20 * M) && w.late(T + 20 * M) == 0, p0);
+        w.place(T + 95 * M); is("nothing said since: goes on at its time", w.place.km > p0 + 1, w.place.km);
+        Train v = train(T + 95 * M, 0, 0); v.last = stop("OSC", T - 3 * M, T + 90 * M, "here"); v.x = v.rx = v.a.x; v.y = v.ry = v.a.y; judge(v); v.place(T + 100 * M);
+        is("still there after its time: stays", v.place.km - v.way.start < 0.5 && v.place.stands, v.place.km + ", late " + v.late(T + 100 * M));
+        // Silent for long: on past its next stop, then away.
+        Train q = train(T + 5 * M, 8, 100); judge(q); boolean on = false; for (int i = 6; i < 50; i++) { on |= q.onward(r, T + i * M); judge(q); q.place(T + i * M); } is("without news it goes on after its next stop", on && q.a.code.equals("CRN"), q.a.code + " " + q.place.km); is("and leaves the map after 45 minutes", !q.shown(T + 51 * M), "");
+        // Sidings.
+        String[] f = {"-78.9369", "40.94082", "-78.95995", "40.95026"}; double mx = (Double.parseDouble(f[0]) + Double.parseDouble(f[2])) / 2, my = (Double.parseDouble(f[1]) + Double.parseDouble(f[3])) / 2; int[] sd = new int[3];
+        for (int i = 0; i < 3; i++) try (InputStream in = new BufferedInputStream(new FileInputStream("assets/rails.bin"))) { sd[i] = Lines.siding(in, Geo.x(mx), Geo.y(i == 2 ? my + 0.05 : my), i == 0 ? 300 : 120); }
+        is("a siding: left going one way, right the other, none beside it", sd[0] == -1 && sd[1] == 1 && sd[2] == 0, Arrays.toString(sd));
+        // Keys.
+        is("the same number on another day is the same watched train", Train.key("T5-31").equals(Train.key("T5-1")), Train.key("Tb5168-1"));
+        file();
+        System.out.println(bad == 0 ? "ALL OK" : bad + " WRONG");
+        System.exit(bad == 0 ? 0 : 1);
+    }
+
+    static Rails.Way map(double x, double y, float heading) { try (InputStream in = new BufferedInputStream(new FileInputStream("assets/rails.bin"))) { return Lines.closest(in, x, y, Train.OFF, heading); } catch (IOException e) { throw new RuntimeException(e); } }
+
+    /** What a newer livery file alone can bring: a railroad with its stations and track, its train, what is behind it, its platform, its stop on the tour. */
+    static void file() throws IOException {
+        String old = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("assets/liveries.txt")), "UTF-8");
+        String more = "Xnewloco\t20\tNew locomotive\t[]\t[]\nYNew Rail\tNew Route\t*\tnewloco newloco\n".replace("YNew Rail\tNew Route\t*\tnewloco newloco", like(old, "Acela", "New Rail", "New Route", "newloco*2"))
+            + "ZLq\tswamp\t[]\t[]\nZPnew\t12.5\tNew platform\t[]\t[]\nZRNW1\tNew\tnew*3\nZSNW1\tNew One\t40.00000\t-100.00000\nZSNW2\tNew Two\t40.00000\t-99.00000\nZTNW1\tNW2\t_gayF~nhtQ_ibE??_ibE\t0q\nZV\tNew Route\tNew Route\n";
+        Rails n = new Rails(new ByteArrayInputStream((more + old).getBytes("UTF-8")));
+        Rails.Station a = n.byCode.get("NW1"), b = n.byCode.get("NW2");
+        is("a new station from the file", a != null && b != null && a.name.equals("New One"), a);
+        is("a new track", n.way(a, b).known && n.way(a, b).land(1) == 'q', n.way(a, b).length());
+        is("a new landscape and platform", n.lands.containsKey("q") && n.platforms.containsKey("new"), n.platforms.keySet());
+        is("a new train of two new cars", n.look("New Rail", "New Route", "1") != null && n.look("New Rail", "New Route", "1").kinds.length == 2, Arrays.toString(n.look("New Rail", "New Route", "1").kinds) + n.kinds.containsKey("newloco"));
+        is("a new stop of the world tour", n.fast.contains("New Route") && n.scenic.contains("New Route") && n.scenic.contains("California Zephyr"), n.fast);
+    }
+
+    /** The line of this route with other words in it. */
+    private static String like(String file, String route, String rail, String name, String cars) {
+        for (String l : file.split("\n")) if (l.startsWith("Y") && l.contains(route)) { String[] f = l.substring(1).split("\t", -1); f[0] = rail; f[1] = name; f[2] = "*"; f[3] = cars; return "Y" + String.join("\t", f); }
+        return "";
+    }
+}

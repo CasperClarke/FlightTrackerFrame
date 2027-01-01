@@ -9,7 +9,15 @@ Trains are painted like airlines: a few types, each in its railroad's paint. So 
 - `X` and `Y` are made in `tools/liveries/trains.py`, the format is at its top. 40 units are one meter for every vehicle, the front is on the left, and its length goes from coupler to coupler, so vehicles put end to end fit.
 - A vehicle that looks backward is a line of its own, `name.r`. `back()` makes it and keeps the lettering readable: put a 1 at the end of its entry in `V`.
 - `Y` uses the railroad and route as Amtraker spells them. The first line that fits wins, `*` is any. **The live data never says which vehicles a train has.** `Y` is what the route usually runs, and the card says "Usually".
+- `ZV` has the routes where the world tour stops: first those worth it by day for what can be seen, then those worth it at any time. `SCENIC` and `FAST` in `trains.py`.
+- `ZS` and `ZT` are the stations and the track between every two of them, from `tools/liveries/tracks.txt`: [tools/tracks/README.md](../../tools/tracks/README.md) says how it is made.
 - `ZL`, `ZP` and `ZR` are made in `tools/liveries/landscapes.py`, explained at its top. Both pictures of a landscape have to go on at the right edge where they begin at the left one: use `hills`, `treeline` and `each`.
+
+## What the livery file can do alone
+
+Everything above, without an update of the app: vehicles, paint, which route runs what, landscapes with new letters, platforms, stations, tracks and the tour's routes. Versions without trains skip these lines. One with trains refuses a file that has less than 80% of its `X`, `Y` or `Z` lines.
+
+Not in the file, so only with a new version of the app: `assets/rails.bin` (all other main lines and passing sidings, for detours), another source of positions, and how things move.
 
 ## Adding or changing something
 

@@ -439,6 +439,12 @@ Y = (
  + runs('Brightline', '*', 'scb40 blcoach*6 scb40.r', 'Siemens Charger at both ends, with Venture cars', '#1f2c42,#eef1f3,#f6d31c')
  + runs('*', '*', 'anyloco anycoach*5', '', '#7e8a93,#c9cfd3,#e2b23a'))
 
+# Routes that the world tour stops at: by day for what can be seen from them, and at any time for the train itself. As Amtraker spells them.
+SCENIC = ["California Zephyr", "Empire Builder", "Coast Starlight", "Southwest Chief", "Sunset Limited", "Texas Eagle", "Canadian",
+          "Ocean", "Adirondack", "Cardinal", "Lake Shore Limited", "Crescent", "City of New Orleans", "Vermonter", "Ethan Allen Express",
+          "Amtrak Cascades", "Pacific Surfliner", "Floridian", "Maple Leaf"]
+FAST = ["Acela", "Brightline"]
+
 def lines():
     out, used = [], {re.sub(r'\*\d+$', '', v) for l in Y for v in l.split('\t')[3].split()}
     for name, (L, label, side, top, both) in V.items():
@@ -448,6 +454,7 @@ def lines():
             out.append('X' + '\t'.join((name + tail, '%g' % (L / M), label, *(json.dumps(x, separators=(',', ':')) for x in (a, b)))))
     have = {l[1:l.index('\t')] for l in out}
     assert used <= have, used - have
+    out.append('ZV\t%s\t%s' % (';'.join(SCENIC), ';'.join(FAST)))
     return out + ['Y' + l for l in Y]
 if __name__ == '__main__':
     for l in lines(): l.encode('ascii'); print(len(l), l[:70].replace('\t', ' | '))

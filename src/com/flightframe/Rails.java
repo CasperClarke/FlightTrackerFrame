@@ -63,8 +63,10 @@ final class Rails {
             for (Kind k : kinds) m += k.metres;
             metres = m;
             String[] c = f[5].split(",");
-            nose = android.graphics.Color.parseColor(c[0]); body = android.graphics.Color.parseColor(c[1]); stripe = android.graphics.Color.parseColor(c[2]);
+            nose = color(c[0]); body = color(c[1]); stripe = color(c[2]);
         }
+
+        private static int color(String s) { return 0xff000000 | Integer.parseInt(s.substring(1), 16); }
 
         private boolean fits(String provider, String route, String number) {
             if (!this.provider.equals("*") && !this.provider.equals(provider) || !this.route.equals("*") && !this.route.equals(route)) return false;
@@ -278,6 +280,7 @@ final class Rails {
         else if (l.startsWith("P")) { Kind k = new Kind("Z" + l.substring(0, l.indexOf('\t')), l.substring(1).split("\t"), begins); platforms.put(k.name, k); }
         else if (l.startsWith("L")) { String[] f = l.substring(1).split("\t"); Kind k = new Kind("ZL" + f[0], new String[] {f[0], "25", f[1]}, begins); lands.put(k.name, k); }
         else if (l.startsWith("R")) rows.add(l.substring(1));
+        else if (l.startsWith("V")) { String[] f = l.substring(1).split("\t", -1); scenic.addAll(Arrays.asList(f[1].split(";"))); fast.addAll(Arrays.asList(f[2].split(";"))); }
         else if (l.startsWith("S")) places.add(new Station(places.size(), l.substring(1).split("\t")));
     }
 
@@ -287,6 +290,8 @@ final class Rails {
         return null;
     }
 
+    /** Routes worth a stop of the world tour: for what can be seen by day, and for the train itself at any time. */
+    final java.util.Set<String> scenic = new java.util.HashSet<>(), fast = new java.util.HashSet<>();
     private final List<String> rows = new ArrayList<>();
 
     private void set(String[] f) {

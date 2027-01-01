@@ -64,14 +64,14 @@ final class RailScene {
         final String name = letter + unit;
         if (name.equals(have) || name.equals(failed) || painting) return;
         final Rails r = rails;
-        final Rails.Kind k = r.lands.get(letter.equals("w") ? "f" : letter);  // w: the same woods in flat land, without the hills behind them.
+        final Rails.Kind k = r.lands.get(letter);
         if (k == null) { failed = name; return; }
         painting = true;
         worker.execute(() -> {
             Bitmap[] got = null;
             try {
                 String[] f = r.line(context, k).split("\t", 4);
-                got = new Bitmap[] {paint(f[2], unit, letter.equals("w") ? 2 : 0), paint(f[3], unit)};
+                got = new Bitmap[] {paint(f[2], unit), paint(f[3], unit)};
             } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "land " + letter, e); }
             final Bitmap[] b = got;
             main.post(() -> {
@@ -82,16 +82,11 @@ final class RailScene {
         });
     }
 
-    static Bitmap paint(String steps, float unit) throws JSONException { return paint(steps, unit, 0); }
-
-    /** without: so many steps at the beginning are left out. */
-    private static Bitmap paint(String steps, float unit, int without) throws JSONException {
+    static Bitmap paint(String steps, float unit) throws JSONException {
         Bitmap b = Bitmap.createBitmap(Math.round(ACROSS * unit), Math.round(DOWN * unit), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(b.getWidth() / 1000f, b.getHeight() / 330f);
-        JSONArray all = new JSONArray(steps), some = new JSONArray();
-        for (int i = without; i < all.length(); i++) some.put(all.get(i));
-        new ShipArt.Steps(c, null, false).draw(some, null);
+        new ShipArt.Steps(c, null, false).draw(new JSONArray(steps), null);
         return b;
     }
 

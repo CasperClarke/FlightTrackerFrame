@@ -152,7 +152,7 @@ def piece(roof=False, left=False, right=False):
 PIECES = {'o': ('open platform', lambda: piece()), 'r': ('platform with a roof', lambda: piece(True)), 'e': ('end of a platform', lambda: piece(left=True)), 'f': ('end of a platform', lambda: piece(right=True))}
 ROWS = {'s': ('small station', 'e o r*2 o f'), 'b': ('big station', 'e o r*10 o f')}
 
-L = {'m': ('mountains', mountains), 'h': ('rolling hills', rolling), 'f': ('forest', forest), 'p': ('plains and farmland', plains), 'd': ('desert', desert), 'c': ('coast or lake', coast), 'u': ('city', city), 's': ('station platform', station)}
+L = {'m': ('mountains', mountains), 'h': ('rolling hills', rolling), 'f': ('forest', forest), 'w': ('flat woods', lambda: (forest()[0][2:], forest()[1])), 'p': ('plains and farmland', plains), 'd': ('desert', desert), 'c': ('coast or lake', coast), 'u': ('city', city), 's': ('station platform', station)}
 def lines():
     o = []
     for k, (label, f) in L.items():

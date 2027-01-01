@@ -32,6 +32,8 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `I` | what stands behind the ships in a port | `ship_shores.py` |
 | `X`, `Y` | locomotives and cars, and which route usually runs what | `trains.py` |
 | `ZL`, `ZP`, `ZR` | what passes behind a train, and platforms | `landscapes.py` |
+| `ZS`, `ZT` | stations, and the tracks between them | `tracks.txt`, made with `tools/tracks/` |
+| `ZV` | routes of trains where the world tour stops | `trains.py` |
 | `Q` | lists: launch sites, orbits, crews' ways home, flame colors, legs, the catch tower's sizes, aircraft to point out, the world tour, the sea chart, when ships call where | `tables.py`; `assets/rare.txt`, `assets/tour.txt`; `ship_calls.py` with `calls.txt` |
 
 An older app skips lines it doesn't know. A new kind of line therefore needs a new letter or a new name in `Q`, never a changed old line. `Q`, landing places, legs and the sleigh are used from version 1.14.0 on, `E` from 1.10.0, `I` from 1.11.0, `K` and `J` from 1.8.0.
