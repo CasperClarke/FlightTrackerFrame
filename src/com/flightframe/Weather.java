@@ -177,8 +177,38 @@ final class Weather {
     static final int UNKNOWN = Integer.MIN_VALUE;
     private static final int SEEN = 45;  // So little see-through, from 0 to 255, that one notices it on the map.
 
-    /** What the radar has there, as on the map, in dBZ: 0 for nothing, less than 0 for snow, UNKNOWN while the map shows no weather there. Asks for nothing. */
+    // Where RainViewer has radar at all: a picture of the whole world, one bit for each 20 to 40 km. Its pictures of the rain are just as empty where no radar reaches.
+    private static final int REACH = 1024;
+    private volatile java.util.BitSet reach;
+
+    private void askReach() throws IOException {
+        java.util.BitSet all = new java.util.BitSet(REACH * REACH);
+        for (int i = 0; i < 4; i++) {
+            pace();
+            int[] p = pixels(Net.get("https://tilecache.rainviewer.com/v2/coverage/0/512/1/" + i % 2 + "/" + i / 2 + "/0/0_0.png"), 512);
+            for (int k = 0; k < p.length; k++) if (p[k] >>> 24 < 128) all.set((i / 2 * 512 + k / 512) * REACH + i % 2 * 512 + k % 512);  // Black where there is none.
+        }
+        reach = all;
+    }
+
+    /** Whether nothing on the map means that nothing falls there. Not at the edge of what radar reaches, and not as long as that isn't known. LibreWXR fills its gaps itself. */
+    private boolean reached(double x, double y) {
+        if (source != 0) return true;
+        java.util.BitSet all = reach;
+        if (all == null) return false;
+        int i = (int) (x * REACH), j = (int) (y * REACH);
+        for (int b = Math.max(0, j - 1); b <= Math.min(REACH - 1, j + 1); b++) for (int a = i - 1; a <= i + 1; a++) if (!all.get(b * REACH + (a + REACH) % REACH)) return false;
+        return true;
+    }
+
+    /** What the radar has there, as on the map, in dBZ: 0 for nothing, less than 0 for snow, UNKNOWN where no radar reaches or while the map shows no weather there. Asks for nothing. */
     int at(double lat, double lon) {
+        int e = echo(lat, lon);
+        double x = Geo.x(lon);
+        return e == 0 && !reached(x - Math.floor(x), Geo.y(lat)) ? UNKNOWN : e;
+    }
+
+    private int echo(double lat, double lon) {
         Moment now = moment;
         if (clouds || !active || now == null || stale(now)) return UNKNOWN;
         double x = Geo.x(lon), y = Geo.y(lat);
@@ -421,6 +451,7 @@ final class Weather {
             }
             lock.notifyAll();
         }
+        if (found != null && from == 0 && !clouds && reach == null) try { askReach(); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "where radar reaches: " + e); }
         changed.run();  // Also when nothing came: what is on the map may have become too old.
     }
 
