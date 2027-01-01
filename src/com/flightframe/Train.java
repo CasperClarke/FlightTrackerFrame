@@ -12,7 +12,7 @@ import java.util.List;
  */
 final class Train {
     static final long MINUTE = 60000, OLD = 45 * MINUTE;  // Without news for so long it leaves the map.
-    private static final long SLACK = 90000;
+    private static final long SLACK = 90000, WORD = 8 * 60000;  // After a report it stands at least so long: two or three more are due by then.
     private static final long SILENT = 6 * 60000;         // So long it waits at its next stop for the word that it left.
     static final float OFF = 1;                // So many km from its track it is somewhere else: a detour, or a track nobody told of.
     private static final float FASTEST = 260;  // Km an hour.
@@ -131,6 +131,9 @@ final class Train {
     private static final float USUAL = 127, QUICK = 200;
     private float before1;    // The speed of the report before this one.
 
+    /** When it leaves the stop where it was said to stand, if no other word comes. They seldom leave on the minute, it isn't to come back, and the next report mostly tells. */
+    private long goes() { return reckoned ? Math.max(last.departs(), at) : Math.max(last.departs() + SLACK, at + WORD); }
+
     /** How it goes on from its last report. */
     private Run run() {
         if (run != null) return run;
@@ -139,7 +142,7 @@ final class Train {
         if (away || d == null) return run = still > 0 || speed <= 0 ? new Run(at, began, 0, top) : new Run(at, began, speed, top).go(end, 0, speed);
         if (last != null && last.here) {
             if (last.departs() <= at && !reckoned) return run = new Run(at, began, 0, top);  // Nothing says when it goes on.
-            long goes = Math.max(last.departs(), at) + (reckoned ? 0 : SLACK);  // They seldom leave on the minute, and it isn't to go back.
+            long goes = goes();
             return run = on(new Run(at, began, 0, top).stand(goes), goes, end, d, 0, false);
         }
         if (still > 0) return run = new Run(at, began, 0, top);
@@ -255,7 +258,7 @@ final class Train {
     Place place(long now) {
         Place p = place;
         p.gone = now - at > OLD;
-        p.stands = waiting || done || (last != null && last.here && !reckoned ? now < last.departs() || last.departs() <= at : reckoned ? now < last.departs() : still > 0);
+        p.stands = waiting || done || (last != null && last.here && !reckoned ? now < goes() || last.departs() <= at : reckoned ? now < last.departs() : still > 0);
         if (settled && p.stands && Math.abs(lag) < 0.01f && went <= 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
         settled = true;
         if (held || way == null && !judged && !free && goodX != 0) { if (goodX != 0) { p.x = goodX; p.y = goodY; } p.km = -1; p.guess |= held && judged; settled = false; placedAt = now; return p; }
