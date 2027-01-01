@@ -66,8 +66,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stands until one higher up takes off. **Stop following** goes home two minutes later and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
-- **Passenger trains.** Off until switched on in **Settings > Trains**. Amtrak, VIA Rail and Brightline trains run along their tracks, each car
-  drawn when zoomed in. Tap one for its speed, how late it is and its stops, with the train in front of the land it goes through; tap a station
+- **Passenger trains.** Off until switched on in **Settings > Trains**. Amtrak, VIA Rail and Brightline trains run along their tracks, a
+  locomotive and a few cars from far away, as many and as long as the real one when zoomed in. Tap one for its speed, how late it is and its stops,
+  with the train in front of the land it goes through; tap a station
   for the trains there and on their way. **Watch** up to 6: the map follows one while it is under way and leaves it while it stands for long.
   The world tour stops at them too. Positions are some minutes old when they come; in between, the app works out where a train should be.
 - **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, trains, stations, spacecraft and launches. While somebody types,

@@ -23,8 +23,10 @@ final class Railway {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK;
     private static final float GONE = MapView.GONE;
     private static final int MANY = 40;          // With more than that on the screen nobody sees each of them move.
-    private static final float CARS = 10.5f;     // From this zoom on each car is drawn, along the track.
-    private static final float METER = 1.5f, FIRST = 0.8f, BROAD = 1.9f;  // Then a meter is at least so many pixels long, FIRST at CARS and METER from NEAR on, and so much wider.
+    private static final float CARS = 12;        // From this zoom on each car is drawn, along the track.
+    private static final float SIGNS = 9;        // Until here a train is a small sign of itself, which then grows into its cars.
+    private static final double BEND = 0.3;       // So far, in radians, one vehicle of such a sign turns from the one ahead.
+    private static final float METER = 0.95f, FIRST = 0.8f, BROAD = 2.2f;  // Then a meter is at least so many pixels long, FIRST at CARS and METER from NEAR on, and so much wider.
     private static final float NEAR = 13, PLATFORMS = 12;
     private static final float RIGHT = 1.95f;    // So many meters to the right of the line each keeps, for those that come the other way.
     private static final float SIDING = 5;       // Or on a siding, to either side.
@@ -164,7 +166,7 @@ final class Railway {
     /** How many pixels a train reaches from its middle or nose at most, zoomed in. So that it stays while only its end is on the screen. */
     private float reach(Train t) {
         double zoom = zoom();
-        return zoom < CARS || t.look == null ? 0 : t.look.metres * Math.max(METER, (float) (1 / Geo.kmPerPx(m.centerLat(), zoom) / 1000));
+        return zoom < CARS || t.look == null ? 0 : Rails.long1(t.look.kinds, 1) * Math.max(METER, (float) (1 / Geo.kmPerPx(m.centerLat(), zoom) / 1000));
     }
 
     /** Whether a train that has stood on the open line for some reports may be letting another one pass. */
@@ -270,7 +272,7 @@ final class Railway {
             if (slot != null && slot < 0) continue;
             if (cars || chosen) t.place(now);
             if (!onScreen(t.place.x, t.place.y, cars ? 120 + reach(t) : 30)) continue;
-            float px = x, py = y;
+            float px = x, py = y, low = y + 4;
             if (cars && t.look != null && t.look.kinds.length > 0) {
                 Rails.Way w = slot == null && t.docked <= 0 ? null : through(t.last);
                 float to = slot != null && w != null ? 1 : 0;
@@ -280,14 +282,12 @@ final class Railway {
                 cars(c, t, real, meter, t.docked > 0 ? w : null);
                 px = x; py = y;
             } else if (t.look != null) {
-                if (zoom >= 8 && !t.place.stands) {
-                    double a = Math.toRadians(t.place.course);
-                    px += 4 * (float) Math.cos(a); py += 4 * (float) Math.sin(a);
-                }
-                sign(c, t, px, py, chosen, zoom < 5 ? 0.62f : zoom < 7 ? 0.8f : 1);
+                sign(c, t, zoom, chosen, real);
+                px = x; py = y;
+                for (float[] q : line) low = Math.max(low, q[1]);
             }
-            spots.add(new Object[] {t.id, px, py, cars ? line.toArray(new float[0][]) : null, cars ? BROAD * meter / 2 : 9f});
-            if ((chosen || few && zoom >= 6 && many < 2) && name(c, t.title(), px, py + 24, chosen ? 15 : 13, t.place.guess ? 0.75f : 1, chosen)) plates.add(new Object[] {t.id, m.taken.get(m.taken.size() - 1)});
+            spots.add(new Object[] {t.id, px, py, t.look == null ? null : line.toArray(new float[0][]), cars ? BROAD * meter * 1.5f : 4f});
+            if ((chosen || few && zoom >= 6 && many < 2) && name(c, t.title(), px, cars ? py + 24 : low + 19, chosen ? 15 : 13, t.place.guess ? 0.75f : 1, chosen)) plates.add(new Object[] {t.id, m.taken.get(m.taken.size() - 1)});
         }
         if (zoom >= PLATFORMS) stations(c, zoom, guest);  // Else its trains would lie over its name.
     }
@@ -316,12 +316,14 @@ final class Railway {
         int most = 0;
         List<Train> in = at.get(s.code);
         if (in != null) for (Train t : in) { Integer i = slots.get(t.id); if (i != null) most = Math.max(most, i); }
-        float all = 0, stretch = meter / real / 1000;
-        for (Rails.Kind k : set) all += k.metres;
+        float all, stretch = meter / real / 1000;
+        int pieces = Rails.many(set, real / meter);
+        all = Rails.long1(set, real / meter);
         image.setAlpha(255);
         for (int n = 0; n <= most / 2; n++) {
             float off = (n == 0 ? 0 : n == 1 ? TRACK[3] : TRACK[4]) * BROAD * meter, far = -all / 2;
-            for (Rails.Kind k : set) {
+            for (int i = 0; i < pieces; i++) {
+                Rails.Kind k = Rails.one(set, i, pieces);
                 spot(w, w.start + far * stretch, off, real);
                 float ax = x, ay = y;
                 spot(w, w.start + (far + k.metres) * stretch, off, real);
@@ -355,14 +357,53 @@ final class Railway {
         c.drawBitmap(b, turn, image);
     }
 
-    private void sign(Canvas c, Train t, float at, float top, boolean chosen, float size) {
-        Bitmap b = art.sign(t.look, chosen, m.unit);
-        turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
-        turn.postScale(size / m.unit, size / m.unit);
-        turn.postRotate(t.place.course + 90);
-        turn.postTranslate(at, top);
+    /**
+     * From far away a train is a locomotive and a few cars, much larger than they are, one after the other along the track. Closer in they become
+     * as long and wide as cars() draws the real ones from then on. Leaves x and y at its middle.
+     */
+    private void sign(Canvas c, Train t, double zoom, boolean chosen, float real) {
+        float near = Math.max(0, Math.min(1, ((float) zoom - SIGNS) / (CARS - SIGNS))), size = zoom < 5 ? 0.62f : zoom < 7 ? 0.8f : 1;
+        int have = t.look.kinds.length, many = Math.max(2, Math.min(Rails.SHORT, have));
+        float each = 11.5f * size * (1 - near) + Math.max(10, Rails.long1(t.look.kinds, 0) * FIRST / many) * near, wide = size * (1 - near) + near * 3.7f * BROAD * FIRST / TrainArt.WIDE;
+        boolean both = have > 1 && t.look.kinds[have - 1].name.endsWith(".r");  // One that can go either way has a front at both ends.
+        Rails.Way w = zoom < TRACKS || t.place.km < 0 ? null : t.way;
+        double a = Math.toRadians(t.place.course);
+        float fx = (float) Math.sin(a), fy = -(float) Math.cos(a), side = t.place.stands || zoom < 8 ? 0 : 4 * size * (1 - near) + RIGHT * BROAD * FIRST * near, km = t.place.km;
+        float ax = x - fy * side, ay = y + fx * side, mx = ax, my = ay;
+        if (w != null) { spot(w, km, -side, real); ax = x; ay = y; }
         image.setAlpha(Math.round((t.place.guess ? 190 : 255) * t.seen(System.currentTimeMillis())));
-        c.drawBitmap(b, turn, image);
+        line.clear();
+        line.add(new float[] {ax, ay});
+        double way = 0;
+        for (int i = 0; i < many; i++) {
+            float bx = ax - fx * each, by = ay - fy * each;
+            if (w != null) {
+                float step = each / real / 1000;
+                for (int n = 0; n < 5; n++) {  // Where the track bends, so much of it that this one ends where the next begins.
+                    spot(w, km - step, -side, real);
+                    float far = (float) Math.hypot(x - ax, y - ay);
+                    if (x == GONE || far > each * 0.93f) break;
+                    step *= Math.min(2, each / Math.max(1, far));
+                }
+                if (x != GONE) { bx = x; by = y; km -= step; }
+                // It is miles long on the map, and the track has curves much smaller than that: it only bends as far as still looks like a train.
+                double to = Math.atan2(by - ay, bx - ax), most = BEND + near, bend = i == 0 ? 0 : Math.IEEEremainder(to - way, 2 * Math.PI);
+                way = i == 0 ? to : way + Math.max(-most, Math.min(most, bend));
+                bx = ax + each * (float) Math.cos(way); by = ay + each * (float) Math.sin(way);
+            }
+            boolean last = both && i == many - 1;
+            Bitmap b = art.sign(t.look, i == 0 || last, chosen, m.unit);
+            float dx = ax - bx, dy = ay - by;
+            turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
+            turn.postScale((float) Math.hypot(dx, dy) / TrainArt.LONG * TrainArt.SIGN / b.getWidth(), wide * TrainArt.SIGN_HIGH / b.getHeight());
+            turn.postRotate((float) Math.toDegrees(Math.atan2(dy, dx)) + (last && i > 0 ? 0 : 180));
+            turn.postTranslate((ax + bx) / 2, (ay + by) / 2);
+            c.drawBitmap(b, turn, image);
+            if (i == (many - 1) / 2) { mx = bx; my = by; }
+            ax = bx; ay = by;
+            line.add(new float[] {ax, ay});
+        }
+        x = mx; y = my;
     }
 
     /**
@@ -372,7 +413,8 @@ final class Railway {
     private void cars(Canvas c, Train t, float real, float meter, Rails.Way in) {
         Rails.Way w = t.way;
         float stretch = meter / real / 1000, behind = 0;  // Km of track for a meter of train.
-        float free = t.docked > 0 ? Float.MAX_VALUE : room(t, stretch), mx = x, my = y;
+        int many = Rails.many(t.look.kinds, real / meter);
+        float whole = Rails.long1(t.look.kinds, real / meter), free = t.docked > 0 ? Float.MAX_VALUE : room(t, whole, stretch), mx = x, my = y;
         float ahead = 1;  // Whether it stands along that track or against it.
         if (in != null) {
             double a = Math.toRadians(t.place.course), dx = in.x(in.start + 0.1f) - in.x(in.start - 0.1f), dy = in.y(in.start + 0.1f) - in.y(in.start - 0.1f);
@@ -382,7 +424,8 @@ final class Railway {
         float fx = (float) Math.sin(a), fy = -(float) Math.cos(a), px = x - fy * RIGHT * BROAD * meter, py = y + fx * RIGHT * BROAD * meter;
         image.setAlpha(Math.round((t.place.guess ? 215 : 255) * t.seen(System.currentTimeMillis())));
         line.clear();
-        for (Rails.Kind k : t.look.kinds) {
+        for (int i = 0; i < many; i++) {
+            Rails.Kind k = Rails.one(t.look.kinds, i, many);
             if (behind > 0 && behind + k.metres > free) break;  // Another one follows close behind.
             float ax = 0, ay = 0, bx = 0, by = 0;
             if (t.docked < 1) {
@@ -393,11 +436,11 @@ final class Railway {
                 } else { ax = px - fx * behind * meter; ay = py - fy * behind * meter; bx = ax - fx * k.metres * meter; by = ay - fy * k.metres * meter; }
             }
             if (in != null) {
-                float nose = in.start + ahead * t.look.metres / 2 * stretch, left = t.track * BROAD * meter, g = t.docked * t.docked * (3 - 2 * t.docked);
+                float nose = in.start + ahead * whole / 2 * stretch, left = t.track * BROAD * meter, g = t.docked * t.docked * (3 - 2 * t.docked);
                 spot(in, nose - ahead * behind * stretch, left, real); ax += (x - ax) * g; ay += (y - ay) * g;
                 spot(in, nose - ahead * (behind + k.metres) * stretch, left, real); bx += (x - bx) * g; by += (y - by) * g;
             }
-            if (behind <= t.look.metres / 2) { mx = (ax + bx) / 2; my = (ay + by) / 2; }
+            if (behind <= whole / 2) { mx = (ax + bx) / 2; my = (ay + by) / 2; }
             behind += k.metres;
             piece(c, k, ax, ay, bx, by, meter);
             if (line.isEmpty()) line.add(new float[] {ax, ay});
@@ -407,10 +450,10 @@ final class Railway {
     }
 
     /** How many meters of a train there is room for, before the nose of the next one on the same track. */
-    private float room(Train t, float stretch) {
+    private float room(Train t, float whole, float stretch) {
         float free = Float.MAX_VALUE;
         if (t.way == null || t.place.km < 0) return free;
-        double reach = t.look.metres * stretch / Rails.kmPerWorld(t.place.y);
+        double reach = whole * stretch / Rails.kmPerWorld(t.place.y);
         for (Train o : visible) {
             if (o == t || slots.containsKey(o.id) || Math.abs(o.place.x - t.place.x) > reach || Math.abs(o.place.y - t.place.y) > reach) continue;
             if (Math.cos(Math.toRadians(o.place.course - t.place.course)) < 0.5) continue;

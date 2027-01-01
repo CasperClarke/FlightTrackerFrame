@@ -64,6 +64,11 @@ public class TrainChecks {
         String[] f = {"-78.9369", "40.94082", "-78.95995", "40.95026"}; double mx = (Double.parseDouble(f[0]) + Double.parseDouble(f[2])) / 2, my = (Double.parseDouble(f[1]) + Double.parseDouble(f[3])) / 2; int[] sd = new int[3];
         for (int i = 0; i < 3; i++) try (InputStream in = new BufferedInputStream(new FileInputStream("assets/rails.bin"))) { sd[i] = Lines.siding(in, Geo.x(mx), Geo.y(i == 2 ? my + 0.05 : my), i == 0 ? 300 : 120); }
         is("a siding: left going one way, right the other, none beside it", sd[0] == -1 && sd[1] == 1 && sd[2] == 0, Arrays.toString(sd));
+        // Its length on the map: short while it is drawn larger than life, and never longer than that or the real one.
+        Rails.Look meteor = r.look("Amtrak", "Silver Meteor", "97"); Rails.Kind[] set = meteor.kinds; StringBuilder few = new StringBuilder(); for (int i = 0; i < 4; i++) few.append(Rails.one(set, i, 4).name).append(' ');
+        is("far away one locomotive, two cars and the last one", Rails.many(set, 0.07f) == 4 && few.toString().equals("alc42 am2coach am2coach vbag "), few);
+        is("all of it in its real size", Rails.many(set, 1) == 11 && Math.abs(Rails.long1(set, 1) - meteor.metres) < 0.1, Rails.long1(set, 1));
+        boolean grows = true; for (float k = 0.05f; k < 1; k += 0.01f) grows &= Rails.long1(set, k) <= Math.max(Rails.long1(set, 0), meteor.metres * k + 30) && Rails.many(set, k + 0.01f) >= Rails.many(set, k); is("in between as long as the real one", grows, "");
         // Keys.
         is("the same number on another day is the same watched train", Train.key("T5-31").equals(Train.key("T5-1")), Train.key("Tb5168-1"));
         file();

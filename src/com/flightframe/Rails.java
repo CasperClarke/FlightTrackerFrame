@@ -428,4 +428,22 @@ final class Rails {
         w.land = land;
         return w;
     }
+
+    // ------------------------------------------------------------ how much of a train is drawn
+
+    static final int SHORT = 4;  // While they are drawn larger than they are, a train has only so many vehicles: all of them would cover miles of track.
+
+    /** How many of them are drawn: as many as fit into the real length, and all from where they are drawn in their real size. share: real size to drawn size. */
+    static int many(Kind[] set, float share) { return Math.min(set.length, Math.max(SHORT, (int) Math.ceil(set.length * share - 0.01f))); }
+    /** Which one is the i-th of them: the last stays the last, and a second locomotive is the first to be left out. */
+    static Kind one(Kind[] set, int i, int many) {
+        if (i == 0 || many == set.length) return set[i];
+        return set[i == many - 1 ? set.length - 1 : set[1] == set[0] ? i + 1 : i];
+    }
+    /** The meters of those that are drawn. */
+    static float long1(Kind[] set, float share) {
+        float all = 0;
+        for (int i = 0, n = many(set, share); i < n; i++) all += one(set, i, n).metres;
+        return all;
+    }
 }

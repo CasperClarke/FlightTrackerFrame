@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Handler;
@@ -104,39 +105,55 @@ final class TrainArt {
 
     // ------------------------------------------------------------ signs for trains seen from far away
 
-    static final float SIGN = 30, SIGN_HIGH = 15;
-    private final Map<String, Bitmap> signs = new java.util.LinkedHashMap<String, Bitmap>(32, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 32; } };
-    private final Map<Rails.Look, Bitmap> plain = new java.util.WeakHashMap<>(), chosen = new java.util.WeakHashMap<>();
+    static final float SIGN = 20, SIGN_HIGH = 12, LONG = 14, WIDE = 7.6f;  // The picture of one vehicle, and the vehicle in it.
+    private static final int SHARP = 2;  // They are turned and made longer, so there are more dots than it takes.
+    private final Map<String, Bitmap> signs = new java.util.LinkedHashMap<String, Bitmap>(32, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 48; } };
+    @SuppressWarnings("unchecked") private final Map<Rails.Look, Bitmap>[] quick = new Map[] {new java.util.WeakHashMap<>(), new java.util.WeakHashMap<>(), new java.util.WeakHashMap<>(), new java.util.WeakHashMap<>()};
 
-    /** A short train from above in its railroad's colors, pointing left. Android's units times unit. */
-    Bitmap sign(Rails.Look l, boolean picked, float unit) {
-        Map<Rails.Look, Bitmap> quick = picked ? chosen : plain;
-        Bitmap b = quick.get(l);
-        if (b != null && b.getWidth() == Math.round(SIGN * unit)) return b;
-        String key = l.nose + "," + l.body + "," + l.stripe + picked + unit;
+    /** A locomotive that points left, or a car, from above in its railroad's colors: simpler than the real ones, which would be too small to tell. */
+    Bitmap sign(Rails.Look l, boolean first, boolean picked, float unit) {
+        Map<Rails.Look, Bitmap> q = quick[(first ? 1 : 0) + (picked ? 2 : 0)];
+        Bitmap b = q.get(l);
+        if (b != null && b.getWidth() == Math.round(SIGN * unit * SHARP)) return b;
+        String key = l.nose + "," + l.body + "," + l.stripe + first + picked + unit;
         b = signs.get(key);
-        if (b == null) signs.put(key, b = sign(l.nose, l.body, l.stripe, picked, unit));
-        quick.put(l, b);
+        if (b == null) signs.put(key, b = sign(l.nose, l.body, l.stripe, first, picked, unit * SHARP));
+        q.put(l, b);
         return b;
     }
 
-    private static Bitmap sign(int nose, int body, int stripe, boolean picked, float unit) {
+    private static Bitmap sign(int nose, int body, int stripe, boolean first, boolean picked, float unit) {
         Bitmap b = Bitmap.createBitmap(Math.round(SIGN * unit), Math.round(SIGN_HIGH * unit), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(unit, unit);
         c.translate(SIGN / 2, SIGN_HIGH / 2);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        for (int pass = 0; pass < 2; pass++) {
-            float more = pass == 0 ? picked ? 2 : 1.3f : 0;
-            if (pass == 0) p.setColor(picked ? 0xffffffff : 0xd0eaf3f7);
-            if (pass == 1) p.setColor(nose);
-            c.drawRoundRect(new RectF(-12 - more, -3.6f - more, -3.8f + more, 3.6f + more), 3.4f + more, 3.4f + more, p);
-            if (pass == 1) p.setColor(body);
-            for (int i = 0; i < 2; i++) c.drawRoundRect(new RectF(-3.2f + i * 7.8f - more, -3.6f - more, 3.9f + i * 7.8f + more, 3.6f + more), 1.3f + more, 1.3f + more, p);
-        }
+        p.setColor(picked ? 0xffffffff : 0xff1b2730);  // A dark edge holds a pale train together on pale ground; the chosen one has a white one.
+        c.drawPath(shape(first, picked ? 1.5f : 0.9f), p);
+        p.setColor(first ? nose : body);
+        Path in = shape(first, 0);
+        c.drawPath(in, p);
+        c.clipPath(in);
+        p.setColor(0x38ffffff);
+        c.drawRect(-LONG, -WIDE / 2, LONG, -WIDE / 2 + 1.5f, p);  // Light from one side, shade on the other.
+        p.setColor(0x30000000);
+        c.drawRect(-LONG, WIDE / 2 - 1.5f, LONG, WIDE / 2, p);
         p.setColor(stripe);
-        c.drawRect(-9, -0.9f, -3.8f, 0.9f, p);
-        for (int i = 0; i < 2; i++) c.drawRect(-3.2f + i * 7.8f, -0.9f, 3.9f + i * 7.8f, 0.9f, p);
+        c.drawRect(first ? -LONG / 2 + 5.4f : -LONG, -1, LONG, 1, p);
+        if (first) { p.setColor(0xff14202a); c.drawRoundRect(new RectF(-LONG / 2 + 2.6f, -2.5f, -LONG / 2 + 4.4f, 2.5f), 0.8f, 0.8f, p); }
         return b;
+    }
+
+    private static Path shape(boolean first, float more) {
+        float a = -LONG / 2 + 0.5f - more, z = LONG / 2 - 0.5f + more, h = WIDE / 2 + more;
+        Path p = new Path();
+        if (!first) { p.addRoundRect(new RectF(a, -h, z, h), 1.4f + more, 1.4f + more, Path.Direction.CW); return p; }
+        p.moveTo(z, -h);
+        p.lineTo(a + 5, -h);
+        p.cubicTo(a + 1.6f, -h, a, -h * 0.55f, a, 0);
+        p.cubicTo(a, h * 0.55f, a + 1.6f, h, a + 5, h);
+        p.lineTo(z, h);
+        p.close();
+        return p;
     }
 }
