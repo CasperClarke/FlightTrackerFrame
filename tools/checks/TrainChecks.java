@@ -42,6 +42,8 @@ public class TrainChecks {
         is("leaves slowly and gains speed", off1 > 0 && v30 > 5 && v30 < 45 && pull < 6, v30 + " km/h after 30 s, " + pull + " more in a second");
         is("slows down for the next one", last < 45 && slow < 8 && p.place.km > end - 0.05 && p.place.stands, last + " km/h 100 m before, " + slow + ", ends " + (end - p.place.km));
         is("never faster than that line allows", top < 127 * 1.12, top);
+        Train near = train(T - 2 * M, 0, 0); near.last = stop("OSC", T - 3 * M, T, "here"); near.x = near.rx = near.a.x; near.y = near.ry = near.a.y; judge(near); near.place(T - M); int crawl = 0; for (int i = 0; i < 45 * 60; i++) { near.place(T + i * 1000L); if (near.place.km > near.way.length() - 0.3 && !near.place.stands && near.pace() < 6) crawl++; }
+        is("doesn't crawl into it", crawl < 12, crawl + " s");
         // After a start it is drawn before anybody knows its track. It is under way then, and doesn't start from a stop.
         Train begun = train(T - M, 12.5, 60); begun.place(T); judge(begun); begun.place(T + 1000); float first = begun.place.km; begun.place(T + 2000); float pace1 = (begun.place.km - first) * 3600;
         is("under way from the start", pace1 > 50 && pace1 < 75, pace1 + " km/h");
@@ -51,6 +53,8 @@ public class TrainChecks {
             Train f = next(c, train(T + 8 * M, 17.5 + 3 * way, 110)); f.place(T + 8 * M); float w0 = f.place.km, least = 999, fastest = 0, jerk = 0, v1 = -1; for (int i = 1; i < 240; i++) { f.place(T + 8 * M + i * 1000L); float v = (f.place.km - w0) * 3600; w0 = f.place.km; least = Math.min(least, v); fastest = Math.max(fastest, v); if (v1 >= 0) jerk = Math.max(jerk, Math.abs(v - v1)); v1 = v; }
             is("a report " + (way < 0 ? "behind" : "ahead") + " of it isn't to be seen", least > 60 && fastest < 127.5 && jerk < 2, least + " to " + fastest + " km/h, " + jerk + " in a second");
         }
+        Train b1 = train(T + 5 * M, 12, -1); judge(b1); Train b2 = train(T + 6 * M, 12, -1), b3 = train(T + 7 * M, 12, -1), b4 = train(T + 8 * M, 12, -1); Train n1 = Trains.after(b1, b2, T + 6 * M), n2b = Trains.after(n1, b3, T + 7 * M), n3 = Trains.after(n2b, b4, T + 8 * M);
+        is("the same place twice more is no news, three times is a stop", n1 == b1 && n2b == b1 && n3 == b4 && b4.still > 0, n3.still);
         // As real ones do: 15 mph after a minute, 42 after three, and not at full speed before five.
         Run real = new Run(T, 0, 0, 127).go(60, 0, 127); float[] mph = new float[7]; for (int i = 0; i < 7; i++) mph[i] = real.speed(T + i * M) / 1.609f;
         is("gains speed like a real one", mph[1] > 12 && mph[1] < 20 && mph[3] > 36 && mph[3] < 50 && mph[5] > 54 && mph[5] < 70, Arrays.toString(mph));

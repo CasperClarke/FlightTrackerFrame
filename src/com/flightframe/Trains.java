@@ -104,6 +104,9 @@ final class Trains {
     /** Which of these two to go on with, the new one having taken over what is known of the old one. */
     static Train after(Train old, Train t, long now) {
         if (old.at >= t.at && old.done == t.done && old.waiting == t.waiting) { if (old.all == null) old.all = t.all; return old; }  // Nothing new.
+        // Brightline often gives the last place once more, with a new time, for a train at 100 mph. Only when it goes on is it a stop.
+        if (t.speed < 0 && t.rx == old.rx && t.ry == old.ry && old.still == 0 && old.stale < 2 && !t.done && !t.waiting && old.waiting == t.waiting
+                && (t.a == null || away(t, t.a) > Train.AT) && (t.b == null || away(t, t.b) > Train.AT)) { old.stale++; return old; }
         double moved = Math.hypot(t.rx - old.rx, t.ry - old.ry) * Rails.kmPerWorld(t.ry);
         if (moved > 8 + 330 * Math.max(0, t.at - old.at) / 3600000.0 && old.jumps < 2) { old.jumps++; return old; }  // Nothing on rails is that fast: only believed when it is said again and again.
         t.since(old);

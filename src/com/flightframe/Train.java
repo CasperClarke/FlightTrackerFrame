@@ -55,6 +55,7 @@ final class Train {
     private double shiftX, shiftY;  // How far from its new place it was drawn when it came to another track.
     private long shiftAt;
     int jumps;                // How many reports in a row had it farther off than it can have gone.
+    int stale;                // How many answers after this one had the same place again.
     int doubts;               // How many such reports came in a row.
     private double goodX, goodY;  // Where it was last without a doubt; 0 when nobody knows.
     boolean asked;            // The way is being looked for,
@@ -143,7 +144,8 @@ final class Train {
             Run r = new Run(at, began, pace, top).go(start, 0, Math.max(40, pace)).stand(there + MINUTE / 2);
             return run = on(r, there + MINUTE / 2, end, d, 0, false);
         }
-        if (speed < 0) {
+        if (speed < 0 && average > 0 && !off) pace = Math.min(top, average);  // It never says how fast it is, but where.
+        else if (speed < 0) {
             float hours = d.comes > at ? (d.comes - at) / 3600000f : 0;
             pace = hours > 0 ? Math.min(top, (end - began) / hours) : 50;
             if (off) for (long s = last.goes; s < at && began > start; s += 5000) { if (s == last.goes) pace = 0; pace += Run.gain(pace, top) * 5; }
@@ -198,19 +200,19 @@ final class Train {
             long t = from + (now - from) * i / n;
             double to = waiting || done ? began : run().at(t), behind = to - drawn, want, room;
             float real = waiting || done ? 0 : run().speed(t), up = (float) Run.gain(went, top), down = Run.DOWN;
-            if (real < 1 && went == 0 && Math.abs(behind) < 0.35) { drawn += Math.signum(behind) * Math.min(Math.abs(behind), CREEP * dt / 3600); continue; }  // So little is no reason to set out again.
+            if (real < 1 && went == 0 && Math.abs(behind) < 0.15) { drawn += Math.signum(behind) * Math.min(Math.abs(behind), CREEP * dt / 3600); continue; }  // So little is no reason to set out again.
             if (real < 1 && behind < 0.003) { want = 0; room = 1; }  // The real one stands.
             else {
                 // Its speed belongs to the place, not to the time: one that is late brakes where the station is, not where it is when the real one gets there.
-                boolean before = drawn < way.start - 0.03 && to >= way.start, goal = real < 1;  // Its last stop, which the real one has left already, is still ahead.
-                room = (before ? way.start : goal ? to : end) - drawn;
-                float usual = before || drawn < run().begin() || goal ? Math.max(went, Math.min(top, 80)) : run().there(drawn + 0.03 + went * 0.002);
+                boolean ahead = drawn < way.start - 0.03, before = ahead && to >= way.start, goal = real < 1;  // Its last stop, which the real one may have left already, is still ahead.
+                room = (before || ahead && !goal ? way.start : goal ? to : end) - drawn;
+                float usual = before || drawn < run().begin() || goal ? Math.max(went, Math.min(top, 80)) : Math.max(run().there(drawn), run().there(drawn + 0.03 + went * 0.002));
                 want = Math.max(usual, 8);
                 if (!goal) want = Math.min(Math.max(top, usual), usual + Math.max(-LESS * usual, Math.min(Math.max(MORE * usual, 5), behind / CALM)));
                 if (went > usual * (behind > 1 ? 1 : 0.85f)) up *= SOFTER;
                 if (went < usual * 1.3f) down *= SOFTER * 0.7f;
             }
-            double brake = Math.max(3, Run.before(room));
+            double brake = Math.max(4, Run.before(room - went * LAG));
             if (brake < went * 1.2) down = Run.DOWN * 1.2f;
             want = Math.min(want, brake);
             double pulls = Math.max(-down, Math.min(up, (want - went) / 4));
@@ -226,6 +228,7 @@ final class Train {
     private float went = -1;   // how fast, in km an hour; -1 before it was on a track;
     private float pull;        // and what it gains in a second.
     private static final float MORE = 0.12f, LESS = 0.2f, SOFTER = 0.25f, MIX = 0.5f;  // So much faster or slower than the real one it goes at most to get to its place.
+    private static final float LAG = 3 / 3600f; // Hours: brakes take hold slowly, so it thinks so far ahead.
     private static final float CALM = 0.05f;   // Hours that it takes its time for it.
     private static final float SOFT = 0.1f;    // How fast what it gains changes: nobody is thrown off their seat.
     private static final float HOP = 10, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
@@ -367,7 +370,7 @@ final class Train {
         boolean same = Math.hypot(rx - old.rx, ry - old.ry) * Rails.kmPerWorld(ry) < 0.15 && speed < 8;
         if (same) { stood = old.stood + 1; side = old.side; sided = old.sided; }
         float hours = (at - old.at) / 3600000f;
-        if (!same && old.still == 0 && speed > 0 && hours > 0.01f && hours < 0.2f) average = (float) (Math.hypot(rx - old.rx, ry - old.ry) * Rails.kmPerWorld(ry)) / hours;
+        if (!same && old.still == 0 && speed != 0 && hours > 0.01f && hours < 0.2f) average = (float) (Math.hypot(rx - old.rx, ry - old.ry) * Rails.kmPerWorld(ry)) / hours;
         still = same ? old.still > 0 ? old.still : old.at : speed >= 0 && speed < 4 ? at : 0;
     }
 
