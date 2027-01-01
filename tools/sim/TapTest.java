@@ -74,10 +74,14 @@ public class TapTest extends Base {
         });
     }
 
-    private void go(boolean ships, int seed) throws Exception {
+    private void go(boolean ships, int seed) throws Exception { go(ships, true, seed); }
+
+    private void go(boolean ships, boolean planes, int seed) throws Exception {
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> { others.add(t.getName() + ": " + e); e.printStackTrace(System.out); });
         start(0);
         prefs().ships = ships;
+        prefs().planes = planes;
+        tr.aircraft();
         prefs().tails.clear();
         tr.tailsChanged();
         for (int i = 0; i < 100 && ships && Ship.all.isEmpty(); i++) wait_(100);
@@ -120,5 +124,6 @@ public class TapTest extends Base {
 
     @Test public void shipsOn() throws Exception { go(true, 1); }
     @Test public void shipsOff() throws Exception { go(false, 2); }
+    @Test public void planesOff() throws Exception { go(true, false, 4); }
     @Test @Config(sdk = 23, application = android.app.Application.class, qualifiers = "w800dp-h1280dp-port-mdpi") public void upright() throws Exception { go(true, 3); }
 }

@@ -75,7 +75,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7, TRAINS = 8;
+    static final int WATCHING = 0, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7, TRAINS = 8;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -91,6 +91,7 @@ final class SettingsPanel extends FrameLayout {
     private int tab;
     private int shownTab = -1;
     private String removed;  // The tail just removed, while it can still be brought back.
+    private static final String FIELD = "airport ";  // Before the code of one in removed, which else is a tail on that page.
     private int removedAt;   // Where it was: the order is the priority.
     private String typed = "", hint = "";
     private int caret;  // Where in typed the next letter goes.
@@ -265,7 +266,6 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showMain() {
-        if (tab == AIRPORTS && !prefs.planes) tab = WATCHING;  // Airports go with aircraft, and so does their tab.
         wifiOff();
         typing = false;
         search++;
@@ -277,12 +277,12 @@ final class SettingsPanel extends FrameLayout {
         main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        final int[] tabs = prefs.planes ? new int[] {WATCHING, AIRPORTS, SHIPS, TRAINS, SPACE, MAP, FRAME} : new int[] {WATCHING, SHIPS, TRAINS, SPACE, MAP, FRAME};
+        final int[] tabs = {WATCHING, SHIPS, TRAINS, SPACE, MAP, FRAME};
         int chosen = 0;
         for (int i = 0; i < tabs.length; i++) if (tabs[i] == tab) chosen = i;
-        segments(box, prefs.planes ? new String[] {"Aircraft", "Airports", "Ships", "Trains", "Space", "Map", "Frame"} : new String[] {"Aircraft", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
+        segments(box, new String[] {"Aircraft", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -290,24 +290,13 @@ final class SettingsPanel extends FrameLayout {
         if (!prefs.planes) return;
         int n = prefs.tails.size();
         int all = n + prefs.trips.size();
-        if (all == 0) {
-            LinearLayout empty = group(page);
-            empty.setGravity(Gravity.CENTER_HORIZONTAL);
-            empty.setPadding(px(24), px(34), px(24), px(34));
-            empty.addView(label("No planes yet", 22, TEXT, medium));
-            TextView t = label("Add a tail number and the map will follow that plane whenever it flies.", 17, SOFT, regular);
-            t.setPadding(0, px(6), 0, px(20));
-            empty.addView(t);
-            empty.addView(button("Add a tail number", true, v -> showTail()));
-        } else {
-            TextView tip = label(all == 1 ? "Tap to add a nickname" : "The map follows the first one on this list that's flying. Tap one to add a nickname", 15, SOFT, regular);
-            tip.setPadding(px(4), 0, 0, 0);
-            page.addView(tip, spaced(14));
-            for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
-            for (int i = 0; i < n; i++) page.addView(tail(i, all), listed());
-            if (n < Prefs.MAX_TAILS) page.addView(add("+  Add a tail number", this::showTail), listed());
-        }
-        if (removed != null) {
+        TextView tip = label(all == 0 ? "Add a tail number and the map will follow that plane whenever it flies" : all == 1 ? "Tap to add a nickname" : "The map follows the first one on this list that's flying. Tap one to add a nickname", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(14));
+        for (int i = 0; i < prefs.trips.size(); i++) page.addView(flight(i, all), listed());
+        for (int i = 0; i < n; i++) page.addView(tail(i, all), listed());
+        if (n < Prefs.MAX_TAILS) page.addView(add("+  Add a tail number", this::showTail), listed());
+        if (removed != null && !removed.startsWith(FIELD)) {
             final String tail = removed;
             undo(page, prefs.called(tail), () -> {
                 if (!prefs.watches(tail) && prefs.tails.size() < Prefs.MAX_TAILS) prefs.tails.add(Math.min(removedAt, prefs.tails.size()), tail);
@@ -318,6 +307,7 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout g = group(page);
         toggle(g, "Follow automatically", prefs.trips.isEmpty() ? "Move the map to planes on your list when they fly" : "Move the map to flights and planes on your list when they fly", prefs.autoFollow, true, () -> prefs.autoFollow = !prefs.autoFollow);
         if (prefs.autoFollow) toggle(g, "Only near home", "Only follow planes within " + prefs.distance(Tracker.NEAR_KM) + " of home", prefs.nearOnly, () -> prefs.nearOnly = !prefs.nearOnly);
+        airportsPart(page);
     }
 
     private void undo(LinearLayout page, String name, final Runnable bring) {
@@ -328,27 +318,19 @@ final class SettingsPanel extends FrameLayout {
         page.addView(line, spaced(10));
     }
 
-    private void airportsPage(LinearLayout page) {
+    /** Below the planes, as the ports are below the ships. */
+    private void airportsPart(LinearLayout page) {
         int n = prefs.airports.size();
-        if (n == 0) {
-            LinearLayout empty = group(page);
-            empty.setGravity(Gravity.CENTER_HORIZONTAL);
-            empty.setPadding(px(24), px(34), px(24), px(34));
-            empty.addView(label("No airports yet", 22, TEXT, medium));
-            TextView t = label("Add one here, or tap any airport on the map to see arrivals and departures.", 17, SOFT, regular);
-            t.setPadding(0, px(6), 0, px(20));
-            empty.addView(t);
-            empty.addView(button("Add an airport", true, v -> showAirport()));
-        }
-        for (int i = 0; i < n || (i == n && n > 0 && n < Prefs.MAX_AIRPORTS); i += 2) {
+        TextView tip = label(n == 0 ? "Watch an airport to see its arrivals and departures. You can also tap any airport on the map" : "Airports on your list", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(22));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_AIRPORTS); i += 2) {
             LinearLayout line = new LinearLayout(activity);
-            for (int j = i; j < i + 2; j++) {
-                line.addView(j < n ? airport(prefs.airports.get(j)) : j == n && n < Prefs.MAX_AIRPORTS ? add("+  Add an airport", this::showAirport) : new View(activity), cell(j > i));
-            }
-            page.addView(line, spaced(i == 0 ? 0 : 10));
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? airport(prefs.airports.get(j)) : j == n && n < Prefs.MAX_AIRPORTS ? add("+  Add an airport", this::showAirport) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
         }
-        if (removed != null) {
-            final String code = removed;
+        if (removed != null && removed.startsWith(FIELD)) {
+            final String code = removed.substring(FIELD.length());
             Airports.Airport a = host.airport(code);
             undo(page, a == null ? code : a.shown(), () -> {
                 if (!prefs.airports.contains(code) && prefs.airports.size() < Prefs.MAX_AIRPORTS) prefs.airports.add(code);
@@ -658,7 +640,7 @@ final class SettingsPanel extends FrameLayout {
         return chip(a == null ? code : a.shown(), a == null ? "" : a.place, "Remove " + code, () -> {
             prefs.airports.remove(code);
             prefs.save();
-            removed = code;
+            removed = FIELD + code;
             host.airportsChanged();
         });
     }

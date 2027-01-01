@@ -35,7 +35,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
-  **Settings > Aircraft > Aircraft** switches them off, for a frame that only shows ships, trains or launches. Airports and their tab in the settings go with them, and nothing about aircraft is asked for, followed or announced.
+  **Settings > Aircraft > Aircraft** switches them off, for a frame that only shows ships, trains or launches. Airports are on the same page and go with them, and nothing about aircraft is asked for, followed or announced.
   The watched tails, flights and airports are kept for when it is switched on again.
 - **What is around it.** On its card an aircraft flies through a picture of where it is: a sky as light as it is there, the weather there
   (clouds, rain, snow, fog, thunderstorms), and below it farmland, woods, mountains, desert, a city, ice or the sea. Above about 12,000 feet
@@ -195,7 +195,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (tails and automatic following), *Airports* (the list and announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+- **Settings.** Six pages: *Aircraft* (aircraft on or off, tails, automatic following, airports and their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the ones you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
