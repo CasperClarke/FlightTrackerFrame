@@ -799,7 +799,7 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Weather", "Show rain, snow and storms where radar is available", prefs.weather, () -> prefs.weather = !prefs.weather);
         toggle(g, "Clouds", "Show clouds from satellite images, updated hourly", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
-        toggle(g, "World tour", "Visit cool planes" + (prefs.ships && prefs.trains ? ", ships and trains" : prefs.ships ? " and ships" : prefs.trains ? " and trains" : "") + " around the world when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
+        toggle(g, "World tour", "Visit cool planes" + (prefs.ships && prefs.trains ? ", ships and trains" : prefs.ships ? " and ships" : prefs.trains ? " and trains" : "") + " when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
 
         toggle(g, "Rare aircraft", "Show an alert when a rare plane is nearby", prefs.rare, () -> prefs.rare = !prefs.rare);
 
