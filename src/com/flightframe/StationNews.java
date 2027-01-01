@@ -59,7 +59,8 @@ final class StationNews {
     static List<Place> load(Context c) {
         List<Place> out = new ArrayList<>();
         for (Transit t : Transit.ALL) {
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(t.file), "UTF-8"))) {
+            if (!t.there) continue;
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(t.open(c), "UTF-8"))) {
                 for (String l; (l = r.readLine()) != null; ) {
                     if (!l.startsWith("S\t")) continue;
                     String[] f = l.split("\t");
@@ -69,6 +70,9 @@ final class StationNews {
         }
         return out;
     }
+
+    /** What load() found. */
+    void know(List<Place> all) { places = all; twins.clear(); }
 
     Place place(String id) { for (Place p : places) if (p.id.equals(id)) return p; return null; }
 
@@ -102,7 +106,7 @@ final class StationNews {
             String key = Prefs.first(s);
             Rails.Station r = rails == null || !prefs.trains || !key.startsWith("V") ? null : rails.byCode.get(key.substring(1));
             if (r != null) key = twin(r);
-            if (key.startsWith("M@")) out.add(Transit.of(key));
+            if (key.startsWith("M@") && Transit.of(key).there) out.add(Transit.of(key));
         }
         return out;
     }

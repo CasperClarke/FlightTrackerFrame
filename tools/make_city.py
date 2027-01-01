@@ -1,7 +1,11 @@
-"""The lines and stations of a city whose live data is GTFS-realtime: assets/denver.txt and assets/pittsburgh.txt, out of its published timetable.
+"""The lines and stations of a city whose live data is GTFS-realtime: assets/denver.txt, out of its published timetable.
 
   python tools/make_city.py denver              downloads the timetable, about 20 MB, and writes the file
   python tools/make_city.py denver gtfs.zip     the same from a file that is there already
+  python tools/make_city.py pittsburgh          writes build/pittsburgh.txt, for comparing it with what the app makes
+
+Pittsburgh's file never goes into the repository or the app: its license wants everybody who gets the data to agree first. Each frame makes its own, in
+Timetable.java, which has to do the same as this script. tools/checks/run.sh CitiesChecks says how to compare them.
 
 Run it again when the city opens, closes or renames something, above all after a new timetable (Denver: January, May and August or September).
 Boston has its own script, make_boston.py: the MBTA's interface knows more than a timetable. The formats are the same, tab separated:
@@ -145,7 +149,8 @@ def main(city, path=None):
         out.append('\t'.join(('S', code, label, '%.5f' % (sum(a[0] for a in at) / len(at)), '%.5f' % (sum(a[1] for a in at) / len(at)), ''.join(sorted(kinds)) + ('u' if label in c['below'] else ''), ','.join(ids))))
     for b in c['below']: assert any(s[0] == b for s in stations.values()), b
     for l in out: assert '\n' not in l and l.isascii(), l
-    to = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', city + '.txt')
+    to = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build' if city == 'pittsburgh' else 'assets', city + '.txt')
+    os.makedirs(os.path.dirname(to), exist_ok=True)
     with open(to, 'w', encoding='utf-8', newline='\n') as f: f.write('\n'.join(out) + '\n')
     print(city, {k: sum(l[0] == k for l in out) for k in 'LTWPS'}, drawn, 'points', os.path.getsize(to), 'bytes')
     print('  ' + ', '.join(s[0] for s in stations.values()))

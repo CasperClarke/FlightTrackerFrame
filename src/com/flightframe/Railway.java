@@ -83,8 +83,10 @@ final class Railway {
     void places() {
         if (placing) return;
         placing = true;
-        m.tracker.feed.askTrains(() -> { final List<StationNews.Place> all = StationNews.load(context); m.post(() -> news.places = all); });
+        m.tracker.feed.askTrains(() -> { final List<StationNews.Place> all = StationNews.load(context); m.post(() -> news.know(all)); });
     }
+    /** A city came or went. */
+    void placesAgain() { boolean had = placing; placing = false; if (had) places(); }
 
     /** Stations by what was typed: what the map calls each, its name, and whose it is. Those that begin with it first. */
     List<String[]> stations(String typed) {
@@ -743,7 +745,7 @@ final class Railway {
     /** The trains somebody watches. */
     float rows(Canvas c, float top, boolean draw) {
         List<String> halts = new ArrayList<>();
-        for (String s : m.prefs.stations) if (s.startsWith("V") ? on() : m.subway.on()) halts.add(s);
+        for (String s : m.prefs.stations) if (s.startsWith("V") ? on() : m.subway.on() && Transit.of(s).there) halts.add(s);
         int rides = on() ? m.prefs.rides.size() : 0, n = rides + halts.size();
         float row = 42, right = m.w - 22;
         int fields = m.tracker.boards.size();

@@ -51,7 +51,16 @@ final class Subway {
     private String last = "";                 // What the one that is followed was called.
     private Object zone;
 
-    Subway(Context context, MapView m) { this.context = context.getApplicationContext(); this.m = m; scene = new MetroScene(m.tracker.feed::askTrains, m.medium, () -> m.scene.invalidate()); }
+    Subway(Context context, MapView m) { this.context = context.getApplicationContext(); this.m = m; scene = new MetroScene(m.tracker.feed::askTrains, m.medium, () -> m.scene.invalidate()); permit = new Permit(this.context, m.prefs, this::cityChanged); }
+
+    /** Whether and how this frame got Pittsburgh. */
+    final Permit permit;
+    private void cityChanged() {
+        ears.remove(Transit.PITTSBURGH);
+        if (from == Transit.PITTSBURGH) clear();
+        m.railway.placesAgain();
+        m.refresh();
+    }
 
     static boolean mine(String id) { return id.startsWith("M"); }
     boolean on() { return m.prefs.metro && m.prefs.hasHome; }
@@ -85,7 +94,9 @@ final class Subway {
     /** Called for every drawing. */
     void tick(long now) {
         long real = SystemClock.elapsedRealtime();
+        permit.tick(now, m::post);
         Transit want = on() && m.tracker.guest.startsWith("M@") ? Transit.of(m.tracker.guest) : null;  // The map goes to a station there, maybe from far away.
+        if (want != null && !want.there) { m.tracker.guestOver("City trains are turned off there"); return; }
         if (want != null && from != null && from != want) clear();
         boolean seen = on() && (want != null || inView());
         if (real >= listenAt) { listenAt = real + 1000; listen(seen, real); }
@@ -139,7 +150,7 @@ final class Subway {
                 City c = e.city;
                 long wait = 0;
                 try {
-                    if (c == null) try (InputStream in = context.getAssets().open(t.file)) { c = new City(in, t.tag); }
+                    if (c == null) try (InputStream in = t.open(context)) { c = new City(in, t.tag); }
                     got = t.cars(c);
                 } catch (IOException | RuntimeException | OutOfMemoryError x) {
                     Log.i("FlightFrame", t.name + "'s trains: " + x);
@@ -202,7 +213,7 @@ final class Subway {
         final int of = round;
         m.tracker.feed.askTrains(() -> {
             City got = null;
-            try (InputStream in = context.getAssets().open(t.file)) { got = new City(in, t.tag); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", t.name, e); }
+            try (InputStream in = t.open(context)) { got = new City(in, t.tag); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", t.name, e); }
             final City c = got;
             m.post(() -> {
                 if (of != round) return;

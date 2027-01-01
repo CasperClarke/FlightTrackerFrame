@@ -31,9 +31,52 @@ public class CitiesChecks {
     }
     static InputStream in(byte[] b) { return new ByteArrayInputStream(b); }
 
+    /** A timetable with made-up places, as the real one can't be in this repository: two lines that share a track and part, a bus, and everything that is odd about the real one. */
+    static java.io.File timetable() throws Exception {
+        java.io.File f = java.io.File.createTempFile("timetable", ".zip"); f.deleteOnExit();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(f))) {
+            String[][] files = {{"routes.txt", "\ufeffroute_id,route_long_name,route_type\r\nRED,\"Red, by way of the hill\",0\r\nBLUE,Blue,0\r\n61C,A bus,3\r\nNEW,Unknown,0\r\n"}, {"shapes.txt", ""}, {"stop_times.txt", ""}, {"stops.txt", "stop_id,stop_name,stop_lat,stop_lon\n"}, {"trips.txt", "route_id,trip_id,direction_id,shape_id\n"}};
+            StringBuilder shapes = new StringBuilder("shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\n"), times = new StringBuilder("trip_id,arrival_time,stop_id,stop_sequence\n"), stops = new StringBuilder(files[3][1]), trips = new StringBuilder(files[4][1]);
+            // Gateway, Wood Street and Steel Plaza on one line to the south, then RED goes on, and BLUE turns to the west.
+            String[] names = {"GATEWAY STATION", "\"WOOD STREET STATION\"", "Steel Plaza Station Platform 1", "MT LEBANON STATION", "ST ANNE'S AT HILL"}; double[][] at = {{40.44, -80.0}, {40.43, -80.0}, {40.42, -80.0}, {40.40, -80.0}, {40.42, -80.03}};
+            for (int i = 0; i < 5; i++) for (int k = 0; k < 2; k++) stops.append(10 * (i + 1) + k).append(',').append(names[i]).append(',').append(at[i][0]).append(',').append(at[i][1] + k * 0.0001).append('\n');
+            stops.append("900,A BUS STOP,40.5,-80.1\n");
+            int[][] runs = {{0, 1, 2, 3}, {0, 1, 2, 4}};
+            for (int r = 0; r < 2; r++) for (int way = 0; way < 2; way++) {
+                String shape = "s" + r + way; int n = 4; for (int i = 0; i < n; i++) { double[] p = at[runs[r][way == 0 ? i : n - 1 - i]]; shapes.append(shape).append(',').append(p[0]).append(',').append(p[1]).append(',').append(10 * (i + 1)).append('\n'); }
+                for (int t = 0; t < 10; t++) { String id = "t" + r + way + t; trips.append(r == 0 ? "RED," : "BLUE,").append(id).append(',').append(way).append(',').append(shape).append('\n'); for (int i = 0; i < (t == 0 ? 3 : n); i++) times.append(id).append(",8:00:00,").append(10 * (runs[r][way == 0 ? i : n - 1 - i] + 1) + way).append(',').append(i + 1).append('\n'); }
+            }
+            for (int t = 0; t < 3000; t++) for (int i = 0; i < 20; i++) times.append("bus").append(t).append(",9:00:00,900,").append(i).append('\n');
+            trips.append("61C,bus1,0,sb\nNEW,n1,0,sb\n"); shapes.append("sb,40.5,-80.1,1\nsb,40.6,-80.1,2\n");
+            files[1][1] = shapes.toString(); files[2][1] = times.toString(); files[3][1] = stops.toString(); files[4][1] = trips.toString();
+            for (String[] one : files) { z.putNextEntry(new java.util.zip.ZipEntry(one[0])); z.write(one[1].getBytes("UTF-8")); z.closeEntry(); }
+        }
+        return f;
+    }
+    static byte[] made() throws Exception { ByteArrayOutputStream o = new ByteArrayOutputStream(); Timetable.make(timetable(), o); return o.toByteArray(); }
+
+    /** What a frame makes of a timetable, and when it asks for it. */
+    static void permit() throws Exception {
+        String s = new String(made(), "UTF-8");
+        is("the notice that the license wants", s.contains("# " + Timetable.NOTICE), true);
+        StringBuilder lines = new StringBuilder(), stops = new StringBuilder(); int shared = 0, alone = 0;
+        for (String l : s.split("\n")) { String[] f = l.split("\t"); if (f[0].equals("T")) lines.append(f[1]).append(f[2]).append(f[3]).append(f[4]).append(' '); if (f[0].equals("S")) stops.append(f[2]).append(f[5]).append(f[6]).append("; "); if (f[0].equals("P")) { if (f[4].equals("0")) alone++; else shared++; } }
+        is("where its trains end", lines, "RED0140,30 RED1110,20 BLUE0150,30 BLUE1110,20 ");
+        is("its stations", stops, "Gatewaytu10,11; Wood Streettu20,21; Steel Plazatu30,31; Mt. Lebanont40,41; St. Anne's at Hillt50,51; ");
+        is("one track for both lines, and one each", shared + " " + alone, "2 2");
+        java.io.File broken = java.io.File.createTempFile("timetable", ".zip"); broken.deleteOnExit(); try (java.io.FileOutputStream o = new java.io.FileOutputStream(broken)) { o.write("<html>busy</html>".getBytes()); }
+        String was = "taken"; try { Timetable.make(broken, new ByteArrayOutputStream()); } catch (IOException e) { was = "refused"; } is("another answer", was, "refused");
+        long H = Permit.HOUR, D = Permit.DAY, now = 1000 * D;
+        is("first", Permit.due(now, 0, 0, 0), true); is("there already", Permit.due(now, now - 29 * D, now - 29 * D, 0), false); is("a month later", Permit.due(now, now - 31 * D, now - 31 * D, 0), true);
+        is("after a failure an hour, then two", Permit.due(now, 0, now - H + 1, 1) + " " + Permit.due(now, 0, now - H, 1) + " " + Permit.due(now, 0, now - H, 2), "false true false"); is("at the latest a day", Permit.due(now, 0, now - D, 40), true);
+        StringBuilder p = new StringBuilder("<html><main class=\"x\"><h1>Developer License&nbsp;Agreement</h1><script>var a = '<p>';</script><p>PRT hereby grants you</p>"); for (int i = 1; i < 60; i++) p.append("<p>(").append(i).append(") no right to sublicense &ldquo;Data&rdquo; &amp; Licensee&#39;s duties, which go on for a while.</p>"); p.append("</main><footer>Contact</footer></html>");
+        String t = Permit.terms(p.toString()); is("the license as text", t != null && t.startsWith("Developer License Agreement\n\nPRT hereby grants you\n\n(1) no right to sublicense \"Data\" & Licensee's duties") && !t.contains("<") && !t.contains("Contact") && !t.contains("var a"), true);
+        is("another page", Permit.terms("<html><main>We are working on our site</main></html>"), null); is("no page", Permit.terms(""), null);
+    }
+
     /** A file as it is in the app. */
     static City file(Transit t, int stops, String most) throws Exception {
-        City c; try (InputStream in = new FileInputStream("assets/" + t.file)) { c = new City(in, t.tag); }
+        City c; try (InputStream in = t == Transit.PITTSBURGH ? in(made()) : new FileInputStream("assets/" + t.file)) { c = new City(in, t.tag); }
         Metro m; try (InputStream in = new FileInputStream("assets/liveries.txt")) { m = new Metro(in); }
         is(t.name + ": stations", c.stops.size(), stops);
         List<String> odd = new ArrayList<>(), plain = new ArrayList<>();
@@ -49,10 +92,16 @@ public class CitiesChecks {
         return c;
     }
 
+    /** With a real timetable and a file to write: what a frame would make of it, for comparing with build/pittsburgh.txt of tools/make_city.py. */
     public static void main(String[] args) throws Exception {
+        if (args.length == 2) { try (java.io.OutputStream o = new java.io.FileOutputStream(args[1])) { Timetable.make(new java.io.File(args[0]), o); } return; }
+        is("Pittsburgh isn't in the app", new java.io.File("assets/pittsburgh.txt").exists() + " " + Transit.PITTSBURGH.there, "false false");
+        is("nor asked for", String.valueOf(Transit.at(Geo.x(-80.0), Geo.y(40.42), 1e-6, 1e-6)), "null");
+        Transit.PITTSBURGH.there = true;
+        permit();
         // The D Line has trains in one direction only for now, and half of the W Line's end short of its last station.
-        City d = file(Transit.ALL[1], 67, "[101D, 103W back]"), p = file(Transit.ALL[2], 51, "[]");
-        is("below ground", p.byId.get("99998") != null && p.stops.stream().filter(s -> s.below).count() >= 4, true);
+        City d = file(Transit.ALL[1], 67, "[101D, 103W back]"), p = file(Transit.ALL[2], 5, "[]");
+        is("below ground", p.stops.stream().filter(s -> s.below).count() == 3, true);
 
         long now = 1798800000L;
         City.Stop union = d.byId.get("33727"), jeffco = d.byId.get("34241"), federal = d.byId.get("33741"), airport = d.byId.get("34503");

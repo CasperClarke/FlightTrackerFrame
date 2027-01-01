@@ -190,13 +190,16 @@ final class Net {
     interface Reader<T> { T read(InputStream in) throws IOException; }
 
     /** For answers that are read while they come in, so that they are never held whole. */
-    static <T> T read(String url, final int most, Reader<T> reader) throws IOException {
+    static <T> T read(String url, int most, Reader<T> reader) throws IOException { return read(url, most, 90000, reader); }
+
+    /** ms: it may take so long as a whole. */
+    static <T> T read(String url, final int most, long ms, Reader<T> reader) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
         c.setConnectTimeout(8000);
         c.setReadTimeout(15000);
         c.setRequestProperty("User-Agent", "FlightFrame/1.0");
-        final long until = SystemClock.elapsedRealtime() + 90000;
+        final long until = SystemClock.elapsedRealtime() + ms;
         try {
             int code = c.getResponseCode();
             if (code != 200) throw new HttpError(code, c.getHeaderField("Retry-After"));

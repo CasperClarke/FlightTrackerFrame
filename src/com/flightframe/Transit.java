@@ -21,6 +21,11 @@ abstract class Transit {
         this.name = name; this.file = file; this.tag = tag; this.credit = credit; this.card = card; this.lat = lat; this.lon = lon; this.high = high; this.wide = wide;
     }
 
+    volatile boolean there = true;    // Whether the frame has its lines, and may ask for its trains. Of Pittsburgh only after somebody agreed: Permit.
+
+    /** Its lines and stations. Worker. */
+    java.io.InputStream open(android.content.Context c) throws IOException { return this == PITTSBURGH ? new java.io.FileInputStream(new java.io.File(c.getFilesDir(), file)) : c.getAssets().open(file); }
+
     /** All trains. */
     abstract List<City.Car> cars(City c) throws IOException;
     /** The stations ahead of one train, and when it comes there. */
@@ -32,13 +37,17 @@ abstract class Transit {
     /** The map went elsewhere. */
     void forget() { }
 
+    /** Its license doesn't let us pass its data on, so its lines don't come with the app. */
+    static final Transit PITTSBURGH = new Gtfs("Pittsburgh", "pittsburgh.txt", "pit:", ", Pittsburgh Regional Transit", Subway.MINUTE, 40.35, -80.03, 0.17, 0.2,
+        "https://truetime.rideprt.org/gtfsrt-train/vehicles", "https://truetime.rideprt.org/gtfsrt-train/trips", true);
+    static { PITTSBURGH.there = false; }
+
     static final Transit[] ALL = {
         new Mbta(),
         // Only these files have the times of all buses too. They aren't packed, so an open card costs 350 KB each time.
         new Gtfs("Denver", "denver.txt", "den:", ", RTD Denver", 2 * Subway.MINUTE, 39.72, -104.93, 0.36, 0.42,
             "https://open-data.rtd-denver.com/files/gtfs-rt/rtd/VehiclePosition.pb", "https://open-data.rtd-denver.com/files/gtfs-rt/rtd/TripUpdate.pb", false),
-        new Gtfs("Pittsburgh", "pittsburgh.txt", "pit:", ", Pittsburgh Regional Transit", Subway.MINUTE, 40.35, -80.03, 0.17, 0.2,
-            "https://truetime.rideprt.org/gtfsrt-train/vehicles", "https://truetime.rideprt.org/gtfsrt-train/trips", true),
+        PITTSBURGH,
     };
 
     /** What a station is called where it is followed or watched: M@den:33727. */
@@ -48,7 +57,7 @@ abstract class Transit {
 
     /** The one on this part of the map, in the units of Geo, or null. They are far enough apart that there is never a second one. */
     static Transit at(double x, double y, double halfWide, double halfHigh) {
-        for (Transit t : ALL) if (x + halfWide > Geo.x(t.lon - t.wide) && x - halfWide < Geo.x(t.lon + t.wide) && y + halfHigh > Geo.y(t.lat + t.high) && y - halfHigh < Geo.y(t.lat - t.high)) return t;
+        for (Transit t : ALL) if (t.there && x + halfWide > Geo.x(t.lon - t.wide) && x - halfWide < Geo.x(t.lon + t.wide) && y + halfHigh > Geo.y(t.lat + t.high) && y - halfHigh < Geo.y(t.lat - t.high)) return t;
         return null;
     }
 

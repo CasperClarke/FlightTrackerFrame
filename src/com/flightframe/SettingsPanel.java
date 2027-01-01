@@ -70,10 +70,14 @@ final class SettingsPanel extends FrameLayout {
         Railway railway();
         /** Moves the map to a train or a station. */
         void train(String id);
+        Permit permit();
+        /** What the license of Pittsburgh's data says now, or null. */
+        void terms(Terms then);
         void drill();
         void close();
     }
 
+    interface Terms { void are(String text); }
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
@@ -379,9 +383,37 @@ final class SettingsPanel extends FrameLayout {
     private void trainsPage(LinearLayout page) {
         LinearLayout g = group(page);
         toggle(g, "Passenger trains", "Show Amtrak, Brightline and VIA Rail trains on the map", prefs.trains, true, () -> prefs.trains = !prefs.trains);
-        toggle(g, "City trains", "Show subways and local trains when the map is over Boston, Denver or Pittsburgh", prefs.metro, true, () -> prefs.metro = !prefs.metro);
+        toggle(g, "City trains", "Show subways and local trains over Boston, Denver or Pittsburgh", prefs.metro, true, () -> prefs.metro = !prefs.metro);
+        if (prefs.metro) {
+            final Permit p = host.permit();
+            row(g, "Pittsburgh light rail", p.state()).addView(prefs.pittsburgh ? button("Remove", false, v -> { p.withdraw(); host.settingsChanged(); showMain(); }) : button("Read the terms", false, v -> showTerms()));
+            if (prefs.pittsburgh && !Transit.PITTSBURGH.there) follow(p, p.state(), search);
+        }
         if (prefs.trains) ridesPart(page);
         if (prefs.trains || prefs.metro) stationsPart(page);
+    }
+
+    /** Says how far the frame is with Pittsburgh's lines, as long as the page is open. */
+    private void follow(final Permit p, final String was, final int asked) {
+        main.postDelayed(() -> { if (search != asked || at != TABS || tab != TRAINS) return; if (p.state().equals(was)) follow(p, was, asked); else showMain(); }, 2000);
+    }
+
+    /** The license of Pittsburgh's data, as it is on its operator's site just now. The button to agree is below its end. */
+    private void showTerms() {
+        page(OTHER, "Pittsburgh's terms", "Cancel", v -> showMain());
+        final int asked = search;
+        final LinearLayout list = scroller(18, 0);
+        say(list, "Pittsburgh Regional Transit gives its data to people who accept these terms. The frame then gets its timetable, 20 MB, and where its trains are directly from there, and the timetable again every month.");
+        final TextView text = label("Loading the terms\u2026", 16, TEXT, regular);
+        text.setPadding(px(4), px(18), px(4), px(18));
+        list.addView(text);
+        host.terms(s -> {
+            if (search != asked) return;  // Somebody went on.
+            if (s == null) { text.setText("The terms couldn't be loaded from " + Permit.TERMS + ". Try again later."); return; }
+            text.setText(Permit.TERMS + "\n\n" + s);
+            say(list, "With I agree you accept these terms for yourself. Remove, on the page before, ends that and deletes the data.");
+            list.addView(button("I agree", true, v -> { host.permit().agree(); host.settingsChanged(); showMain(); }), spaced(18));
+        });
     }
 
     private void ridesPart(LinearLayout page) {
@@ -425,7 +457,7 @@ final class SettingsPanel extends FrameLayout {
 
     private View station(final String kept) {
         final String id = Prefs.first(kept), name = kept.substring(id.length() + 1);
-        boolean off = id.startsWith("V") ? !prefs.trains : !prefs.metro;
+        boolean off = id.startsWith("V") ? !prefs.trains : !prefs.metro || !Transit.of(id).there;
         LinearLayout t = chip(name, off ? "Turned off" : id.startsWith("V") ? "Passenger trains" : Transit.of(id).name, "Remove " + name, () -> {
             prefs.station(id, "", false);
             removed = HALT + kept;

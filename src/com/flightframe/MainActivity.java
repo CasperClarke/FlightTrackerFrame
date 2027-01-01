@@ -440,6 +440,15 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void space(String word) { map.rehearse(word); }
     @Override public Space space() { return map.space; }
     @Override public Railway railway() { return map.railway; }
+    @Override public Permit permit() { return map.subway.permit; }
+    @Override public void terms(final SettingsPanel.Terms then) {
+        tracker.feed.askTrains(() -> {
+            String s = null;
+            try { s = Permit.terms(new String(Net.small(Permit.TERMS), "UTF-8")); } catch (java.io.IOException | RuntimeException e) { android.util.Log.w("FlightFrame", "terms: " + e); }
+            final String text = s;
+            map.post(() -> then.are(text));
+        });
+    }
     @Override public void train(String id) { map.railway.open(id); map.panels.invalidate(); }
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public void port(Ship.Port p) { map.pick(p.id); map.panels.invalidate(); }

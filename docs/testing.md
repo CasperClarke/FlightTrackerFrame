@@ -20,6 +20,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | the switch for aircraft, or what stops with it | `sim.sh PlanesTest`, `sim.sh TapTest planesOff` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
 | Other cities (`Transit`, `Gtfs`, `make_city.py`) | `run.sh CitiesChecks`. It writes its own answers; a new city also needs a look at a real one, at rush hour |
+| Pittsburgh (`Permit`, `Timetable`) | `run.sh CitiesChecks`, `sim.sh PermitTest`: both with made-up data, as the real one may not be in this repository. After a change to `Timetable` or `make_city.py` compare the two with the real timetable: `CitiesChecks gtfs.zip OUT` against `make_city.py pittsburgh gtfs.zip`. Then accept the terms in the emulator, and wait for the lines |
 | Watched stations (`StationNews`), what rests the map | `sim.sh StationTest` |
 | Boston's trains (`City`, `Subway`), subway cars (`Metro`, `MetroScene`, `metros.py`) | `run.sh BostonChecks`, `sim.sh MetroTest`, and `look.sh metro` |
 | Roads (`Roads`, `make_roads.py`) | `run.sh RoadsChecks` and `sim.sh RoadsTest`; then the map in the emulator around New York at zoom 8.5, where there are the most |

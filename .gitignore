@@ -11,3 +11,5 @@ boot/frameo-original.zip
 boot/preview.gif
 # The relay's own scratch folder.
 .wrangler/
+# Its license doesn't let us pass it on: each frame makes its own (Permit.java).
+assets/pittsburgh.txt

@@ -244,7 +244,7 @@ public class Look {
         String[] f = name.split(" ");
         Metro.Land l = metros.lands.get(f[0]);
         int line = 0xffffffff;
-        for (String city : new String[] {"boston", "denver", "pittsburgh"}) for (String s : Files.readAllLines(Paths.get(repo, "assets/" + city + ".txt"))) { String[] v = s.split("\t"); if (v[0].equals("L") && v[1].startsWith(f[1])) line = android.graphics.Color.parseColor(v[4]); }
+        for (String city : new String[] {"boston", "denver"}) for (String s : Files.readAllLines(Paths.get(repo, "assets/" + city + ".txt"))) { String[] v = s.split("\t"); if (v[0].equals("L") && v[1].startsWith(f[1])) line = android.graphics.Color.parseColor(v[4]); }
         for (boolean far : new boolean[] {true, false}) c.drawBitmap(MetroScene.paint(l, far, far ? f[2].replace('_', ' ') : "", line, 500 / RailScene.DOWN, font), 0, 0, null);
         float perMeter = 23 * 500 / 330f, x = 30;
         for (int i = 3; i < f.length; i++) {
