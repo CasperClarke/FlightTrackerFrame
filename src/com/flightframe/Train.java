@@ -177,7 +177,7 @@ final class Train {
     /** Takes over how the one with the last report was drawn. */
     void follows(Train old, long now) {
         before1 = old.speed; went = old.went; pull = old.pull; drawn = old.drawn;
-        seenAt = old.seenAt; docked = old.docked; track = old.track; berth = old.berth; on = old.on; onKm = old.onKm; near = old.near; drawnAt = old.drawnAt;
+        seenAt = old.seenAt; docked = old.docked; track = old.track; berth = old.berth; on = old.on; onKm = old.onKm; near = old.near; toCome = old.toCome; drawnAt = old.drawnAt;
         if (all == null) all = old.all;
         place.x = old.place.x; place.y = old.place.y; place.course = old.place.course; place.guess = old.place.guess;
         placedAt = old.placedAt; hopAt = old.hopAt;
@@ -293,6 +293,7 @@ final class Train {
         km = (float) Math.max(0, Math.min(way.length(), drawn));
         if (went > 4 && !waiting && !done) p.stands = false;  // It still rolls.
         on = way; p.km = onKm = km;
+        toCome = km < way.start - AT || toCome && km < way.start - 0.05f && !p.stands;  // One that leaves from a little before it isn't on its way there.
         double tox = way.x(km), toy = way.y(km);
         if (shiftX != 0 || shiftY != 0) {  // From another track it glides over.
             double k = Math.max(0, 1 - (now - shiftAt) / 60000.0);
@@ -331,8 +332,9 @@ final class Train {
     float pace() { return place.stands ? 0 : way != null && place.km >= 0 ? Math.max(0, went) : Math.max(0, speed); }
 
     /** The stop it is drawn before, though it is there or has left it already: its next one for everybody who looks at the map. Else null. */
-    Stop coming() { return way != null && place.km >= 0 && place.km < way.start - AT && last != null && !waiting && !done && !held ? last : null; }
+    Stop coming() { return way != null && place.km >= 0 && toCome && last != null && !waiting && !done && !held ? last : null; }
 
+    private boolean toCome;   // It is drawn before the stop that it was said to have left.
     private boolean reckoned;  // It left its last stop by our own reckoning.
 
     /** How much later than expected everything ahead is by now: it should have left, or been there, already. */
