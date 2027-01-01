@@ -378,7 +378,7 @@ final class SettingsPanel extends FrameLayout {
     private void trainsPage(LinearLayout page) {
         LinearLayout g = group(page);
         toggle(g, "Passenger trains", "Show Amtrak, Brightline and VIA Rail trains on the map", prefs.trains, true, () -> prefs.trains = !prefs.trains);
-        toggle(g, "Boston trains", "Show the subway and commuter trains when the map is over Boston", prefs.boston, () -> prefs.boston = !prefs.boston);
+        toggle(g, "City trains", "Show subways and local trains when the map is over Boston, Denver or Pittsburgh", prefs.metro, true, () -> prefs.metro = !prefs.metro);
         if (!prefs.trains) return;
         int n = prefs.rides.size();
         TextView tip = label(n == 0 ? "Add a train and the map will follow it whenever it runs" : "Tap a train to find it on the map", 15, SOFT, regular);

@@ -38,7 +38,7 @@ public class BostonChecks {
             {"Green-D", "3647 3821 3904", "type7=3647 type8=3821 type9=3904"}, {"Mattapan", "3265", "pcc=3265"}, {"Red", "", "red3 red3.r red3 red3.r red3 red3.r"}, {"Green-B", "", "type7 type7"}, {"Green-B", "4001", "type7=4001"}, {"CR-Providence", "1938", ""}};
         for (String[] o : t) { String got = names(m.train(o[0], o[1].isEmpty() ? new String[0] : o[1].split(" "))); is(o[0] + " " + o[1], got.equals(o[2]), got); }
         is("a number nobody knows isn't called certain", !m.sure("Green-B", new String[] {"4001"}) && !m.sure("Red", new String[0]) && m.sure("Red", new String[] {"1938"}), "");
-        is("below ground, and the one that never is", !m.open("Red") && m.open("Mattapan") && m.land("Red", true) != m.land("Red", false) && m.land("Red", true).signs.length == 2, "");
+        is("below ground, and the one that never is", !m.land("Red", false, false).open && m.land("Mattapan", false, false).open && m.land("Red", true, false) != m.land("Red", false, false) && m.land("Red", true, false).signs.length == 2, "");
         String filled = MetroScene.fill("[\"0####\",\"####\",\"#WIN\",\"#LINE\"]", "1522", 0xfff0544a, true), empty = MetroScene.fill("[\"0####\",\"####\"]", "", 0, false);
         is("its number, light and the line's color", filled.equals("[\"01522\",\"1522\",\"#f6e3ae\",\"#f0544a\"]") && empty.equals("[\" \",\" \"]"), filled + empty);
     }

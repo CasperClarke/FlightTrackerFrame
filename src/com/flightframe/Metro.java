@@ -30,10 +30,11 @@ final class Metro {
     /** What is behind a train: far goes by at share of the speed of near. */
     static final class Land {
         final float share;
+        final boolean open;     // Under the sky.
         final String far, near;
         final float[][] signs;  // Where the station's name goes: the middle, how far up, and how wide it may be.
         Land(String[] f) {
-            share = (float) Tables.number(f[3], 0, 1); far = f[4]; near = f[5];
+            share = (float) Tables.number(f[3], 0, 1); far = f[4]; near = f[5]; open = f.length > 7 && f[7].equals("1");
             String[] all = f[6].isEmpty() ? new String[0] : f[6].split(";");
             signs = new float[all.length][3];
             for (int i = 0; i < all.length; i++) { String[] v = all[i].split(","); for (int k = 0; k < 3; k++) signs[i][k] = (float) Tables.number(v[k], 0, 1000); }
@@ -53,8 +54,11 @@ final class Metro {
 
     /** What a line usually runs. */
     private static final class Usual {
-        final String line, name, way, still; final int many; final boolean turn;
-        Usual(String[] f) { line = f[1]; many = (int) Tables.number(f[2], 1, MOST); name = f[3]; turn = f[4].equals("1"); way = f[5]; still = f[6]; }
+        final String line, name, way, still, below, belowStill; final int many; final boolean turn;
+        Usual(String[] f) {
+            line = f[1]; many = (int) Tables.number(f[2], 1, MOST); name = f[3]; turn = f[4].equals("1"); way = f[5]; still = f[6];
+            below = f.length > 8 ? f[7] : way; belowStill = f.length > 8 ? f[8] : still;  // Where its next station is known to be below ground.
+        }
     }
 
     private static final int MOST = 12;  // Cars.
@@ -76,7 +80,7 @@ final class Metro {
         if (ours) take(line.toString("UTF-8"));
         if (kinds.isEmpty() || usual.isEmpty()) throw new IOException("no cars");
         for (Fleet f : fleets) known(f.name, f.turn);
-        for (Usual u : usual) { known(u.name, u.turn); if (!lands.containsKey(u.way) || !lands.containsKey(u.still)) throw new IOException(u.line + " has no background"); }
+        for (Usual u : usual) { known(u.name, u.turn); for (String l : new String[] {u.way, u.still, u.below, u.belowStill}) if (!lands.containsKey(l)) throw new IOException(u.line + " has no background"); }
     }
 
     /** From the newest livery file that has any. On a worker. */
@@ -112,10 +116,7 @@ final class Metro {
     boolean has(String route) { return of(route) != null; }
 
     /** What is behind a train of this route. */
-    Land land(String route, boolean stands) { Usual u = of(route); return u == null ? null : lands.get(stands ? u.still : u.way); }
-
-    /** Whether it always runs in the open. */
-    boolean open(String route) { Usual u = of(route); return u != null && u.way.equals("o"); }
+    Land land(String route, boolean stands, boolean below) { Usual u = of(route); return u == null ? null : lands.get(below ? stands ? u.belowStill : u.below : stands ? u.still : u.way); }
 
     private Fleet fleet(String route, String number) {
         int n;
