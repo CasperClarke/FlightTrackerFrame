@@ -180,6 +180,8 @@ A ship's card shows its next seven days, and the app uses them to tell where a s
 
 For a ship in port the card and the port's list say when it leaves (`Calls.leaving()`): by a pilots' board if that has a time, else by the schedule. Once that time is past and the ship is still there it says "Was due out", for up to 12 hours. Without a time it says that it isn't known; the app's own guess from a ship's habits is never shown as one.
 
+Ships at sea are drawn longer than docked ones (`Harbor.large()` and `moored()`). Within 60 pixels of a berth a ship under way has the scale of the docked ones, and its own little by little up to 260 pixels (`nearing()`), or one that casts off would stand next to them several times as long. All ships of a port share one scale, the one that the tightest berths leave room for. Test: `Sizes beside`.
+
 ```
 python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
 python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops

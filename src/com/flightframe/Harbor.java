@@ -570,7 +570,7 @@ final class Harbor {
         Ship looked = ship(guest);
         if (looked != null) drawVoyage(c, looked, place(looked));  // Below the ships and names.
         berths.clear();
-        List<Object[]> later = new ArrayList<>();
+        List<Object[]> later = new ArrayList<>(), piled = new ArrayList<>();
         Ship.Port lost = Party.port();
         List<Ship.Port> ports = Ship.ports;
         // The lost ones can only be found by one of them, or by somebody who looks closely there.
@@ -595,11 +595,12 @@ final class Harbor {
             }
             if (n == 0) continue;
             if (in.isEmpty()) continue;
-            stack(c, p, in, at, top, zoom);
+            if (near) piled.add(new Object[] {p, in, at, top}); else stack(c, p, in, at, top, zoom);  // Close in, once it is known how large the others are.
         }
         apart();
         fade = (float) Math.min(1, (zoom - FIRST) / 0.25);
         for (int first = 1; first >= 0; first--) for (Berth b : berths) if (guest.equals(b.ship.id()) == (first == 0)) ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, first == 0);
+        for (Object[] o : piled) { spots.add(new Object[] {((Ship.Port) o[0]).id, o[2], o[3]}); stack(c, (Ship.Port) o[0], (List<Ship>) o[1], (Float) o[2], (Float) o[3], zoom); }
         if (zoom >= NEAR) for (Berth b : berths) if (b.place.anchored) boats(c, b, perKm);
         if (zoom >= NEAR) for (Berth b : berths) if (Party.at(b.place)) Party.balloons(c, paint, b.x, b.y, b.size, b.course, (int) (b.ship.ids[0] % 97), System.currentTimeMillis());
         fade = 1;
@@ -619,6 +620,7 @@ final class Harbor {
             if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p)) continue;
             boolean chosen = guest.equals(s.id());
             float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
+            size = nearing(s, p, size, zoom, perKm);
             if (p.how == Ship.SAILING && p.shown == 1) wake(c, at, top, p.course, size);
             ship(c, s, p, at, top, size, chosen);
             if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + (chosen ? ring(size, p.course) : size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course))))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
@@ -640,7 +642,8 @@ final class Harbor {
 
     /** Seen from far away: up to three ships over the anchor. Of several none could be hit, so there the port is what a tap opens. */
     private void stack(Canvas c, Ship.Port p, List<Ship> in, float at, float top, double zoom) {
-        float long1 = zoom < 5 ? 32 : zoom < 7 ? 42 : 52, gap = long1 * 0.2f;
+        double perKm = 1 / Geo.kmPerPx(m.centerLat(), zoom);
+        float long1 = held(in.get(0), p, zoom, perKm), gap = long1 * 0.2f;
         int row = 0;
         for (Ship s : in) {
             boolean chosen = m.tracker.guest.equals(s.id());
@@ -664,6 +667,37 @@ final class Harbor {
         k *= Math.max(0.75f, Math.min(1.15f, 0.5f + metres(s) / 620));
         float real = (float) (metres(s) / 1000 * perKm);
         return Math.max(k, real);
+    }
+
+    /** How long a ship in port is drawn, at least as long as it really is. */
+    private static float moored(Ship s, double zoom, double perKm) {
+        if (zoom < FIRST) return zoom < 5 ? 32 : zoom < 7 ? 42 : 52;
+        return Math.max((float) (metres(s) / 1000 * perKm), SHORT * (float) Math.min(1, 0.45 + 0.55 * (zoom - FIRST) / (FULL - FIRST)));
+    }
+
+    /** The same beside the others of a port, where there may be little room. */
+    private float held(Ship s, Ship.Port p, double zoom, double perKm) {
+        float size = moored(s, zoom, perKm);
+        Float all = zoom < FIRST ? null : scales.get(p);
+        return all == null ? size : Math.max((float) (metres(s) / 1000 * perKm), Math.min(size, all));
+    }
+
+    private static final int BY = 60, AWAY = 260;  // Pixels from the nearest berth.
+
+    /** Those under way are drawn longer than those in port. One that casts off next to others, or comes in, has their scale, and the other one little by little. */
+    private float nearing(Ship s, Ship.Place p, float size, double zoom, double perKm) {
+        double least = AWAY / perKm;
+        Ship.Port by = null;
+        for (Ship.Port o : Ship.ports) {
+            double room = least + 15;  // No berth is farther from its port.
+            if (Math.abs(o.lat - p.lat) * 111 > room || Math.abs(turn(p.lon, o.lon)) * 111 * Math.cos(Math.toRadians(p.lat)) > room) continue;
+            if (zoom < FIRST || o.berths.isEmpty()) { double km = Geo.km(p.lat, p.lon, o.lat, o.lon); if (km < least) { least = km; by = o; } }
+            else for (Ship.Berth b : o.berths) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < least) { least = km; by = o; } }
+        }
+        if (by == null) return size;
+        float small = held(s, by, zoom, perKm);
+        double k = Math.max(0, Math.min(1, (least * perKm - BY) / (AWAY - BY)));
+        return small + (size - small) * (float) (k * k * (3 - 2 * k));
     }
 
     /** A ship at its pier. */
@@ -719,7 +753,7 @@ final class Harbor {
             put(b.place);
             if (x == GONE || x < -250 || x > m.w + 250 || y < -250 || y > m.h + 250) continue;
             b.real = (float) (metres(s) / 1000 * perKm);
-            b.size = Math.max(b.real, SHORT * (float) Math.min(1, 0.45 + 0.55 * (zoom - FIRST) / (FULL - FIRST)));
+            b.size = moored(s, zoom, perKm);
             b.course = b.place.course;
             b.x = x; b.y = y;
             berths.add(b);
@@ -727,7 +761,9 @@ final class Harbor {
         return rest;
     }
 
-    /** Ships drawn longer than they are would lie on top of each other where the piers are close. So none is longer than there is room for. */
+    private final Map<Ship.Port, Float> scales = new HashMap<>();  // The least that a ship is drawn with in a port, where it had to be less than usual.
+
+    /** Ships drawn longer than they are would lie on top of each other where the piers are close. So none is longer than there is room for, and all of a port have the same scale. */
     private void apart() {
         for (Berth a : berths) {
             double turn = Math.toRadians(a.course), ux = Math.sin(turn), uy = -Math.cos(turn);
@@ -736,6 +772,9 @@ final class Harbor {
                 a.size = Math.max(Math.max(a.real, 14), Math.min(a.size, (float) Math.max(along * 0.95, beside / 0.2)));
             }
         }
+        scales.clear();
+        for (Berth b : berths) if (b.size > b.real) { Float had = scales.get(b.place.in); if (had == null || b.size < had) scales.put(b.place.in, b.size); }
+        for (Berth b : berths) { Float all = scales.get(b.place.in); if (all != null) b.size = Math.max(b.real, Math.min(b.size, all)); }
     }
 
     private static double off(Berth b, float x, float y) { return off(b.x, b.y, b.size, b.course, x, y); }
