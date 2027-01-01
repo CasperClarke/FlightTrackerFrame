@@ -29,6 +29,7 @@ final class Weather {
     private static final long CHECK_MS = 5 * 60000;
     private static final int LOW = 2, A_MINUTE = 90;  // RainViewer allows 100 requests a minute.
     private static final float DOT = 4, SOFT = 1.25f, MORE = 0.28f;  // A sheet's dots on the screen; the smoothing, in dots; how much a sheet reaches beyond the view.
+    private static final double ENOUGH = 4;  // Smoothed over this many dots a sheet has no corners.
     static final int FOLDS = 10;  // A sheet is drawn in this many strips each way. The outer ones fade away, so that zooming out never shows its border.
     private static final String RAINVIEWER = "RainViewer", LIBRE = "LibreWXR";
     private static final String[][] RADAR = {{RAINVIEWER, "https://api.rainviewer.com/public/weather-maps.json"}, {LIBRE, "https://api.librewxr.net/public/weather-maps.json"}};
@@ -346,8 +347,14 @@ final class Weather {
         synchronized (lock) { return !active || round || !s.covers(cx, cy, w / scale, h / scale, 0) && !(plan != null && plan.cx == s.cx && plan.cy == s.cy && plan.scale == s.scale && !hurry); }
     }
 
+    /**
+     * How much of the world a dot of a sheet is wide. From close by, a pixel of the pictures is smoothed over a hundred dots and more: that took a
+     * minute of work, for what far fewer dots show just as well, as they are drawn softly too. all: so many pixels the pictures have around the world.
+     */
+    static double step(double scale, double wide, long all) { return Math.max(DOT / scale, Math.min(wide / 32, Look.SMOOTH / all / ENOUGH)); }
+
     private void paintSheet(Sheet s, Moment at) {
-        double step = DOT / s.scale;
+        double step = step(s.scale, s.wide, size << s.z);
         int wide = (int) Math.ceil(s.wide / step), tall = (int) Math.ceil(s.tall / step);
         double[] xs = new double[wide], ys = new double[tall];
         for (int i = 0; i < wide; i++) xs[i] = s.cx + ((i + 0.5) / wide - 0.5) * s.wide;
