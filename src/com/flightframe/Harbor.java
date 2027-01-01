@@ -150,8 +150,34 @@ final class Harbor {
     private static double turn(double from, double to) { double d = (to - from) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
 
     /** before: where they were drawn a moment ago. */
-    private void glide(Map<Ship, Ship.Place> before, long real, double passed) {
-        for (Map.Entry<Ship, Ship.Place> e : before.entrySet()) glide(e.getKey(), e.getValue(), real, passed);
+    private void glide(Map<Ship, Ship.Place> before, long now, long real, double passed) {
+        for (Map.Entry<Ship, Ship.Place> e : before.entrySet()) if (!hidden.contains(e.getKey())) glide(e.getKey(), e.getValue(), real, passed);
+        for (java.util.Iterator<Ship> i = hidden.iterator(); i.hasNext(); ) {
+            Ship s = i.next();
+            if (source.waits(s, now)) continue;
+            i.remove();
+            Ship.Place p = places.get(s);
+            if (p == null || p.how == Ship.LOST || !put(p)) continue;
+            Glide g = new Glide();  // It fades in where it is.
+            g.course = g.to = g.now = p.course; g.drawn = real; g.least = FADE_MS; g.fades = true; g.done = 0.5;
+            g.at = new double[][] {{p.lat, p.lon}, {p.lat, p.lon}};
+            measure(g);
+            glides.put(s, g);
+        }
+        if (!source.placed && !source.late()) hidden.addAll(Ship.all);  // Once shown, it stays.
+        for (Ship s : Ship.all) s.found = false;
+    }
+
+    private final java.util.Set<Ship> hidden = new java.util.HashSet<>();  // Since the start, until it is known where they are.
+
+    boolean waits(Ship s) { return hidden.contains(s); }
+
+    /** Those of a port that are shown. */
+    private List<Ship> out(List<Ship> in) {
+        if (in == null || hidden.isEmpty()) return in;
+        List<Ship> l = new ArrayList<>();
+        for (Ship s : in) if (!waits(s)) l.add(s);
+        return l;
     }
 
     /** a: where it was drawn, so many milliseconds ago. */
@@ -182,7 +208,7 @@ final class Harbor {
             if (way != null) g.at = way;
             // One that turns out to be behind doesn't sail backward for miles.
             boolean back = km > 0.5 && a.how == Ship.SAILING && way != null && Math.abs(turn(a.course, Geo.bearing(a.lat, a.lon, way[1][0], way[1][1]))) > 100;
-            g.fades = off > 12 && (way == null || back);
+            g.fades = off > 12 && (way == null || back || s.found);
         }
         measure(g);
         glides.put(s, g);
@@ -306,7 +332,7 @@ final class Harbor {
         tickAt = now / 1000;
         Tracker t = m.tracker;
         if (!on()) {
-            if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); placedFor = -1; }
+            if (!places.isEmpty()) { places.clear(); lying.clear(); glides.clear(); hidden.clear(); placedFor = -1; }
             chart = null; charted = false;
             sought = null;
             if (mine(t.guest)) t.guestOver("Cruise ships are turned off");
@@ -315,10 +341,11 @@ final class Harbor {
         own();
         source.busy = busy(now);
         source.shown = shown();
+        source.waiting = waiting();
         source.tick(now, sought != null ? sought : ship(t.guest));
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
-        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0) {
+        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || !hidden.isEmpty() && source.late()) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
             long placed = placedAt;
@@ -338,7 +365,8 @@ final class Harbor {
             if (lying.containsKey(Party.port())) Party.few(lying.get(Party.port()), places);
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
             if (lying.containsKey(Party.port())) Party.anchor(lying.get(Party.port()), places);
-            glide(before, real, real - placed);
+            glide(before, now, real, real - placed);
+            source.placed = source.opened;
         } else onward(ship(t.guest), now, SystemClock.elapsedRealtime());
         if (heardFor != source.version) {
             heardFor = source.version;
@@ -368,6 +396,14 @@ final class Harbor {
         long since = System.currentTimeMillis() - Ships.SILENT;  // Longer ago, it isn't asked for that often anyway.
         for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey().heard > since && e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
         return all.size() > MANY ? Collections.<Ship>emptyList() : all;
+    }
+
+    /** Those that would be on the screen, but wait. */
+    private List<Ship> waiting() {
+        if (hidden.isEmpty()) return Collections.emptyList();
+        List<Ship> all = new ArrayList<>();
+        for (Ship s : hidden) { Ship.Place p = places.get(s); if (p != null && p.how != Ship.LOST && !Party.at(p) && put(p)) all.add(s); }
+        return all;
     }
 
     /** Those on the screen that leave a port or come in, and then those that lie in one that is looked at from close by: they may cast off any minute. */
@@ -570,13 +606,13 @@ final class Harbor {
         Ship looked = ship(guest);
         if (looked != null) drawVoyage(c, looked, place(looked));  // Below the ships and names.
         berths.clear();
-        List<Object[]> later = new ArrayList<>();
+        List<Object[]> later = new ArrayList<>(), piled = new ArrayList<>();
         Ship.Port lost = Party.port();
         List<Ship.Port> ports = Ship.ports;
         // The lost ones can only be found by one of them, or by somebody who looks closely there.
         if (lost != null && (zoom >= HIDDEN || guest.equals(lost.id) || looked != null && Party.at(place(looked))) && put(lost)) { ports = new ArrayList<>(ports); ports.add(lost); }
         for (int first = 1; first >= 0; first--) for (Ship.Port p : ports) {
-            List<Ship> in = lying.get(p);
+            List<Ship> in = out(lying.get(p));
             int n = in == null ? 0 : in.size();
             boolean picked = guest.equals(p.id);
             if (n > 0 || picked ? first == 0 : first == 1) continue;
@@ -595,11 +631,12 @@ final class Harbor {
             }
             if (n == 0) continue;
             if (in.isEmpty()) continue;
-            stack(c, p, in, at, top, zoom);
+            if (near) piled.add(new Object[] {p, in, at, top}); else stack(c, p, in, at, top, zoom);  // Close in, once it is known how large the others are.
         }
         apart();
         fade = (float) Math.min(1, (zoom - FIRST) / 0.25);
         for (int first = 1; first >= 0; first--) for (Berth b : berths) if (guest.equals(b.ship.id()) == (first == 0)) ship(c, b.ship, b.place, b.x, b.y, b.size, b.course, first == 0);
+        for (Object[] o : piled) { spots.add(new Object[] {((Ship.Port) o[0]).id, o[2], o[3]}); stack(c, (Ship.Port) o[0], (List<Ship>) o[1], (Float) o[2], (Float) o[3], zoom); }
         if (zoom >= NEAR) for (Berth b : berths) if (b.place.anchored) boats(c, b, perKm);
         if (zoom >= NEAR) for (Berth b : berths) if (Party.at(b.place)) Party.balloons(c, paint, b.x, b.y, b.size, b.course, (int) (b.ship.ids[0] % 97), System.currentTimeMillis());
         fade = 1;
@@ -616,9 +653,10 @@ final class Harbor {
         }
         for (Ship s : Ship.all) {
             Ship.Place p = places.get(s);
-            if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || !put(p)) continue;
+            if (p == null || p.how != Ship.SAILING && p.how != Ship.STILL || waits(s) || !put(p)) continue;
             boolean chosen = guest.equals(s.id());
             float at = x, top = y, size = Math.max(chosen ? 90 : 0, large(s, zoom, perKm));
+            size = nearing(s, p, size, zoom, perKm);
             if (p.how == Ship.SAILING && p.shown == 1) wake(c, at, top, p.course, size);
             ship(c, s, p, at, top, size, chosen);
             if (zoom >= 5.5 || chosen) name(c, s.id(), s.name, at, top + 18 + (chosen ? ring(size, p.course) : size * (0.05f + 0.4f * (float) Math.abs(Math.cos(Math.toRadians(p.course))))), chosen ? 15 : 13, p.guess ? 0.75f : 1, chosen);
@@ -640,7 +678,8 @@ final class Harbor {
 
     /** Seen from far away: up to three ships over the anchor. Of several none could be hit, so there the port is what a tap opens. */
     private void stack(Canvas c, Ship.Port p, List<Ship> in, float at, float top, double zoom) {
-        float long1 = zoom < 5 ? 32 : zoom < 7 ? 42 : 52, gap = long1 * 0.2f;
+        double perKm = 1 / Geo.kmPerPx(m.centerLat(), zoom);
+        float long1 = held(in.get(0), p, zoom, perKm), gap = long1 * 0.2f;
         int row = 0;
         for (Ship s : in) {
             boolean chosen = m.tracker.guest.equals(s.id());
@@ -664,6 +703,37 @@ final class Harbor {
         k *= Math.max(0.75f, Math.min(1.15f, 0.5f + metres(s) / 620));
         float real = (float) (metres(s) / 1000 * perKm);
         return Math.max(k, real);
+    }
+
+    /** How long a ship in port is drawn, at least as long as it really is. */
+    private static float moored(Ship s, double zoom, double perKm) {
+        if (zoom < FIRST) return zoom < 5 ? 32 : zoom < 7 ? 42 : 52;
+        return Math.max((float) (metres(s) / 1000 * perKm), SHORT * (float) Math.min(1, 0.45 + 0.55 * (zoom - FIRST) / (FULL - FIRST)));
+    }
+
+    /** The same beside the others of a port, where there may be little room. */
+    private float held(Ship s, Ship.Port p, double zoom, double perKm) {
+        float size = moored(s, zoom, perKm);
+        Float all = zoom < FIRST ? null : scales.get(p);
+        return all == null ? size : Math.max((float) (metres(s) / 1000 * perKm), Math.min(size, all));
+    }
+
+    private static final int BY = 60, AWAY = 260;  // Pixels from the nearest berth.
+
+    /** Those under way are drawn longer than those in port. One that casts off next to others, or comes in, has their scale, and the other one little by little. */
+    private float nearing(Ship s, Ship.Place p, float size, double zoom, double perKm) {
+        double least = AWAY / perKm;
+        Ship.Port by = null;
+        for (Ship.Port o : Ship.ports) {
+            double room = least + 15;  // No berth is farther from its port.
+            if (Math.abs(o.lat - p.lat) * 111 > room || Math.abs(turn(p.lon, o.lon)) * 111 * Math.cos(Math.toRadians(p.lat)) > room) continue;
+            if (zoom < FIRST || o.berths.isEmpty()) { double km = Geo.km(p.lat, p.lon, o.lat, o.lon); if (km < least) { least = km; by = o; } }
+            else for (Ship.Berth b : o.berths) { double km = Geo.km(p.lat, p.lon, b.lat, b.lon); if (km < least) { least = km; by = o; } }
+        }
+        if (by == null) return size;
+        float small = held(s, by, zoom, perKm);
+        double k = Math.max(0, Math.min(1, (least * perKm - BY) / (AWAY - BY)));
+        return small + (size - small) * (float) (k * k * (3 - 2 * k));
     }
 
     /** A ship at its pier. */
@@ -719,7 +789,7 @@ final class Harbor {
             put(b.place);
             if (x == GONE || x < -250 || x > m.w + 250 || y < -250 || y > m.h + 250) continue;
             b.real = (float) (metres(s) / 1000 * perKm);
-            b.size = Math.max(b.real, SHORT * (float) Math.min(1, 0.45 + 0.55 * (zoom - FIRST) / (FULL - FIRST)));
+            b.size = moored(s, zoom, perKm);
             b.course = b.place.course;
             b.x = x; b.y = y;
             berths.add(b);
@@ -727,7 +797,9 @@ final class Harbor {
         return rest;
     }
 
-    /** Ships drawn longer than they are would lie on top of each other where the piers are close. So none is longer than there is room for. */
+    private final Map<Ship.Port, Float> scales = new HashMap<>();  // The least that a ship is drawn with in a port, where it had to be less than usual.
+
+    /** Ships drawn longer than they are would lie on top of each other where the piers are close. So none is longer than there is room for, and all of a port have the same scale. */
     private void apart() {
         for (Berth a : berths) {
             double turn = Math.toRadians(a.course), ux = Math.sin(turn), uy = -Math.cos(turn);
@@ -736,6 +808,9 @@ final class Harbor {
                 a.size = Math.max(Math.max(a.real, 14), Math.min(a.size, (float) Math.max(along * 0.95, beside / 0.2)));
             }
         }
+        scales.clear();
+        for (Berth b : berths) if (b.size > b.real) { Float had = scales.get(b.place.in); if (had == null || b.size < had) scales.put(b.place.in, b.size); }
+        for (Berth b : berths) { Float all = scales.get(b.place.in); if (all != null) b.size = Math.max(b.real, Math.min(b.size, all)); }
     }
 
     private static double off(Berth b, float x, float y) { return off(b.x, b.y, b.size, b.course, x, y); }
@@ -1006,19 +1081,19 @@ final class Harbor {
         Ship.Port in = p.how == Ship.DOCKED ? p.in : null;
         boolean here = false, said = s.listed || s.to == null || s.to == in || p.how == Ship.LATE || p.lands <= now;  // Whether these two already have a line.
         for (Calls.Call c : all) {
-            if (c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR) here = true;
+            if (c.at(in, now)) here = true;
             if (c.port == s.to && c.begins() - Calls.DAY < p.lands && p.lands < c.over() + Calls.DAY) said = true;
         }
         int bare = -1;  // The first of the days without anything.
         for (int d = today; d <= today + DAYS; d++) {
             List<Stop> some = new ArrayList<>();
             if (d < today + DAYS) {
-                if (d == today && in != null && !here) some.add(new Stop(day(d, today, true), in.name, "In port now", true));
+                if (d == today && in != null && !here) some.add(new Stop(day(d, today, true), in.name, leaves(s, in, now), true));
                 if (d == today && p.how == Ship.LATE) some.add(new Stop(day(d, today, true), p.in.name, "Was due " + when(p.lands, p.in), false));
                 for (Calls.Call c : all) {
                     if (c.day != d && !(d == today && c.day < d)) continue;
-                    boolean on = c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR;
-                    some.add(new Stop(day(d, today, true), c.port.name, hours(c, on), on));
+                    boolean on = c.at(in, now);
+                    some.add(new Stop(day(d, today, true), c.port.name, on ? leaves(s, in, now) : hours(c), on));
                 }
                 if (!said && (s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands)) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands, s.to.zone()), false)); said = true; }
             }
@@ -1050,13 +1125,19 @@ final class Harbor {
         return from != null && Geo.km(from.lat, from.lon, next.lat, next.lon) > 8 * 24 * (comes - left);
     }
 
+    /** What is known about when a ship leaves the port it lies in. */
+    private String leaves(Ship s, Ship.Port in, long now) {
+        Calls.Leaving l = Calls.leaving(s, in, now);
+        return l == null ? "Leaving time not known" : (l.at < now ? "Was due out " : l.likely ? "Likely leaves " : "Leaves ") + when(l.at, in);
+    }
+
     /** On the port's own clock, as the ship's guests know it, and then on the frame's. */
-    private String hours(Calls.Call c, boolean on) {
+    private String hours(Calls.Call c) {
         if (c.arrives > 0 && c.leaves > 0) {
             String[] s = Times.span(c.arrives, c.leaves, c.clock(), m.prefs.here(), m.prefs.wholeDay);
             return s[0] + (s[1] == null ? "" : " (" + s[1] + ")");
         }
-        return on ? "In port now" : c.arrives > 0 ? "From " + m.prefs.time(c.arrives, c.clock()) : c.leaves > 0 ? "Until " + m.prefs.time(c.leaves, c.clock()) : c.likely ? "Likely" : "Time not listed";
+        return c.arrives > 0 ? "From " + m.prefs.time(c.arrives, c.clock()) : c.leaves > 0 ? "Until " + m.prefs.time(c.leaves, c.clock()) : c.likely ? "Likely" : "Time not listed";
     }
 
     /** The picture on a ship's card. The first time it appears when all of it is painted, not the pier before the ship. */
@@ -1086,6 +1167,12 @@ final class Harbor {
         String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands, s.to) : "");
         String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : origin == null ? null : new String[] {"From", origin.name},
             {docked ? s.usual ? "Likely next" : "Next" : s.usual ? "Likely to" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
+        if (p.how == Ship.DOCKED && !lost) {
+            Calls.Leaving l = Calls.leaving(s, p.in, System.currentTimeMillis());
+            boolean late = l != null && l.at < System.currentTimeMillis();
+            lines = new String[][] {lines[0], {late ? "Was due out" : l != null && l.likely ? "Likely leaves" : "Leaves", l == null ? "Not known yet" : when(l.at, p.in)}, lines[1]};
+            if (!listed) body += 26;
+        }
         if (lost) { String was = Party.bound(s); lines = new String[][] {{"Lost, partying in", p.in.name}, {"Was bound for", was.isEmpty() ? "Nobody knows" : was}}; }
         float tight = 1;
         if (listed) {
@@ -1116,11 +1203,10 @@ final class Harbor {
         y += 60;
         if (listed) week(c, week, x, y - 4, inner, tight);
         else {
-            if (lines[0] != null) {
-                line(c, lines[0][0], lines[0][1], x, y, inner);
-                y += 26 + more(lines[0][0], lines[0][1], inner);
+            for (String[] l : lines) if (l != null) {
+                line(c, l[0], l[1], x, y, inner);
+                y += 26 + more(l[0], l[1], inner);
             }
-            line(c, lines[1][0], lines[1][1], x, y, inner);
         }
         String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (s.posted && s.in != null ? p.guess ? "Estimated. Pilots' board " : "In port by the pilots' board " : p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
             + (listed ? ". Port times, can change" : p.guess && !s.supposed() && !s.said.isEmpty() ? ", bound for " + s.said : "");
@@ -1228,7 +1314,7 @@ final class Harbor {
         for (int i = from; i < Math.min(many, from + n); i++, y += row) {
             final Ship s = all.get(i);
             Ship.Place p = place(s);
-            row(c, s.brief(), s.id(), new RectF(x - 12, y, x + inner + 12, y + row), Party.at(p) ? "Heard " + ago(s) : here ? p.how == Ship.LATE ? "Was due " + when(p.lands, p.in) : p.guess ? "Estimated" : "" : when(p.lands, s.to), () -> open(s.id()));
+            row(c, s.brief(), s.id(), new RectF(x - 12, y, x + inner + 12, y + row), Party.at(p) ? "Heard " + ago(s) : here ? p.how == Ship.LATE ? "Was due " + when(p.lands, p.in) : p.guess && Calls.leaving(s, p.in, System.currentTimeMillis()) == null ? "Estimated" : leaves(s, p.in, System.currentTimeMillis()) : when(p.lands, s.to), () -> open(s.id()));
         }
         return y + (from + n - many > 0 && from > 0 ? (from + n - many) * row : 0);
     }

@@ -34,6 +34,8 @@ final class Calls {
         /** The latest it comes in. Ships come in the morning, so without a time that is early in the afternoon. */
         long latest() { return arrives > 0 ? arrives + 2 * Ship.HOUR : likely ? begins() + 14 * Ship.HOUR : over(); }
         long begins() { return arrives > 0 ? arrives : day * DAY - zone; }
+        /** Whether a ship that lies in that port now is there for this call. */
+        boolean at(Ship.Port in, long now) { return port == in && begins() - DAY / 2 <= now && now < over() + DAY / 2; }
         int lastDay() { return leaves > 0 ? Math.max(day, (int) Math.floor((leaves + zone) / (double) DAY)) : day; }
     }
 
@@ -158,6 +160,21 @@ final class Calls {
         long sails = (long) (Geo.km(s.told.lat, s.told.lon, c.port.lat, c.port.lon) / (c.likely ? 37 : FAST) * Ship.HOUR);
         long gone = c.leaves > 0 ? c.leaves : (c.arrives > 0 ? c.arrives : c.begins() + 5 * Ship.HOUR) + (c.likely ? 6 : 3) * Ship.HOUR;
         return gone + sails <= s.toldDue + 2 * Ship.HOUR || s.toldDue + 4 * Ship.HOUR + sails <= c.latest();
+    }
+
+    /** When a ship that lies in that port is to leave it: what a board says goes first, then its schedule. Null when neither has a time. */
+    static final class Leaving {
+        final long at;
+        final boolean likely;
+        Leaving(long at, boolean likely) { this.at = at; this.likely = likely; }
+    }
+
+    static Leaving leaving(Ship s, Ship.Port in, long now) {
+        // As planned. In of() a ship that is still there after that leaves half an hour from now, again and again.
+        for (Boards.Visit v : Boards.of(s)) if (v.port == in && v.state == Boards.IN && v.goes > 0 && v.comes < now && now < v.goes + DAY / 2) return new Leaving(v.goes, false);
+        Call on = null;
+        for (Call c : of(s)) if (c.at(in, now) && c.leaves > 0 && (on == null || !c.likely || on.likely)) on = c;
+        return on == null ? null : new Leaving(on.leaves, on.likely);
     }
 
     /** The next port that the ship can be on its way to, or null. Only a day and a half ahead: there may be a stop between that no calendar has. */

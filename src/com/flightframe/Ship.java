@@ -353,6 +353,8 @@ final class Ship {
     long sails;           // When it leaves "in" by the port's calendar, 0 when that isn't known.
     boolean listed;       // "to" comes from a port's calendar, not from the ship.
     boolean usual;        // Or only from what it usually does.
+    boolean answered;     // The service said something about it, or that it has nothing, since the start.
+    boolean found;        // That or its first way came just now: if it isn't where it was drawn, it fades over there.
     long askedAt;         // When the service was last asked about it, by the time since the start.
     long heard;           // When it was last really heard. "at" can be later: when it is thought to have come into "in", see onward().
     Port told;            // Where it said that it goes, and when it wants to be there. Null without a time.
