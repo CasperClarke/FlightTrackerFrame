@@ -75,6 +75,7 @@ final class MapView extends View {
     final Harbor harbor;
     final Railway railway;
     final Subway subway;
+    final Roads roads;
     final Forecast forecast;  // The weather at what is on the card.
     final Scene scene;  // The moving picture on a card, a view of its own, as it is drawn again all the time.
     private final PlaneScene air;
@@ -105,6 +106,7 @@ final class MapView extends View {
     private String messageGuest = "";          // Of a launch or station, for a tap.
 
     private Airports.Airport messageAirport;   // Where a tap on the message leads, or null.
+    private String messageStation = "";        // The watched station it is about, or "".
     private String messagePort = "";  // The code of the cruise port it is about, or "".
     private Plane messagePlane;                // Likewise.
 
@@ -168,6 +170,7 @@ final class MapView extends View {
         harbor = new Harbor(context, this);
         railway = new Railway(context, this);
         subway = new Subway(context, this);
+        roads = new Roads(context, this);
         forecast = new Forecast(tracker.feed::askWeather);
         forecast.radar = (lat, lon) -> prefs.weather && prefs.hasHome ? weather.at(lat, lon) : Weather.UNKNOWN;
         scene = new Scene(context, this);
@@ -476,7 +479,7 @@ final class MapView extends View {
         messageTitle = title; messageDetail = detail; messageImportant = important;
         messageAt = SystemClock.uptimeMillis();
         messageAirport = null;
-        messagePort = "";
+        messagePort = messageStation = "";
         messagePlane = null;
         messageSanta = false;
         messageGuest = "";
@@ -494,6 +497,12 @@ final class MapView extends View {
     void portNews(String port, String title, String detail) {
         message(title, detail, true);
         messagePort = port;
+    }
+
+    /** A train came into a watched station or left it. A tap goes to the station. */
+    void stationNews(String station, String title, String detail) {
+        message(title, detail, true);
+        messageStation = station;
     }
 
     /** Points out a rare aircraft, unless there is something else to read. It stays a little longer, for people to come and look. */
@@ -1302,6 +1311,7 @@ final class MapView extends View {
         fast |= tinting;
         if (prefs.hasHome) { if (round() > 0) drawCountries(c); else drawNames(c); drawAirports(c); }
         drawHome(c);
+        roads.draw(c);   // Below all that moves.
         subway.draw(c);  // Below the long-distance trains.
         railway.draw(c);
         harbor.draw(c);
@@ -1414,6 +1424,7 @@ final class MapView extends View {
         k = k * 31 + harbor.showing();
         k = k * 31 + railway.showing();
         k = k * 31 + subway.showing();
+        k = k * 31 + roads.credit().length();
         k = k * 31 + (log == null ? 0 : STOPS.equals(log) ? 1 + tracker.recall.version * 7 + older + tracker.guest.hashCode() : log.hashCode() + logOf + tracker.log.version);
         for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.carried ? 5 : t.live() ? t.plane.airborne() ? 2 : tracker.taxiing(t.plane) ? 3 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
@@ -4107,7 +4118,7 @@ final class MapView extends View {
         for (Tiles.Tile t : sharpTiles) if (t != null) { day += ", USGS The National Map"; break; }
         String radar = prefs.weather ? weather.credit() : "", sky = prefs.clouds ? clouds.credit() : "";
         if (!sky.isEmpty() && !sky.equals(radar)) radar += (radar.isEmpty() ? "" : ", ") + sky;
-        String live = (prefs.planes ? ", adsb.fi, adsb.lol, FreeFlightMap" : "") + (radar.isEmpty() ? "" : ", " + radar) + (prefs.planes && tracker.wideView ? ", OpenSky Network" : "") + railway.credit() + subway.credit() + space.credit() + harbor.credit();
+        String live = (prefs.planes ? ", adsb.fi, adsb.lol, FreeFlightMap" : "") + (radar.isEmpty() ? "" : ", " + radar) + (prefs.planes && tracker.wideView ? ", OpenSky Network" : "") + railway.credit() + subway.credit() + roads.credit() + space.credit() + harbor.credit();
         String credit = (live.isEmpty() ? "" : live.substring(2) + "  \u00b7  ") + (nightShown ? "NASA Black Marble" + (day.isEmpty() ? "" : ", ") : "") + day
                 + (round() > 0 ? "  \u00b7  Natural Earth" + (harbor.on() ? ", \u00a9 OpenStreetMap contributors" : "") : "  \u00b7  \u00a9 OpenStreetMap, OpenMapTiles, OpenFreeMap");
         text.setTypeface(regular);
@@ -4156,7 +4167,9 @@ final class MapView extends View {
         if (messageSanta) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; tracker.followSanta(); }));
         final String port = messagePort;
         if (!port.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; if (harbor.port("D" + port) != null) pick("D" + port); }));
-        if (to == null && port.isEmpty() && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
+        final String platform = messageStation;
+        if (!platform.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; pick(platform); }));
+        if (to == null && port.isEmpty() && platform.isEmpty() && !messageSanta && messageGuest.isEmpty() && messagePlane == null) buttons.add(new Button(new RectF(rect), () -> messageTitle = null, false));
         final String guest = messageGuest;
         if (!guest.isEmpty()) buttons.add(new Button(new RectF(rect), () -> { messageTitle = null; space.open(guest); }));
         final Plane it = messagePlane;

@@ -12,7 +12,7 @@ import android.util.Log;
 import java.io.IOException;
 
 /**
- * A bing bong when a tracked aircraft takes off or lands, a horn when a ship leaves port or comes in, and for a rocket a voice and the
+ * A bing bong when a tracked aircraft takes off or lands or a train comes into a watched station or leaves it, a horn when a ship leaves port or comes in, and for a rocket a voice and the
  * engines. Only while the map can be seen, and not in the night hours. Main thread only.
  */
 final class Sounds {
@@ -52,6 +52,9 @@ final class Sounds {
     void plane(Plane p, boolean looked, long now) {
         if (moves.plane(p.hex, p.airborne(), p.ground, p.above, p.climbFpm, looked, now) != Moves.NOTHING) play(CHIME);
     }
+
+    /** A train has just left a watched station or come in. */
+    void train() { play(CHIME); }
 
     /** A ship has just left port or come in. */
     void ship() { play(HORN); }

@@ -53,7 +53,7 @@ final class Railway {
     private final Map<String, Object> zones = new HashMap<>();
     private final RailScene scene;
     private int knownFor = -1;
-    private long tickAt, seenNow;
+    private long tickAt, seenNow, newsAt;
 
     Railway(Context context, MapView m) {
         this.m = m;
@@ -61,11 +61,73 @@ final class Railway {
         source = new Trains(m.tracker.feed::askTrains);
         art = new TrainArt(this.context, m.tracker.feed::askTrains, m.medium, () -> { m.refresh(); m.panels.invalidate(); });
         scene = new RailScene(this.context, m.tracker.feed::askTrains, art, () -> { m.scene.invalidate(); m.panels.invalidate(); });
+        news = new StationNews(m.prefs, new StationNews.Host() {
+            @Override public boolean reading() { return m.reading(); }
+            @Override public void tell(String station, String title, String detail) { m.stationNews(station, title, detail); }
+            @Override public void chime() { if (m.tracker.sounds != null) m.tracker.sounds.train(); }
+        });
         m.tracker.rides = new Tracker.Rides() {
             @Override public String running(String key) { Train t = on() && key.startsWith("T") ? byKey.get(key) : null; return t == null || t.sits(System.currentTimeMillis()) || !t.shown(System.currentTimeMillis()) ? null : t.id; }
             @Override public String name(String key) { Train t = byKey.get(key); return t == null ? key.substring(1) : t.title(); }
+            @Override public boolean station(String id) { return id.startsWith("V") ? Railway.this.station(id) != null : m.subway.on() && news.place(id) != null; }
             @Override public List<Tour.Stop> sights() { return Railway.this.sights(); }
         };
+    }
+
+    /** What is told of watched stations, those of the cities too. */
+    final StationNews news;
+    private boolean placing;
+    Rails rails() { return on() ? rails : null; }
+
+    /** The stations of the cities are read once somebody watches one or looks for one. */
+    void places() {
+        if (placing) return;
+        placing = true;
+        m.tracker.feed.askTrains(() -> { final List<StationNews.Place> all = StationNews.load(context); m.post(() -> news.know(all)); });
+    }
+    /** A city came or went. */
+    void placesAgain() { boolean had = placing; placing = false; if (had) places(); }
+
+    /** Stations by what was typed: what the map calls each, its name, and whose it is. Those that begin with it first. */
+    List<String[]> stations(String typed) {
+        List<String[]> first = new ArrayList<>(), then = new ArrayList<>();
+        String s = plain(typed);
+        if (s.length() < 2) return first;
+        java.util.Set<String> both = new java.util.HashSet<>();
+        if (rails() != null) for (Rails.Station r : rails.byCode.values()) {
+            if (r.twin) continue;
+            String twin = m.subway.on() ? news.twin(r) : "";
+            StationNews.Place p = twin.isEmpty() ? null : news.place(twin);
+            String name = plain(r.name), also = p == null ? "" : plain(p.name);
+            if (!name.contains(s) && !also.contains(s)) continue;
+            both.add(twin);
+            (name.startsWith(s) ? first : then).add(new String[] {"V" + r.code, r.name, p == null ? "Passenger trains" : "All trains"});
+        }
+        if (m.subway.on()) for (StationNews.Place p : news.places) {
+            String name = plain(p.name);
+            if (!name.contains(s) && !plain(p.city + " " + p.name).contains(s) || both.contains(p.id)) continue;
+            (name.startsWith(s) ? first : then).add(new String[] {p.id, p.name, p.city});
+        }
+        java.util.Comparator<String[]> order = (a, b) -> a[1].length() != b[1].length() ? Integer.compare(a[1].length(), b[1].length()) : (a[1] + a[0]).compareTo(b[1] + b[0]);
+        Collections.sort(first, order); Collections.sort(then, order);
+        first.addAll(then);
+        return first;
+    }
+    private static String plain(String s) { return s.toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9]+", " ").trim(); }
+
+    /** The button on a station's card. */
+    void watchButton(Canvas c, final String id, final String name, RectF at) {
+        final boolean on = m.prefs.station(id);
+        m.textButton(c, on ? "Watching \u2713" : "Watch", at, !on, () -> watch(id, name, !on));
+    }
+
+    private void watch(String id, String name, boolean on) {
+        if (on && m.prefs.stations.size() >= Prefs.MAX_STATIONS) { m.message("Already watching " + Prefs.MAX_STATIONS + " stations", "Remove one in Settings, under Trains", false); return; }
+        m.prefs.station(id, name, on);
+        if (on) m.tracker.hold(id); else m.tracker.unwatched(id, name);
+        boolean shows = id.startsWith("V") ? m.prefs.stationAlerts : m.prefs.metroAlerts, heard = m.prefs.stationChimes && m.prefs.sounds;
+        m.message(on ? "Watching " + name : "No longer watching " + name, !on ? "It's off your list" : heard ? "A chime plays when trains come and go" : shows ? "Trains that come and go will show up here" : "Turn on Sounds in Settings to hear trains come and go", false);
+        m.panels.invalidate();
     }
 
     static boolean mine(String id) { return id.startsWith("T") || id.startsWith("V"); }
@@ -79,6 +141,11 @@ final class Railway {
 
     /** Called for every drawing. */
     void tick(long now) {
+        if (now / 1000 != newsAt) {
+            newsAt = now / 1000;
+            if (!m.prefs.stations.isEmpty()) places();
+            news.tick(now, SystemClock.elapsedRealtime());
+        }
         if (!on()) { if (rails != null || !source.all.isEmpty() || loading) clear(); return; }
         if (now / 1000 == tickAt) return;
         tickAt = now / 1000;
@@ -120,9 +187,12 @@ final class Railway {
         Train looked = train(t.guest);
         watched.clear();
         for (String s : m.prefs.rides) watched.add(s.substring(0, s.indexOf(' ')));
+        source.awaited = false;
+        for (String s : m.prefs.stations) source.awaited |= s.startsWith("V");
         source.tick(rails, looked, watched);
         if (knownFor != source.version) {
             knownFor = source.version;
+            if (source.awaited) news.trains(source.all, rails, now);
             byId.clear();
             for (Train r : source.all) byId.put(r.id, r);
             byKey.clear();
@@ -578,8 +648,9 @@ final class Railway {
 
     /** Stands for what the card shows. */
     long showing() {
-        if (!on()) return 0;
-        long k = m.tracker.guest.hashCode() + source.version * 7L;
+        long halts = m.prefs.stations.isEmpty() || !on() && !m.subway.on() ? 0 : m.prefs.stations.hashCode() * 31L + counted() * 7;
+        if (!on()) return halts;
+        long k = halts * 31 + m.tracker.guest.hashCode() + source.version * 7L;
         for (String s : m.prefs.rides) k = k * 31 + s.hashCode();
         if (!m.prefs.rides.isEmpty() || mine(m.tracker.guest)) k = k * 31 + System.currentTimeMillis() / 20000;
         Train t = train(m.tracker.guest);
@@ -650,7 +721,7 @@ final class Railway {
 
     /** To a train by its number, or a station by its name for the map. */
     void open(String id) {
-        if (id.startsWith("V")) { m.pick(id); return; }
+        if (id.startsWith("V") || id.startsWith("M@")) { m.pick(id); return; }
         Train t = byKey.get(Train.key(id));
         if (t == null || !t.shown(System.currentTimeMillis())) { m.message(t == null ? "That train isn't running now" : t.title() + " hasn't left yet", t == null ? "It shows up here when it sets out" : state(t, System.currentTimeMillis()), false); return; }
         m.pick(t.id);
@@ -673,7 +744,9 @@ final class Railway {
 
     /** The trains somebody watches. */
     float rows(Canvas c, float top, boolean draw) {
-        int n = on() ? m.prefs.rides.size() : 0;
+        List<String> halts = new ArrayList<>();
+        for (String s : m.prefs.stations) if (s.startsWith("V") ? on() : m.subway.on() && Transit.of(s).there) halts.add(s);
+        int rides = on() ? m.prefs.rides.size() : 0, n = rides + halts.size();
         float row = 42, right = m.w - 22;
         int fields = m.tracker.boards.size();
         n = (int) Math.min(n, (m.h - 90 - top - 12 - (fields == 0 ? 0 : fields * 48 + 24)) / row);
@@ -684,13 +757,54 @@ final class Railway {
         m.panel(c, box, 28);
         long now = System.currentTimeMillis();
         for (int i = 0; i < n; i++) {
+            RectF area = new RectF(box.left + 6, top + 6 + i * row, box.right - 6, top + 6 + (i + 1) * row);
+            if (i >= rides) {
+                final String halt = halts.get(i - rides), id = Prefs.first(halt);
+                row(c, halt.substring(id.length() + 1), id, area, busy(id), () -> m.pick(id));
+                continue;
+            }
             String s = m.prefs.rides.get(i);
             final String key = s.substring(0, s.indexOf(' '));
             Train t = byKey.get(key);
             String state = t == null ? source.answeredAt == 0 ? "" : "Not running" : t.done ? "Arrived" : t.waiting ? m.prefs.when(t.last.departs(), null) : t.place.stands ? "Stopped" : late(t.late(now));
-            row(c, s.substring(s.indexOf(' ') + 1) + " " + number(key), t == null ? "" : t.id, new RectF(box.left + 6, top + 6 + i * row, box.right - 6, top + 6 + (i + 1) * row), state, () -> open(key));
+            row(c, s.substring(s.indexOf(' ') + 1) + " " + number(key), t == null ? "" : t.id, area, state, () -> open(key));
         }
         return box.bottom + 12;
+    }
+
+    private final Map<String, String> counts = new HashMap<>();
+    private long countsOf;
+    /** Another number whenever stations have to be counted again. */
+    private long counted() { return (System.currentTimeMillis() / 10000 * 31 + source.version) * 31 + m.subway.version() + (on() ? 1 : 0) + (m.subway.on() ? 2 : 0) + (rails == null ? 0 : 4) + (news.places.isEmpty() ? 0 : 8); }
+
+    /** As below, but counted every 10 seconds only: it goes through all trains, and the list is drawn more often than that. */
+    private String busy(String id) {
+        if (countsOf != counted()) { countsOf = counted(); counts.clear(); }
+        String s = counts.get(id);
+        if (s == null) counts.put(id, s = count(id));
+        return s;
+    }
+
+    /** "2 here", "3 on the way" or "Quiet", for the list. Nobody asks for a city's trains only for this: until they are known it says which city. */
+    String count(String id) {
+        int here = 0, due = 0;
+        String metro = id;
+        if (id.startsWith("V")) {
+            Rails.Station s = station(id);
+            if (s == null || source.answeredAt == 0) return "";
+            long now = System.currentTimeMillis();
+            for (Train t : source.all) {
+                if (!t.shown(now)) continue;
+                Train.Stop in = t.at();
+                if (in != null && same(in.code, s)) { here++; continue; }
+                if (!t.done) for (Train.Stop p : t.next) if (same(p.code, s)) { due++; break; }
+            }
+            metro = m.subway.on() ? news.twin(s) : "";
+        }
+        int[] more = metro.isEmpty() ? null : m.subway.busy(metro);
+        if (more == null && !id.startsWith("V")) return Transit.of(id).name;
+        if (more != null) { here += more[0]; due += more[1]; }
+        return here > 0 ? here + " here" : due > 0 ? due + " on the way" : "Quiet";
     }
 
     /** "2162" of "T2162", and "5168" of "Tb5168". */
@@ -715,7 +829,7 @@ final class Railway {
         if (t != null) { if (every && t.all != null) stops(c, t, draw); else trainCard(c, t, draw); return; }
         Rails.Station s = station(m.tracker.guest);
         City.Stop city = m.subway.beside(s);
-        if (city != null) m.subway.board(c, city, s.name, leaving(s), draw); else if (s != null) stationCard(c, s, draw);
+        if (city != null) m.subway.board(c, city, "V" + s.code, s.name, leaving(s), draw); else if (s != null) stationCard(c, s, draw);
     }
 
     private String pagesOf = "";
@@ -863,8 +977,8 @@ final class Railway {
         Collections.sort(here, first);
         Collections.sort(due, first);
         float row = 40;
-        int room = Math.max(4, (int) ((m.h - 40 - 168 - 88 - 30 - 14 - 30 - 20) / row)), ins = Math.min(here.size(), Math.max(room - due.size(), room / 2)), dues = Math.min(due.size(), room - Math.max(1, ins));
-        float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, tall = 84 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, dues) * row + 20, top = m.h - tall - 40, x = left + 24;
+        int room = Math.max(4, (int) ((m.h - 40 - 168 - 88 - 30 - 14 - 30 - 20 - 62) / row)), ins = Math.min(here.size(), Math.max(room - due.size(), room / 2)), dues = Math.min(due.size(), room - Math.max(1, ins));
+        float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, tall = 84 + 30 + Math.max(1, ins) * row + 14 + 30 + Math.max(1, dues) * row + 20 + 62, top = m.h - tall - 40, x = left + 24;
         RectF box = new RectF(left, top, left + wide, top + tall);
         m.taken.add(new RectF(box));
         if (!draw) return;
@@ -873,6 +987,7 @@ final class Railway {
         m.cross(c, left + wide - 40, top + 38, false, m.tracker::stopGuest);
         float y = part(c, "At the station", here, 0, ins, s, x, top + 84, inner, row) + 14;
         part(c, "Next trains", due, 1, dues, s, x, y, inner, row);
+        watchButton(c, "V" + s.code, s.name, new RectF(x, top + tall - 66, x + inner, top + tall - 18));
     }
 
     private float part(Canvas c, String title, List<Object[]> all, final int which, final int fit, Rails.Station s, float x, float y, float inner, float row) {

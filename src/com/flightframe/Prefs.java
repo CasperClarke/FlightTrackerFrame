@@ -21,15 +21,22 @@ final class Prefs {
     boolean wholeDay;            // 24 hours on the clock instead of 12.
     boolean planes;              // Whether aircraft and airports are shown. Saved as "planes": "aircraft" is how they are drawn.
     boolean trains;              // Whether trains and their stations are shown.
-    boolean boston;              // Whether Boston's own trains are, once the map is there.
+    boolean metro;               // Whether a city's own trains are, once the map is there: see Transit.
+    boolean pittsburgh;          // Whether somebody here agreed to the license of Pittsburgh's data: see Permit.
+    boolean roads;               // Whether interstates and major roads are drawn on the map.
     boolean ships;               // Whether cruise ships and their ports are shown.
     static final int MAX_SHIPS = 6, MAX_TRAINS = 6;
     final List<String> rides = new ArrayList<>();  // Watched trains: "T2162 Acela", the name after the first space. Every day another one runs by that number.
     final List<String> fleet = new ArrayList<>();  // Those that are watched: number and name.
     static final int MAX_PORTS = 4;
     final List<String> ports = new ArrayList<>();  // Codes of the cruise ports that are watched.
+    static final int MAX_STATIONS = 4;
+    final List<String> stations = new ArrayList<>();  // Watched ones, with their names: "VBOS Boston South Station", "M@den:33727 Union Station", as the map follows them.
+    boolean stationChimes;       // Whether trains that come and go there are heard, while sounds are on.
+    boolean stationAlerts;       // Whether long-distance trains that do are pointed out.
+    boolean metroAlerts;         // And a city's own, which come every few minutes.
     boolean portAlerts;          // Whether ships that come and go there are pointed out.
-    String held;                 // The watched place where the map rests instead of at home: "AKORD" for an airport, "DUSMIA" for a port, or "".
+    String held;                 // The watched place where the map rests instead of at home: "AKORD" for an airport, "DUSMIA" for a port, "VBOS" or "M@..." for a station, or "".
     String portTold;             // Which were, lately, as PortNews packs it.
     boolean launches, orbits;    // Whether rocket launches and crew landings, and space stations, are shown.
     String zone;                 // The time zone picked, or "" for the one of the location.
@@ -82,13 +89,19 @@ final class Prefs {
         launches = store.getBoolean("launches", true);
         orbits = store.getBoolean("orbits", true);
         ships = store.getBoolean("ships", false);
+        roads = store.getBoolean("roads", false);
+        pittsburgh = store.getBoolean("pittsburghAgreed", false);
         trains = store.getBoolean("trains", false);
-        boston = store.getBoolean("boston", false);
+        metro = store.getBoolean("metro", store.getBoolean("boston", false));
         planes = store.getBoolean("planes", true);
         for (String s : store.getString("rides", "").split("\n")) if (s.indexOf(' ') > 1) rides.add(s);
         for (String s : store.getString("fleet", "").split("\n")) if (!s.isEmpty()) fleet.add(s);
         for (String s : store.getString("ports", "").split(",")) if (!s.isEmpty()) ports.add(s);
         portAlerts = store.getBoolean("portAlerts", true);
+        for (String s : store.getString("stations", "").split("\n")) if (s.indexOf(' ') > 1) stations.add(s);
+        stationChimes = store.getBoolean("stationChimes", true);
+        stationAlerts = store.getBoolean("stationAlerts", true);
+        metroAlerts = store.getBoolean("metroAlerts", false);
         held = store.getString("held", "");
         portTold = store.getString("portTold", "");
         int night = store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL);
@@ -231,7 +244,7 @@ final class Prefs {
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("dims", dims).putBoolean("nightClock", clock).putFloat("faint", faint).putBoolean("nightDim", nights()).putInt("night", clock ? CLOCK : dims ? DIM : USUAL).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("distress", distress).putBoolean("tour", tour).putBoolean("sounds", sounds).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
-                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putBoolean("trains", trains).putBoolean("boston", boston).putBoolean("planes", planes).putString("rides", android.text.TextUtils.join("\n", rides)).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putBoolean("roads", roads).putBoolean("pittsburghAgreed", pittsburgh).putBoolean("trains", trains).putBoolean("metro", metro).putBoolean("planes", planes).putString("rides", android.text.TextUtils.join("\n", rides)).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("stations", android.text.TextUtils.join("\n", stations)).putBoolean("stationChimes", stationChimes).putBoolean("stationAlerts", stationAlerts).putBoolean("metroAlerts", metroAlerts).putString("portTold", portTold).putString("held", held).apply();
     }
 
     /** What the world tour has shown lately, as Tour.keep() packs it. Every quarter of an hour something new, so it isn't saved along with the settings. */
@@ -322,6 +335,18 @@ final class Prefs {
     void ride(String key, String name, boolean on) {
         for (int i = rides.size() - 1; i >= 0; i--) if (rides.get(i).startsWith(key + " ")) rides.remove(i);
         if (on && rides.size() < MAX_TRAINS) rides.add(key + " " + name.replaceAll("\\s+", " "));
+        save();
+    }
+
+    /** What comes before the first space. */
+    static String first(String s) { int cut = s.indexOf(' '); return cut < 0 ? s : s.substring(0, cut); }
+
+    boolean station(String id) { for (String s : stations) if (first(s).equals(id)) return true; return false; }
+    String stationName(String id) { for (String s : stations) if (first(s).equals(id)) return s.substring(id.length() + 1); return ""; }
+
+    void station(String id, String name, boolean on) {
+        for (int i = stations.size() - 1; i >= 0; i--) if (first(stations.get(i)).equals(id)) stations.remove(i);
+        if (on && stations.size() < MAX_STATIONS) stations.add(id + " " + name.replaceAll("\\s+", " "));
         save();
     }
 

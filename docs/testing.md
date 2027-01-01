@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 12 checks of what still changes: the world tour, trains, Boston's trains, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 14 checks of what still changes: the world tour, trains, city trains, roads, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
@@ -19,7 +19,11 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | the planes and airports page in the settings | `sim.sh ListTest` |
 | the switch for aircraft, or what stops with it | `sim.sh PlanesTest`, `sim.sh TapTest planesOff` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
+| Other cities (`Transit`, `Gtfs`, `make_city.py`) | `run.sh CitiesChecks`. It writes its own answers; a new city also needs a look at a real one, at rush hour |
+| Pittsburgh (`Permit`, `Timetable`) | `run.sh CitiesChecks`, `sim.sh PermitTest`: both with made-up data, as the real one may not be in this repository. After a change to `Timetable` or `make_city.py` compare the two with the real timetable: `CitiesChecks gtfs.zip OUT` against `make_city.py pittsburgh gtfs.zip`. Then accept the terms in the emulator, and wait for the lines |
+| Watched stations (`StationNews`), what rests the map | `sim.sh StationTest` |
 | Boston's trains (`City`, `Subway`), subway cars (`Metro`, `MetroScene`, `metros.py`) | `run.sh BostonChecks`, `sim.sh MetroTest`, and `look.sh metro` |
+| Roads (`Roads`, `make_roads.py`) | `run.sh RoadsChecks` and `sim.sh RoadsTest`; then the map in the emulator around New York at zoom 8.5, where there are the most |
 | the screen's brightness, the night clock, their settings | `sim.sh NightTest` |
 | a drawing, a list, the livery file | layer 3 |
 | something that is drawn on the map, moves, is asked often or takes memory | layer 4 longer: compare with `main` with the same moves |
@@ -55,6 +59,7 @@ bash tools/sim/sim.sh StayTest port      # one
 | `StepTest` | nothing jumps from one picture to the next. |
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
 | `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
+| `StationTest` | watched stations: what is heard and shown when trains come and go, the button on the card, the list in the settings, and how often a city elsewhere is asked |
 | `MetroTest` | the moving picture on a subway train's card: its cars, the tunnel, the station, that its pictures go when the card closes, and new, old and spoiled livery files |
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
 | `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |

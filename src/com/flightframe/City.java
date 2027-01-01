@@ -12,31 +12,47 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A city's own trains: its lines and stations, from assets/boston.txt (tools/make_boston.py), and where its trains are by now. They are reported
+ * A city's own trains: its lines and stations, from its file in assets (tools/make_boston.py, tools/make_city.py), and where its trains are by now. They are reported
  * every few seconds and stop every few minutes, other than those of Train: so each goes on from where it was reported to its next station at a
  * usual speed, waits there for the next report, and nobody works out a timetable. Not changed after reading, but for the trains: main thread.
  */
 final class City {
     static final class Route {
         final String id, name;
+        final String look;                // What it is called in the livery file, see Metro.
         final int color;
-        final char kind;                  // s subway, t streetcar, c commuter rail.
+        final char kind;                  // s subway, t streetcar or light rail, c commuter rail.
         final List<Rails.Way> ways = new ArrayList<>();  // All lead to where trains of direction 0 go.
-        Route(String[] f) { id = f[1]; name = f[2]; kind = f[3].charAt(0); color = color(f[4]); }
+        private final String[][] ends = {{}, {}};  // The stations where trains of direction 0 and 1 end, the most common first,
+        private final boolean[] most = {false, false};  // and whether nearly all end at that one.
+        /** Where a train goes whose last known station is this one, or null. That may be one on the way: times are told for an hour ahead. "" when nobody knows. */
+        String goes(boolean back, Stop last) {
+            int way = back ? 1 : 0;
+            if (last != null) for (String s : ends[way]) if (s.equals(last.code)) return last.name;
+            return most[way] ? names[way] : "";
+        }
+        private final String[] names = {"", ""};
+        private final float usual, metres;
+        Route(String[] f, String tag) {
+            id = f[1]; name = f[2]; kind = f[3].charAt(0); color = color(f[4]); look = tag + id;
+            usual = f.length > 6 ? (float) Tables.number(f[5], 5, 200) : kind == 'c' ? 55 : kind == 's' ? 32 : 18;
+            metres = f.length > 6 ? (float) Tables.number(f[6], 5, 400) : kind == 'c' ? 180 : kind == 's' ? 115 : 45;
+        }
         /** Km an hour between stations, when nobody says. */
-        float usual() { return kind == 'c' ? 55 : kind == 's' ? 32 : 18; }
+        float usual() { return usual; }
         /** In meters. */
-        float metres() { return kind == 'c' ? 180 : kind == 's' ? 115 : 45; }
+        float metres() { return metres; }
     }
 
     static final class Stop {
         final String code, name;
         final double lat, lon, x, y;
         final boolean city;               // More than commuter trains stop there.
+        final boolean below;              // Known to be below ground.
         Stop(String[] f) {
             code = f[1]; name = f[2]; lat = Tables.number(f[3], -85, 85); lon = Tables.number(f[4], -180, 180);
             x = Geo.x(lon); y = Geo.y(lat);
-            city = !f[5].equals("c");
+            city = !f[5].equals("c"); below = f[5].indexOf('u') >= 0;
         }
     }
 
@@ -44,10 +60,11 @@ final class City {
     static final class Piece {
         final int color;
         final boolean thin;
+        final float side;                 // Where several lines share a track they are drawn side by side: this many widths to the right.
         final double[] x, y;
         double west = 9, east = -9, north = 9, south = -9;
-        Piece(int color, boolean thin, double[][] at) {
-            this.color = color; this.thin = thin; x = at[0]; y = at[1];
+        Piece(int color, boolean thin, float side, double[][] at) {
+            this.color = color; this.thin = thin; this.side = side; x = at[0]; y = at[1];
             for (double v : x) { west = Math.min(west, v); east = Math.max(east, v); }
             for (double v : y) { north = Math.min(north, v); south = Math.max(south, v); }
         }
@@ -130,15 +147,19 @@ final class City {
     final Map<String, Stop> byId = new HashMap<>();  // By the id of a platform, and of the station.
     double west = 9, east = -9, north = 9, south = -9;  // What all of it lies within, as in Geo.
 
-    City(InputStream in) throws IOException {
+    City(InputStream in) throws IOException { this(in, ""); }
+
+    /** tag: as in Transit. */
+    City(InputStream in, String tag) throws IOException {
         BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
         for (String l; (l = r.readLine()) != null; ) {
             if (l.isEmpty() || l.charAt(0) == '#') continue;
             String[] f = l.split("\t", -1);
             switch (l.charAt(0)) {
-                case 'L': routes.put(f[1], new Route(f)); break;
+                case 'L': routes.put(f[1], new Route(f, tag)); break;
+                case 'T': { Route one = routes.get(f[1]); int way = f[2].equals("1") ? 1 : 0; one.ends[way] = f[4].split(","); one.most[way] = f[3].equals("1"); break; }
                 case 'W': { double[][] at = points(f[2]); routes.get(f[1]).ways.add(new Rails.Way(at[0], at[1], true)); break; }
-                case 'P': pieces.add(new Piece(color(f[1]), f[2].equals("c"), points(f[3]))); break;
+                case 'P': pieces.add(new Piece(color(f[1]), f[2].equals("c"), f.length > 4 ? (float) Tables.number(f[4], -9, 9) : 0, points(f[3]))); break;
                 case 'S': {
                     Stop s = new Stop(f);
                     stops.add(s);
@@ -151,12 +172,13 @@ final class City {
             }
         }
         if (stops.isEmpty() || routes.isEmpty()) throw new IOException("no lines");
+        for (Route one : routes.values()) for (int way = 0; way < 2; way++) if (one.ends[way].length > 0) { Stop s = byId.get(one.ends[way][0]); if (s != null) one.names[way] = s.name; }
     }
 
     private static int color(String s) { return 0xff000000 | Integer.parseInt(s.substring(1), 16); }
 
     /** As in Google's "encoded polylines": five bits in a letter, the lowest first. */
-    private static double[][] points(String s) {
+    static double[][] points(String s) {
         double[] x = new double[s.length() / 2 + 1], y = new double[x.length];
         int n = 0;
         int[] sum = new int[2];

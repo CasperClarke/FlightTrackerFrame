@@ -1,0 +1,148 @@
+# The lines and stations of Denver's trains. Data: Regional Transportation District (RTD), Denver, under its license for open data. Made by tools/make_city.py
+L	101C	C Line	t	#f79239	40	50
+T	101C	0	1	33727
+T	101C	1	1	33716
+W	101C	kwppFfa``Smc@qQeKoC_|@eKmy@cIqkA_i@_d@qJau@yLaNeEmr@eMqqAk^{}@eYklDal@_T?i~@fJqKdEkO`M}t@l\_m@j\mk@pMed@bBaHfEy@~NyNzIk@bBc@jI{B`AiGUoFyCyBgDqKuYgJqHyGkIiWqQaEaF
+L	101D	D Line	t	#2fae74	40	50
+T	101D	1	1	33716
+W	101D	euppFlb``Swe@mRcKoCmz@}Ju{@sI}jAwh@}c@qJ}t@yLsMaEgu@}McoB{j@sVgJ_KaC}CqA}BqCuOgC
+L	101E	E Line	t	#a07fd8	40	50
+T	101E	0	1	33727
+T	101E	1	1	35245,33714,33721
+W	101E	wfepFfz`_SuR}IwMuE_NyAwW|@cBxBkEdV_FtG_HfFaGDqPeAyCmCsDgBqPu@kh@rBgKt@cQrEyUAuMnE_VT_T`EqZv@of@`KiD|AoMfJ}K~BkJlDcr@p\iMdJiWzIcr@x\gNtJoVxIkv@|^qMtIkNhFe`@`SsX|LwRrHg_A`d@cSfM_^dJsd@xOiKbGaJvHkObHoZvQa\rXs@pCeCxY{AfCkOtMiAfDgBjLsA~N[pMD~V|AlT@bJaCxRiFjSyQne@sJ~Saz@tbAc@zCtAvIq@tBiWnCyPzF{R|Nkt@l\wl@f\}j@dMkd@jBuGjEy@~NyNzIk@bBa@dIqBdAiGOqFuCcCoDqKuYgJqHyGkIiWqQaEaF
+W	101E	wibqFdyy_SmN}B{B\yMUkrBo]kKgAwNBg[bDy\hByPzF{R|Nkt@l\el@|[ok@nMka@jAkBd@oGrEa@pL_@rAcN~Hq@`Bi@|IsD`AoFi@sEuCsB_DqKuYgJqHyGkIiWqQaEaF
+W	101E	igepFb{`_Se^yOmRkBZ@cVt@oBzByDdUcF`HsHtF{XeAqImFiP{@ip@hCaEb@_O`EyVByMtEmW^eRnDgZt@qe@vJiD|AsMjJ{LfCcJhDer@p\gMdJwRrGcv@t^qN|JcNpEsYrMwd@|TcMjIgNtFo]pQuNpFiLhGmSpHadAlg@oMlIs]|Iwd@zOmKhGcJbIuRzIcZxQkXnU}@`DaBtUm@zCgBdCcM`K}BdFwClTy@vP?zZ`BjVAtIoChT{EzQwQ~d@}JnTwx@v`AeAfDdCbL|AvAt\uCzONtcBhY
+L	101T	T Line	t	#e0574f	40	50
+T	101T	0	1	33704
+T	101T	1	1	33714
+W	101T	{sjpF`ia_Sc_@dByR~EgUEqNtEuUR_T`EqYp@ei@~KcQlL}K~BkJlDcr@p\iMdJiWzIcr@x\gNtJoVxIkv@|^qMtIkNhFe`@`SsX|LwRrHg_A`d@cSfM_^dJsd@xOiKbGaJvHkObHoZvQk[nWiAtDcBxUm@xC{AxBiMdK}BbFyCjT}@bR@rYbBzVCrIgCvR}FnT}Ppc@sJ~Saz@tbAe@jCtAnIYvBqB|@oVzBwNfF{R|Nkt@l\wl@f\ej@`Mgb@nAeF|BdFsBta@iAv^eI
+W	101T	unjpFfia_Skd@jBsS`FkTI_O|EkW^eRnDgYn@gh@tKgQpL{LfCcJhDer@p\gMdJwRrGcv@t^qN|JcNpEsYrMwd@|TcMjIgNtFo]pQuNpFiLhGmSpHadAlg@oMlIs]|Iwd@zOmKhGcJbImRtIeVzNk\hXcAjDaBtUm@zCgBdC}LzJ{BtEwCpSaAhR?zZ`BjVAtIoChTqEbQaRve@}JnTyy@dbAa@jCvArIWvBaFzAgJt@fJu@`BYmTxAaPlFsSjOkt@l\qk@t[cP|D
+L	103W	W Line	t	#27b9c9	40	50
+T	103W	0	1	33727
+T	103W	1	0	34241,33741
+W	103W	kdnqFfibaSnGkQl@wEMa^cAkQRw`@u@wRp@o^Juh@s@mOZsDdDmIb@iE{@gX@{_DfB{MzBkDpBi@fQ?bA]VeA?_MaAcBsKa@mKqHyUgG_EfAsQrQkDbAwDKyCuA{BkC{KkV}@kEEqDdBgWrAm`@WyfIr@cG`E}Hj@kCZof@lAiXK}u@[aC{CkIGmWa@gJeBoOeJ}YKkZ`C{MAkUk@oBoA_AeNmA{IvDgD`Ck@bB]xHa@t@uEd@aF_AoCeBuBsCwI_WyAeC}IgHyGkIiWqQaEaF
+L	107R	R Line	t	#c4d600	40	50
+T	107R	0	1	34502
+T	107R	1	1	35245
+W	107R	}wepFfr`_SuMwFmRoBaUz@iBhBaElUqFtHcH`F_Y_AoIqFkPw@aq@lCsVlFgTI{MvE_VZ_TtDcZt@ed@fJiEdBeNxJ{LbC_JhDmr@v\cN|J_RzFsv@~^gNvJuKfD{ZfNwe@nUkL`I_LhEa^jQaGhA_CYaDgBkBkCkA_EiBky@q@yHsB}Jut@ylBqG_`@yAaF{p@stAwCyK_DgUaBaH}[qx@uCwLiCuFkFqHmL_LiPcI_RqEsM_K{Br@}CpDuOzDkoBr@sl@_@s@g@UaAAgt@u@iAe_@LcDl@ue@Hc@~@GvX?cX?pXYzJs@~@oEKm]aHoHmFsBg@uG?}KjEaCZyRNuGqD}JEs@d@eArCU~GkA`BkNj@yObBoFlDqj@nH{Av@wG|JsLbImC|FYdDKvcAUpBcx@x@eO~@{@x@e@jBsAja@
+L	113B	B Line	c	#6cc04a	60	52
+T	113B	0	1	33727
+T	113B	1	1	34549
+W	113B	m`arFjy``Shi@otA~C_GnCoCdg@aZjEqDzEgHzL}[|FcL~Q_VrH}E|F}@v]E~Am@li@Op~AzDv_@c@nFw@xNqInI{BfE~@nB|AvZ|d@
+L	113G	G Line	c	#f6b221	60	52
+T	113G	0	1	33727
+T	113G	1	1	34504
+W	113G	{{yqF`su`SyGyc@_[}eCmCqi@aAuK{N_}@wJgv@mEiTyCwb@uAkx@o@yM_CsReDmL_CoVyImq@q@wK@aLlG{mCw@uDkGgKoI}Uq@eDFeDvNu`@lG}LpSmWnEoC`FgAz_@M~Am@li@Op~AzDv_@c@nFw@xNqInI{BfE~@nB|AvZ|d@
+L	117N	N Line	c	#c565d8	60	52
+T	117N	0	1	35367
+T	117N	1	1	33727
+W	117N	yjsqFd|z_Se`@qg@kJ}EkRe@eDm@sJsDkJyIg`DcrEuDaEwDmBeDk@g[FcGy@eoA{k@yZ{KsYsMqDNsr@vP{gBfu@eJvBcLb@yIu@yJcCwtBwnAiIqBkK@aFdBeDdD_cAjhBuDnEkF~C}EfAcFFy|A_OmPCwIjAsGnBo`Anc@
+L	A	A Line	c	#57c1e9	60	52
+T	A	0	1	34503
+T	A	1	1	33727
+W	A	egsqFba{_Sq\ee@}JoYke@ss@qYep@{McS{AcEWqECq~@oBoGaJ_J{Eg|BAoGr@yNn[}lEtCwZhHkoCxIi|BdF{aBr@uHhHmc@`q@myDn@}JQiPeCkGqFeIoFsDid@mLgG}@uG]mcBtDuRg@mn@aSsTsAas@kBudAy@c\iFgRaLgH{M_D{TkBusAHoaBeEaWkIeOwEsC_TsFwDmB_FcFsCyI}AuKG}g@xAitDOyeBwAsSsMiKcLwA_Up@
+P	#f79239	t	kwppFfa``Smc@qQeKoC_|@eKmy@cIqkA_i@_d@qJau@yLaNeEmr@eMqqAk^{}@eYeLmB	-0.5
+P	#2fae74	t	kwppFfa``Smc@qQeKoC_|@eKmy@cIqkA_i@_d@qJau@yLaNeEmr@eMqqAk^{}@eYeLmB	0.5
+P	#f79239	t	_fbqFt_z_So[mF	0
+P	#f79239	t	i`cqFzxy_SagCkb@_T?q]lD	-0.5
+P	#a07fd8	t	i`cqFzxy_SagCkb@_T?q]lD	0.5
+P	#f79239	t	wyhqFpzx_S}a@dEqKdEkO`M}t@l\_m@j\mk@pMed@bBgF~C	-1
+P	#a07fd8	t	wyhqFpzx_S}a@dEqKdEkO`M}t@l\_m@j\mk@pMed@bBgF~C	0
+P	#e0574f	t	wyhqFpzx_S}a@dEqKdEkO`M}t@l\_m@j\mk@pMed@bBgF~C	1
+P	#f79239	t	stpqFfe|_SsBnAy@~N	-0.5
+P	#a07fd8	t	stpqFfe|_SsBnAy@~N	0.5
+P	#f79239	t	wypqF`u|_SItAyNzIk@bBc@jI{B`AiGUoFyCyBgDqKuYgJqHyGkIiWqQaEaF	-1
+P	#a07fd8	t	wypqF`u|_SItAyNzIk@bBc@jI{B`AiGUoFyCyBgDqKuYgJqHyGkIiWqQaEaF	0
+P	#27b9c9	t	wypqF`u|_SItAyNzIk@bBc@jI{B`AiGUoFyCyBgDqKuYgJqHyGkIiWqQaEaF	1
+P	#2fae74	t	egbqF~zy_Si@o@uOgC	-0.5
+P	#a07fd8	t	egbqF~zy_Si@o@uOgC	0.5
+P	#a07fd8	t	wfepFfz`_SwNwG	0
+P	#a07fd8	t	otepFrr`_SuS_I_NyAwW|@cBxBkEdV_FtG_HfFaGDqPeAyCmCsDgBqPu@aLb@	-0.5
+P	#c4d600	t	otepFrr`_SuS_I_NyAwW|@cBxBkEdV_FtG_HfFaGDqPeAyCmCsDgBqPu@aLb@	0.5
+P	#a07fd8	t	}jjpFfha_Swi@jCcQrEyUAuMnE_VT_T`EqZv@of@`KiD|AoMfJ}K~BkJlDcr@p\iMdJiWzIcr@x\gNtJoVxIkv@|^qMtIkNhFcf@hV	-1
+P	#e0574f	t	}jjpFfha_Swi@jCcQrEyUAuMnE_VT_T`EqZv@of@`KiD|AoMfJ}K~BkJlDcr@p\iMdJiWzIcr@x\gNtJoVxIkv@|^qMtIkNhFcf@hV	0
+P	#c4d600	t	}jjpFfha_Swi@jCcQrEyUAuMnE_VT_T`EqZv@of@`KiD|AoMfJ}K~BkJlDcr@p\iMdJiWzIcr@x\gNtJoVxIkv@|^qMtIkNhFcf@hV	1
+P	#a07fd8	t	sv{pF|uh_Skh@lTg_A`d@cSfM_^dJsd@xOiKbGaJvHkObHoZvQa\rXs@pCeCxY{AfCkOtMiAfDgBjLsA~N[pMD~V|AlT@bJaCxRiFjSyQne@sJ~Saz@tbAc@zCtAvIq@tB	-0.5
+P	#e0574f	t	sv{pF|uh_Skh@lTg_A`d@cSfM_^dJsd@xOiKbGaJvHkObHoZvQa\rXs@pCeCxY{AfCkOtMiAfDgBjLsA~N[pMD~V|AlT@bJaCxRiFjSyQne@sJ~Saz@tbAc@zCtAvIq@tB	0.5
+P	#27b9c9	t	kdnqFfibaSnGkQl@wEMa^cAkQRw`@u@wRp@o^Juh@s@mOZsDdDmIb@iE{@gX@{_DfB{MzBkDpBi@fQ?bA]VeA?_MaAcBsKa@mKqHyUgG_EfAsQrQkDbAwDKyCuA{BkC{KkV}@kEEqDdBgWrAm`@WyfIr@cG`E}Hj@kCZof@lAiXK}u@[aC{CkIGmWa@gJeBoOeJ}YKkZ`C{MAkUk@oBoA_AeNmA	0
+P	#c4d600	t	yu{pFtsh_S_CYaDgBkBkCkA_EiBky@q@yHsB}Jut@ylBqG_`@yAaF{p@stAwCyK_DgUaBaH}[qx@uCwLiCuFkFqHmL_LiPcI_RqEsM_K{Br@}CpDuOzDkoBr@sl@_@s@g@UaAAgt@u@iAe_@LcDl@ue@Hc@~@GvX?cX?pXYzJs@~@oEKm]aHoHmFsBg@uG?}KjEaCZyRNuGqD}JEs@d@eArCU~GkA`BkNj@yObBoFlDqj@nH{Av@wG|JsLbImC|FYdDKvcAUpBcx@x@eO~@mAnB	0
+P	#c4d600	t	__vqFjb}~Re@jBsAja@	-0.5
+P	#57c1e9	c	__vqFjb}~Re@jBsAja@	0.5
+P	#6cc04a	c	m`arFjy``Shi@otA~C_GnCoCdg@aZjEqDbCqD	0
+P	#6cc04a	c	i{}qF`s|_SbCqDzL}[|FcL~Q_VrH}E|F}@v]E~Am@li@Op~AzDv_@c@nFw@xNqInI{BfE~@	-0.5
+P	#f6b221	c	i{}qF`s|_SbCqDzL}[|FcL~Q_VrH}E|F}@v]E~Am@li@Op~AzDv_@c@nFw@xNqInI{BfE~@	0.5
+P	#6cc04a	c	ijtqFhwy_SpDrBvZ|d@	-1.5
+P	#f6b221	c	ijtqFhwy_SpDrBvZ|d@	-0.5
+P	#c565d8	c	ijtqFhwy_SpDrBvZ|d@	0.5
+P	#57c1e9	c	ijtqFhwy_SpDrBvZ|d@	1.5
+P	#f6b221	c	{{yqF`su`SyGyc@_[}eCmCqi@aAuK{N_}@wJgv@mEiTyCwb@uAkx@o@yM_CsReDmL_CoVyImq@q@wK@aLlG{mCw@uDkGgKoI}Uq@eDFeD	0
+P	#c565d8	c	kjtqFtuy_Ss@aAkJ}EkRe@eDm@sJsDkJyIg`DcrEuDaEwDmBeDk@g[FcGy@eoA{k@yZ{KsYsMqDNsr@vP{gBfu@eJvBcLb@yIu@yJcCwtBwnAiIqBkK@aFdBeDdD_cAjhBuDnEkF~C}EfAcFFy|A_OmPCwIjAsGnBo`Anc@	0
+P	#57c1e9	c	}ftqFbvy_SwHuTke@ss@qYep@{McS{AcEWqECq~@oBoGaJ_J}EwdCb]w|EtCwZhHkoCnHkmB	0
+P	#57c1e9	c	iavqFzd}~RtD}lAr@uHjz@{}En@}JQiPeCkGqFeIoFsDid@mLgG}@uG]mcBtDuRg@mn@aSsTsAas@kBudAy@c\iFgRaLgH{M_D{TkBusAHoaBeEaWkIeOwEsC_TsFwDmB_FcFsCyI}AuKG}g@xAitDOyeBwAsSsMiKcLwA_Up@	0
+S	33686	I-25 & Broadway	39.70172	-104.99017	t	23041,23061,35383
+S	33704	Alameda	39.70845	-104.99296	t	23042,23060
+S	33705	Arapahoe at Village Center	39.60037	-104.88855	t	25990,34008
+S	33706	Belleview	39.62785	-104.90460	t	25991,34010
+S	33708	Colorado	39.67971	-104.93801	t	25980,34013
+S	33709	County Line	39.56200	-104.87226	t	25988,34006
+S	33710	Dayton	39.64293	-104.87805	t	25974,34004
+S	33711	Dry Creek	39.57919	-104.87687	t	25989,34007
+S	33712	Englewood	39.65560	-104.99990	t	24890,25436
+S	33713	Evans	39.67774	-104.99280	t	24882,25435
+S	33714	Lincoln	39.54607	-104.86963	t	25973,34005
+S	33715	Littleton / Downtown	39.61201	-105.01487	t	24894,25438
+S	33716	Littleton / Mineral Ave	39.58014	-105.02501	t	24896,25439
+S	33719	Nine Mile	39.65745	-104.84534	t	25987,34003
+S	33720	Orchard	39.61363	-104.89621	t	25983,34009
+S	33721	Southmoor	39.64860	-104.91627	t	25978,34011
+S	33722	University of Denver	39.68535	-104.96494	t	25981,34014
+S	33723	Yale	39.66886	-104.92722	t	25979,34012
+S	33725	Louisiana & Pearl	39.69305	-104.97845	t	25982,34015
+S	33726	Oxford - City of Sheridan	39.64297	-105.00477	t	24892,25437
+S	33727	Union Station	39.75419	-105.00156	ct	25430,25434,34667,34668,34781,34782
+S	33740	40th Ave & Airport Blvd - Gateway Park	39.76988	-104.78770	c	34473,34474
+S	33741	Federal Center	39.71997	-105.12904	t	33566,33955
+S	33833	Olde Town Arvada	39.79894	-105.08034	c	34541,34542
+S	34109	10th & Osage	39.73194	-105.00560	t	23043,23059
+S	34110	Ball Arena / Elitch Gardens	39.74865	-105.00970	t	25429,25433
+S	34111	Empower Field at Mile High	39.74344	-105.01314	t	25428,25432
+S	34112	Auraria West	39.74167	-105.01081	t	25427,25431
+S	34232	Decatur / Federal	39.73726	-105.02404	t	33558,33958
+S	34233	Knox	39.73552	-105.03283	t	33559,33941
+S	34234	Perry	39.73474	-105.04000	t	33560,33965
+S	34235	Sheridan	39.73513	-105.05321	t	33561,33967
+S	34236	Lamar	39.73667	-105.06639	t	33562,33959
+S	34237	Wadsworth	39.73664	-105.08141	t	33563,33970
+S	34238	Garrison	39.73657	-105.09947	t	33564,33957
+S	34239	Oak	39.73728	-105.11996	t	33565,33960
+S	34240	Red Rocks Community College	39.72505	-105.15230	t	33567,33966
+S	34241	Jeffco Government Center	39.72636	-105.20102	t	33568,33948
+S	34500	40th & Colorado	39.77611	-104.94274	c	34467,34468
+S	34501	Central Park	39.77065	-104.89165	c	34469,34470
+S	34502	Peoria	39.76743	-104.85047	ct	34471,34472,34744,34745
+S	34503	Denver Airport	39.84665	-104.67399	c	34475,34476
+S	34504	Wheat Ridge - Ward	39.78803	-105.13300	c	34510,34511
+S	34505	Arvada Ridge	39.79263	-105.11130	c	34519,34520
+S	34506	60th & Sheridan - Arvada Gold Strike	39.80368	-105.04918	c	34525,34526
+S	34507	Clear Creek - Federal	39.80395	-105.02332	c	34529,34530
+S	34508	Pecos Junction	39.80517	-105.00510	c	34543,34544
+S	34548	41st & Fox	39.77335	-104.99694	c	34558,34559
+S	34549	Westminster	39.82273	-105.02908	c	34560,34561
+S	34677	Iliff	39.67331	-104.82685	t	34574,34575
+S	34678	Aurora Metro Center	39.70869	-104.81906	t	34579,34580
+S	34679	Florida	39.68995	-104.82847	t	34577,34578
+S	34680	2nd & Abilene	39.71937	-104.82568	t	34581,34582
+S	34681	13th Ave	39.73492	-104.82359	t	34583,34584
+S	34682	Colfax	39.74022	-104.82696	t	34585,34586
+S	34683	Fitzsimons	39.75490	-104.84038	t	34587,34588
+S	34684	38th & Blake	39.77064	-104.97380	c	34465,34466
+S	34685	61st & Pena	39.80693	-104.78401	c	34605,34606
+S	35243	Sky Ridge	39.53230	-104.87037	t	35204,35205
+S	35244	Lone Tree City Center	39.52767	-104.86321	t	35207,35209
+S	35245	Ridgegate Parkway	39.52052	-104.86547	t	35211,35212
+S	35362	48th & Brighton-National Western	39.78480	-104.96838	c	35246,35247
+S	35363	Commerce City - 72nd	39.82634	-104.94306	c	35248,35249
+S	35364	Original Thornton - 88th	39.85882	-104.95310	c	35250,35251
+S	35365	Thornton Crossroads - 104th	39.88216	-104.94240	c	35252,35253
+S	35366	Northglenn - 112th	39.90266	-104.96013	c	35254,35255
+S	35367	Eastlake - 124th	39.92344	-104.96228	c	35257

@@ -56,11 +56,11 @@ final class MetroScene {
         if (metro != null && metro != m) { have = failed = looks = ""; pictures.clear(); painting = false; round++; }  // Another livery file came into use.
         metro = m; car = c;
         if (!c.id.equals(of)) { of = c.id; pace = going(); along = looked = 0; looks = ""; pictures.clear(); }
-        StringBuilder now = new StringBuilder(c.route.id);
+        StringBuilder now = new StringBuilder(c.route.look);
         for (String s : c.cars) now.append(' ').append(s);
         if (now.toString().equals(looks)) return;
         looks = now.toString();
-        coaches = m.train(c.route.id, c.cars);
+        coaches = m.train(c.route.look, c.cars);
     }
 
     void close() { far = near = null; pictures.clear(); coaches = new ArrayList<>(); have = failed = of = looks = ""; car = null; metro = null; painting = false; drawnAt = 0; round++; }
@@ -91,7 +91,8 @@ final class MetroScene {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(font);
         p.setTextAlign(Paint.Align.CENTER);
-        p.setColor(0xffffffff);
+        boolean light = (line >> 16 & 255) * 0.3f + (line >> 8 & 255) * 0.59f + (line & 255) * 0.11f > 165;
+        p.setColor(light ? 0xff1b2422 : 0xffffffff);
         for (float[] s : l.signs) {
             p.setTextSize(30);
             p.setTextSize(Math.max(12, Math.min(30, 30 * s[2] / p.measureText(station))));
@@ -100,12 +101,14 @@ final class MetroScene {
         return b;
     }
 
+    private Metro.Land land(boolean stands) { return metro.land(car.route.look, stands, car.stop != null && car.stop.below); }
+
     /** Paints one thing that is missing. The next one follows when it is there. */
     private void need(float unit, boolean stands, boolean lights) {
         if (painting) return;
         final int mine = round;
-        final Metro.Land l = metro.land(car.route.id, stands);
-        final String station = stands && car.stop != null && l.signs.length > 0 ? car.stop.name : "", name = car.route.id + stands + station + unit;
+        final Metro.Land l = land(stands);
+        final String station = stands && car.stop != null && l.signs.length > 0 ? car.stop.name : "", name = car.route.look + stands + (car.stop != null && car.stop.below) + station + unit;
         if (!name.equals(have) && !name.equals(failed)) {
             final int line = car.route.color;
             work(mine, () -> {
@@ -147,8 +150,11 @@ final class MetroScene {
         pace += Math.max(-14 * passed, Math.min(14 * passed, going - pace));
         if (going == 0 && pace < 0.5f) pace = 0;
         gone += pace * NEAR * passed;
-        boolean open = metro.open(car.route.id);
-        need(unit, car.stands && pace < 2, !open || dark > 0.35f);
+        boolean still = car.stands && pace < 2;
+        Metro.Land behind = land(still);
+        if (behind == null) return 1000;
+        boolean open = behind.open;
+        need(unit, still, !open || dark > 0.35f);
         light(open ? Math.round(dark * 20) / 20f : 0);
         if (far == null) { c.drawColor(open ? 0 : 0xff25292b); return 200; }
         float x = eye(wide, passed);
