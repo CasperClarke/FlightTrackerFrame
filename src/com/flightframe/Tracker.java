@@ -146,7 +146,7 @@ final class Tracker implements Feed.Listener {
             pointed = null;
             sky = null;
             planes.clear();
-            host.onFollowChanged();  // Also closes a log.
+            if (guest.isEmpty() && !santa) host.onFollowChanged();  // Also closes a log. What else the map follows keeps its zoom.
         }
         tailsChanged();
         airportsChanged();

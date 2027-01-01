@@ -265,6 +265,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void showMain() {
+        if (tab == AIRPORTS && !prefs.planes) tab = WATCHING;  // Airports go with aircraft, and so does their tab.
         wifiOff();
         typing = false;
         search++;
@@ -276,10 +277,10 @@ final class SettingsPanel extends FrameLayout {
         main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        final int[] tabs = {WATCHING, AIRPORTS, SHIPS, TRAINS, SPACE, MAP, FRAME};
+        final int[] tabs = prefs.planes ? new int[] {WATCHING, AIRPORTS, SHIPS, TRAINS, SPACE, MAP, FRAME} : new int[] {WATCHING, SHIPS, TRAINS, SPACE, MAP, FRAME};
         int chosen = 0;
         for (int i = 0; i < tabs.length; i++) if (tabs[i] == tab) chosen = i;
-        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
+        segments(box, prefs.planes ? new String[] {"Aircraft", "Airports", "Ships", "Trains", "Space", "Map", "Frame"} : new String[] {"Aircraft", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
         if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
@@ -328,10 +329,6 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void airportsPage(LinearLayout page) {
-        if (!prefs.planes) {
-            row(group(page), "Aircraft are turned off", "Turn them on to see airports with their arrivals and departures").addView(button("Turn on", true, v -> { prefs.planes = true; changed(); }));
-            return;
-        }
         int n = prefs.airports.size();
         if (n == 0) {
             LinearLayout empty = group(page);
