@@ -1145,7 +1145,7 @@ final class Tracker implements Feed.Listener {
 
     private Route work(Plane p, Track known) {
         return Route.work(known == null ? java.util.Collections.<Track.Fix>emptyList() : known.fixes, p.callsign,
-                flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
+                flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.type, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
     }
 
     private long duesAt = -DUES_MS;

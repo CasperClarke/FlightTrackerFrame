@@ -51,7 +51,7 @@ final class Route {
      * flight number calls at, or null. altFt, climbFpm, course, speedKt, lat, lon: from the last report; NaN when unknown.
      */
     static Route work(List<Track.Fix> path, String callsign, History history, String[] table, Airports airports, boolean ground,
-                      float altFt, float climbFpm, float course, float speedKt, double lat, double lon, double now) {
+                      float altFt, float climbFpm, float course, float speedKt, String type, double lat, double lon, double now) {
         // Allegiant reuses its numbers so freely that its listings were wrong 3 times out of 5.
         String[][] listing = table == null || callsign.startsWith("AAY") ? NONE : new String[][] {table}, flown = history == null ? NONE : history.ways;
         Route r = work(path, callsign, flown, listing, airports, ground, altFt, climbFpm, course);
@@ -60,7 +60,7 @@ final class Route {
         if (r.kind != LANDED) {
             double done = Geo.km(r.from.lat, r.from.lon, lat, lon), left = Geo.km(lat, lon, r.to.lat, r.to.lon);
             r.gone = done + left < 1 ? 0 : done / (done + left);
-            r.due = r.landing(altFt, speedKt, left, now);
+            r.due = r.landing(altFt, speedKt, type, left, now);
         }
         return r;
     }
@@ -97,13 +97,17 @@ final class Route {
     /** What slowing down and lining up to land adds to the straight way at this speed, in minutes, from so far out. Most of it is in the last 100 km. */
     static double extra(double leftKm) { return APPROACH_MIN * (1 - Math.exp(-leftKm / APPROACH_KM)); }
 
+    /** Airliners and business jets, by the code of their type. */
+    private static final java.util.regex.Pattern JET = java.util.regex.Pattern.compile("A(19N|2[01]N|3\\d\\d|30B|3ST|35K|124|J27)|B(7\\w\\w|3[789X]M|46\\d|CS\\d|LCF)|C(919|RJ\\w|25\\w|5[0-9]\\w|6[58]\\w|7[05]0|L30|L35|L60|17)|DC[89]\\w|DC10|"
+            + "E(13\\d|14\\d|17\\d|19\\d|2[79]\\d|35L|45X|75\\w|5[05]P|5[45]\\d)|F(100|70|2TH|900|A[5-8]X|A10|A20|A50|A6X)|G(150|200|280|ALX|A[4-8]C|L[5-7]T|LEX|LF\\d)|H(25\\w|A4T|DJT)|IL\\d\\w|LJ\\d\\d|MD[189]\\d|PC24|RJ\\w\\w|SU95|T204");
+
     /**
      * When it should be down, or 0. On 250 flights of a day in December half of these times were within 4 minutes, short
      * flights and long ones alike. Mixing in how long the flight took last time made it worse.
      */
-    private double landing(float altFt, float speedKt, double leftKm, double now) {
-        // Still climbing: it will be going faster.
-        double kmh = speedKt * 1.852 < 700 && altFt < 25000 && leftKm > 400 && gone < 0.5 && speedKt > 250 ? 780 : speedKt * 1.852;
+    private double landing(float altFt, float speedKt, String type, double leftKm, double now) {
+        // Still climbing: it will be going faster. One that is so slow may be a propeller aircraft that stays so, or a jet that has just left the runway.
+        double kmh = speedKt * 1.852 < 700 && altFt < 25000 && leftKm > 400 && gone < 0.5 && (speedKt > 250 || type != null && JET.matcher(type).matches()) ? 780 : speedKt * 1.852;
         return kmh > 150 ? now + leftKm / kmh * 3600 + extra(leftKm) * 60 : 0;
     }
 
@@ -113,7 +117,7 @@ final class Route {
         Route r = new Route();
         double left = Geo.km(p.showLat, p.showLon, to.lat, to.lon), done = from == null ? left : Geo.km(from.lat, from.lon, p.showLat, p.showLon);
         r.gone = done + left < 1 ? 0 : done / (done + left);
-        return r.landing(p.altFt, p.speedKt, left, now);
+        return r.landing(p.altFt, p.speedKt, p.type, left, now);
     }
 
     /** It went quiet just before it touched down here. at: when that must have been, in Unix seconds. */

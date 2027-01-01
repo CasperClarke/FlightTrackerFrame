@@ -48,13 +48,25 @@ public final class SearchChecks {
         Airports all; try (FileInputStream in = new FileInputStream("assets/airports.txt")) { all = new Airports(in); }
         double lat = 31, lon = -122.5, t = NOW / 1000.0; Airports.Airport lax = all.find("KLAX");
         List<Track.Fix> path = Arrays.asList(new Track.Fix(t - 120, lat - 0.2, lon - 0.2, 39900), new Track.Fix(t - 60, lat - 0.1, lon - 0.1, 39900), new Track.Fix(t, lat, lon, 39900));
-        Route r = Route.work(path, "FJI810", null, new String[] {"NFFN", "KLAX"}, all, false, 39900, 0, (float) Geo.bearing(lat, lon, lax.lat, lax.lon), 480, lat, lon, t);
+        Route r = Route.work(path, "FJI810", null, new String[] {"NFFN", "KLAX"}, all, false, 39900, 0, (float) Geo.bearing(lat, lon, lax.lat, lax.lon), 480, "A332", lat, lon, t);
         is("where a plane heard late comes from", r.from == null ? "-" : r.from.shown() + " " + r.to.shown(), "NAN LAX");
         is("but not when it left", r.tookOff, 0.0);
     }
 
+    /** Avianca 529 to San Salvador, just off the runway in Los Angeles: eight hours to go went down to five within 90 seconds. */
+    private static void climbs() throws Exception {
+        Airports all; try (FileInputStream in = new FileInputStream("assets/airports.txt")) { all = new Airports(in); }
+        StringBuilder said = new StringBuilder();
+        for (float knots : new float[] {150, 180, 220, 249, 260, 330}) {
+            Plane p = plane("AVA529", "3000"); p.type = "A320"; p.speedKt = knots; p.lat = p.showLat = 33.93; p.lon = p.showLon = -118.5;
+            said.append(Math.round(Route.due(p, all.find("KLAX"), all.find("MSLP"), 0) / 360) / 10.0).append(' ');
+        }
+        is("hours to go while a jet climbs", said, "5.0 5.0 5.0 5.0 5.0 5.0 ");
+    }
+
     public static void main(String[] args) throws Exception {
         left();
+        climbs();
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
         Locale.setDefault(Locale.US);
         Livery.Book book = new Livery.Book(new FileInputStream("assets/liveries.txt"));
