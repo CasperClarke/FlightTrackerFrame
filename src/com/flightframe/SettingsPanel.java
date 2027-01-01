@@ -1469,10 +1469,14 @@ final class SettingsPanel extends FrameLayout {
         operated = null;
         keyboard("Search", prefs.trains ? "Search for a flight, tail number, ship, port, train, station or spacecraft" : "Search for a flight, tail number, cruise ship, port or spacecraft", true, "Search", this::find);
         spots();
+        gather();
+        type(before);
+    }
+
+    private void gather() {
         List<Named.Thing> things = host.space().things(System.currentTimeMillis());
         things.addAll(host.railway().things());
         Named.space(things);
-        type(before);
     }
 
     // What is offered while somebody types: always as much room, so that the keys stay where they are.
@@ -1672,6 +1676,7 @@ final class SettingsPanel extends FrameLayout {
         if (s.trim().equalsIgnoreCase("EMERGENCY")) { host.close(); host.drill(); return; }
         final String word = Space.word(s);
         if (word != null && !word.matches("S\\d+")) { host.close(); host.space(word); return; }
+        gather();  // The trains may have come since the search was opened.
         final FlightSearch.Asked asked = FlightSearch.read(s, livery.book());
         List<Named.Hit> hits = Named.find(s, asked == null && !airline(s.trim()));
         Named.Hit meant = Named.meant(hits, asked != null);
