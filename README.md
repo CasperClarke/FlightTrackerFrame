@@ -120,6 +120,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   The globe at the top of the map starts it at once,
   also with the setting off and while aircraft on the list are up: those don't interrupt it, but one that takes off after that does, and then the tour goes on. A second tap ends it and goes home for at least 3 minutes. Anything
   picked by hand ends it too: an aircraft (also the one the tour is at), a ship, an airport, or an aircraft on an airport's card. With the setting on, the tour comes back once that is over. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. **Next**, beside the globe, goes to another stop at once.
+  The clock that runs back, beside them once there is a stop, opens the list of the last 24 hours, also after a restart: what was to see, when, and what each one does now, such as when it should land. A tap goes there and shows its card with **Follow** and **Watch this tail**, which ends the tour like any other pick. Where
+  they are is only asked for while the list is open, in one request a minute for all aircraft in it.
   The next stop is chosen once, 3 minutes ahead, and the map there is loaded; a minute before, one request makes sure that the aircraft still flies, and its path is loaded. adsb.lol is asked at most once an hour who flies those types, and adsb.fi then
   where they are. Within that hour, up to 200 of those that were found, also those on the ground, are asked about again in one request for each stop, which tells who is about to land or to take off.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
@@ -468,6 +470,7 @@ the listed destination for 191 of 197.
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
+| `Recall.java` | the tour's stops of the last day |
 | `Onward.java`, `Runways.java` | where an aircraft that has gone quiet should be by now |
 | `Stage.java`, `Lights.java` | landing gear and lights, and when they are out or on |
 | `Distress.java`, `Trouble.java` | aircraft with an emergency code, and what the card says of it |

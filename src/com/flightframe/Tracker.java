@@ -112,6 +112,7 @@ final class Tracker implements Feed.Listener {
         this.host = host;
         feed = new Feed(this);
         toured = prefs.tour;
+        recall.unpack(prefs.stops(), System.currentTimeMillis());
         heldBefore = held();
         tourFrom = SystemClock.elapsedRealtime() + 2 * 60000;  // First the map itself.
         flights = new Flights(feed::ask, () -> routeFor = "");
@@ -1379,6 +1380,7 @@ final class Tracker implements Feed.Listener {
             return;
         }
         if (touring) {
+            if (now - remarkAt > 10000) remark(now);
             // It was to take off, and didn't.
             if (tourOver == 0 && followed != null && !flown && groundSince > 0 && now - tourUntil + Tour.STAY_MS > Tour.WAIT_MS) tourOver = now;
             if (now < tourUntil - AHEAD_MS && tourOver == 0 && !skipping) return;
@@ -1504,8 +1506,86 @@ final class Tracker implements Feed.Listener {
         longer = false;
         String where = s.ship != null ? "" : near(s.plane);
         String about = s.text();
+        noteStop(s, where);
         host.onMessage("World tour: " + s.title, about + (where.isEmpty() || about.isEmpty() ? "" : ". ") + where, true);
     }
+
+    // ------------------------------------------------------------ its stops of the last day
+
+    final Recall recall = new Recall();
+    private long remarkAt, lookedBackAt;
+    private boolean lookingBack;
+
+    private void noteStop(Tour.Stop s, String where) {
+        Recall.One o = new Recall.One();
+        o.at = System.currentTimeMillis();
+        o.id = s.id();
+        o.title = s.title;
+        if (s.ship != null) o.what = s.about.startsWith(s.ship.line + ". ") ? s.about.substring(s.ship.line.length() + 2) : s.about;
+        else {
+            Plane p = followed;
+            o.type = p.type; o.reg = p.reg; o.call = p.callsign;
+            o.what = what(s.group() == Tour.TAKEOFF ? "Taxiing" : s.group() == Tour.LANDING ? "About to land" : "", where);
+        }
+        recall.add(o);
+        prefs.stops(recall.pack());
+        remarkAt = SystemClock.elapsedRealtime();
+    }
+
+    private static String what(String event, String where) { return event.isEmpty() ? where : where.isEmpty() ? event : event + " n" + where.substring(1); }
+
+    /** Now and then while the tour is at an aircraft: whether it took off or landed meanwhile, where it is going and when it should be there. */
+    private void remark(long now) {
+        remarkAt = now;
+        Recall.One o = recall.newest();
+        Plane p = followed;
+        if (o == null || p == null || !o.id.equals(p.hex)) return;
+        String what = o.what;
+        if (what.startsWith("Taxiing") && p.airborne()) what = what("Took off", near(p));
+        else if (!what.startsWith("Taxiing") && !what.startsWith("Landed") && !p.airborne() && !p.guessed) what = what("Landed", near(p));
+        Route r = route(p);
+        String from = r == null || r.from == null ? "" : r.from.code, to = r == null || r.to == null || r.kind == Route.LANDED ? "" : r.to.code;
+        long due = to.isEmpty() ? 0 : (long) (r.due * 1000);
+        if (what.equals(o.what) && to.equals(o.to) && from.equals(o.from) && Math.abs(due - o.due) < 10 * 60000) return;
+        o.what = what; o.from = from; o.to = to; o.due = due;
+        recall.version++;
+        prefs.stops(recall.pack());
+    }
+
+    /** While the list of them is open: where they are now, in one question a minute for all of them. */
+    void lookBack() {
+        long now = SystemClock.elapsedRealtime();
+        if (lookingBack && now - lookedBackAt < GONE_MS || lookedBackAt > 0 && now - lookedBackAt < 60000) return;
+        String all = recall.hexes(System.currentTimeMillis());
+        if (all.isEmpty()) return;
+        if (now - lookedBackAt > GONE_MS) recall.unknown();
+        lookingBack = true;
+        lookedBackAt = now;
+        feed.tour(all, (none, flying) -> {
+            lookingBack = false;
+            if (flying == null) return;
+            recall.heard(flying);
+            for (Recall.One o : recall.last(System.currentTimeMillis())) if (o.now != null && airports != null && !o.to.isEmpty()) {
+                o.now.showLat = o.now.lat; o.now.showLon = o.now.lon;  // Nobody has shown it yet.
+                long due = (long) (Route.due(o.now, o.from.isEmpty() ? null : airports.find(o.from), airports.find(o.to), System.currentTimeMillis() / 1000.0) * 1000);
+                if (due > 0) o.due = due;
+            }
+        });
+    }
+
+    /** What that one does now, in a few words, or "" while nobody knows. */
+    String doing(Recall.One o) {
+        if (touring && o.id.equals(followed != null ? followed.hex : guest)) return "On the map now";
+        long due = o.due;
+        Airports.Airport to = airports == null || o.to.isEmpty() ? null : airports.find(o.to);
+        if (o.now != null && o.now.airborne()) return due == 0 ? "In the air" : "Lands " + prefs.time(Math.round(due / 300000.0) * 300000, to == null ? null : to.zone());
+        if (o.now != null) return taxiing(o.now) ? "Taxiing" : "On the ground";
+        if (!o.asked) return "";
+        return o.what.startsWith("Landed") ? "On the ground, no signal now" : due > 0 && due < System.currentTimeMillis() && to != null ? "Probably landed in " + place(to) : "No signal now";
+    }
+
+    /** The one in the list as an aircraft on the map, for its card, or null when nobody hears it. */
+    Plane again(Recall.One o) { return o.now == null ? null : take(o.now); }
 
     private boolean asks() { return rare != null && tour.more != null && livery != null && livery.book() != null; }
 

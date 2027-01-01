@@ -222,6 +222,10 @@ final class Prefs {
     String toured() { return store.getString("toured", ""); }
     void toured(String seen) { if (!gone) store.edit().putString("toured", seen).apply(); }
 
+    /** Its stops of the last day, as Recall.pack() makes them. */
+    String stops() { return store.getString("stops", ""); }
+    void stops(String all) { if (!gone) store.edit().putString("stops", all).apply(); }
+
     /** Made the first time it is needed. */
     String remoteId() {
         if (remoteId.isEmpty()) {
