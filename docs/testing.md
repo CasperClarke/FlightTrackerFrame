@@ -124,7 +124,7 @@ Then [RELEASING.md](../RELEASING.md).
 
 ## Removed tests
 
-Removed after 1.21.0. None had failed in any version since 1.17.0, and the code of the first group hasn't changed since before 1.17.0. **If you change that code, bring its test back first:** `git checkout v1.21.0 -- tools/checks/StageChecks.java`.
+Removed after 1.21.0. As far as we know none had failed since 1.17.0, and the code of the first group hasn't changed since before 1.17.0. **If you change that code, bring its test back first:** `git checkout v1.21.0 -- tools/checks/StageChecks.java`.
 
 | Gone | Belongs to | Why |
 |---|---|---|
