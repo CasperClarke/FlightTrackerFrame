@@ -46,6 +46,8 @@ final class Net {
     private static SSLSocketFactory sockets;
 
     static void init(Context context) {
+        // Connections kept open for the next request, for each service. With Android's 5, every fifth map picture began with a new one, which takes longer than the picture.
+        System.setProperty("http.maxConnections", "12");
         try {
             CertificateFactory factory = CertificateFactory.getInstance("X.509");
             KeyStore store = KeyStore.getInstance(KeyStore.getDefaultType());

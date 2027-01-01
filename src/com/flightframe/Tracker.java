@@ -691,6 +691,9 @@ final class Tracker implements Feed.Listener {
     /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
     private boolean boat() { return mooring(guest); }
 
+    /** Whether the map is at a ship, port or train only because somebody picked it once. It then doesn't pull the map away from a card that was opened later. */
+    boolean justLooking() { return boat() && !touring && !resting(); }
+
     /** A launch that is still to come is likewise only looked at for a while. */
     private static boolean mooring(String id) { return Harbor.mine(id) || Railway.mine(id) || Space.ahead(id); }
 
@@ -1145,7 +1148,7 @@ final class Tracker implements Feed.Listener {
 
     private Route work(Plane p, Track known) {
         return Route.work(known == null ? java.util.Collections.<Track.Fix>emptyList() : known.fixes, p.callsign,
-                flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
+                flights.history(p.callsign), tables.get(p.callsign), airports, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.type, p.showLat, p.showLon, System.currentTimeMillis() / 1000.0);
     }
 
     private long duesAt = -DUES_MS;
@@ -1318,6 +1321,7 @@ final class Tracker implements Feed.Listener {
 
     private static final long IDLE_MS = 3 * 60000, READING_MS = 60000, AHEAD_MS = 3 * 60000, ASLEEP_MS = 30 * 60000;
     final Tour tour = new Tour();
+    boolean sailing;            // The ships are on the map. Right after a start they aren't yet, and a stop at one would end at once: nobody heard it. Harbor's.
     boolean touring;            // What is followed is only a stop of the tour: anything else goes first.
     private boolean toured;     // Whether it was switched on a moment ago.
     private boolean tourSoon;   // It has just been switched on: somebody wants to see it now.
@@ -1422,7 +1426,7 @@ final class Tracker implements Feed.Listener {
         if (next == null) {
             if (!remembered) { remembered = true; tour.kept(prefs.toured(), now, System.currentTimeMillis()); }  // Not before it is needed: by then the clock is right.
             boolean may = tourAsking ? now - tourAskedAt < SKIP_WAIT_MS || now - tourAskedAt > GONE_MS : asks() && now >= tourAskAt;  // With no answer for long, a ship or a train will do.
-            Tour.Stop s = tour.next(now, System.currentTimeMillis(), prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), prefs.trains && rides != null ? rides.sights() : java.util.Collections.<Tour.Stop>emptyList(), may);
+            Tour.Stop s = tour.next(now, System.currentTimeMillis(), prefs.ships && sailing ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), prefs.trains && rides != null ? rides.sights() : java.util.Collections.<Tour.Stop>emptyList(), may);
             if (s == null) {
                 if (may) lookAround(now); else if (skipping && tourRest > 5000) noOther();
                 return;

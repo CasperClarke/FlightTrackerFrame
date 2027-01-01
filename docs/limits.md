@@ -27,7 +27,7 @@ Aims, measured with `tools/sim/emulator.sh memory` or `adb shell dumpsys meminfo
 | Left alone | under 100 MB | 58 to 69 MB after a start, 87 after 15 minutes (1.18 and 1.19) |
 | World tour | under 120 MB | 102 MB (1.19) |
 | At the most, while somebody moves the map all over the place | under 170 MB | 166 MB (1.19), 111 after 900 random taps and swipes (1.20) |
-| Three minutes after the last touch | falling again | 75 MB, from 120 (1.18) |
+| Three minutes after the last touch | under 100 MB | 75 MB, from 120 (1.18); 94 since 40 MB of map pictures stay |
 
 The aims are ours, not Android's. Graphics memory on a real frame comes on top; the emulator doesn't show it. Nobody has measured a whole night on a real frame yet.
 
@@ -35,16 +35,17 @@ Every store has a fixed size. Something new needs one too:
 
 | Store | At most |
 |---|---|
-| Map pictures, `Tiles.java` | 56 MB or a third of what the app may have, whichever is less; 28 MB once Android is short |
+| Map pictures, `Tiles.java` | 64 MB (96 made the whole app 213 MB with everything on), less where the app may have less than 224 MB (`OTHERS_KB` stays for all else), as on Android 6 they count in that; 40 MB two minutes after the last touch; 28 MB once Android is short |
 | Pictures on the graphics chip, `Ground.java` | 40 MB |
 | The same, when the map is drawn the old way, `App.java` | 56 MB (Android's own: 24) |
 | Globe, `World.java` | 26 MB or a fifth of what the app may have; 6 MB at rest |
 | Aircraft, `Shapes.java` | 10 MB |
 | Weather, `Weather.java` | 7 MB painted, 3 MB downloaded |
 | Lights, `Lights.java` | 2 MB |
-| What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing while no such card is open; 0.1 MB for the map of lands from the first card on |
+| What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing from 3 minutes after such a card is closed; 1.6 MB for the map of lands and coasts |
 | Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
-| Map pictures on disk, `Tiles.java` | 400 MB, 60 days |
+| What passes behind an aircraft, painted, on disk, `Scenery.java` | no set limit: as many as there are drawings in their sizes, 1 to 3 MB. Gone when the app or the livery file changes |
+| Map pictures on disk, `Tiles.java` | 1.5 GB, less where under 2 GB would stay free; 180 days |
 
 ## Files
 
@@ -72,14 +73,14 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | OpenSky | 400 credits a day, 4 a request | every 2 to 15 minutes, only in wide views |
 | FreeFlightMap | 6 a minute | once per card; delays every 10 minutes, a parked tail every 30 |
 | Launch Library 2 | 15 an hour | every 6 hours, never more than 7 an hour |
-| RainViewer | 100 a minute | at most 90 a minute |
+| RainViewer | 100 a minute | at most 90 a minute; where its radars reach, 4 pictures, once after a start, tried again once an hour when that fails |
 | CelesTrak | once per update; it blocks who asks more | once a day |
 | Aviation Weather Center | | every 15 minutes at most |
 | Open Waters (ships) | 120 a minute, 20 for areas and names; a beta | 10 ships a request. All every 15 minutes, up to 40 on the map every 5, the one on the card every 3, a watched one near port every 2 |
 | NOAA OSMC (ships' weather reports) | | one question for the whole fleet every 30 minutes |
 | Pilots' boards, Cruise Port Live, Cozumel's port | Port Canaveral's wants 20 s between requests | every 20 minutes when a ship is due, else every hour |
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
-| Open-Meteo | 10,000 a day | waves once an hour, time zone once a day. The weather in the picture of an open card every 30 minutes, or 60 km farther on, with at least 5 minutes between two questions and 15 after a failure; planes, trains and ships share that |
+| Open-Meteo | 10,000 a day | waves once an hour, time zone once a day. The weather in the picture of an open card every 30 minutes, or 12 km farther on (78 km for an aircraft above the weather), at most 20 questions an hour; after a failure 2 to 15 minutes of rest, 15 at once when it refuses. Planes, trains and ships share that |
 | Amtraker (trains) | nothing stated; a hobby project | only with trains switched on: all trains (120 KB) every 4 minutes while one can be seen, else every 15; the one on the card once a minute (1 KB), a watched one every 2. After a failure 1 to 30 minutes of rest |
 | GitHub | | once a night between 2 and 5 AM |
 

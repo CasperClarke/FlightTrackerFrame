@@ -4,20 +4,33 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 29 checks of destinations, landings, searches, orbits, ships' schedules, the Panama Canal, time zones | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 11 checks of what still changes: the world tour, trains, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
 | 5 | a real frame | everything | |
 
-**What to run:** 1 and 2 after every change to the app. 3 after every change to a drawing, a list or the livery file. 4 for anything that is drawn, moves, is asked often or takes memory, and before every release. 5 before a release if anybody has a frame at hand; if not, say so in the pull request.
+**What to run:** the short set before every release, and the rest only for the part of the app that changed:
+
+| Changed | Also run |
+|---|---|
+| world tour (`Tour`, `Recall`, what `Tracker` does for them) | `sim.sh TourTest`, `sim.sh RecallTest` |
+| where the map goes, touch, buttons (`MapView`, `Tracker`) | `sim.sh StayTest`, `sim.sh KeepTest`, `sim.sh StepTest` |
+| the planes and airports page in the settings | `sim.sh ListTest` |
+| pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
+| the screen's brightness, the night clock, their settings | `sim.sh NightTest` |
+| a drawing, a list, the livery file | layer 3 |
+| something that is drawn on the map, moves, is asked often or takes memory | layer 4 longer: compare with `main` with the same moves |
+| code whose test was removed | bring it back: [Removed tests](#removed-tests) |
+
+**A test is here because something broke, or still could.** One that hasn't failed for a long time, for code that nobody has touched for a long time, goes. Four stay whatever their age, because a frame that fails there can't be reached any more: installing an update, the update at night, starting with the settings of the version before, and memory.
 
 Layers 1 to 4 need bash, Java 17 or newer, Python 3, curl, zip and unzip. On Windows use WSL for them. What they download goes to `/tmp/flightframe-look` and `/tmp/flightframe-emulator` (`$LOOK` and `$EMU` change that). None needs the signing key, and none talks to the live services unless part 4 says so.
 
 ## 1. Rules
 
 ```bash
-bash tools/build.sh && bash tools/checks/run.sh      # or: run.sh SunChecks
+bash tools/build.sh && bash tools/checks/run.sh      # or: run.sh TourChecks
 ```
 
 Every line says `ok`. A new rule gets its check here: the classes with rules don't touch Android, so that they run without it. A new file `...Checks.java` is found by itself.
@@ -26,7 +39,8 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 
 ```bash
 bash tools/sim/sim.sh build              # after every change
-JOBS=4 bash tools/sim/sim.sh             # everything: about 10 minutes with 4 cores. 2 GB of memory for each job
+JOBS=3 bash tools/sim/sim.sh release     # before every release: 16 tests, about 2 minutes
+JOBS=3 bash tools/sim/sim.sh             # everything: 79 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
 bash tools/sim/sim.sh StayTest port      # one
 ```
 
@@ -34,12 +48,13 @@ bash tools/sim/sim.sh StayTest port      # one
 |---|---|
 | `StayTest` | closing a card, a ship, a launch or the search leaves the map where it is, and when it goes back |
 | `KeepTest` | centering keeps the zoom |
-| `ZoomTest` | the automatic zoom while a plane climbs, cruises and lands |
 | `TourTest` | the world tour: starting, stopping, what may interrupt it, how little it asks |
 | `RecallTest` | the list of the tour's last stops |
-| `StepTest` | nothing jumps from one picture to the next. `wild1` and `wild2` press at random for 5 minutes each, and only run by name |
+| `StepTest` | nothing jumps from one picture to the next. |
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
 | `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
+| `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
+| `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |
 | `TapTest` | presses everything there is, with ships on, with ships off, and upright |
 
 Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.
@@ -98,9 +113,31 @@ Look at: the map at dusk (day and night pictures at once take the most memory), 
 
 ## Before a release
 
-1. Layers 1 to 4, all of them, on the commit that will be released. Save what they print.
+The short set, on the commit that will be released:
+
+1. `bash tools/checks/run.sh`, `JOBS=3 bash tools/sim/sim.sh release` and `bash tools/look/look.sh check`. Then what the table at the top names for the parts that changed.
 2. The app's file: `unzip -l build/flight-frame.apk` shows no `\` in a name, and `python3 tools/check_api.py` says `all exist`.
-3. An update over the version before, on an emulator or a frame: settings, watched tails and ships are still there.
-4. Write into the pull request what was tested, with numbers, what wasn't, and what failed.
+3. An emulator with the version before, settings changed, tails and ships watched. Install the new one over it: all of that is still there, and it starts. This is both the update and the start with old settings.
+4. On the same emulator `emulator.sh busy 60` and `emulator.sh memory`: nothing crashed, and the memory comes down again.
+5. If `Updates`, `Overnight` or anything about installing changed, or something new runs at night: let an emulator or a frame update itself overnight.
+6. Write into the pull request what was tested, with numbers, what wasn't, and what failed.
 
 Then [RELEASING.md](../RELEASING.md).
+
+## Removed tests
+
+Removed after 1.21.0. As far as we know none had failed since 1.17.0, and the code of the first group hasn't changed since before 1.17.0. **If you change that code, bring its test back first:** `git checkout v1.21.0 -- tools/checks/StageChecks.java`.
+
+| Gone | Belongs to | Why |
+|---|---|---|
+| `StageChecks`, `ShortFinalChecks`, `LandingChecks`, `GoAroundChecks` | `Stage`, `Landings`, `GoArounds` | code unchanged |
+| `OnwardChecks`, `FlightChecks`, `TroubleChecks`, `LogChecks` | `Onward`, `Ways`, `Flights`, `History`, `Route`, `Trouble`, `FlightLog` | code unchanged |
+| `DistressChecks` | `Distress` | code unchanged |
+| `LineChecks`, `SpokenChecks`, `MqttChecks` | `Alexa`, `Line`, `Spoken`, `Mqtt`, `HomeAssistant` | code unchanged |
+| `RadarChecks`, `SunChecks`, `TimesChecks`, `ReportChecks` | `Radar`, `Clouds`, `Sun`, `Times`, `Report` | code unchanged |
+| `SantaChecks`, `MovesChecks` | `Santa`, `Moves` | code unchanged |
+| `ZoomTest` | the automatic zoom in cruise, in `Tracker` and `MapView` | that part unchanged |
+| `StayTest` `santa`, `log` | Santa, the flight log | code unchanged |
+| `StepTest` `home`, `airport`, `atSea`, `cozumelFlying`, `crowdFlying`, `listsUpright`, `wayUpright`, `oldSpot`, `wild1`, `wild2`; `KeepTest` `home` | `-` and `+` in more places | the same as the ones that stay, and `TapTest` presses everything |
+| `TourTest` `button4`, `failing`, `flight`, `nextNone`, `placePlane`, `redraw`, `staySetting`, `tapButtonMine`, `tapSetting`, `tapSettingShip`, `watchSetting` | the world tour | variants of a test that stays |
+| `TourTest` `look` | | only printed, checked nothing |

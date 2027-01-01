@@ -147,8 +147,14 @@ final class SeaArt {
 
     private static float height(float x, float shift, float wide, float swell) {
         double a = (x - shift) * 2 * Math.PI / wide;
-        return (float) (Math.sin(a) + 0.35 * Math.sin(a * 0.57 + 1.3) + 0.18 * Math.sin(2 * a + 0.4)) * swell;  // Uneven, and a little steeper on one side.
+        return (sin(a) + 0.35f * sin(a * 0.57 + 1.3) + 0.18f * sin(2 * a + 0.4)) * swell;  // Uneven, and a little steeper on one side.
     }
+
+    private static final float[] SINES = new float[2048];
+    static { for (int i = 0; i < SINES.length; i++) SINES[i] = (float) Math.sin(i * 2 * Math.PI / SINES.length); }
+
+    /** Off by a hundredth of a pixel at most. Android's own is slow, and the sea takes a thousand of them for each picture, twelve times a second. */
+    private static float sin(double a) { return SINES[(int) Math.round(a * (SINES.length / (2 * Math.PI))) & SINES.length - 1]; }
 
     private void wave(Canvas c, int w, float y, float swell, float wide, float shift, int h, int color) {
         path.rewind();
@@ -164,8 +170,10 @@ final class SeaArt {
     private void caps(Canvas c, int w, float y, float swell, float wide, float shift, float dark) {
         line.setColor((int) (200 - 110 * dark) << 24 | 0xffffff);
         line.setStrokeWidth(1.5f);
+        float a, b = height(4, shift, wide, swell);
         for (int x = 4; x < w; x += 7) {
-            float a = height(x, shift, wide, swell), b = height(x + 7, shift, wide, swell);
+            a = b;
+            b = height(x + 7, shift, wide, swell);
             if (a > swell * 0.85f && b > swell * 0.75f) c.drawLine(x, y - a, x + 7, y - b, line);
         }
     }

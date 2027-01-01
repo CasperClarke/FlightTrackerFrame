@@ -162,7 +162,7 @@ final class Alexa {
             case "brightness": try { commands.brightness(Double.parseDouble(value)); } catch (NumberFormatException e) { return; } bright(reply); break;
             case "brighter": commands.brightness(commands.brightness() + 20); bright(reply); break;
             case "dimmer": commands.brightness(commands.brightness() - 20); bright(reply); break;
-            case "night": commands.night(value); reply.said("At night: " + Commands.NIGHTS[prefs.night].toLowerCase(Locale.US)); break;
+            case "night": commands.night(value); reply.said("At night: " + commands.night().toLowerCase(Locale.US)); break;
             case "home": commands.home(); reply.said("Back at the home view"); break;
             case "follow": commands.follow(value, reply); break;
             case "ask": reply.said(value.equals("closest") ? closest() : value.equals("watched") ? flying() : following()); break;
