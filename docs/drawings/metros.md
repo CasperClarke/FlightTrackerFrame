@@ -4,16 +4,18 @@ The moving picture on the card of a subway train or streetcar: its own cars in t
 
 ## How it is built up
 
-Everything is in **`assets/metros.txt`**, which `python tools/liveries/metros.py` writes in a second. Never edit the file itself. Its format is at the top of the script. Four kinds of lines:
+Everything is made in `tools/liveries/metros.py` and ends up in the livery file, so **new cars, paint, number ranges and backgrounds reach the frames in a night, without a new version of the app**. The format is at the top of the script. Four kinds of lines, all with a small m:
 
 | Line | What | In `metros.py` |
 |---|---|---|
-| `V` | one car in its paint, its length, and what the card says of it | `V`, and one function for each |
-| `F` | which car numbers are of which kind, on which line | `FLEETS` |
-| `D` | what a line usually runs, and what is behind its trains | `USUAL` |
-| `B` | a background: a far and a near picture, and where the station's name goes | `BACK` |
+| `mV` | one car in its paint, its length, and what the card says of it | `V`, and one function for each |
+| `mF` | which car numbers are of which kind, on which line | `FLEETS` |
+| `mD` | what a line usually runs, and what is behind its trains | `USUAL` |
+| `mB` | a background: a far and a near picture, and where the station's name goes | `BACK` |
 
-**This is not in the livery file**, unlike every other drawing. A frame takes the newest livery file that was published, and one made before these cars would take them away again. So a new car or paint reaches the frames only with a new version of the app, and `look.sh check` doesn't test it: `tools/checks/run.sh BostonChecks` and `sim.sh MetroTest` do. Once the subway is in a released version, these lines could move there under letters of their own.
+**What a frame does with them:** it draws every car and background, small, before it takes a file, and keeps the old file if one can't be drawn, if a table names something that isn't there, or if more than a fifth of these lines is gone. A file without a single one is taken, and then the cars that came with the app are used: it was made before there were any. An open card changes to the new cars by itself.
+
+**Only with a new version of the app:** another city (its lines, stations and live data), how the picture moves, and where a line is in the open. Versions that don't know the subway skip these lines.
 
 ## Which cars a train gets
 
@@ -59,13 +61,14 @@ Left out on purpose: the T in its circle, which most of these carry. The license
 1. **Look at photos**, three or more: the whole side, the front at an angle, and one of the last two years. Write down: the length, how many doors and where, where the color begins and ends (at the floor, below the windows, at the roof), the front's slope, what is on the roof, where the number is.
 2. **Copy the nearest function** in `metros.py` and change it. Then it needs a row in `V`, and one in `FLEETS` with its numbers.
 3. **Work from the large to the small.** First the outline and the length, then the colors, then doors, then windows between the doors, then front, lights and number. Doors and windows are what a kind is recognized by at this size: count them.
-4. **Write:** `python tools/liveries/metros.py`. It stops if a table names a car or a background that doesn't exist.
+4. **Write:** `python tools/liveries/metros.py` says at once if a table names a car or a background that doesn't exist. Then `bash tools/look/look.sh build` puts it into the livery file.
 5. **Look**, in the tunnel and at a station:
    ```bash
    bash tools/look/look.sh metro OUT.png "t Red - red4=1938 red4.r=1939" "s Red Harvard red3=1857 red3.r=1856"
    ```
    That is a background's letter, the line, the station with `_` for spaces or `-`, and the cars with their numbers.
-6. **Test:** `tools/checks/run.sh BostonChecks` and `sim.sh MetroTest`. Add the new numbers to the list in `BostonChecks.cars`.
+6. **Test:** `bash tools/look/look.sh check`: no line may say `WRONG`. Then `tools/checks/run.sh BostonChecks`, with the new numbers in the list in `BostonChecks.cars`.
+7. **Publish** as [LIVERIES.md](../../LIVERIES.md#publishing) says, with an owner's OK.
 
 ### Measures
 

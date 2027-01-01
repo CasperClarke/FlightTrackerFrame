@@ -515,7 +515,7 @@ the listed destination for 191 of 197.
 | `Train.java`, `Run.java`, `Trains.java` | a train and where it should be by now; how it gains speed and brakes; when trains are asked for, and reading the answers |
 | `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |
 | `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
-| `Metro.java`, `MetroScene.java`, `assets/metros.txt`, `tools/liveries/metros.py` | what subway cars and tunnels look like, which car has which number, and the moving picture on the card; the script that draws them |
+| `Metro.java`, `MetroScene.java`, `tools/liveries/metros.py` | what subway cars and tunnels look like, which car has which number, and the moving picture on the card; the script that draws them |
 | `City.java`, `Subway.java`, `assets/boston.txt`, `tools/make_boston.py` | Boston's lines, stations and trains and where each should be by now; drawing and asking for them, and the card; the script that makes the lines |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
 | `Ground.java`, `Overlay.java` | the map drawn by the graphics chip itself, and the panels as pictures on top of it |

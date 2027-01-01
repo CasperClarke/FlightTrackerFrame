@@ -29,7 +29,7 @@ public class BostonChecks {
     static String names(java.util.List<Metro.Coach> l) { StringBuilder b = new StringBuilder(); for (Metro.Coach k : l) b.append(k.kind.name).append(k.number.isEmpty() ? "" : "=" + k.number).append(' '); return b.toString().trim(); }
     /** Which cars a train is shown with. */
     static void cars() throws Exception {
-        Metro m; try (InputStream in = new FileInputStream("assets/metros.txt")) { m = new Metro(in); }
+        Metro m; try (InputStream in = new FileInputStream("assets/liveries.txt")) { m = new Metro(in); }
         StringBuilder none = new StringBuilder(); for (City.Route r : c.routes.values()) if (m.has(r.id) == (r.kind == 'c')) none.append(r.id).append(' ');
         is("a picture for each subway and streetcar line, none for commuter trains", none.length() == 0, none);
         java.util.List<City.Car> all = c.cars(new ByteArrayInputStream(("{\"data\":[" + seen("R-1", "Red", ",\"carriages\":[{\"occupancy_status\":\"X\",\"label\":\"1938\"},{\"label\":\"1939\"},{\"label\":null},{\"label\":\"a\\\"b\"}]") + "," + seen("R-2", "Red", ",\"carriages\":[]") + "," + seen("R-3", "Blue", "") + "]}").getBytes("UTF-8")));

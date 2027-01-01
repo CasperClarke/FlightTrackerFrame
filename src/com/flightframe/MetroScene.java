@@ -53,6 +53,7 @@ final class MetroScene {
     MetroScene(Executor worker, Typeface font, Runnable changed) { this.worker = worker; this.font = font; this.changed = changed; }
 
     void show(Metro m, City.Car c) {
+        if (metro != null && metro != m) { have = failed = looks = ""; pictures.clear(); painting = false; round++; }  // Another livery file came into use.
         metro = m; car = c;
         if (!c.id.equals(of)) { of = c.id; pace = going(); along = looked = 0; looks = ""; pictures.clear(); }
         StringBuilder now = new StringBuilder(c.route.id);

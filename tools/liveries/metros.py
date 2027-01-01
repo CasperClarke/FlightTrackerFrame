@@ -1,13 +1,15 @@
-"""Subway cars and streetcars from the side, and the tunnels and stations behind them. Makes assets/metros.txt: python tools/liveries/metros.py
+"""Subway cars and streetcars from the side, and the tunnels and stations behind them. Part of assets/liveries.txt.
+
+  python tools/liveries/metros.py      only checks them and says how long each line is; make_liveries.py writes the file
 
 How to add a car, a paint or a whole city: docs/drawings/metros.md. Tab separated, one thing a line, ASCII only:
 
-  V  name  metres  who built it and when  [side]           one car in its paint. Its front is on the left; name.r is the same one looking back
-  F  line  from  to  name  turn                            cars with these numbers are of that kind. turn: every second one looks back
-  D  line  many  name  turn  under way  standing           what it usually runs, for trains whose cars nobody names. Then the two backgrounds
-  B  letter  what it is  share  [far]  [near]  signs       a background. share: how fast the far part goes by, near is 1. signs: x,y,width of places for the station's name, or nothing
+  mV  name  metres  who built it and when  [side]           one car in its paint. Its front is on the left; name.r is the same one looking back
+  mF  line  from  to  name  turn                            cars with these numbers are of that kind. turn: every second one looks back
+  mD  line  many  name  turn  under way  standing           what it usually runs, for trains whose cars nobody names. Then the two backgrounds
+  mB  letter  what it is  share  [far]  [near]  signs       a background. share: how fast the far part goes by, near is 1. signs: x,y,width of places for the station's name, or nothing
 
-line is what the id of a route begins with: Green for Green-B to Green-E. The first F that fits wins.
+line is what the id of a route begins with: Green for Green-B to Green-E. The first mF that fits wins. The m is small because all large letters are taken.
 
 Cars have the scale and the pieces of trains.py: 40 units to the meter, heights up from the top of the rail. #### in a lettering is the car's own number.
 Backgrounds are those of landscapes.py: 1000 wide, 330 high, the rail is 300 down, and both go on at the right edge where they begin at the left one.
@@ -205,21 +207,19 @@ BACK = {'t': ('tunnel', .8, tunnel, ''), 's': ('station', .9, station, '250,195,
 
 def lines():
     pack = lambda steps: json.dumps(flat(steps), separators=(',', ':'))
-    o = ['# Subway cars and what is behind them. Made by tools/liveries/metros.py']
+    o = []
     for name, (L, label, f) in V.items():
         side = f()
-        o.append('V\t%s\t%s\t%s\t%s' % (name, round(L / 40, 2), label, pack(side)))
-        if name in TURNS: o.append('V\t%s.r\t%s\t%s\t%s' % (name, round(L / 40, 2), label, pack(back(L, side))))
-    o += ['F\t%s\t%d\t%d\t%s\t%d' % (*f, f[3] in TURNS) for f in FLEETS]
-    o += ['D\t%s\t%d\t%s\t%d\t%s\t%s' % (r, many, k, k in TURNS, way, still) for r, many, k, way, still in USUAL]
+        o.append('mV\t%s\t%s\t%s\t%s' % (name, round(L / 40, 2), label, pack(side)))
+        if name in TURNS: o.append('mV\t%s.r\t%s\t%s\t%s' % (name, round(L / 40, 2), label, pack(back(L, side))))
+    o += ['mF\t%s\t%d\t%d\t%s\t%d' % (*f, f[3] in TURNS) for f in FLEETS]
+    o += ['mD\t%s\t%d\t%s\t%d\t%s\t%s' % (r, many, k, k in TURNS, way, still) for r, many, k, way, still in USUAL]
     for k, (label, share, f, signs) in BACK.items():
         far, near = f()
-        o.append('B\t%s\t%s\t%s\t%s\t%s\t%s' % (k, label, share, pack(far), pack(near), signs))
+        o.append('mB\t%s\t%s\t%s\t%s\t%s\t%s' % (k, label, share, pack(far), pack(near), signs))
     assert all(l.isascii() for l in o)
     assert all(f[3] in V for f in FLEETS) and all(u[2] in V and u[3] in BACK and u[4] in BACK for u in USUAL)
     return o
 
 if __name__ == '__main__':
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'metros.txt')
-    with open(out, 'w', encoding='ascii', newline='\n') as f: f.write('\n'.join(lines()) + '\n')
     for l in lines(): print(len(l), l[:70].replace('\t', ' | '))

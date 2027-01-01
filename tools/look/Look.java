@@ -69,7 +69,7 @@ public class Look {
                 case "craft": sheet(names, 4, 480, 480, 0xff26425c, this::craft); break;
                 case "ship": sheet(names, 1, 1600, 700, 0xffa9cbe0, this::ship); break;
                 case "train": sheet(names, 1, 1500, 760, 0xffa9cbe0, this::train); break;
-                case "metro": metros = new Metro(new FileInputStream(repo + "/assets/metros.txt")); sheet(names, 1, 1500, 500, 0xffa9cbe0, this::metro); break;
+                case "metro": metros = new Metro(new FileInputStream(repo + "/assets/liveries.txt")); sheet(names, 1, 1500, 500, 0xffa9cbe0, this::metro); break;
                 case "scene": Tables.take(book.tables); sheet(names, 3, 560, 352, 0xff101c26, this::scene); break;
                 case "behind": sheet(names, 1, 1500, 560, 0xffa9cbe0, this::behind); break;
                 case "port": sheet(names, 2, 760, 500, 0xff101c26, this::port); break;
@@ -239,7 +239,7 @@ public class Look {
 
     private Metro metros;
 
-    /** What is in assets/metros.txt: "s Red Park_Street red4=1938 red4.r=1939" is a background, a line, a station and the cars before it with their numbers. */
+    /** Subway cars: "s Red Park_Street red4=1938 red4.r=1939" is a background, a line, a station and the cars before it with their numbers. */
     private void metro(Canvas c, String name) throws Exception {
         String[] f = name.split(" ");
         Metro.Land l = metros.lands.get(f[0]);

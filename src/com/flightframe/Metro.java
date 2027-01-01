@@ -1,25 +1,30 @@
 package com.flightframe;
 
-import java.io.BufferedReader;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.util.Log;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.json.JSONException;
 
 /**
- * How the cars of a city's subway look and what is behind them, from assets/metros.txt (tools/liveries/metros.py, docs/drawings/metros.md). The
- * live data gives every car's number, and the number says which kind it is. It isn't in the livery file: a frame takes the newest one that was
- * published, and one from before the subway would take the cars away again. Not changed after reading.
+ * How the cars of a city's subway look and what is behind them, from the lines with a small m in the livery file (tools/liveries/metros.py,
+ * docs/drawings/metros.md). The live data gives every car's number, and the number says which kind it is. A published file from before the
+ * subway has none of these lines, and then those of the app's own file are used. Not changed after reading.
  */
 final class Metro {
     /** One kind of car, seen from the side and looking left. */
     static final class Kind {
         final String name, label, steps;
         final float metres;
-        Kind(String[] f) { name = f[1]; metres = (float) Tables.number(f[2], 3, 60); label = f[3]; steps = f[4]; }
+        Kind(String[] f) { if (f[3].isEmpty()) throw new IllegalArgumentException("nothing to say of " + f[1]); name = f[1]; metres = (float) Tables.number(f[2], 3, 60); label = f[3]; steps = f[4]; }
     }
 
     /** What is behind a train: far goes by at share of the speed of near. */
@@ -49,7 +54,7 @@ final class Metro {
     /** What a line usually runs. */
     private static final class Usual {
         final String line, name, way, still; final int many; final boolean turn;
-        Usual(String[] f) { line = f[1]; many = Integer.parseInt(f[2]); name = f[3]; turn = f[4].equals("1"); way = f[5]; still = f[6]; }
+        Usual(String[] f) { line = f[1]; many = (int) Tables.number(f[2], 1, MOST); name = f[3]; turn = f[4].equals("1"); way = f[5]; still = f[6]; }
     }
 
     private static final int MOST = 12;  // Cars.
@@ -59,21 +64,44 @@ final class Metro {
     private final List<Usual> usual = new ArrayList<>();
 
     Metro(InputStream in) throws IOException {
-        BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
-        for (String l; (l = r.readLine()) != null; ) {
-            if (l.isEmpty() || l.charAt(0) == '#') continue;
-            String[] f = l.split("\t", -1);
-            switch (l.charAt(0)) {
-                case 'V': kinds.put(f[1], new Kind(f)); break;
-                case 'F': fleets.add(new Fleet(f)); break;
-                case 'D': usual.add(new Usual(f)); break;
-                case 'B': lands.put(f[1], new Land(f)); break;
-                default:
-            }
+        byte[] part = new byte[65536];
+        ByteArrayOutputStream line = new ByteArrayOutputStream(8192);
+        boolean first = true, ours = false;  // At the beginning of a line; in one of these.
+        for (int n; (n = in.read(part)) > 0; ) for (int i = 0; i < n; i++) {  // The file has megabytes: nothing else is turned into text.
+            byte b = part[i];
+            if (first) { first = false; ours = b == 'm'; }
+            if (b == '\n') { if (ours) take(line.toString("UTF-8")); line.reset(); first = true; ours = false; }
+            else if (ours) line.write(b);
         }
+        if (ours) take(line.toString("UTF-8"));
         if (kinds.isEmpty() || usual.isEmpty()) throw new IOException("no cars");
         for (Fleet f : fleets) known(f.name, f.turn);
         for (Usual u : usual) { known(u.name, u.turn); if (!lands.containsKey(u.way) || !lands.containsKey(u.still)) throw new IOException(u.line + " has no background"); }
+    }
+
+    /** From the newest livery file that has any. On a worker. */
+    static Metro load(Context c) throws IOException {
+        File newer = LiveryFile.newer(c);
+        if (newer != null) try (InputStream in = new FileInputStream(newer)) { return new Metro(in); } catch (IOException | RuntimeException e) { Log.i("FlightFrame", "subway cars of the app itself: " + e); }
+        try (InputStream in = c.getAssets().open("liveries.txt")) { return new Metro(in); }
+    }
+
+    /** Draws all of a file's, small. Throws when something can't be drawn: a frame then leaves the file alone. */
+    static void check(InputStream from, Typeface font) throws IOException, JSONException {
+        Metro m = new Metro(from);
+        for (Kind k : m.kinds.values()) MetroScene.paint(new Coach(k, "1234"), 2, true, font).recycle();
+        for (Land l : m.lands.values()) for (boolean far : new boolean[] {true, false}) MetroScene.paint(l, far, "Park Street", 0xffffff, 0.1f, font).recycle();
+    }
+
+    private void take(String l) {
+        String[] f = l.split("\t", -1);
+        switch (l.charAt(1)) {
+            case 'V': kinds.put(f[1], new Kind(f)); break;
+            case 'F': fleets.add(new Fleet(f)); break;
+            case 'D': usual.add(new Usual(f)); break;
+            case 'B': lands.put(f[1], new Land(f)); break;
+            default:  // Of a later version.
+        }
     }
 
     private void known(String name, boolean turn) throws IOException { if (!kinds.containsKey(name) || turn && !kinds.containsKey(name + ".r")) throw new IOException("no " + name); }

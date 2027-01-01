@@ -42,6 +42,8 @@ final class Subway {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private City city;
     private Metro metro;                      // How its cars look.
+    private int metroOf = -1;                      // And from which livery file, by Livery.era.
+    private boolean dressing;
     private final MetroScene scene;
     private List<City.Car> cars = Collections.emptyList();
     private final Map<String, City.Car> byId = new HashMap<>();
@@ -94,6 +96,7 @@ final class Subway {
         }
         if (seen && city == null && !loading && real >= loadAt) load();
         if (city == null) { if (mine(m.tracker.guest) && !loading) m.tracker.guestOver("That train is out of sight"); return; }
+        if (!dressing && m.tracker.livery != null && metroOf != m.tracker.livery.era) dress();
         City.Car looked = car(m.tracker.guest);
         if (seen) ask(wanted(), real);
         if (!mine(m.tracker.guest)) return;
@@ -112,7 +115,8 @@ final class Subway {
         city = null; metro = null; cars = Collections.emptyList(); dues = Collections.emptyList();
         byId.clear(); spots.clear();
         duesOf = "";
-        loading = asking = false;
+        loading = asking = dressing = false;
+        metroOf = -1;
         askAt = dueAt = 0;  // But not restUntil: a service that refused is left alone also after the map was elsewhere.
         round++; version++;
     }
@@ -122,17 +126,30 @@ final class Subway {
         final int of = round;
         m.tracker.feed.askTrains(() -> {
             City got = null;
-            Metro looks = null;
             try (InputStream in = context.getAssets().open("boston.txt")) { got = new City(in); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", "Boston", e); }
-            try (InputStream in = context.getAssets().open("metros.txt")) { looks = new Metro(in); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", "subway cars", e); }
             final City c = got;
-            final Metro l = looks;
             m.post(() -> {
                 if (of != round) return;
                 loading = false;
                 if (c == null) loadAt = SystemClock.elapsedRealtime() + 10 * MINUTE;
                 city = c;
-                metro = l;
+            });
+        });
+    }
+
+    /** How the cars look. Again when a newer livery file came in the night: a frame may show Boston all day, for months. */
+    private void dress() {
+        dressing = true;
+        final int of = round, era = m.tracker.livery.era;
+        m.tracker.feed.askTrains(() -> {
+            Metro got = null;
+            try { got = Metro.load(context); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "subway cars", e); }
+            final Metro l = got;
+            m.post(() -> {
+                if (of != round) return;
+                dressing = false;
+                metroOf = era;
+                if (l != null) { metro = l; version++; m.refresh(); }
             });
         });
     }

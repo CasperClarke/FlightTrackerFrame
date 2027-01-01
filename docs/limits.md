@@ -44,7 +44,7 @@ Every store has a fixed size. Something new needs one too:
 | Lights, `Lights.java` | 2 MB |
 | What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing from 3 minutes after such a card is closed; 1.6 MB for the map of lands and coasts |
 | Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
-| Boston's trains, `City.java` | 400 trains; lines and stations are a file of 36 KB, subway cars and tunnels one of 95 KB. An open card has up to 12 pictures of cars and 2 of what is behind; they go when it closes. Nothing while switched off, or 3 minutes after the map left Boston |
+| Boston's trains, `City.java` | 400 trains; lines and stations are a file of 36 KB, subway cars and tunnels are 95 KB of the livery file, read only then. An open card has up to 12 pictures of cars and 2 of what is behind; they go when it closes. Nothing while switched off, or 3 minutes after the map left Boston |
 | What passes behind an aircraft, painted, on disk, `Scenery.java` | no set limit: as many as there are drawings in their sizes, 1 to 3 MB. Gone when the app or the livery file changes |
 | Map pictures on disk, `Tiles.java` | 1.5 GB, less where under 2 GB would stay free; 180 days |
 
