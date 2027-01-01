@@ -29,11 +29,13 @@ final class Overlay {
     private int wide, tall, upTo;
     private Thread painter;
     volatile Part[] parts = {};
+    volatile int painted;  // The newest that is in them.
+    private int shown;
 
     Overlay(Runnable changed) { this.changed = changed; }
 
-    /** Paints this as soon as it can. Of several that come quickly only the last one is painted. upTo: only what is above this has changed, or 0. */
-    void show(Picture p, int wide, int tall, int upTo) {
+    /** Paints this as soon as it can, and says which one it is. Of several that come quickly only the last one is painted. upTo: only what is above this has changed, or 0. */
+    int show(Picture p, int wide, int tall, int upTo) {
         synchronized (lock) {
             this.upTo = next == null ? upTo : upTo == 0 || this.upTo == 0 ? 0 : Math.max(upTo, this.upTo);
             next = p; this.wide = wide; this.tall = tall;
@@ -43,6 +45,7 @@ final class Overlay {
                 painter.start();
             }
             lock.notifyAll();
+            return ++shown;
         }
     }
 
@@ -52,10 +55,10 @@ final class Overlay {
         IntBuffer dots = null;
         while (true) {
             Picture p;
-            int w, h, to;
+            int w, h, to, number;
             synchronized (lock) {
                 while (next == null) try { lock.wait(); } catch (InterruptedException e) { return; }
-                p = next; w = wide; h = tall;
+                p = next; w = wide; h = tall; number = shown;
                 to = upTo > 0 ? Math.min(h, (upTo + SIDE - 1) / SIDE * SIDE) : h;
                 next = null;
             }
@@ -66,7 +69,9 @@ final class Overlay {
                     parts = new Part[] {};
                     high = to = h;
                 }
-                if (cut(p, row, dots, w, h, to)) changed.run();
+                boolean made = cut(p, row, dots, w, h, to);
+                painted = number;
+                if (made) changed.run();
             } catch (OutOfMemoryError e) {
                 Log.w("FlightFrame", "board: " + e);
                 row = null;

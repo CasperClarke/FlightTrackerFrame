@@ -38,8 +38,10 @@ final class Prefs {
     boolean sounds;              // Whether what is tracked can be heard: a chime, a horn, a countdown.
     boolean tour;                // Whether the map visits aircraft and ships all over the world while nothing else goes on.
     boolean rare;                // Whether rare aircraft near the view are pointed out.
-    int night;                   // What the frame does at night: nothing, a little dimmer from sunset and very dim in the night hours, or a clock in those.
-    static final int USUAL = 0, DIM = 1, CLOCK = 2;
+    boolean dims;                // Whether the screen gets a little dimmer from sunset and as dim as faint in the night hours.
+    float faint;                 // That, from 0 to 1 as the eye sees it.
+    boolean clock;               // Whether a clock takes the map's place in the night hours.
+    static final int USUAL = 0, DIM = 1, CLOCK = 2;  // Both of them in one number, as they were saved up to 1.21.
     int nightFrom, nightUntil;   // Those hours, in minutes after midnight.
     boolean hasHome, miles, autoFollow, nearOnly, nightMap, weather, clouds, airportAlerts, autoUpdate;
     double homeLat, homeLon;
@@ -87,7 +89,10 @@ final class Prefs {
         portAlerts = store.getBoolean("portAlerts", true);
         held = store.getString("held", "");
         portTold = store.getString("portTold", "");
-        night = Math.max(USUAL, Math.min(CLOCK, store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL)));
+        int night = store.getInt("night", store.getBoolean("nightDim", true) ? DIM : USUAL);
+        dims = store.getBoolean("dims", night != USUAL);
+        clock = store.getBoolean("nightClock", night == CLOCK);
+        faint = Math.max(0, Math.min(1, store.getFloat("faint", FAINT)));
         nightFrom = store.getInt("nightFrom", 22 * 60);
         nightUntil = store.getInt("nightUntil", 7 * 60);
         nightMap = store.getBoolean("nightMap", true);
@@ -161,6 +166,9 @@ final class Prefs {
     /** Whether it is within the night hours. minute: after midnight. They may go past it. */
     boolean atNight(int minute) { return nightFrom <= nightUntil ? minute >= nightFrom && minute < nightUntil : minute >= nightFrom || minute < nightUntil; }
 
+    /** Whether anything is different in the night hours. Then there are no sounds in them either. */
+    boolean nights() { return dims || clock; }
+
     boolean atNight() {
         java.util.Calendar c = java.util.Calendar.getInstance();
         return atNight(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
@@ -169,7 +177,7 @@ final class Prefs {
     private final Sun sun = new Sun();
     private static final double LOW = Math.sin(Math.toRadians(5));
     private static final int FADE = 30;  // Minutes before the night hours begin, and after they end.
-    private static final float EVENING = 0.2f, FAINT = eye(0.06f);
+    private static final float EVENING = 0.2f, FAINT = eye(0.06f);  // FAINT until somebody picks another.
 
     /** How far the evening has come at home, from 0 by day to 1: over about an hour around sunset, and back around sunrise. */
     private double evening(long now) {
@@ -201,9 +209,9 @@ final class Prefs {
      * hours, which nights leaves out. The frame has no light sensor, so the sun and the clock have to tell.
      */
     float dimmed(float day, long now, boolean nights) {
-        if (night == USUAL) return day;
+        if (!dims) return day;
         float soft = day * (1 - EVENING * (float) evening(now));
-        return nights ? soft + (Math.min(soft, FAINT) - soft) * (float) nightly(now) : soft;
+        return nights ? soft + (Math.min(soft, faint) - soft) * (float) nightly(now) : soft;
     }
 
     /** Forgets everything. This one is of no use afterwards: make a new one. */
@@ -219,7 +227,7 @@ final class Prefs {
         SharedPreferences.Editor e = store.edit();
         if (hasHome) e.putLong("lat", Double.doubleToLongBits(homeLat)).putLong("lon", Double.doubleToLongBits(homeLon));
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
-                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("distress", distress).putBoolean("tour", tour).putBoolean("sounds", sounds).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
+                .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("dims", dims).putBoolean("nightClock", clock).putFloat("faint", faint).putBoolean("nightDim", nights()).putInt("night", clock ? CLOCK : dims ? DIM : USUAL).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("distress", distress).putBoolean("tour", tour).putBoolean("sounds", sounds).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
                 .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putBoolean("trains", trains).putBoolean("boston", boston).putString("rides", android.text.TextUtils.join("\n", rides)).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
     }

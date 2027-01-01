@@ -25,6 +25,7 @@ final class Space {
     private static final int FLOWN = 0xffffc27a, HOME = 0xff9fe0b4, TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK;
     private static final float GONE = MapView.GONE;
     private static final long STATION_MS = 95 * 60000, NOTE_MS = 5 * 60000, LATE_MS = 400000, PAD_MS = 20 * 60000, LOOK_MS = 5 * 60000;
+    private static final java.util.regex.Pattern CRAFTS = java.util.regex.Pattern.compile("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*");
 
     private final MapView m;
     private final RocketArt art = new RocketArt();
@@ -226,7 +227,7 @@ final class Space {
         docked.clear();
         for (Orbit s : source.orbits) if ((station(s.number) || s.number == HUBBLE) && !Launches.old(s, now) && s.at(now) != null) { o.add(s); docked.put(s.number, new ArrayList<>()); }
         for (Orbit s : source.orbits) {
-            if (station(s.number) || !s.name.matches("(CREW DRAGON|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|STARLINER|CYGNUS|HTV|ORION|DREAM CHASER).*") && Craft.named(s.name, "up", false).isEmpty() || Launches.old(s, now)) continue;
+            if (station(s.number) || !CRAFTS.matcher(s.name).matches() && Craft.named(s.name, "up", false).isEmpty() || Launches.old(s, now)) continue;
             double[] at = s.at(now);
             if (at == null) continue;
             Orbit to = null;

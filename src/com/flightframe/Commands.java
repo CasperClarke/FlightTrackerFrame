@@ -43,7 +43,7 @@ final class Commands {
     }
 
     static final String WEATHER = "weather", NIGHT_MAP = "night_map", AUTO_FOLLOW = "auto_follow", AIRPORT_NEWS = "airport_news";
-    static final String[] NIGHTS = {"Normal", "Dim", "Clock"};  // As Prefs counts them.
+    static final String[] NIGHTS = {"Normal", "Dim", "Clock"};  // Clock dims too, as it always did: that is what a bedroom needs. The clock alone can only be set on the frame.
 
     boolean is(String what) {
         switch (what) {
@@ -67,9 +67,12 @@ final class Commands {
         host.told();
     }
 
+    String night() { return NIGHTS[prefs.clock ? 2 : prefs.dims ? 1 : 0]; }
+
     void night(String name) {
         for (int i = 0; i < NIGHTS.length; i++) if (NIGHTS[i].equalsIgnoreCase(name.trim())) {
-            prefs.night = i;
+            prefs.dims = i > 0;
+            prefs.clock = i == 2;
             prefs.save();
             host.brightnessChanged();
             host.told();

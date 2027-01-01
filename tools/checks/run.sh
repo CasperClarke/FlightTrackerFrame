@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compiles and runs all checks of this folder on Linux (or in WSL), after tools/build.sh. Or only those named: run.sh SpaceChecks SunChecks
+# Compiles and runs all checks of this folder on Linux (or in WSL), after tools/build.sh. Or only those named: run.sh SpaceChecks TourChecks
 set -e
 K=$(cd "$(dirname "$0")" && pwd); R=$(cd "$K/../.." && pwd); L=${LOOK:-/tmp/flightframe-look}; O=$R/build/checks; J=$L/json-20240303.jar
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS

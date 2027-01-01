@@ -343,6 +343,7 @@ final class Harbor {
         source.shown = shown();
         source.waiting = waiting();
         source.tick(now, sought != null ? sought : ship(t.guest));
+        t.sailing = source.late();
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || !hidden.isEmpty() && source.late()) {
@@ -597,6 +598,11 @@ final class Harbor {
         return true;
     }
 
+    private final List<Ship.Port> close = new ArrayList<>();  // Those on the screen or near it.
+    private List<Ship.Port> closeOf;
+    private Ship.Port closeTo;
+    private int closeFor = -1, closeMany;
+
     void draw(Canvas c) {
         spots.clear();
         plates.clear();
@@ -611,7 +617,14 @@ final class Harbor {
         List<Ship.Port> ports = Ship.ports;
         // The lost ones can only be found by one of them, or by somebody who looks closely there.
         if (lost != null && (zoom >= HIDDEN || guest.equals(lost.id) || looked != null && Party.at(place(looked))) && put(lost)) { ports = new ArrayList<>(ports); ports.add(lost); }
-        for (int first = 1; first >= 0; first--) for (Ship.Port p : ports) {
+        Ship.Port open = port(guest);
+        if (closeFor != m.view() || closeOf != ports || closeMany != ports.size() || closeTo != open) {  // They stay the same until the map moves.
+            closeFor = m.view(); closeOf = ports; closeMany = ports.size(); closeTo = open;
+            close.clear();
+            double edge = zoom >= FIRST ? 80 + 60 * perKm : 80;  // From close by also those with a pier on the screen.
+            for (Ship.Port p : ports) if (p == open || !m.far(p.x, p.y, edge)) close.add(p);
+        }
+        for (int first = 1; first >= 0; first--) for (Ship.Port p : close) {
             List<Ship> in = out(lying.get(p));
             int n = in == null ? 0 : in.size();
             boolean picked = guest.equals(p.id);

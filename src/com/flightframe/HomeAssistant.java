@@ -155,7 +155,7 @@ final class HomeAssistant {
         main.postDelayed(tick, 1000);
         try {
             describe();
-            JSONObject o = new JSONObject().put("brightness", commands.brightness()).put("night", Commands.NIGHTS[prefs.night]);
+            JSONObject o = new JSONObject().put("brightness", commands.brightness()).put("night", commands.night());
             for (String s : new String[] {Commands.WEATHER, Commands.NIGHT_MAP, Commands.AUTO_FOLLOW, Commands.AIRPORT_NEWS}) o.put(s, commands.is(s) ? "ON" : "OFF");
             if (!o.toString().equals(said)) line.send(base() + "/state", said = o.toString());
             // Heights and distances always change, so those are only told now and then.
