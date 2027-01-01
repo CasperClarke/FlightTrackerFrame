@@ -601,7 +601,13 @@ final class Ship {
     /** Under way, and not known where it goes: then it keeps its course for a while. */
     private boolean astray() { return to == null && in == null && speed >= 1.5 && course >= 0; }
 
-    private String leg() { return at + (to == null ? "" : to.code); }
+    private String leg() {
+        if (legText == null || legAt != at || legTo != to) { legAt = at; legTo = to; legText = at + (to == null ? "" : to.code); }
+        return legText;
+    }
+    private long legAt;
+    private Port legTo;
+    private String legText;
 
     /** How far that port is off its course, in degrees. */
     private double off(Port p) { return Math.abs(Sea.turn(course, Geo.bearing(lat, lon, p.lat, p.lon))); }

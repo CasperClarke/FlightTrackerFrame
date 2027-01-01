@@ -22,6 +22,7 @@ import java.util.Map;
 final class Harbor {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK, SEA = 0xff8fd3e8;
     private static final float GONE = MapView.GONE, NEAR = 13.3f;  // From this zoom on ships in a port lie at their piers with their names.
+    private static final int MANY = 40;  // With more than that on the screen nobody sees each of them move.
     private static final float FIRST = 11, FULL = 14.3f;  // They lie there from the first of these on, small and without a name, and at the second none is smaller than SHORT. Farther out they are over the anchor.
     private static final int SHORT = 60;
     private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000, CHART_MS = 60000;
@@ -278,11 +279,15 @@ final class Harbor {
     }
 
     /** Close in, those under way that can be seen are moved on every second, not every ten. */
-    private void onward(long now, long real) {
-        if (zoom() < FIRST) return;
-        for (Ship s : Ship.all) {
+    private void onward(Ship followed, long now, long real) {
+        if (zoom() < FIRST && followed == null) return;
+        List<Ship> all = new ArrayList<>();
+        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey() != followed && e.getValue().how == Ship.SAILING && put(e.getValue())) all.add(e.getKey());
+        if (all.size() > MANY && zoom() < FIRST) all.clear();
+        if (followed != null && places.containsKey(followed)) all.add(followed);
+        for (Ship s : all) {
             Ship.Place a = places.get(s);
-            if (a == null || a.how != Ship.SAILING || !put(a)) continue;
+            if (a.how != Ship.SAILING) continue;
             Ship.Place b = s.place(now);
             if (b.how != Ship.SAILING) continue;  // With the others, as the port has to know.
             places.put(s, b);
@@ -313,7 +318,7 @@ final class Harbor {
         source.tick(now, sought != null ? sought : ship(t.guest));
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
-        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
+        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
             long placed = placedAt;
@@ -334,7 +339,7 @@ final class Harbor {
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
             if (lying.containsKey(Party.port())) Party.anchor(lying.get(Party.port()), places);
             glide(before, real, real - placed);
-        } else onward(now, SystemClock.elapsedRealtime());
+        } else onward(ship(t.guest), now, SystemClock.elapsedRealtime());
         if (heardFor != source.version) {
             heardFor = source.version;
             for (Ship s : Ship.all) {
@@ -362,7 +367,7 @@ final class Harbor {
         List<Ship> all = new ArrayList<>();
         long since = System.currentTimeMillis() - Ships.SILENT;  // Longer ago, it isn't asked for that often anyway.
         for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey().heard > since && e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
-        return all.size() > 40 ? Collections.<Ship>emptyList() : all;
+        return all.size() > MANY ? Collections.<Ship>emptyList() : all;
     }
 
     /** Those on the screen that leave a port or come in, and then those that lie in one that is looked at from close by: they may cast off any minute. */

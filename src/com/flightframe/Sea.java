@@ -159,7 +159,7 @@ final class Sea {
         private void tables() {
             if (paces == Tables.mark()) return;
             paces = Tables.mark();
-            paced = wanted = -1;
+            paced = wanted = -1; Arrays.fill(asked, -1);
             away = AWAY; open = OPEN; home = HOME;
             slow = slow2 = TURNING;
             int a = 0, o = 0, h = 0, t = 0, t2 = 0;  // How closely the best line fits so far: 1 all ports, 2 this one, 3 this pier.
@@ -208,10 +208,12 @@ final class Sea {
         private double heard;                // How fast it went there, in knots, or 0.
         private double[] x, v, t;            // Places in km, how fast it is there and how many hours that takes, all for this speed at sea:
         private double paced = -1;
+        private final double[] asked = {-1, -1, -1, -1}, took = new double[4];  // How long it takes at the speeds asked for last, so that x, v and t aren't worked out again for that.
+        private int next;
         private double wanted = -1, found;   // The hours that a speed was last looked for, and that.
 
         /** What it was heard doing at the start. It goes on like that, and after a while as is usual there. */
-        void heard(double knots) { heard = knots; paced = wanted = -1; }
+        void heard(double knots) { heard = knots; paced = wanted = -1; Arrays.fill(asked, -1); }
 
         /** Whether it is near a port there: in a channel, or up to so far outside. */
         boolean beside(double km) { return out > 0 && km < out + 8 || in > 0 && length() - km < in + 8; }
@@ -273,7 +275,15 @@ final class Sea {
         }
 
         /** How many hours it takes at so many knots at sea. */
-        double hours(double knots) { pace(knots); return t[t.length - 1]; }
+        double hours(double knots) {
+            tables();
+            for (int i = 0; i < asked.length; i++) if (asked[i] == knots) return took[i];
+            double all = took(knots);
+            asked[next] = knots; took[next] = all; next = (next + 1) % asked.length;
+            return all;
+        }
+
+        private double took(double knots) { pace(knots); return t[t.length - 1]; }
 
         /** The same up to there. */
         private double until(double km) {
@@ -302,7 +312,7 @@ final class Sea {
             tables();
             if (hours == wanted) return found;
             double a = LEAST, b = MOST;
-            for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (hours(c) > hours) a = c; else b = c; }
+            for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (took(c) > hours) a = c; else b = c; }
             wanted = hours;
             return found = (a + b) / 2;
         }
@@ -320,7 +330,7 @@ final class Sea {
 
         /** How far it has come, in km, when it was at "from" and since then this share of the time has gone by. */
         double after(double from, double share) {
-            double all = hours(USUAL), before = until(from);
+            double all = took(USUAL), before = until(from);
             return gone(before + (all - before) * Math.max(0, Math.min(1, share)), USUAL);
         }
 
