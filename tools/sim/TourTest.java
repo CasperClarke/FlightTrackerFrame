@@ -215,4 +215,11 @@ public class TourTest extends Base {
   /** Ships in port for the day are no stop, those that come in are. */
   @Test public void inPort() throws Exception { begin(true); prefs().ships = true; Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long c = System.currentTimeMillis(); s.report(25.7785, -80.170, 0, 0, 296, 5, "USMIA", 0, c - 60000, null); is("in port", s.place(c).how, Ship.DOCKED); pass(60); is("no stop", on(), "home");
     c = System.currentTimeMillis(); s.report(25.765, -80.135, 8, 295, 295, 0, "USMIA", 0, Math.max(c, s.at + 1000), null); for (int i = 0; i < 50 && on().equals("home"); i++) pass(10); is("coming in", on(), s.id()); System.out.println("  " + msg() + " | " + det()); end("inPort"); }
+  /** One that rolls after it has stood for long: the map goes there, sees it off, or goes on after 10 minutes. */
+  void rolls(boolean off) throws Exception { begin(true); long t = SystemClock.elapsedRealtime(); Plane p = null; while (on().equals("home") && SystemClock.elapsedRealtime() - t < 70 * 60000) { boolean go = SystemClock.elapsedRealtime() - t > 46 * 60000; p = jumbo(0, 0); p.ground = true; p.speedKt = go ? 12 : 0; world(p); idle(5000); frame(); wait_(5); }
+    is("there", on(), "HL7601"); System.out.println("  after " + (SystemClock.elapsedRealtime() - t) / 60000 + " min: " + msg() + " | " + det()); is("says so", det().startsWith("It is taxiing and may take off soon. "), true); world(lcf()); long at = SystemClock.elapsedRealtime(); int min = 0;
+    for (int i = 0; i < 200 && on().equals("HL7601"); i++) { idle(5000); int s = i * 5 - 240; p = jumbo(off && s > 0 ? Math.min(30000, s * 30) : 0, off && s > 0 ? 1800 : 0); if (off && s > 0) p.speedKt = 200; else { p.ground = true; p.speedKt = 9; } tr.onNearby(Arrays.asList(p)); world(lcf()); frame(); wait_(3); min = (int) ((SystemClock.elapsedRealtime() - at) / 60000); }
+    System.out.println("  stayed " + min + " min"); is("how long", off ? min >= 14 && min <= 16 : min >= 9 && min <= 11, true); wait_(1000); is("then another", on(), "N747BC"); }
+  @Test public void takesOff() throws Exception { rolls(true); end("takesOff"); }
+  @Test public void staysDown() throws Exception { rolls(false); end("staysDown"); }
 }

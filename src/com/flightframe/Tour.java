@@ -11,19 +11,19 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Where the world tour goes next. What is happening comes first: one of its aircraft that is about to land, a cruise ship that comes in, leaves or
+ * Where the world tour goes next. What is happening comes first: one of its aircraft that is about to land or to take off, a cruise ship that comes in, leaves or
  * crosses a canal. Between those come rare aircraft, the types in assets/tour.txt, special paints, trains and ships in waters worth seeing. Two of
  * the same group never follow each other while there is something else, and it doesn't come back soon to the same one or the same kind: what it
  * has seen is kept over restarts. The rest is chance, so that two frames seldom show the same. Main thread only, but for some().
  */
 final class Tour {
-    static final long STAY_MS = 15 * 60000, LONGEST_MS = 25 * 60000;  // The second for one that is just about to land or to tie up.
-    private static final long HOUR_MS = 3600000, FRESH_MS = 3 * 60000, LIST_MS = HOUR_MS, AGAIN_MS = 24 * HOUR_MS, KIND_MS = 6 * HOUR_MS, LINE_MS = 2 * HOUR_MS, KEPT_MS = 72 * HOUR_MS, OLD_MS = 60000;
-    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 100, MOST_TAILS = 300, AT_ONCE = 100, KEPT = 300;
+    static final long STAY_MS = 15 * 60000, LONGEST_MS = 25 * 60000, WAIT_MS = 10 * 60000;  // The second for one that is just about to land or to tie up, the third for one that should take off and doesn't.
+    private static final long HOUR_MS = 3600000, FRESH_MS = 3 * 60000, LIST_MS = HOUR_MS, AGAIN_MS = 24 * HOUR_MS, KIND_MS = 6 * HOUR_MS, LINE_MS = 2 * HOUR_MS, KEPT_MS = 72 * HOUR_MS, STOOD_MS = 20 * 60000, PARKED_MS = 8 * HOUR_MS, OLD_MS = 60000;
+    private static final int FEW = 6, OF_A_TYPE = 4, MOST = 150, MOST_TAILS = 300, AT_ONCE = 200, KEPT = 300;
 
     // The groups, and how often each comes when there is one of all of them.
-    static final int SEA = 0, PAINT = 1, TYPE = 2, RARE = 3, WATERS = 4, HARBOR = 5, LANDING = 6, CANAL = 7, TRAIN = 8;
-    private static final double[] OFTEN = {0.1, 1, 2.5, 2.5, 1.2, 2, 6, 20, 1.2};
+    static final int SEA = 0, PAINT = 1, TYPE = 2, RARE = 3, WATERS = 4, HARBOR = 5, LANDING = 6, CANAL = 7, TAKEOFF = 8, TRAIN = 9;
+    private static final double[] OFTEN = {0.1, 1, 2.5, 2.5, 1.2, 2, 6, 20, 5, 1.2};
 
     static final class Stop {
         final Plane plane;   // One of these three.
@@ -35,6 +35,7 @@ final class Tour {
         private final String kind;  // Those of one kind take turns with others.
         private double weight = 1;  // Beside others of its group.
         long at;  // When it was last known to be there.
+        private long stood = -1;  // Since when it is known to be on the ground, or -1.
 
         Stop(String train, double lat, double lon, String title, String about, String kind) {
             plane = null; ship = null; group = TRAIN;
@@ -46,26 +47,32 @@ final class Tour {
             this.plane = plane; this.ship = ship; this.title = title; this.about = about; this.kind = kind; this.group = group;
         }
 
-        /** The same one where it flies now, or null when it isn't among these or not worth a visit any more. */
+        /** The same one where it is now, or null when it isn't among these or not worth a visit any more. */
         Stop now(List<Plane> flying, long now) {
-            for (Plane p : flying) if (p.hex.equals(plane.hex) && worth(p, now)) {
+            for (Plane p : flying) if (p.hex.equals(plane.hex)) {
+                if (!worth(p, now) && !(stood >= 0 && down(p, now))) continue;
                 Stop s = new Stop(p, null, title, about, kind, group);
                 s.at = now;
+                if (!p.airborne()) s.stood = stood;
                 return s;
             }
             return null;
         }
 
         String id() { return train != null ? train : ship != null ? ship.id() : plane.hex; }
-        int group() { return plane != null && lands(plane) ? LANDING : group; }
+        int group() { return stood >= 0 ? TAKEOFF : plane != null && lands(plane) ? LANDING : group; }
         /** What there is to read about it. */
-        String text() { return group() == LANDING ? "It is about to land" + (about.isEmpty() ? "" : ". " + about) : about; }
+        String text() {
+            String now = group() == LANDING ? "It is about to land" : group() == TAKEOFF ? "It is taxiing and may take off soon" : "";
+            return now.isEmpty() ? about : now + (about.isEmpty() ? "" : ". " + about);
+        }
     }
 
     Rare more;  // The types that aren't rare but worth a visit; null until they are read.
     Random random = new Random();
     private final Map<String, Long> been = new HashMap<>();  // Addresses, ships, kinds and titles, and when. Running time, as all here.
     private List<Stop> stops = new ArrayList<>();
+    private final Map<String, Stop> parked = new HashMap<>();  // Those on the ground, by address, also once they are switched off: one that rolls again after a while is about to take off.
     private long foundAt = -LIST_MS, listedAt;
     private List<Plane> listed;    // What adsb.lol said last about who flies.
     private Livery.Book tailsOf;
@@ -150,14 +157,16 @@ final class Tour {
         List<Plane> all = new ArrayList<>(from);
         Collections.shuffle(all);
         Map<String, Integer> of = new HashMap<>();
-        List<String> few = new ArrayList<>(), more = new ArrayList<>();
+        List<String> few = new ArrayList<>(), more = new ArrayList<>(), down = new ArrayList<>();
         for (Plane p : all) {
-            if (!types.contains(p.type) || !p.hex.matches("[0-9a-f]{6}") || !p.airborne() || seen.contains(p.hex)) continue;
+            if (!types.contains(p.type) || !p.hex.matches("[0-9a-f]{6}") || seen.contains(p.hex)) continue;
+            if (!p.airborne()) { down.add(p.hex); continue; }
             int had = of.containsKey(p.type) ? of.get(p.type) : 0;
             of.put(p.type, had + 1);
             (had < OF_A_TYPE ? few : more).add(p.hex);
         }
         few.addAll(more);
+        few.addAll(down);
         return join(few.subList(0, Math.min(MOST, few.size())));
     }
 
@@ -172,25 +181,47 @@ final class Tour {
     /** Whether to look all over the world again. Until then, those that were found last are asked about, a few at a time. */
     boolean stale(long now) { return now - foundAt >= LIST_MS || !any(now); }
 
-    /** The addresses of those that it may go to, one of each kind before others, in one question: who of them is about to land can't be known before. */
+    /** The addresses of those that it may go to, one of each kind before others, in one question: who of them is about to land or to take off can't be known before. */
     String some(long now) {
         List<Stop> all = left(now, LIST_MS);
         Collections.shuffle(all, random);
         Set<String> kinds = new HashSet<>();
         List<String> first = new ArrayList<>(), rest = new ArrayList<>();
         for (Stop s : all) (kinds.add(s.kind) ? first : rest).add(s.plane.hex);
+        int room = Math.max(AT_ONCE / 2, AT_ONCE - parked.size());
+        if (first.size() + rest.size() > room) rest = rest.subList(0, Math.max(0, room - first.size()));
         first.addAll(rest);
+        List<String> down = new ArrayList<>();
+        for (Stop s : parked.values()) if (!recent(s.plane.hex, now, AGAIN_MS)) down.add(s.plane.hex);
+        Collections.shuffle(down, random);
+        first.addAll(down);
         return join(first.subList(0, Math.min(AT_ONCE, first.size())));
     }
 
-    /** What was answered about those: where they are now. The ones that are gone, or as good as landed, are left out from here on. */
+    /** What was answered about those: where they are now. The ones that are gone are left out from here on. */
     void heard(String asked, List<Plane> flying, long now) {
-        for (int i = stops.size() - 1; i >= 0; i--) {
-            Stop s = stops.get(i);
+        List<Stop> all = new ArrayList<>(stops);
+        all.addAll(parked.values());
+        Map<String, Plane> by = new HashMap<>();
+        for (Plane p : flying) by.put(p.hex, p);
+        for (Stop s : all) {
             if (!asked.contains(s.plane.hex)) continue;
-            Stop n = s.now(flying, now);
-            if (n == null) stops.remove(i); else stops.set(i, n);
+            stops.remove(s);
+            Plane p = by.get(s.plane.hex);
+            if (p != null) put(new Stop(p, null, s.title, s.about, s.kind, s.group), now);
         }
+        forget(now);
+    }
+
+    /** Those that stand for long, and those that were switched off and never came back. */
+    private void forget(long now) { for (java.util.Iterator<Stop> it = parked.values().iterator(); it.hasNext(); ) if (now - it.next().stood > PARKED_MS) it.remove(); }
+
+    /** To those that fly or to those on the ground. */
+    private void put(Stop s, long now) {
+        Stop had = parked.get(s.plane.hex);
+        s.at = now;
+        if (worth(s.plane, now)) { parked.remove(s.plane.hex); stops.add(s); }
+        else if (down(s.plane, now)) { s.stood = had != null ? had.stood : now; parked.put(s.plane.hex, s); }
     }
 
     /** listed: a new list of who flies, or null. flying: those to choose from, or null when nobody could be asked. */
@@ -200,7 +231,7 @@ final class Tour {
         List<Stop> all = new ArrayList<>();
         Set<String> had = new HashSet<>();
         for (Plane p : flying) {
-            if (!worth(p, now) || !had.add(p.hex)) continue;
+            if (!worth(p, now) && !down(p, now) || !had.add(p.hex)) continue;
             Stop s = stop(p, livery.paintOf(p), livery.special(p), livery.airline(p), rare);
             if (s != null) all.add(s);
         }
@@ -208,15 +239,24 @@ final class Tour {
     }
 
     void offer(List<Stop> all, long now) {
-        stops = all;
+        stops = new ArrayList<>();
         foundAt = now;
-        for (Stop s : all) s.at = now;
+        for (Stop s : all) put(s, now);
+        forget(now);
     }
 
     /** Whether it will be up for a few minutes yet, as far as that can be told. */
     static boolean worth(Plane p, long now) {
         return p.airborne() && p.age(now) < OLD_MS && Math.abs(p.lat) < 80 && !(p.altFt < 2500 && p.climbFpm < -300);
     }
+
+    private static boolean down(Plane p, long now) { return !p.airborne() && p.age(now) < OLD_MS; }
+
+    /**
+     * Whether it should take off within minutes: it rolls, and has stood there for a while. Who rolls shortly after a landing goes to the gate. With
+     * the traffic of a day of December 2026, 7 of 10 visits to such an aircraft saw it take off, half of them within 4 minutes. To wait for 40 or 60 minutes instead made that no better.
+     */
+    private boolean starts(Stop s, long now) { return now - s.at < FRESH_MS && now - s.stood >= STOOD_MS && s.plane.speedKt >= 3 && !recent(s.plane.hex, now, AGAIN_MS); }
 
     /**
      * Whether it should be on the ground within 5 to 20 minutes. Of 987 landings on a day of December 2026 half were at 3,500 feet 5 minutes before, at
@@ -319,6 +359,7 @@ final class Tour {
 
     Stop next(long now, long clock, List<Ship> ships, List<Stop> trains, boolean asking) {
         List<Stop> all = left(now, FRESH_MS);
+        for (Stop s : parked.values()) if (starts(s, now)) all.add(s);
         if (all.isEmpty() && asking) return null;
         for (Ship s : ships) if (!recent(s.id(), now, AGAIN_MS)) { Stop o = sight(s, clock); if (o != null) all.add(o); }
         for (Stop s : trains) if (!recent(s.train, now, AGAIN_MS)) all.add(s);

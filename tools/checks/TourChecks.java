@@ -21,9 +21,11 @@ public class TourChecks {
         System.out.println((ok ? "ok    " : "WRONG ") + what + (ok ? "" : ": " + got + ", not " + want));
     }
 
+    private static long t = 1000000;  // Now.
+
     private static Plane plane(int hex, String type, double lat, double lon, float alt, float climb) {
         Plane p = new Plane();
-        p.hex = String.format("%06x", hex); p.type = type; p.lat = lat; p.lon = lon; p.speedKt = 300; p.altFt = alt; p.climbFpm = climb; p.fixAt = 1000000;
+        p.hex = String.format("%06x", hex); p.type = type; p.lat = lat; p.lon = lon; p.speedKt = 300; p.altFt = alt; p.climbFpm = climb; p.fixAt = t;
         return p;
     }
 
@@ -32,7 +34,6 @@ public class TourChecks {
     private static Set<String> set(String... s) { return new HashSet<>(Arrays.asList(s)); }
 
     public static void main(String[] args) throws IOException {
-        long t = 1000000;
         is("cruising", Tour.worth(plane(1, "A388", 1, 1, 35000, 0), t), true);
         is("climbing out", Tour.worth(plane(1, "A388", 1, 1, 3000, 2000), t), true);
         is("about to land", Tour.worth(plane(1, "A388", 1, 1, 4000, -900), t) + " " + Tour.lands(plane(1, "A388", 1, 1, 4000, -900)), "true true");
@@ -66,7 +67,8 @@ public class TourChecks {
             for (int i = 0; i < 6; i++) {
                 // As found() leaves them.
                 List<Tour.Stop> stops = new ArrayList<>();
-                for (Plane p : many) { Tour.Stop s = tour.stop(p, "", "", "", rare); if (s != null) stops.add(s); }
+                for (Plane p : many) { p.fixAt = t; Tour.Stop s = tour.stop(p, "", "", "", rare); if (s != null) stops.add(s); }
+                dream.plane.fixAt = t;
                 stops.add(dream);
                 tour.offer(stops, t);
                 Tour.Stop s = tour.next(t, t, Collections.<Ship>emptyList(), false);
@@ -79,6 +81,7 @@ public class TourChecks {
             if (!good || seed == 0) is("the rare one once, other kinds first, never one twice " + kinds, good, true);
             if (seed > 0) continue;
             is("knows of more", tour.any(t), true);
+            dream.plane.fixAt = t;
             tour.offer(Collections.singletonList(dream), t);
             is("nothing new", tour.any(t), false);
             t += 4 * 60000;
@@ -94,6 +97,36 @@ public class TourChecks {
             is("the one that still flies, where it is now", s.plane == there && s.title.equals("A C-17"), true);
             is("the other is left out", tour.any(t), false);
             is("so it looks around again", tour.stale(t), true);
+        }
+
+        // One on the ground is a stop when it rolls after it has stood for long: it should take off soon. Not when it has just landed.
+        for (boolean landed : new boolean[] {false, true}) {
+            Tour tour = new Tour();
+            tour.more = kinds("T\tA388\tAn A380\tLarge\n");
+            String got = "";
+            for (int min = 0; min <= 60; min += 15) {
+                Plane p = plane(0xc00001, "A388", 5, 5, 0, 0);
+                p.ground = !landed || min >= 30;
+                if (!p.ground) p.altFt = 30000;
+                p.speedKt = !p.ground ? 400 : min == 45 ? 12 : 0;
+                p.fixAt = t;
+                if (min == 0) tour.offer(Collections.singletonList(tour.stop(p, "", "", "", rare)), t);
+                else tour.heard("c00001", Collections.singletonList(p), t);
+                if (p.ground) {
+                    Tour.Stop s = tour.next(t, t, Collections.<Ship>emptyList(), false);
+                    got += s == null ? "-" : s.group() == Tour.TAKEOFF ? "+" : "?";
+                    if (s != null) {
+                        is("it says so", s.text(), "It is taxiing and may take off soon. Large");
+                        p.ground = false;
+                        p.altFt = 900;
+                        p.climbFpm = 2000;
+                        p.speedKt = 160;
+                        is("just off the ground when asked again", s.now(Collections.singletonList(p), t).text(), "Large");
+                    }
+                }
+                t += 15 * 60000;
+            }
+            is(landed ? "rolls after a landing" : "rolls after it has stood", got, landed ? "---" : "---+-");
         }
 
         // What it has seen outlives a restart, but not for ever.
