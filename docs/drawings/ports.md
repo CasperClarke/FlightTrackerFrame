@@ -182,6 +182,8 @@ For a ship in port the card and the port's list say when it leaves (`Calls.leavi
 
 Ships at sea are drawn longer than docked ones (`Harbor.large()` and `moored()`). Within 60 pixels of a berth a ship under way has the scale of the docked ones, and its own little by little up to 260 pixels (`nearing()`), or one that casts off would stand next to them several times as long. All ships of a port share one scale, the one that the tightest berths leave room for. Test: `Sizes beside`.
 
+After a start the kept reports are old, and ships would slide for up to two minutes while new ones come in. So each ship is left out until its first answer is in and its way is worked out, those on the screen first, and then fades in at its place (`Ships.waits()`). After 25 seconds (`FIRST`) the rest are shown where they are thought to be; the first report then fades them over instead of letting them slide. Test: `Start`, in real time.
+
 ```
 python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
 python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops
