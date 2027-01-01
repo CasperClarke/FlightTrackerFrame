@@ -7,6 +7,8 @@ What already went wrong, by subject. Each line cost a version or a day.
 The processor that prepares each picture is the bottleneck, not the graphics chip. Everything happens on the main thread unless code says otherwise.
 
 - **Slow on Android 6:** `SystemClock`, `String.matches`, `Paint.measureText`. Ask once per drawing, never per aircraft or label. The simulator doesn't show this, the emulator does.
+- **A map picture waits for the processor, not for the connection.** Coloring it took nine tenths of the work, until `Night.paint` and `Tiles.tone` counted in whole numbers. And a thread with Java's priority 1 to 4 gets a twentieth of the processor on Android 6 while the app draws: use `Process.setThreadPriority` with 1 to 9 for what somebody waits for.
+- **Following isn't rushing.** No map is fetched while somebody flings it about. Behind a fast plane, zoomed in all the way, that rule once stopped loading for good.
 - **Every `invalidate()` costs a whole drawing.** At rest the map is drawn a few times a second at most, and less the more aircraft there are. Delayed redraws must not pile up.
 - **While the map moves,** do only what moves. Aircraft that nobody follows are redrawn a few times a second, and no new weather is painted for places passed on the way.
 - **One new map picture per drawing.** More is a visible hitch.
@@ -17,7 +19,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 ## Memory
 
 - **On Android 6 pictures count in the app's own memory, and the chip holds a copy.** So one picture can cost twice.
-- **Let go when nobody looks.** Map pictures that aren't on the screen go two minutes after the last touch. That alone took a long trip from 108 to 60 MB.
+- **Let go when nobody looks.** Two minutes after the last touch only 40 MB of map pictures stay, or what is on the screen. Letting go of all others once took a long trip from 108 to 60 MB.
 - **Dusk is the worst moment:** the map needs its day and its night pictures at once.
 - New stores get a limit, and a line in [limits.md](limits.md).
 
@@ -57,7 +59,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 ## Weather on cards
 
 - **An answer counts only close by.** 1.21.0 used one from up to 60 km away as if it were from there, and up to 150 km while it waited. On January 1, 2027 it snowed in the San Gabriel Mountains at 1.6 degrees, so it also snowed on the cards at Los Angeles airport, 67 km on, at 15 degrees. Now 20 km, and never snow above 3 degrees.
-- **Radar and forecast often disagree about rain.** That evening the forecast had heavy rain in Ontario, California, and the radar nothing. Somebody who looks at the map and a card sees both, so the radar on the map decides what falls, read from the very sheet that is painted over the map. Over the open sea there is no radar, so with the map's weather on it doesn't rain there on cards either.
+- **Radar and forecast often disagree about rain.** That evening the forecast had heavy rain in Ontario, California, and the radar nothing. Somebody who looks at the map and a card sees both, so the radar on the map decides what falls, read from the very sheet that is painted over the map. Nothing on the radar means dry only where radar reaches: RainViewer has a picture of that, asked for once after a start. At sea and in Antarctica the forecast decides.
 - **Not known isn't clear.** Without an answer a card has a few clouds.
 
 ## Words and times

@@ -4,8 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.SystemClock;
@@ -40,8 +38,9 @@ final class Tiles {
     private static final int SIZE = Geo.TILE;
     private static final String STYLE = "sat1";  // Change when the drawing changes, so old tiles are redrawn.
     private static final int LOW_KB = 28 * 1024;
-    private static final long DISK_LIMIT = 400L * 1024 * 1024;
-    private static final long DISK_FRESH_MS = 60L * 24 * 3600 * 1000;
+    private static final int MOST_KB = 96 * 1024, KEPT_KB = 40 * 1024, OTHERS_KB = 160 * 1024;  // Most in memory; what stays of it once nobody touches the map; room for all else in the app.
+    private static final long DISK_LIMIT = 1500L * 1024 * 1024, DISK_FREE = 2048L * 1024 * 1024;  // So much at most, and so much stays free for the frame's own photos.
+    private static final long DISK_FRESH_MS = 180L * 24 * 3600 * 1000;  // The photos never change, names and borders hardly.
     private static final Set<String> LAYERS = new HashSet<>(Arrays.asList("boundary", "aeroway", "place", "aerodrome_label"));
     private static final String BLUE_MARBLE = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
             + "BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg";
@@ -87,6 +86,7 @@ final class Tiles {
     private final Runnable changed;
     private final Object lock = new Object();
     private List<Long> wanted = new ArrayList<>();
+    private Set<Long> ahead = Collections.emptySet();  // Those of them that aren't on the screen yet.
     private final Set<Long> busy = new HashSet<>();
     private final Map<Long, Long> retryAt = new HashMap<>();
     private final Object sourceLock = new Object();
@@ -156,14 +156,14 @@ final class Tiles {
         folder = folder(context);
         folder.mkdirs();
         sweep(context.getCacheDir(), null);  // What was left when the frame was switched off meanwhile.
-        budget = (int) Math.min(56 * 1024, Runtime.getRuntime().maxMemory() / 1024 / 3) - SPARE * SIZE * SIZE * 4 / 1024;
+        long may = Runtime.getRuntime().maxMemory() / 1024;  // On Android 6 pictures count in it.
+        budget = (int) Math.min(MOST_KB, Math.max(Math.min(56 * 1024, may / 3), may - OTHERS_KB)) - SPARE * SIZE * SIZE * 4 / 1024;
         memory = new LruCache<Long, Tile>(budget) {
             @Override protected int sizeOf(Long key, Tile t) { return t.bitmap.getByteCount() / 1024 + 8; }
             @Override protected void entryRemoved(boolean evicted, Long key, Tile old, Tile now) { if (old != now) retire(old); }
         };
         for (int i = 0; i < 3; i++) {
             Thread t = new Thread(this::work, "tiles-" + i);
-            t.setPriority(Thread.MIN_PRIORITY);
             t.setDaemon(true);
             t.start();
         }
@@ -237,11 +237,14 @@ final class Tiles {
         return false;
     }
 
-    /** The tiles the screen needs now, most important first. Replaces the last list. */
-    void want(List<Long> keys) {
+    /** The tiles the screen needs now, most important first, then those it will soon need. Replaces the last list. */
+    void want(List<Long> keys, List<Long> soon) {
         asked++;
+        Set<Long> later = soon.isEmpty() ? Collections.<Long>emptySet() : new HashSet<>(soon);
+        if (!later.isEmpty()) { later.removeAll(keys); keys.addAll(later.size() == soon.size() ? soon : later); }
         synchronized (lock) {
             wanted = keys;
+            ahead = later;
             if (!keys.isEmpty()) lock.notifyAll();
         }
     }
@@ -250,9 +253,17 @@ final class Tiles {
         synchronized (lock) { paused = value; lock.notifyAll(); }
     }
 
+    /*
+     * Java's lowest priority, and any below 5, puts a thread among those that Android 6 gives a twentieth of the processor to, all together, while
+     * the app draws. A map that was on disk took two to four times as long that way. So those that are waited for only stand behind the drawing itself.
+     */
+    private static final int WAITED_FOR = 5, NOT_YET = 9;
+
     private void work() {
+        int pace = Integer.MIN_VALUE;
         while (true) {
             long key;
+            int now;
             synchronized (lock) {
                 key = next();
                 while (key < 0) {
@@ -261,7 +272,9 @@ final class Tiles {
                     key = next();
                 }
                 busy.add(key);
+                now = ahead.contains(key) ? NOT_YET : WAITED_FOR;
             }
+            if (now != pace) android.os.Process.setThreadPriority(pace = now);
             Tile tile = null;
             int wait = 8000;
             try {
@@ -309,7 +322,7 @@ final class Tiles {
     }
 
     void close() {
-        synchronized (lock) { closed = true; wanted = new ArrayList<>(); lock.notifyAll(); }
+        synchronized (lock) { closed = true; wanted = new ArrayList<>(); ahead = Collections.emptySet(); lock.notifyAll(); }
     }
 
     /**
@@ -327,13 +340,14 @@ final class Tiles {
     private static final int YOUNG_MS = 10000, WORTH_IT = 4;
 
     /**
-     * Lets go of the pictures the map isn't made of now. Kept for whoever moves it back, but after a while nobody does, and they are
-     * most of what the app takes. They are still on disk.
+     * Lets go of most pictures the map isn't made of now, the oldest first. Kept for whoever moves it back, but after a while nobody does,
+     * and they are most of what the app takes. They are still on disk.
      */
     void rest() {
         List<Long> idle = new ArrayList<>();
         long now = SystemClock.elapsedRealtime();
-        for (Map.Entry<Long, Tile> e : memory.snapshot().entrySet()) if (asked - e.getValue().used > 3 && now - e.getValue().cameAt > YOUNG_MS && e.getValue().held == 0) idle.add(e.getKey());
+        int over = memory.size() - (low ? 0 : KEPT_KB);
+        for (Map.Entry<Long, Tile> e : memory.snapshot().entrySet()) if (idle.size() * (SIZE * SIZE * 4 / 1024 + 8) < over && asked - e.getValue().used > 3 && now - e.getValue().cameAt > YOUNG_MS && e.getValue().held == 0) idle.add(e.getKey());
         if (idle.size() < WORTH_IT) return;
         for (long key : idle) memory.remove(key);
         synchronized (retired) { while (retired.size() > 1) retired.poll(); }
@@ -356,6 +370,9 @@ final class Tiles {
         if (low && most() > memory.maxSize()) memory.resize(most());
     }
 
+    /** Whether there is room for pictures that aren't on the screen yet. */
+    boolean roomy() { return !low; }
+
     private int sharpBusy() {
         int n = 0;
         for (long key : busy) if (sharp(key)) n++;
@@ -366,7 +383,7 @@ final class Tiles {
         if (paused || closed) return -1;
         long now = SystemClock.elapsedRealtime();
         for (long key : wanted) {
-            if (busy.contains(key) || sharp(key) && sharpBusy() > 1) continue;  // One is always free for the map itself.
+            if (busy.contains(key) || sharp(key) && sharpBusy() > 1 || ahead.contains(key) && busy.size() > 1) continue;  // One is always free for the map itself.
             Long retry = retryAt.get(key);
             if (retry != null && retry > now) continue;
             Tile t = memory.get(key);
@@ -432,7 +449,7 @@ final class Tiles {
             return null;
         }
         t.bitmap.setHasAlpha(true);
-        if (t.partial) { hold(t); memory.put(key, t); }  // So that only its names are asked for again.
+        if (t.partial) { boolean saving = t.unsaved; hold(t); memory.put(key, t); if (saving) save(t, key); }  // So that only its names are asked for again.
         else {
             memory.remove(key);
             if (t.unsaved) save(t, key);
@@ -479,7 +496,7 @@ final class Tiles {
             }
             if (gone(wantedAs)) throw new Later("passed by");  // Drawing the names is most of the work.
             Tile t = draw(photo, vector, z, x, y);
-            t.unsaved = !t.partial;
+            t.unsaved = true;  // Also without its names: the photo is four of the five requests.
             return t;
         } catch (IOException e) {
             if (e instanceof Net.HttpError && ((Net.HttpError) e).code == 429) {
@@ -537,12 +554,13 @@ final class Tiles {
     }
 
     private final LruCache<Integer, byte[]> lights = new LruCache<>(16);  // 64 KB each.
+    private final Object[] lamps = {new Object(), new Object(), new Object(), new Object()};  // One for each piece of four side by side: who needs another one needn't wait for its download.
 
     /** One 256 px piece of the city lights at level 8, as brightness. */
     private byte[] lights(int x, int y) throws IOException {
         byte[] have = lights.get(y << 8 | x);
         if (have != null) return have;
-        synchronized (lights) {
+        synchronized (lamps[(y & 1) << 1 | x & 1]) {
             have = lights.get(y << 8 | x);
             if (have != null) return have;
             File file = new File(folder, "lights_" + x + "_" + y + ".png");
@@ -551,7 +569,7 @@ final class Tiles {
                 byte[] raw = Net.get(BLACK_MARBLE.replace("{z}", "8").replace("{x}", "" + x).replace("{y}", "" + y));
                 b = BitmapFactory.decodeByteArray(raw, 0, raw.length);
                 if (b == null || b.getWidth() != 256 || b.getHeight() != 256) throw new IOException("bad lights");
-                File part = new File(folder, "lights.part");
+                File part = new File(folder, Thread.currentThread().getName() + ".lights.part");
                 try (FileOutputStream out = new FileOutputStream(part)) { out.write(raw); }
                 part.renameTo(file);
             } else used(file);
@@ -584,11 +602,12 @@ final class Tiles {
     }
 
     private Tile fromDisk(File picture, File names) {
-        if (!picture.exists() || !names.exists()) return null;
+        if (!picture.exists()) return null;
         try {
             Tile t = new Tile();
             t.bitmap = read(picture);
             if (t.bitmap == null) return null;
+            if (!names.exists()) { t.partial = true; return t; }  // They didn't come then. They are asked for again.
             byte[] raw = new byte[(int) names.length()];
             try (InputStream in = new FileInputStream(names)) {
                 int at = 0;
@@ -643,22 +662,31 @@ final class Tiles {
             JSONArray a = new JSONArray();
             for (Label l : t.labels) a.put(l.kind).put(l.rank).put(l.text).put(l.x).put(l.y);
             File temp = new File(folder, Thread.currentThread().getName() + ".part");
-            try (FileOutputStream out = new FileOutputStream(temp)) { out.write(a.toString().getBytes("UTF-8")); }
-            if (!temp.renameTo(names)) return;
+            if (!t.partial) {
+                try (FileOutputStream out = new FileOutputStream(temp)) { out.write(a.toString().getBytes("UTF-8")); }
+                if (!temp.renameTo(names)) return;
+            }
             try (FileOutputStream out = new FileOutputStream(temp)) { t.bitmap.compress(Bitmap.CompressFormat.JPEG, 93, out); }
             if (!temp.renameTo(picture)) return;
-            if (Math.random() < 0.02) trim();
+            synchronized (disk) { onDisk += picture.length() + names.length(); if (onDisk > mayHave || ++savedSince > 1000) trim(); }
         } catch (IOException | org.json.JSONException e) {
             Log.w("FlightFrame", "tile not saved: " + e);
         }
     }
+
+    private final Object disk = new Object();
+    private long onDisk, mayHave;  // In bytes, as far as known: counted at the first picture saved after a start, as looking at ten thousand files takes seconds.
+    private int savedSince;
 
     private void trim() {
         File[] files = folder.listFiles();
         if (files == null) return;
         long total = 0;
         for (File f : files) total += f.length();
-        if (total < DISK_LIMIT) return;
+        savedSince = 0;
+        onDisk = total;
+        mayHave = Math.max(DISK_LIMIT / 10, Math.min(DISK_LIMIT, total + folder.getUsableSpace() - DISK_FREE));
+        if (total < mayHave) return;
         for (long key : memory.snapshot().keySet()) {  // The map around home may not have been read from here for months.
             boolean dusk = (key & DUSK) != 0;
             for (long k : dusk ? new long[] {key ^ DUSK, key ^ DUSK | 1L << 50} : new long[] {key}) {
@@ -669,14 +697,16 @@ final class Tiles {
         final Map<File, Long> age = new HashMap<>();
         for (File f : files) {
             String n = f.getName();
-            age.put(f, n.endsWith(".jpg") ? new File(folder, n.substring(0, n.length() - 4) + ".json").lastModified() : f.lastModified());
+            long named = n.endsWith(".jpg") ? new File(folder, n.substring(0, n.length() - 4) + ".json").lastModified() : 0;
+            age.put(f, named != 0 ? named : f.lastModified());
         }
         Arrays.sort(files, (a, b) -> Long.compare(age.get(a), age.get(b)));
         for (File f : files) {
-            if (total < DISK_LIMIT * 3 / 4) break;
+            if (total < mayHave * 3 / 4) break;
             total -= f.length();
             f.delete();
         }
+        onDisk = total;
     }
 
     // ---------------------------------------------------------------- drawing
@@ -690,8 +720,7 @@ final class Tiles {
     static { FETCH.allowCoreThreadTimeOut(true); FETCH_AERIAL.allowCoreThreadTimeOut(true); }
 
     private static Thread fetcher(Runnable r) {
-        Thread t = new Thread(r, "fetch");
-        t.setPriority(Thread.MIN_PRIORITY);
+        Thread t = new Thread(() -> { android.os.Process.setThreadPriority(WAITED_FOR); r.run(); }, "fetch");
         t.setDaemon(true);
         return t;
     }
@@ -707,15 +736,23 @@ final class Tiles {
         }
     }
 
-    private static Paint toning(int z, boolean dark) {
-        // Slightly less color and light than the photos have, or bright cities hide the aircraft.
-        float sat = 0.88f, k = dark ? 0.8f : z <= 4 ? 0.86f : z >= 11 ? 0.66f : 0.8f;
-        ColorMatrix m = new ColorMatrix();
-        m.setSaturation(sat);
-        m.postConcat(new ColorMatrix(new float[] {k, 0, 0, 0, 0, 0, k, 0, 0, 0, 0, 0, k * 1.04f, 0, dark ? 6 : 2, 0, 0, 0, 1, 0}));
-        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
-        p.setColorFilter(new ColorMatrixColorFilter(m));
-        return p;
+    /**
+     * Slightly less color and light than the photos have, or bright cities hide the aircraft. By hand, for a whole picture at once: as a color
+     * filter of Android's it was the other half of the work for a picture.
+     */
+    private static void tone(Bitmap b, int z, boolean dark) {
+        float k = dark ? 0.8f : z <= 4 ? 0.86f : z >= 11 ? 0.66f : 0.8f;
+        int own = Math.round(k * 0.88f * 4096), gray = Math.round(k * 0.12f * 4096), ownBlue = Math.round(own * 1.04f), grayBlue = Math.round(gray * 1.04f);
+        int plus = 1 << 19, plusBlue = plus + ((dark ? 6 : 2) << 20), rows = 16;
+        int[] row = new int[SIZE * rows];
+        for (int y = 0; y < SIZE; y += rows) {
+            b.getPixels(row, 0, SIZE, 0, y, SIZE, rows);
+            for (int i = 0; i < row.length; i++) {
+                int p = row[i], red = p >> 16 & 255, green = p >> 8 & 255, blue = p & 255, all = 55 * red + 183 * green + 18 * blue;
+                row[i] = 0xff000000 | (own * (red << 8) + gray * all + plus >> 20) << 16 | (own * (green << 8) + gray * all + plus >> 20) << 8 | ownBlue * (blue << 8) + grayBlue * all + plusBlue >> 20;
+            }
+            b.setPixels(row, 0, SIZE, 0, y, SIZE, rows);
+        }
     }
 
     /** The same from the aerial photos. Water far from land is missing in them, and is filled in from the satellite's. */
@@ -751,7 +788,7 @@ final class Tiles {
         if (!any) throw new Nothing();
         Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        Paint p = toning(z, false);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         if (gaps) {  // One satellite photo of level 14 covers at least the whole.
             int up = z - 14, side = 256 >> up, left = (x & (1 << up) - 1) * side, top = (y & (1 << up) - 1) * side;
             byte[] raw = Net.small(SENTINEL.replace("{z}", "14").replace("{x}", "" + (x >> up)).replace("{y}", "" + (y >> up)));
@@ -766,6 +803,7 @@ final class Tiles {
             c.drawBitmap(photos[i], null, new Rect(left, top, left + 256, top + 256), p);
             photos[i].recycle();
         }
+        tone(out, z, false);
         return out;
     }
 
@@ -773,7 +811,7 @@ final class Tiles {
     private static Bitmap photo(int z, int x, int y, String url) throws IOException {
         Bitmap out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        Paint p = toning(z, url.equals(BLACK_MARBLE));
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         List<java.util.concurrent.Future<byte[]>> parts = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             final String at = url.replace("{z}", "" + (z + 1)).replace("{x}", "" + (2 * x + (i & 1))).replace("{y}", "" + (2 * y + (i >> 1)));
@@ -787,6 +825,7 @@ final class Tiles {
             c.drawBitmap(b, null, new Rect(dx * 256, dy * 256, dx * 256 + 256, dy * 256 + 256), p);
             b.recycle();
         }
+        tone(out, z, url.equals(BLACK_MARBLE));
         return out;
     }
 

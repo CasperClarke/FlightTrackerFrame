@@ -392,7 +392,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Font | [Figtree](https://github.com/erikdkennedy/figtree) | OFL, `assets/Figtree-LICENSE.txt` |
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
-Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
+Imagery is saved on the frame (up to 1.5 GB, while 2 GB stay free), so places seen before load without a connection. The area on screen is
 sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the aircraft or ship on the card to Open-Meteo (for the weather to within about a kilometer), the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
