@@ -263,6 +263,10 @@ public class PlansChecks {
         String german = "<html>schiffsradar24<ol class=\"sr24b-route\">" + leg("Palma (Mallorca)", null, "2026-12-27 22:00") + leg("La Spezia", "2026-12-29 07:00", "2026-12-29 17:00") + leg("Barcelona", "2026-12-31 07:00", "2027-01-01 17:00") + leg("Palma (Mallorca)", "2027-01-03 04:00", null) + "</ol></html>";
         Plans.took(radar, Plans.read(radar, german), false, now, 1);
         is("a cruise, one night in port", of(joy), "ESPMI 2026-12-27 - 27T22:00; ITSPE 2026-12-29 29T07:00 29T17:00; ESBCN 2026-12-31 31T07:00 01T17:00; ESPMI 2027-01-03 03T04:00 -");
+        String other = "<html>schiffsradar24<ol class=\"sr24rk-verlauf\"><li class=\"sr24rk-v sr24rk-v--start\" data-von=\"2026-12-27\" data-bis=\"2026-12-27\"><span class=\"sr24rk-v-tag\">Tag 1</span> &middot; So 27.12. &middot; <span class=\"sr24rk-v-ort\">Palma de Mallorca</span> &middot; ab 22:00</li>"
+            + "<li data-von=\"2026-12-28\" data-bis=\"2026-12-28\"><span class=\"sr24rk-v-ort\">Seetag</span></li><li class=\"sr24rk-v\" data-von=\"2026-12-31\" data-bis=\"2027-01-01\"><span class=\"sr24rk-v-ort\">Barcelona</span> &middot; an 08:00, ab 07:00 (01.01.)</li></ol></html>";
+        Plans.took(radar, Plans.read(radar, other), false, now, 1);
+        is("the other kind of list", of(joy), "ESPMI 2026-12-27 - 27T22:00; ESBCN 2026-12-31 31T08:00 01T07:00");
         is("two places of one name", port(leg("Santa Cruz (La Palma)", "2027-01-03 08:00", null), radar) + " " + port(leg("Santa Cruz (Teneriffa)", "2027-01-03 08:00", null), radar), "ESSPC ESSCT");
         is("no cruise on the page, something else", Plans.read(radar, "<html>schiffsradar24</html>").size() + " " + Plans.read(radar, "<html>Sorry</html>"), "0 null");
         is("the next night again, OnShore after five", Plans.due(Arrays.asList(gras, joy), now + 24 * HOUR, 9 * HOUR).url, radar.url);

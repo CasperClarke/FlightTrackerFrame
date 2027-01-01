@@ -646,23 +646,35 @@ final class Plans {
         return out;
     }
 
-    /** Schiffsradar24 has the cruise that a German ship is on, by its line: a list, in each row the port, "an" and "ab", each with data-lokal="2026-12-29 07:00". */
+    /** Schiffsradar24 has the cruise that a German ship is on, by its line: a list, in each row the port, "an" and "ab", each with data-lokal="2026-12-29 07:00". AIDAmar's page has another list: data-von and data-bis with the days, then "an 08:00, ab 07:00 (01.01.)". */
     private static List<Stop> radar(Page g, String page) {
         if (!page.contains("schiffsradar24")) return null;
         List<Stop> all = new ArrayList<>(), out = new ArrayList<>();
-        int at = page.indexOf("<ol class=\"sr24b-route\""), until = at < 0 ? -1 : page.indexOf("</ol>", at);
+        int at = page.indexOf("<ol class=\"sr24b-route\"");
+        boolean days = at < 0;
+        if (days) at = page.indexOf("<ol class=\"sr24rk-verlauf\"");
+        int until = at < 0 ? -1 : page.indexOf("</ol>", at);
         if (until < 0) return at < 0 ? out : null;  // Some ships have none.
         Map<String, Ship.Port> ports = ports();
         while ((at = page.indexOf("<li", at)) >= 0 && at < until) {
             int end = Math.min(until, page.indexOf("</li>", at) < 0 ? until : page.indexOf("</li>", at));
             String row = page.substring(at, end);
             at = end;
-            List<String> name = Boards.cells(row, "<b>", "</b>");
+            List<String> name = days ? Boards.cells(row, "<span class=\"sr24rk-v-ort\"", "</span>") : Boards.cells(row, "<b>", "</b>");
             Ship.Port p = name.isEmpty() ? null : german(ports, name.get(0));
             if (p == null) continue;
             Stop t = new Stop();
             t.ship = g.of; t.port = p.code;
-            for (int a = 0; (a = row.indexOf("data-lokal=\"", a)) >= 0; ) {
+            if (days) {
+                int from = row.indexOf("data-von=\""), to = row.indexOf("data-bis=\""), times = row.indexOf("</span>", row.indexOf("sr24rk-v-ort"));
+                if (from < 0 || to < 0 || times < 0 || Math.max(from, to) + 20 > row.length()) continue;
+                t.day = day(row.substring(from + 10, from + 20));
+                int nights = day(row.substring(to + 10, to + 20)) - t.day;
+                t.comes = after(row, " an ", times);
+                t.goes = after(row, " ab ", times);
+                if (nights < 0 || nights > 4) t.goes = -1; else if (t.goes >= 0) t.goes += nights * 1440;
+            }
+            else for (int a = 0; (a = row.indexOf("data-lokal=\"", a)) >= 0; ) {
                 a += 12;
                 if (a + 16 > row.length()) break;
                 int day = day(row.substring(a, a + 10)), clock = clock(row.substring(a + 11, a + 16));
@@ -677,6 +689,9 @@ final class Plans {
         return all.isEmpty() ? null : out;
     }
 
+    /** The time after that word, or -1. */
+    private static int after(String row, String word, int from) { int a = row.indexOf(word, from) + word.length(); return a < word.length() || a + 5 > row.length() ? -1 : clock(row.substring(a, a + 5)); }
+
     /** "Palma (Mallorca)", "Santa Cruz (Teneriffa)", "Lissabon": what is in brackets tells ports of one name apart. */
     private static Ship.Port german(Map<String, Ship.Port> ports, String name) {
         for (String[] w : GERMAN) if (name.equals(w[0]) && Ship.port(w[1]) != null) return Ship.port(w[1]);
@@ -688,7 +703,7 @@ final class Plans {
         return p != null ? p : port(ports, town + ", " + land);
     }
 
-    private static final String[][] GERMAN = {{"Santa Cruz (La Palma)", "ESSPC"}, {"Isla Catalina", "DOCAT"}, {"Pir\u00e4us (Athen)", "GRPIR"}, {"Pir\u00e4us", "GRPIR"}, {"Uturoa", "PFRFP"}, {"Lissabon", "Lisbon"}, {"Kopenhagen", "Copenhagen"}, {"Singapur", "Singapore"}, {"A Coru\u00f1a", "La Coruna"}, {"Osterinsel", "Easter Island"}, {"G\u00f6teborg", "Gothenburg"}, {"Neapel", "Naples"}, {"Genua", "Genoa"}, {"Venedig", "Venice"},
+    private static final String[][] GERMAN = {{"Santa Cruz (La Palma)", "ESSPC"}, {"Palma de Mallorca", "ESPMI"}, {"Las Palmas de Gran Canaria", "ESLPA"}, {"Isla Catalina", "DOCAT"}, {"Pir\u00e4us (Athen)", "GRPIR"}, {"Pir\u00e4us", "GRPIR"}, {"Uturoa", "PFRFP"}, {"Lissabon", "Lisbon"}, {"Kopenhagen", "Copenhagen"}, {"Singapur", "Singapore"}, {"A Coru\u00f1a", "La Coruna"}, {"Osterinsel", "Easter Island"}, {"G\u00f6teborg", "Gothenburg"}, {"Neapel", "Naples"}, {"Genua", "Genoa"}, {"Venedig", "Venice"},
             {"Korfu", "Corfu"}, {"Rhodos", "Rhodes"}, {"Danzig", "Gdansk"}, {"Br\u00fcgge", "Zeebrugge"}, {"Teneriffa", "Tenerife"}, {"Jamaika", "Jamaica"}, {"Reykjav\u00edk", "Reykjavik"},
             {"Ibiza-Stadt", "Ibiza"}, {"Kapstadt", "Cape Town"}, {"Hongkong", "Hong Kong"}, {"Antwerpen", "Antwerp"}, {"Travem\u00fcnde", "Travemunde"}, {"Warnem\u00fcnde", "Warnemunde"}};
 
