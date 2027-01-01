@@ -64,6 +64,10 @@ final class Train {
     private float lag;        // So many km ahead of where it should be it is drawn, or behind when negative: it makes up for that calmly.
     private Rails.Way off;    // The way it wasn't on. Each report is held against it again.
     private boolean settled;  // It stands, and its place is worked out.
+    Rails.Way on;             // The track its cars are drawn on, and where its middle is there. The last one still counts while a new one is looked for.
+    float onKm;
+    boolean near;             // The map is closer to it, as a station is near.
+    Rails.Way berth;          // The track through the station where it stands, or that it is just leaving. Railway's.
     float docked, track;      // How far it has moved from the line to its track at a station, 0 to 1, and which that is, in meters. Railway's.
     long drawnAt;
     long seenAt;              // When it was last on the screen. Running time.
@@ -120,7 +124,7 @@ final class Train {
     }
 
     /** Nobody has looked at it for a while, so its track needn't be kept. Once somebody does, it is looked for again and the train is put where it is by then. */
-    void forget() { way = null; judged = false; went = -1; }
+    void forget() { way = on = null; judged = false; went = -1; }
 
     /** As fast as it may be thought to go. Most lines in America allow 79 mph; where one allows more, its last two reports tell. Brightline says nothing. */
     float most() { return speed < 0 && provider.equals("Brightline") ? QUICK : Math.min(FASTEST, Math.max(USUAL, Math.max(speed, before1))); }
@@ -173,7 +177,7 @@ final class Train {
     /** Takes over how the one with the last report was drawn. */
     void follows(Train old, long now) {
         before1 = old.speed; went = old.went; pull = old.pull; drawn = old.drawn;
-        seenAt = old.seenAt; docked = old.docked; track = old.track; drawnAt = old.drawnAt;
+        seenAt = old.seenAt; docked = old.docked; track = old.track; berth = old.berth; on = old.on; onKm = old.onKm; near = old.near; drawnAt = old.drawnAt;
         if (all == null) all = old.all;
         place.x = old.place.x; place.y = old.place.y; place.course = old.place.course; place.guess = old.place.guess;
         placedAt = old.placedAt; hopAt = old.hopAt;
@@ -258,6 +262,7 @@ final class Train {
         if (way == null) {
             if (p.x != 0 && Math.hypot(p.x - x, p.y - y) * Rails.kmPerWorld(y) > 0.3) hopAt = now;
             p.x = x; p.y = y; p.km = -1; p.course = heading;
+            on = null;
             placedAt = now;
             p.guess = now - at > 5 * MINUTE;
             return p;
@@ -287,7 +292,7 @@ final class Train {
         lag = (float) (drawn - km);
         km = (float) Math.max(0, Math.min(way.length(), drawn));
         if (went > 4 && !waiting && !done) p.stands = false;  // It still rolls.
-        p.km = km;
+        on = way; p.km = onKm = km;
         double tox = way.x(km), toy = way.y(km);
         if (shiftX != 0 || shiftY != 0) {  // From another track it glides over.
             double k = Math.max(0, 1 - (now - shiftAt) / 60000.0);
