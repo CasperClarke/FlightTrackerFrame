@@ -166,9 +166,11 @@ final class MapView extends View {
         space = new Space(this);
         harbor = new Harbor(context, this);
         railway = new Railway(context, this);
-        forecast = new Forecast(tracker.feed::askShips);
+        forecast = new Forecast(tracker.feed::askWeather);
+        forecast.radar = (lat, lon) -> prefs.weather && prefs.hasHome ? weather.at(lat, lon) : Weather.UNKNOWN;
         scene = new Scene(context, this);
         air = new PlaneScene(this, new Scenery(context.getApplicationContext(), harbor.art));
+        postDelayed(air::warm, 4000);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
         tracker.livery.colored = this::refresh;
@@ -3748,6 +3750,7 @@ final class MapView extends View {
         taken.add(new RectF(box));
         if (!draw) return;
         panel(c, box, 36);
+        if (view == null) air.soon(p, high, scene.dark(p.showLat, p.showLon, System.currentTimeMillis()));
         if (more > 0) {
             air.show(p, view);
             scene.show(air, left + (wide - Scene.WIDE) / 2, box.top + 18, Scene.HIGH - high);

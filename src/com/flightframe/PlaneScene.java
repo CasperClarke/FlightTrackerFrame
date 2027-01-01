@@ -20,16 +20,16 @@ final class PlaneScene {
     private static final float WIDE = Scene.WIDE;
     private static final float GROUND = 22;                // From the picture's lower edge up to the wheels of one on the ground.
     static final float LONG = 0.84f;                       // How much of the picture's width the aircraft takes.
-    private static final float SEEN_FT = 1600;             // Below this height the airport is in the picture.
+    private static final float NEAR_FT = 3200;             // Below this height an airport is looked for, and its picture painted ahead.
     private static final float BASE_FT = 9000, TOP_FT = 15000;  // Where a closed layer of clouds is thought to be. Nobody says how high it really is.
-    private static final long FADE_MS = 1400;
+    private static final long FADE_MS = 1400, OPEN_MS = 250, STAYS_MS = 4000;  // One picture into the next; the first ones on a new card; and how long the land stays at least, over islands and bays.
 
     private final MapView m;
     private final Scenery scenery;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), strip = new Paint();
     private final RectF to = new RectF();
 
-    private final Skies skies = new Skies();
+    private final Skies skies = new Skies(1.9f);  // The aircraft takes most of the picture, so what falls has to stand out in front of it.
 
     private Plane plane;
     private Livery.Side side;
@@ -46,23 +46,48 @@ final class PlaneScene {
 
     void show(Plane p, Livery.Side s) {
         plane = p; side = s;
+        scenery.wake();
         boolean other = !p.hex.equals(of);
         if (!s.of.equals(shownOf)) { shownOf = s.of; shownAt = SystemClock.uptimeMillis(); }  // Wheels going up or down are no reason to fade.
         if (!other && p.fixAt == fixAt && p.ground == (aboveFt == 0)) return;
         fixAt = p.fixAt;
         Airports all = m.tracker.airports;
         aboveFt = p.ground ? 0 : Math.max(1, Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt));
-        field = all == null || aboveFt > 2 * SEEN_FT ? null : all.best(p.lat, p.lon, 8, true, (a, km) -> km + (a.kind == 'L' ? 0 : a.kind == 'M' ? 2 : 4));
+        field = all == null || aboveFt > NEAR_FT ? null : all.best(p.lat, p.lon, 8, true, (a, km) -> km + (a.kind == 'L' ? 0 : a.kind == 'M' ? 2 : 4));
         if (field != null && !p.ground) aboveFt = Math.max(1, p.altFt - field.elevation);
         if (other) {
             of = p.hex;
             height = aboveFt; pace = going(); tilt = tiltGoal = Stage.tilt(p);
-            for (Layer l : layers) l.now = l.was = "";
+            forget();
         }
     }
 
+    private void forget() { for (Layer l : layers) { l.now = l.was = ""; l.first = true; } below = 0; asked = ""; }
+
+    /** Its side view isn't there yet: what will be behind it is painted in the meantime. */
+    void soon(Plane p, float high, float dark) {
+        if (high < 84) return;
+        scenery.wake();
+        char k = scenery.land(p.showLat, p.showLon);
+        Airports all = m.tracker.airports;
+        float h = p.ground ? 0 : Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt);
+        if (k != 0) { paint(k, h, big(high), dark); ready("Uclouds", clouds(h) * big(high), dark * 0.75f); }
+        if (plane == null) scenery.rest();
+    }
+
+    /** The files are gone through before the first card needs them. */
+    void warm() { scenery.warm(); }
+
+    /** Whether it is at the airport, not just on the way there: on the ground, climbing away from it, or about to cross the beginning of the runway. The way down to a large one may lead low over a small one. */
+    private boolean here(float h) {
+        if (field == null) return false;
+        if (plane.ground) return true;
+        double km = Geo.km(field.lat, field.lon, plane.showLat, plane.showLon);
+        return h < 250 && km < 7 || plane.climbFpm > 0 && h < 1000 && km < (field.kind == 'L' ? 3.2 : field.kind == 'M' ? 2.6 : 1.6);
+    }
+
     /** The card is closed: the large pictures go. */
-    void close() { plane = null; side = null; of = shownOf = ""; drawnAt = 0; scenery.clear(); for (Layer l : layers) l.now = l.was = ""; }
+    void close() { plane = null; side = null; of = shownOf = ""; drawnAt = 0; scenery.rest(); forget(); }
 
     /** Memory is short. What is still to be seen is painted again. */
     void trim() { scenery.clear(); }
@@ -83,24 +108,58 @@ final class PlaneScene {
         String now = "", was = "";
         float size, sizeWas;
         long since;
+        boolean first = true;  // On a card that was just opened.
 
         /** size: of the picture, 1 for 1000 wide. foot: where its ground is. rises: how far that goes up with the size. */
         void draw(Canvas c, String name, float size, float foot, float rises, double by, float dark, float alpha, long time) {
             if (!name.equals(now) || size != this.size) { was = now; sizeWas = this.size; now = name; this.size = size; since = 0; }
-            boolean there = now.isEmpty() || ready(now, size, dark);
+            boolean there = now.isEmpty() || ready(now, size, dark) | strip(now, size, false) != null;  // Its lights may come a little later.
             if (since == 0 && there) since = time;
-            float k = since == 0 ? 0 : Math.min(1, (time - since) / (float) FADE_MS);
-            if (k < 1) moves = true; else was = "";
+            float k = since == 0 ? 0 : Math.min(1, (time - since) / (float) (first ? OPEN_MS : FADE_MS));
+            if (k < 1) moves = true; else { was = ""; if (!now.isEmpty() || time - shownAt > 3000) first = false; }
             if (!was.isEmpty()) slide(c, was, sizeWas, foot + rises * sizeWas, by, dark, now.isEmpty() ? alpha * (1 - k) : alpha);
             if (!now.isEmpty()) slide(c, now, size, foot + rises * size, by, dark, alpha * k);
         }
     }
 
-    private final Layer clouds = new Layer(), land = new Layer(), below = new Layer(), deck = new Layer(), airport = new Layer(), floor = new Layer();
-    private final Layer[] layers = {clouds, land, below, deck, airport, floor};
+    private final Layer clouds = new Layer(), land = new Layer(), fields = new Layer(), deck = new Layer(), airport = new Layer(), floor = new Layer();
+    private final Layer[] layers = {clouds, land, fields, deck, airport, floor};
 
     private Scenery.Strip strip(String name, float size, boolean lit) { return scenery.strip(name, Math.round(Scenery.WIDE * size * m.unit), lit); }
-    private boolean ready(String name, float size, float dark) { return strip(name, size, false) != null & (dark <= 0.35f || strip(name, size, true) != null); }
+    private boolean ready(String name, float size, float dark) { return name.isEmpty() || strip(name, size, false) != null & (dark <= 0.35f || strip(name, size, true) != null); }
+
+    private float big = 1;
+    private char below;                                     // What the land is taken for, and since when.
+    private long belowAt;
+    private String asked = "";
+
+    private static String land(char k) { return k == 0 || k == 'w' ? "" : "ZL" + (k == 'i' ? 'm' : k); }
+    private static String fields(char k) { return k == 0 ? "" : k == 'w' || k == 'c' ? "Usea" : k == 'd' || k == 'u' || k == 'i' ? "Ufields_" + k : k == 'm' || k == 'f' ? "Ufields_m" : "Ufields"; }
+    private static float big(float high) { return high > 185 ? 1.3f : 1; }
+    private static float clouds(float h) { return h < 200 ? 0.36f : h > 24000 ? 0.3f : 0.5f; }
+    private static float size(float h) { return h < 5000 ? 0.42f : h < 10000 ? 0.32f : 0.24f; }
+    private String airport() { return field.kind == 'L' ? "Ubig" : field.kind == 'M' ? "Umid" : "Usmall"; }
+
+    /** Has the land's pictures painted, the largest first. */
+    private void paint(char k, float h, float big, float dark) {
+        if (h < 20000 && k != 'w') ready(land(k), size(h) * big, dark);
+        if (h > 40) ready(fields(k), 0.42f * big, dark);
+    }
+
+    /** What will be needed in a moment is painted before. */
+    private void ahead(char k, float h, float dark) {
+        double far = pace * 0.000514 * 25, to = Math.toRadians(Float.isNaN(plane.trackDeg) ? 0 : plane.trackDeg);
+        char next = plane.ground || Float.isNaN(plane.trackDeg) ? k : scenery.land(plane.showLat + far * Math.cos(to) / 111.2, plane.showLon + far * Math.sin(to) / (111.2 * Math.max(0.1, Math.cos(Math.toRadians(plane.showLat)))));
+        boolean near = field != null && !plane.ground && plane.climbFpm < 0 && h < 1200, rolls = stage > Stage.TAXI, lit = dark > 0.35f;
+        String all = "" + k + next + near + rolls + size(h) + big + lit + (h < 20000) + (h > 40);
+        if (all.equals(asked)) return;
+        asked = all;
+        paint(k, h, big, dark);
+        if (next != 0 && next != k) paint(next, h, big, dark);
+        if (!near) return;
+        ready(airport(), 0.33f * big, dark);
+        ready("Urunway", 0.66f * big, dark);
+    }
 
     private int shade = -1;
     private LightingColorFilter night;
@@ -159,7 +218,8 @@ final class PlaneScene {
         move(passed);
         dark = steps(dark, 40);
         float dusk = steps((float) Math.max(0, 1 - Math.abs(Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, sun)))) - 0.5) / 6.5), 20);
-        float h = height, big = high > 185 ? 1.3f : 1, ground = high - GROUND * big, horizon = ground - 6 - 10 * big * ramp(h, 0, 2500);
+        big = big(high);
+        float h = height, ground = high - GROUND * big, horizon = ground - 6 - 10 * big * ramp(h, 0, 2500);
 
         // The sky, darker above the higher it is.
         float up = steps(ramp(h, 8000, 38000), 40);
@@ -173,9 +233,16 @@ final class PlaneScene {
         if (dark > 0.5f) stars(c, horizon, ramp(dark, 0.5f, 1), mix(top, low, 0.18f));
         // The weather is below the clouds. In them everything is white for a moment, and above them the sun shines on what looks like snow.
         long clock = System.currentTimeMillis();
-        Skies.Now there = m.forecast.at(plane.showLat, plane.showLon, clock), w = there != null && Math.abs(clock - there.at) < Skies.GOOD ? there : null;
-        float cover = w == null ? 0.3f : w.clouds, closed = ramp(cover, 0.55f, 0.85f), middleFt = (BASE_FT + TOP_FT) / 2;
-        boolean under = h < middleFt, falls = under && w != null && w.kind != Skies.DRY;
+        float middleFt = (BASE_FT + TOP_FT) / 2;
+        boolean under = h < middleFt, here = here(h);
+        char kind = scenery.land(plane.showLat, plane.showLon);
+        if (kind == 'w' && here) kind = 'c';  // An airport by the sea, with runways built into it.
+        if (kind != below && (below == 0 || here || now - belowAt > STAYS_MS)) { below = kind; belowAt = now; }
+        kind = below;
+        ahead(kind, h, dark);
+        Skies.Now there = under ? m.forecast.at(plane.showLat, plane.showLon, clock) : m.forecast.below(plane.showLat, plane.showLon, clock), w = there != null && Math.abs(clock - there.at) < Skies.GOOD ? there : null;
+        float cover = w == null ? 0.3f : w.clouds, closed = ramp(cover, 0.55f, 0.85f);
+        boolean falls = under && w != null && w.kind != Skies.DRY;
         skies.set(under ? w : null, w == null ? 0 : w.lean(Float.isNaN(plane.trackDeg) ? 270 : plane.trackDeg, pace), clock);
         float t = falls ? now % 3600000 / 1000f : (float) (sky / 3.5 % 100000), gray = skies.gray(), clearDark = dark;  // Dry clouds only go by as it flies.
         if (falls) moves = true;
@@ -184,14 +251,11 @@ final class PlaneScene {
         dark += skies.dull() * (1 - dark);
         boolean aloft = h > 24000;
         float some = w == null ? 1 : falls ? 0 : under ? ramp(cover, 0.05f, 0.2f) * (1 - gray) : ramp(cover, 0.05f, 0.2f);
-        clouds.draw(c, "Uclouds", (h < 200 ? 0.36f : aloft ? 0.3f : 0.5f) * big, horizon + (h < 200 ? 6 : aloft ? 22 : 30), 0, aloft ? sky / 2 : sky, dark * 0.75f, some * (aloft ? 0.55f : 0.9f) * (1 - 0.55f * dark), now);
+        clouds.draw(c, "Uclouds", clouds(h) * big, horizon + (h < 200 ? 6 : aloft ? 22 : 30), 0, aloft ? sky / 2 : sky, dark * 0.75f, some * (aloft ? 0.55f : 0.9f) * (1 - 0.55f * dark), now);
 
         // The land, or the sea, and the air between.
-        char kind = scenery.land(plane.showLat, plane.showLon);
-        float size = (h < 5000 ? 0.42f : h < 10000 ? 0.32f : 0.24f) * big;
-        land.draw(c, kind == 0 || kind == 'w' ? "" : "ZL" + (kind == 'i' ? 'm' : kind), size, horizon, kind == 'c' ? 45 : 30, far, dark, 1 - ramp(h, 12000, 20000), now);
-        below.draw(c, kind == 0 ? "" : kind == 'w' || kind == 'c' ? "Usea" : kind == 'd' || kind == 'u' || kind == 'i' ? "Ufields_" + kind : kind == 'm' || kind == 'f' ? "Ufields_m" : "Ufields",
-                0.42f * big, high + 2, 0, middle, dark, kind == 'c' ? ramp(h, 200, 500) : ramp(h, 0, 40), now);
+        land.draw(c, land(kind), size(h) * big, horizon, kind == 'c' ? 45 : 30, far, dark, 1 - ramp(h, 12000, 20000), now);
+        fields.draw(c, fields(kind), 0.42f * big, high + 2, 0, middle, dark, kind == 'c' ? ramp(h, 200, 500) : ramp(h, 0, 40), now);
         float haze = steps(0.15f * ramp(h, 0, 3000) + 0.5f * ramp(h, 4000, 30000), 50);
         if (haze > 0) {
             int clear = low & 0xffffff, thick = (int) (255 * Math.min(1, haze * 1.3f)) << 24 | clear, line = Math.round(horizon) + 2;
@@ -204,9 +268,9 @@ final class PlaneScene {
 
         // The airport, and the ground it rolls on, which goes down faster than what is farther away.
         boolean rolls = stage > Stage.TAXI;
-        airport.draw(c, field == null || h > SEEN_FT ? "" : field.kind == 'L' ? "Ubig" : field.kind == 'M' ? "Umid" : "Usmall", (rolls ? 0.33f : 0.5f) * big, ground - (rolls ? 7 : 4) + h * 0.045f, 0, rolls ? middle : near * 0.45, dark, 1, now);
+        airport.draw(c, !here ? "" : airport(), (rolls ? 0.33f : 0.5f) * big, ground - (rolls ? 7 : 4) + h * 0.045f, 0, rolls ? middle : near * 0.45, dark, 1, now);
         float bottom = ground + h * 0.32f;
-        boolean close = bottom < high + 22 * big && (plane.ground || field != null);
+        boolean close = bottom < high + 22 * big && (plane.ground || here);
         floor.draw(c, !close ? "" : rolls ? "Urunway" : "Uapron", 0.66f * big, bottom, 0, near, dark, 1, now);
         skies.veil(c, Scene.WIDE, (int) Math.ceil(high), horizon - 30, horizon, clearDark);
         float inside = closed * Math.min(ramp(h, BASE_FT, middleFt), 1 - ramp(h, middleFt, TOP_FT));

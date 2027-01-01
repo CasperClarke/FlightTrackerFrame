@@ -174,6 +174,35 @@ final class Weather {
         }
     }
 
+    static final int UNKNOWN = Integer.MIN_VALUE;
+    private static final int SEEN = 45;  // So little see-through, from 0 to 255, that one notices it on the map.
+
+    /** What the radar has there, as on the map, in dBZ: 0 for nothing, less than 0 for snow, UNKNOWN while the map shows no weather there. Asks for nothing. */
+    int at(double lat, double lon) {
+        Moment now = moment;
+        if (clouds || !active || now == null || stale(now)) return UNKNOWN;
+        double x = Geo.x(lon), y = Geo.y(lat);
+        if (y <= 0 || y >= 1) return UNKNOWN;
+        x -= Math.floor(x);
+        int shown = -1;
+        Sheet s = sheet();  // What is painted over the map has softer edges than the pictures, so that decides.
+        if (s != null && s.covers(x, y, 0, 0, 0)) {
+            if (s.bitmap == null) return 0;
+            double off = x - s.cx;
+            int w = s.bitmap.getWidth(), h = s.bitmap.getHeight();
+            int i = (int) (((off - Math.round(off)) / s.wide + 0.5) * w), j = (int) (((y - s.cy) / s.tall + 0.5) * h);
+            shown = s.bitmap.getPixel(Math.max(0, Math.min(w - 1, i)), Math.max(0, Math.min(h - 1, j))) >>> 24 >= SEEN ? 1 : 0;
+            if (shown == 0) return 0;
+        }
+        for (int z = high; z >= LOW; z--) {
+            double px = x * (1 << z), py = y * (1 << z);
+            Read r = pictures.get(key(z, (int) px, (int) py));
+            if (r == null || !r.moment.base.equals(now.base)) continue;
+            return r.levels == Look.CLEAR ? 0 : Radar.echo(r.levels, size, (int) (px % 1 * size), (int) (py % 1 * size), shown);
+        }
+        return shown > 0 ? 20 : UNKNOWN;
+    }
+
     /** Nothing is asked for from now on. */
     void off() { if (active) synchronized (lock) { active = false; } }
 
