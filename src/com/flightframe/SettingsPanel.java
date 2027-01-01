@@ -288,6 +288,8 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void watchingPage(LinearLayout page) {
+        toggle(group(page), "Aircraft", "Show planes and airports on the map", prefs.planes, true, () -> prefs.planes = !prefs.planes);
+        if (!prefs.planes) return;
         int n = prefs.tails.size();
         int all = n + prefs.trips.size();
         if (all == 0) {
@@ -801,8 +803,22 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Weather", "Show rain, snow and storms where radar is available", prefs.weather, () -> prefs.weather = !prefs.weather);
         toggle(g, "Clouds", "Show clouds from satellite images, updated hourly", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
-        toggle(g, "World tour", "Visit cool planes" + (prefs.ships && prefs.trains ? ", ships and trains" : prefs.ships ? " and ships" : prefs.trains ? " and trains" : "") + " when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
+        List<String> some = new java.util.ArrayList<>();
+        if (prefs.planes) some.add("cool planes");
+        if (prefs.ships) some.add("ships");
+        if (prefs.trains) some.add("trains");
+        String sights = TextUtils.join(", ", some).replaceFirst(", (\\w+)$", " and $1");
+        toggle(g, "World tour", sights.isEmpty() ? "Turn on aircraft, ships or trains to use it" : "Visit " + sights + " when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
 
+        if (prefs.planes) planesPart(g);
+
+        LinearLayout units = row(g, "Units", null);
+        LinearLayout pick = new LinearLayout(activity);
+        segments(pick, new String[] {"Miles", "Kilometers"}, prefs.miles ? 0 : 1, 0, i -> { prefs.miles = i == 0; changed(); });
+        units.addView(pick, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void planesPart(LinearLayout g) {
         toggle(g, "Rare aircraft", "Show an alert when a rare plane is nearby", prefs.rare, () -> prefs.rare = !prefs.rare);
 
         toggle(g, "Emergencies", "Follow in the US, alert elsewhere. Search EMERGENCY for a demo", prefs.distress, () -> prefs.distress = !prefs.distress);
@@ -813,11 +829,6 @@ final class SettingsPanel extends FrameLayout {
         look.addView(looks, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
 
         toggle(g, "Blinking lights", "Only on the plane you're following or have tapped", prefs.blink, () -> prefs.blink = !prefs.blink);
-
-        LinearLayout units = row(g, "Units", null);
-        LinearLayout pick = new LinearLayout(activity);
-        segments(pick, new String[] {"Miles", "Kilometers"}, prefs.miles ? 0 : 1, 0, i -> { prefs.miles = i == 0; changed(); });
-        units.addView(pick, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private String across() {
@@ -1690,6 +1701,7 @@ final class SettingsPanel extends FrameLayout {
     }
 
     private void lookUp(final FlightSearch.Asked asked) {
+        if (!prefs.planes) { grounded(asked); return; }
         final Livery livery = host.livery();
         final int mine = ++search;
         note.setTextColor(SOFT);
@@ -1698,6 +1710,27 @@ final class SettingsPanel extends FrameLayout {
             final FlightSearch.Found f = FlightSearch.find(asked, livery);
             main.post(() -> { if (mine == search && isAttachedToWindow()) showFound(f, 0, 0); });
         }).start();
+    }
+
+    /** A flight was asked for while aircraft are switched off. */
+    private void grounded(final FlightSearch.Asked asked) {
+        final String said = asked.tail.isEmpty() ? asked.number() : asked.tail;
+        typing = false;
+        box.removeAllViews();
+        header(said, "Search again", v -> showFind(""));
+        LinearLayout page = new LinearLayout(activity);
+        page.setOrientation(LinearLayout.VERTICAL);
+        box.addView(page, spaced(20));
+        row(group(page), "Aircraft are turned off", "Turn them on to see planes and airports on the map");
+        say(page, "You can turn them off again in Settings, under Aircraft.");
+        page.addView(button("Turn on", true, v -> {
+            prefs.planes = true;
+            prefs.save();
+            host.settingsChanged();
+            showFind(said);
+            lookUp(asked);
+        }), spaced(18));
+        page.addView(button("Not now", false, v -> host.close()), spaced(10));
     }
 
     private String place(String city, String code) {

@@ -17,6 +17,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | world tour (`Tour`, `Recall`, what `Tracker` does for them) | `sim.sh TourTest`, `sim.sh RecallTest` |
 | where the map goes, touch, buttons (`MapView`, `Tracker`) | `sim.sh StayTest`, `sim.sh KeepTest`, `sim.sh StepTest` |
 | the planes and airports page in the settings | `sim.sh ListTest` |
+| the switch for aircraft, or what stops with it | `sim.sh PlanesTest`, `sim.sh TapTest planesOff` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
 | Boston's trains (`City`, `Subway`), subway cars (`Metro`, `MetroScene`, `metros.py`) | `run.sh BostonChecks`, `sim.sh MetroTest`, and `look.sh metro` |
 | the screen's brightness, the night clock, their settings | `sim.sh NightTest` |
@@ -41,7 +42,7 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 ```bash
 bash tools/sim/sim.sh build              # after every change
 JOBS=3 bash tools/sim/sim.sh release     # before every release: 16 tests, about 2 minutes
-JOBS=3 bash tools/sim/sim.sh             # everything: 82 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
+JOBS=3 bash tools/sim/sim.sh             # everything: 88 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
 bash tools/sim/sim.sh StayTest port      # one
 ```
 
@@ -57,7 +58,8 @@ bash tools/sim/sim.sh StayTest port      # one
 | `MetroTest` | the moving picture on a subway train's card: its cars, the tunnel, the station, that its pictures go when the card closes, and new, old and spoiled livery files |
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
 | `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |
-| `TapTest` | presses everything there is, with ships on, with ships off, and upright |
+| `TapTest` | presses everything there is, with ships on, with ships off, with aircraft off, and upright |
+| `PlanesTest` | aircraft switched off and on: what it lets go of, what stays, and its settings page |
 
 Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.
 
