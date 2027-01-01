@@ -1379,6 +1379,8 @@ final class Tracker implements Feed.Listener {
             return;
         }
         if (touring) {
+            // It was to take off, and didn't.
+            if (tourOver == 0 && followed != null && !flown && groundSince > 0 && now - tourUntil + Tour.STAY_MS > Tour.WAIT_MS) tourOver = now;
             if (now < tourUntil - AHEAD_MS && tourOver == 0 && !skipping) return;
             if (!longer && tourOver == 0 && !skipping && next == null) { longer = true; if (stayOn(now)) return; }
         } else {
