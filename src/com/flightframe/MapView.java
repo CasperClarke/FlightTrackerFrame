@@ -74,6 +74,7 @@ final class MapView extends View {
     final Lamps lamps;
     final Space space;
     final Harbor harbor;
+    final Forecast forecast;  // The weather at what is on the card.
     final Scene scene;  // Likewise, the moving picture of a rocket on its card.
     private final Lights lights = new Lights();
     final Ring[] rings;  // Around the chosen aircraft: the followed one, and one tapped meanwhile.
@@ -161,6 +162,7 @@ final class MapView extends View {
         lamps = new Lamps(context);
         space = new Space(this);
         harbor = new Harbor(context, this);
+        forecast = new Forecast(tracker.feed::askShips);
         scene = new Scene(context, this);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);
