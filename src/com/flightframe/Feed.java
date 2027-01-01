@@ -62,7 +62,7 @@ final class Feed {
     private List<Question> codes = Collections.emptyList();
     private final Object lock = new Object();
     private double lat, lon, radiusNm;
-    private boolean ready, paused;
+    private boolean ready, paused, off;  // off: aircraft are switched off. What others ask through here goes on.
     private volatile boolean slow;
     private volatile boolean closed;
     private boolean followInView;  // The last answer about the view had the followed aircraft in it.
@@ -145,7 +145,7 @@ final class Feed {
             this.world = world;
             this.circles = circles;
             long now = SystemClock.elapsedRealtime();
-            if (!world || paused || closed || skyBusy || now < nextSky) return;
+            if (!world || paused || off || closed || skyBusy || now < nextSky) return;
             skyBusy = true;
         }
         ask(extras, this::sky);
@@ -361,6 +361,17 @@ final class Feed {
         synchronized (lock) { paused = value; lock.notifyAll(); }
     }
 
+    /** Whether to ask for aircraft at all. Back on, the first question is about the view. */
+    void aircraft(boolean on) {
+        synchronized (lock) {
+            if (on != off) return;
+            off = !on;
+            circles = Collections.emptyList();
+            if (on) { lastOk = 0; limited = false; view.at(SystemClock.elapsedRealtime()); }
+            lock.notifyAll();
+        }
+    }
+
     /** While the screen is dim and nobody is there, everything is asked less often. Back to normal at once. */
     void setSlow(boolean value) {
         if (value == slow) return;
@@ -409,6 +420,7 @@ final class Feed {
                 while (true) {
                     if (closed) return;
                     long now = SystemClock.elapsedRealtime();
+                    boolean paused = this.paused || off;
                     boolean waiting = Net.waiting(), stuck = Net.stuck();
                     if (stuck) limited = true;
                     if (!paused && !stuck) {

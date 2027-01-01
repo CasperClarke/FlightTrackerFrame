@@ -35,6 +35,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
+  **Settings > Aircraft > Aircraft** switches them off, for a frame that only shows ships, trains or launches. Airports are on the same page and go with them, and nothing about aircraft is asked for, followed or announced.
+  The watched tails, flights and airports are kept for when it is switched on again.
 - **What is around it.** On its card an aircraft flies through a picture of where it is: a sky as light as it is there, the weather there
   (clouds, rain, snow, fog, thunderstorms), and below it farmland, woods, mountains, desert, a city, ice or the sea. Above about 12,000 feet
   the weather lies below it. Land begins where the coast is, to within a mile. The airport, one of three drawings by its size, and the runway are there on the ground, right after takeoff
@@ -78,7 +80,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
 - **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, trains, stations, spacecraft and launches. While somebody types,
   ships and ports whose names fit are offered with what they are and where the ship is: a part of the name is enough, other spellings work (ST THOMAS, CHARLOTTE AMALIE), and with a small mistake it
   asks what was meant. Tap one to go there, as with a tap on the map: a port, or a ship in port, with all the ships around it. A ship nobody has heard yet is asked for first, and the map goes there if it is heard within two minutes.
-  The names are the frame's own, so nothing is asked for while typing. With cruise ships, launches or space stations switched off it offers to switch them on.
+  The names are the frame's own, so nothing is asked for while typing. With aircraft, cruise ships, launches or space stations switched off it offers to switch them on.
   Space stations, Hubble and spacecraft are found by name (ISS, CREW DRAGON, SOYUZ): one that is docked opens its station. Upcoming launches are found by mission, rocket or maker (STARLINER, FALCON 9, SPACEX) and open their pad; LAUNCHES opens the whole list.
   A flight number is typed as AA123 or Delta 456. For it, or a tail number, the search looks online. It shows the airline, the route when that is known, and whether it is in the air. **Watch this flight**
   follows it at once, or on the day you pick: the map looks for it that day and follows once it takes off. Up to 4 flights
@@ -196,7 +198,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+- **Settings.** Six pages: *Aircraft* (aircraft on or off, tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness by day and at night, the night clock, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows

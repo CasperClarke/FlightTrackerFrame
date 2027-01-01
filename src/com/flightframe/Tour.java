@@ -238,6 +238,14 @@ final class Tour {
         offer(all, now);
     }
 
+    /** Aircraft were switched off: those that were found don't count any more, and afterwards it asks anew. */
+    void ground() {
+        stops = new ArrayList<>();
+        parked.clear();
+        listed = null;
+        foundAt = -LIST_MS;
+    }
+
     void offer(List<Stop> all, long now) {
         stops = new ArrayList<>();
         foundAt = now;
