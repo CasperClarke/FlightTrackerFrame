@@ -50,7 +50,7 @@ final class Scene extends View {
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
         launch = l; home = h; orbit = o; ship = null; train = null; less = 0; shown = ""; land();
-        put(left, top);
+        put(l != null ? l : h != null ? h : o, left, top);
     }
 
     private RailScene rail;
@@ -63,7 +63,7 @@ final class Scene extends View {
         launch = null; home = null; orbit = null; ship = null; shown = "";
         rail = r; train = t; this.said = said; this.less = less;
         land();
-        put(left, top);
+        put(t, left, top);
     }
 
     private PlaneScene plane;
@@ -74,7 +74,7 @@ final class Scene extends View {
         launch = null; home = null; orbit = null; ship = null; train = null; shown = "";
         unrail();
         plane = with; this.less = less;
-        put(left, top);
+        put(with.of, left, top);
     }
 
     private void land() { if (plane != null) { plane.close(); plane = null; } }
@@ -89,7 +89,7 @@ final class Scene extends View {
         sea.side(side, lit, shore, lamps);
         hull = side; windows = lit;
         if (ready && !s.id().equals(shown)) { shown = s.id(); shownAt = SystemClock.uptimeMillis(); }
-        put(left, top);
+        put(s, left, top);
     }
 
     /** The place worth seeing where that ship is, and its drawing, or null for both. Before show(). */
@@ -98,15 +98,40 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; setVisibility(INVISIBLE); unrail(); land(); }
+    void rest() { shown = ""; whose = null; due = 0; setVisibility(INVISIBLE); unrail(); land(); }
 
     /** The train's card made way for another one: its large pictures go. */
     private void unrail() { if (rail != null) { rail.close(); rail = null; train = null; } }
 
-    private void put(float left, float top) {
-        setTranslationX(left * m.unit);
-        setTranslationY(top * m.unit);
+    // The card below it is painted beside the main thread, which can take a second when there is much to do. Until it is there, a new picture
+    // isn't shown, and one that moves stays: it would lie on the card of the one before.
+    private static final int NEXT = Integer.MAX_VALUE;
+    private Object whose;
+    private float toX, toY;
+    private boolean blank;
+    private int due;  // The board with its card, 0 when that is on the screen, NEXT when it is being drawn.
+
+    private void put(Object of, float left, float top) {
+        boolean other = !of.equals(whose), moved = left != toX || top != toY;
+        whose = of; toX = left; toY = top;
+        if (other) blank = true;
+        if (other || moved) due = NEXT;
+        if (due > 0 && !m.boarded()) come();
         setVisibility(VISIBLE);
+        invalidate();
+    }
+
+    /** The card that was just drawn is on this board. */
+    void on(int board) { if (due == NEXT) due = board; }
+
+    /** So many boards are on the screen: whether the picture can come now, with come(). */
+    boolean ready(int boards) { return due > 0 && due <= boards; }
+
+    void come() {
+        if (due == NEXT && m.boarded()) return;  // Another one meanwhile.
+        due = 0; blank = false;
+        setTranslationX(toX * m.unit);
+        setTranslationY(toY * m.unit);
         invalidate();
     }
 
@@ -155,6 +180,7 @@ final class Scene extends View {
 
     @Override protected void onDraw(Canvas c) {
         removeCallbacks(again);
+        if (blank) return;
         long now = System.currentTimeMillis();
         int beat = (int) (SystemClock.uptimeMillis() / Lights.STEP_MS % 1000000);
         c.scale(m.unit, m.unit);

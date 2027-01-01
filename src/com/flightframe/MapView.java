@@ -1303,7 +1303,11 @@ final class MapView extends View {
         space.draw(c);
         if (!chip) c.restore();
         shadeEdge(c);
-        if (chip && boarded()) Ground.parts(c, overlay.parts);
+        if (chip && boarded()) {
+            int painted = overlay.painted;  // Before the parts are read.
+            Ground.parts(c, overlay.parts);
+            if (scene.ready(painted)) post(scene::come);
+        }
         if (chip) ground.end(fast); else c.restore();
         if (chip && overlay != null && bare != bare()) { bare = !bare; getParent().requestTransparentRegion(this); }
         if (!chip && overlay != null) { overlay = null; glass.simple = false; layers(); panels.invalidate(); panes.invalidate(); getParent().requestTransparentRegion(this); }
@@ -1480,7 +1484,7 @@ final class MapView extends View {
     private final Runnable paintBoard = this::paintBoard;
     private static final int BOARD_MS = 40;
 
-    private boolean boarded() { return overlay != null && chip(); }
+    boolean boarded() { return overlay != null && chip(); }
 
     private void callBoard() {
         if (boardCalled) return;
@@ -1501,7 +1505,7 @@ final class MapView extends View {
         drawPanes(c);
         c.drawPicture(words);
         both.endRecording();
-        overlay.show(both, getWidth(), getHeight(), only && slid && messageTitle != null ? (int) Math.ceil((messageBottom + 24) * unit) : 0);
+        scene.on(overlay.show(both, getWidth(), getHeight(), only && slid && messageTitle != null ? (int) Math.ceil((messageBottom + 24) * unit) : 0));
     }
 
     /** Whether nothing at all is on Android's window, so that it can be left out. */

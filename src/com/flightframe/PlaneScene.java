@@ -33,7 +33,7 @@ final class PlaneScene {
 
     private Plane plane;
     private Livery.Side side;
-    private String of = "";                                 // Which aircraft all below is about.
+    String of = "";                                 // Which aircraft all below is about.
     private String shownOf = "";                            // Which side view is fading in or there, and since when.
     private long shownAt, drawnAt, fixAt;
     private int stage;
