@@ -26,6 +26,7 @@ final class Rails {
         private final int number;
         final boolean big;          // Many trains stop there.
         boolean twin;               // Another railroad's name for a station that is on the map already.
+        Station one = this;         // And that one; else itself. Trains at either are at the same place.
         private Station(int number, String[] f) {
             big = f.length > 4 && f[4].equals("b");
             this.number = number;
@@ -254,7 +255,8 @@ final class Rails {
             a.tracks = add(a.tracks, i); b.tracks = add(b.tracks, i);
         }
         for (int i = 0; i < many; i++) km[i] = long1(i);
-        for (Station s : stations) for (Station o : stations) if (o != s && !o.twin && Math.abs(o.x - s.x) < 1.5e-5 && Math.abs(o.y - s.y) < 1.5e-5 && (o.big || !s.big && o.tracks.length >= s.tracks.length)) s.twin = true;
+        for (Station s : stations) for (Station o : stations) if (o != s && !o.twin && Math.abs(o.x - s.x) < 1.5e-5 && Math.abs(o.y - s.y) < 1.5e-5 && (o.big || !s.big && o.tracks.length >= s.tracks.length)) { s.twin = true; s.one = o; }
+        for (Station s : stations) while (s.one.one != s.one) s.one = s.one.one;
     }
 
     private File file;  // Null for the app's own.

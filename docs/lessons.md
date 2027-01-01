@@ -59,6 +59,13 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Settings:** the label says what it does, verb first. At most one line below it, about 70 letters. Say "plane" and "you"; no clever fragments.
 - **Every time on the screen names its zone,** and adds the frame's own time where that differs: `Prefs.time(ms, zone)` and `Prefs.when(ms, zone)`, never a format of your own. Android 6 has old rules for daylight saving, so the zones come from `assets/zones.bin`.
 
+## Trains
+
+- **Drawn too large they get too long.** A plane that is drawn ten times its size is a large plane; a train covers miles of track. So while they are larger than life only four vehicles are drawn.
+- **Nobody may see a correction.** A new report is somewhere else than the train was drawn. It goes up to a fifth faster or slower until that is made up, never backward.
+- **A stopped train's picture stands still,** all of it. Looking along the cars looks like a train that rolls.
+- **"At the station" is one question,** `Train.at()`, for the map, the train's card and the station's. Amtraker has two codes for some stations (`Station.one`), railroads say "left" too early, and Brightline goes on expecting a train that stands at its last stop.
+
 ## Updates
 
 - **A frame updates with the code it already has.** A fix to updating only helps from the version after it.

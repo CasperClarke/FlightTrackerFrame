@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /** Tries out where trains are thought to be: standing for hours, late, backward, off their line, on a detour; and what the livery file alone can add. */
@@ -32,8 +33,16 @@ public class TrainChecks {
         is("it sits, so the map may leave", s.sits(T + 167 * M), s.stood + " reports");
         is("how late it is grows while it stands", s.late(T + 167 * M) == 127, s.late(T + 167 * M));
         s.place(T + 170 * M - 1000); float was = s.place.km; Train g = next(s, train(T + 170 * M, 12.5, 80));
-        is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); for (int i = 1; i <= 120; i++) g.place(T + 170 * M + i * 1000);
-        is("but it is there soon", Math.abs(g.place.km - (12.5 + 160 / 60.0)) < 0.7 && g.still == 0, g.place.km);
+        is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); double race = 0; for (int i = 1; i <= 300; i++) { float w0 = g.place.km; g.place(T + 170 * M + i * 1000); race = Math.max(race, (g.place.km - w0) * 3600); }
+        is("but it is there soon", Math.abs(g.place.km - (12.5 + 400 / 60.0)) < 0.3 && g.still == 0, g.place.km);
+        is("without racing", race < 80 * 1.35, race + " km/h");
+        // At its last stop, which its railroad goes on expecting it at.
+        Train n = train(T + 5 * M, 0, -1); n.last = n.passed; n.b = r.byCode.get("OSC"); n.x = n.rx = n.b.x; n.y = n.ry = n.b.y; n.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 4 * M, 0, "")));
+        n.a = null; n.still = T + 3 * M; n.place(T + 5 * M);
+        is("arrived, though nobody said so", n.at() == n.due() && n.slip(T + 30 * M) == 0, n.at());
+        Train n2 = train(T + 9 * M, 0, -1); n2.last = null; n2.a = null; n2.b = n.b; n2.x = n2.rx = n.x; n2.y = n2.ry = n.y; n2.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 8 * M, 0, ""))); n2.since(n);
+        is("and when doesn't move along with the clock", n2.due().comes == T + 4 * M, (n2.due().comes - T) / M);
+        is("two names of one station", r.byCode.get("MCO").one == r.byCode.get("BMCO").one && r.byCode.get("LAK").one == r.byCode.get("LKL").one && r.byCode.get("NHV").one != r.byCode.get("STS").one, "");
         // Backward.
         t.place(T + 9 * M); float k9 = t.place.km, low = k9; Train b = next(t, train(T + 9 * M, 9, 20)); boolean ever = false; for (int i = 1; i <= 2400; i++) { float w0 = b.place.km; b.place(T + 9 * M + i * 1000L); ever |= b.place.km < w0 - 0.0005f; }
         is("a report farther back: never goes backward", !ever && Math.abs(b.place.km - k9) < 60, k9 + " to " + b.place.km);

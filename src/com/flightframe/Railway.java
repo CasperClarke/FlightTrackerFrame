@@ -266,7 +266,7 @@ final class Railway {
             boolean chosen = t.id.equals(guest);
             if (chosen != (pass == 1)) continue;
             Integer slot = slots.get(t.id);
-            List<Train> with = slot == null ? null : at.get(t.last.code);
+            List<Train> with = slot == null ? null : at.get(where(t));
             int many = with == null ? 0 : with.size();
             if (!cars && many > 1 && !chosen) continue;  // The station stands for them.
             if (slot != null && slot < 0) continue;
@@ -274,7 +274,7 @@ final class Railway {
             if (!onScreen(t.place.x, t.place.y, cars ? 120 + reach(t) : 30)) continue;
             float px = x, py = y, low = y + 4;
             if (cars && t.look != null && t.look.kinds.length > 0) {
-                Rails.Way w = slot == null && t.docked <= 0 ? null : through(t.last);
+                Rails.Way w = slot == null && t.docked <= 0 ? null : through(t.at());
                 float to = slot != null && w != null ? 1 : 0;
                 t.docked = t.drawnAt < up - 3000 ? to : to > t.docked ? Math.min(1, t.docked + passed / 4) : Math.max(0, t.docked - passed / 4);
                 if (slot != null) t.track = TRACK[slot];
@@ -464,14 +464,20 @@ final class Railway {
         return free;
     }
 
+    /** The code of the station where it stands, of those that are on the map, or null. */
+    private String where(Train t) { Train.Stop s = t.at(); Rails.Station o = s == null ? null : rails.byCode.get(s.code); return o == null ? null : o.one.code; }
+    /** Whether two codes mean the same place. */
+    private boolean same(String code, Rails.Station s) { Rails.Station o = rails.byCode.get(code); return o != null && o.one == s.one; }
+
     /** Who stands at which station, and on which of its tracks. Once a second. */
     private void stand(long now, Train looked) {
         for (List<Train> l : at.values()) l.clear();
         java.util.Set<String> here = new java.util.HashSet<>();
         for (Train t : visible) {
-            if (!t.place.stands || t.last == null || !t.last.here || t.a == null || t.ahead()) continue;
-            List<Train> l = at.get(t.last.code);
-            if (l == null) at.put(t.last.code, l = new ArrayList<>());
+            String code = t.place.stands && !t.ahead() ? where(t) : null;
+            if (code == null) continue;
+            List<Train> l = at.get(code);
+            if (l == null) at.put(code, l = new ArrayList<>());
             l.add(t);
             here.add(t.id);
         }
@@ -576,7 +582,9 @@ final class Railway {
         if (t.done) return "Arrived at " + t.last.name;
         if (t.waiting) return (t.last.departs() > now ? "Leaves " : "Was due to leave ") + when(t.last.departs(), t.last.code);
         if (!t.place.stands) return t.due() == null ? "" : "Next " + t.due().name;
+        if (t.at() != null && t.at() == t.due()) return (t.next.size() < 2 ? "Arrived at " : "Stopped at ") + t.due().name;
         if (t.last != null && t.last.here) return t.last.departs() > now ? "Stopped, leaves " + when(t.last.departs(), t.last.code) : "Stopped at " + t.last.name;
+        if (t.at() != null) return "Stopped at " + t.at().name;
         Rails.Station near = null;
         double best = Double.MAX_VALUE;
         for (Rails.Station s : rails.stations) { double d = Math.hypot(s.x - t.place.x, s.y - t.place.y); if (d < best) { best = d; near = s; } }
@@ -800,8 +808,9 @@ final class Railway {
         final long now = System.currentTimeMillis();
         final List<Object[]> here = new ArrayList<>(), due = new ArrayList<>();  // Train, and when it leaves or comes.
         for (Train t : source.all) {
-            if (t.last != null && t.last.here && t.last.code.equals(s.code) && (!t.done || t.shown(now))) { (t.waiting && !t.shown(now) ? due : here).add(new Object[] {t, t.done ? 0L : t.last.departs()}); continue; }
-            for (Train.Stop p : t.next) if (p.code.equals(s.code) && t.shown(now)) { due.add(new Object[] {t, (p.comes > 0 ? p.comes : p.planned) + (p == t.due() ? t.slip(now) : 0)}); break; }
+            Train.Stop in = t.at();
+            if (in != null && same(in.code, s) && (in != t.last || !t.done || t.shown(now))) { (t.waiting && !t.shown(now) ? due : here).add(new Object[] {t, t.done ? 0L : in.departs()}); continue; }
+            for (Train.Stop p : t.next) if (same(p.code, s) && t.shown(now)) { due.add(new Object[] {t, (p.comes > 0 ? p.comes : p.planned) + (p == t.due() ? t.slip(now) : 0)}); break; }
         }
         java.util.Comparator<Object[]> first = (a, b) -> Long.compare((Long) a[1], (Long) b[1]);
         Collections.sort(here, first);
@@ -835,7 +844,7 @@ final class Railway {
             final Train t = (Train) all.get(i)[0];
             long at = (Long) all.get(i)[1];
             boolean shown = t.shown(System.currentTimeMillis());
-            row(c, t.title() + (t.done || t.to.equals(s.name) ? " from " + t.from : " to " + t.to), t.id, new RectF(x - 12, y + (i - from) * row, x + inner + 12, y + (i - from + 1) * row), t.done ? "Arrived" : at <= 0 ? "" : m.prefs.when(at, zone(s.code)), () -> { if (shown) m.pick(t.id); else open(t.id); });
+            row(c, t.title() + (t.done || t.to.equals(s.name) ? " from " + t.from : " to " + t.to), t.id, new RectF(x - 12, y + (i - from) * row, x + inner + 12, y + (i - from + 1) * row), t.done || t.at() != null && t.at() == t.due() && t.next.size() < 2 ? "Arrived" : at <= 0 ? "" : m.prefs.when(at, zone(s.code)), () -> { if (shown) m.pick(t.id); else open(t.id); });
         }
         return y + Math.max(1, fit) * row;
     }

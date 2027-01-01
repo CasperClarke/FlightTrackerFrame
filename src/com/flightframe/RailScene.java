@@ -138,16 +138,13 @@ final class RailScene {
         for (; from < wide; from += ACROSS) if (from + ACROSS > 0) { to.set(from, 0, from + ACROSS, DOWN); c.drawBitmap(b, null, to, p); }
     }
 
-    /** Where the train begins. Under way the view goes along it to its end and back; for one that stands it returns to the front and rests there. */
+    /** Where the train begins. Under way the view goes along it to its end and back; for one that stands it rests where it is, as anything else would look like a train that rolls. */
     private float eye(float wide, float passed, boolean stands) {
         Rails.Look l = train.look;
         if (l == null) return 0;
         float all = l.metres * METER, walk = Math.max(0, all + 2 * EDGE - wide);
         if (walk == 0) return (wide - all) / 2;
-        if (stands) {
-            looked = 0;
-            along = Math.max(0, along - Math.min(1, along / 80 + 0.05f) * 2 * WALK * passed);
-        } else {
+        if (stands) looked = 0; else {
             looked = (looked + passed) % (2 * (walk / WALK + STAY / 1000f));
             float there = walk / WALK, stay = STAY / 1000f, k = looked < stay ? 0 : looked < stay + there ? (looked - stay) / there : looked < 2 * stay + there ? 1 : 1 - (looked - 2 * stay - there) / there;
             along += Math.max(-3 * WALK * passed, Math.min(3 * WALK * passed, walk * k - along));

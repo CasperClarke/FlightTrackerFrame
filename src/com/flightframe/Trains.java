@@ -25,7 +25,6 @@ import java.util.concurrent.Executor;
 final class Trains {
     static final String AMTRAKER = "https://api.amtraker.com/v3/trains";
     static final long MINUTE = 60000, SEEN = 4 * MINUTE, UNSEEN = 15 * MINUTE, NEAR = MINUTE, GAP = 15000;
-    private static final double AT = 0.4;  // Km from a station.
     private static final int MANY = 1000, STOPS = 150, AHEAD = 4, MOST = 8 * 1024 * 1024;
 
     interface Source {
@@ -80,6 +79,7 @@ final class Trains {
         t.look = r.look(t.provider, t.route, t.number);
         t.a = t.last == null ? null : r.byCode.get(t.last.code);
         t.b = t.due() == null ? null : r.byCode.get(t.due().code);
+        if (t.b != null && away(t, t.b) < Train.AT && t.due().comes > t.at) t.due().comes = t.at;  // It is there, and some railroads go on expecting it.
         if (t.last != null && t.last.here && !t.waiting && !t.done && t.a != null && away(t, t.a) > 3) {  // It is still on its way there, whatever was said.
             t.last.here = false;
             t.next.add(0, t.last);
@@ -87,8 +87,8 @@ final class Trains {
             t.a = t.last == null ? null : r.byCode.get(t.last.code);
         }
         else if (!t.waiting && !t.done && t.speed >= 0 && t.speed < 4 && (t.last == null || !t.last.here)) {  // It stands at a station, though nobody said that it came or is still there. The map and the station's card both go by this.
-            if (t.a != null && away(t, t.a) < AT) { t.last.here = true; t.last.left = false; }
-            else if (t.b != null && t.next.size() > 1 && away(t, t.b) < AT) {
+            if (t.a != null && away(t, t.a) < Train.AT) { t.last.here = true; t.last.left = false; }
+            else if (t.b != null && t.next.size() > 1 && away(t, t.b) < Train.AT) {
                 t.passed = t.last;
                 t.last = t.next.remove(0);
                 t.last.here = true;

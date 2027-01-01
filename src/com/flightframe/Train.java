@@ -14,7 +14,7 @@ final class Train {
     static final long MINUTE = 60000, OLD = 45 * MINUTE;  // Without news for so long it leaves the map.
     private static final long SLACK = 90000;
     private static final long SILENT = 6 * 60000;         // So long it waits at its next stop for the word that it left.
-    private static final long SAME = 150000;              // It keeps its speed for so long.
+    private static final long SAME = 7 * MINUTE;               // It keeps its speed for so long.
     static final float OFF = 1;                // So many km from its track it is somewhere else: a detour, or a track nobody told of.
     private static final float FASTEST = 260, SLOWEST = 15;  // Km an hour between stops.
 
@@ -115,6 +115,9 @@ final class Train {
         doubts = 0; held = free = away = false;
     }
 
+    /** As fast as it may be thought to go: a late one doesn't make up for it by flying. */
+    private float most() { return speed < 0 ? 200 : Math.min(FASTEST, Math.max(130, speed * 1.2f)); }
+
     /** How far it is along the way by now. */
     private float along(long now) {
         Stop d = due();
@@ -122,7 +125,7 @@ final class Train {
         if (away) return still > 0 || speed < 0 ? began : began + Math.min(left, speed * Math.min(gone, 2f * SAME / 3600000f));
         if (d == null || left <= 0) return began;
         float hours = d.comes > at ? (d.comes - at) / 3600000f : 0;
-        float must = hours > 0 ? Math.max(0, Math.min(FASTEST, left / hours)) : Math.max(SLOWEST * 2, speed);
+        float must = hours > 0 ? Math.max(0, Math.min(most(), left / hours)) : Math.max(SLOWEST * 2, speed);
         boolean in = last != null && last.here;
         if (in ? last.departs() <= at && !reckoned : still > 0) return began;  // It stood there, and nothing says when it goes on.
         if (in) {  // At a station until it leaves.
@@ -135,7 +138,7 @@ final class Train {
         float same = Math.min(gone, SAME / 3600000f), far = speed * same;
         if (gone > same) {
             float rest = Math.max(0, left - far);
-            must = hours > same ? Math.min(FASTEST, rest / (hours - same)) : Math.max(SLOWEST * 2, speed);
+            must = hours > same ? Math.min(most(), rest / (hours - same)) : Math.max(SLOWEST * 2, speed);
             far += must * (gone - same);
         }
         return began + Math.min(left, far);
@@ -165,11 +168,13 @@ final class Train {
      */
     private float closer(float km, long now) {
         float hours = Math.max(0, now - placedAt) / 3600000f;
-        if (lag < 0) return Math.min(0, lag + hours * Math.max(40, Math.max(0.7f * Math.max(0, speed), Math.min(160, -lag * 20))));
         float went = waiting || done ? 0 : Math.max(0, km - along(placedAt));
+        // Somewhat faster than the real one, so that nobody sees it race; one that is far behind, or whose real one already stands, has more to make up.
+        if (lag < 0) return Math.min(0, lag + (went > 0 ? went * (lag < -FAR ? MORE : EASY) + hours * 5 : hours * Math.max(40, Math.min(120, -lag * 20))));
         if (went == 0) return still > 0 && now - still > LONG || last != null && last.here && now - at > LONG ? Math.max(0, lag - hours * CREEP) : lag;
-        return Math.max(0, lag - 0.7f * went);
+        return Math.max(0, lag - (lag > FAR ? MORE : EASY) * went);
     }
+    private static final float EASY = 0.2f, MORE = 0.35f, FAR = 6;  // So much faster or slower than the real one, and from how many km on how much more.
     private static final float HOP = 20, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
     private static final long UNSEEN = 30000;
     private long placedAt;
@@ -255,7 +260,7 @@ final class Train {
         long now = System.currentTimeMillis();
         if (speed >= 0 && now - at < SAME) return speed;
         if (way == null || place.km < 0 || d == null || d.comes <= now) return speed >= 0 ? speed : 60;
-        return Math.max(SLOWEST, Math.min(FASTEST, (way.length() - place.km) / ((d.comes - now) / 3600000f)));
+        return Math.max(SLOWEST, Math.min(most(), (way.length() - place.km) / ((d.comes - now) / 3600000f)));
     }
 
     private boolean reckoned;  // It left its last stop by our own reckoning.
@@ -264,11 +269,20 @@ final class Train {
     long slip(long now) {
         Stop d = due();
         if (last != null && last.here && !reckoned && last.departs() > 0 && now > last.departs()) return now - last.departs();
-        return d != null && d.comes > 0 && now > d.comes ? now - d.comes : 0;
+        return d != null && d.comes > 0 && now > d.comes && at() != d ? now - d.comes : 0;
     }
 
     /** In minutes, by the next stop; negative when early. */
     int late(long now) { Stop d = due() != null ? due() : last; return d == null ? 0 : Math.round((d.late() + slip(now)) / 60000f); }
+
+    /** The stop where it stands, or null: the one it was said to be at, or the next one once it stands there, whoever says so. For the map, its card and the station's. */
+    Stop at() {
+        if (last != null && last.here) return last;
+        if (!(place.x != 0 ? place.stands : still > 0)) return null;
+        return last != null && near(a) ? last : due() != null && near(b) ? due() : null;  // It may not have left yet, though that was said.
+    }
+    private boolean near(Rails.Station s) { return s != null && Math.hypot((place.x != 0 ? place.x : x) - s.x, (place.x != 0 ? place.y : y) - s.y) * Rails.kmPerWorld(s.y) < AT; }
+    static final double AT = 0.4;  // Km.
 
     /** It stands, and will for a while or already has: nothing to look at. */
     boolean sits(long now) {
@@ -289,6 +303,8 @@ final class Train {
     /** Takes in where it was the last time. */
     void since(Train old) {
         if (waiting || done) return;
+        Stop was = old.at(), is = was == null ? null : last != null && last.code.equals(was.code) ? last : due() != null && due().code.equals(was.code) ? due() : null;
+        if (is != null && was.comes > 0 && is.comes > was.comes) is.comes = was.comes;  // It came once. Some railroads move that along with the clock.
         boolean same = Math.hypot(rx - old.rx, ry - old.ry) * Rails.kmPerWorld(ry) < 0.15 && speed < 8;
         if (same) { stood = old.stood + 1; side = old.side; sided = old.sided; }
         still = same ? old.still > 0 ? old.still : old.at : speed >= 0 && speed < 4 ? at : 0;
