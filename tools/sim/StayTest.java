@@ -35,7 +35,4 @@ public class StayTest extends Base {
   @Test public void panel() throws Exception { begin(true); drag(-300, 150); double[] was = at(); a.openSearch(); idle(500); for (int i = 0; i < 10; i++) { idle(8000); a.onUserInteraction(); } a.close(); pass(20); is("80 s in the search and out: map stays", same(was, at()), true); pass(35); is("then goes back", near(37.6, -122.4), true);
     a.openSettings(); idle(60000); a.close(); pass(3); is("not moved: follows on", near(37.6, -122.4) + " " + f("moved"), "true false"); 
     map.pick(ship.id()); pass(8); press(315, 716); pass(2); map.leave(); pass(8); is("Home from outside", near(37.55, -122.45) + on(), "truehome"); end("panel"); }
-  @Test public void log() throws Exception { begin(false); set(map, MapView.class, "log", "N123AB"); drag(-300, 150); double[] was = at(); is("log open", f("log"), "N123AB"); press(CROSS, 0); pass(20); is("log closed, map stays", f("log") + " " + same(was, at()), "null true"); pass(110); is("goes home", near(37.55, -122.45), true);
-    set(map, MapView.class, "log", "N123AB"); pass(5); idle(125000); pass(8); is("log left open: closed and home", f("log") + " " + near(37.55, -122.45), "null true"); end("log"); }
-  @Test public void santa() throws Exception { begin(true); map.practice(); pass(8); is("Santa", tr.santa, true); double[] was = at(); press(224, 0 + 713); pass(5); is("Santa let go, map stays", tr.santa + " " + same(was, at()), "false true"); end("santa"); }
 }

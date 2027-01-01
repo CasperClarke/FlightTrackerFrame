@@ -41,7 +41,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **After a refusal wait a random time, longer each time.** Several frames behind one connection otherwise refuse each other in step.
 - **All recurring work runs at a random minute of the night, on the frame itself.** Nobody's computer is always on.
 - **A page that looks different counts as a failure.** What was read before stays and gets old.
-- **Never the same number of calls twice for one thing:** after a change, count them. `TourTest services` is an example.
+- **Never the same number of calls twice for one thing:** after a change, count them. `TourTest count` is an example.
 
 ## Aircraft
 
