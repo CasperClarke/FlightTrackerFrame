@@ -560,7 +560,7 @@ final class Railway {
         for (String s : m.prefs.rides) k = k * 31 + s.hashCode();
         if (!m.prefs.rides.isEmpty() || mine(m.tracker.guest)) k = k * 31 + System.currentTimeMillis() / 20000;
         Train t = train(m.tracker.guest);
-        return t == null ? k : k * 31 + Math.round(t.pace() / 4) * 4L + t.next.size() * 1000L + (t.place.stands ? 1 : 0) + (t.all == null ? 0 : 2);
+        return t == null ? k : k * 31 + Math.round(t.pace() / 4) * 4L + t.next.size() * 1000L + (t.place.stands ? 1 : 0) + (t.all == null ? 0 : 2) + (t.coming() == null ? 0 : 500);
     }
 
     String credit() { return on() ? ", Amtraker (amtraker.com)" : ""; }
@@ -581,6 +581,7 @@ final class Railway {
     private String state(Train t, long now) {
         if (t.done) return "Arrived at " + t.last.name;
         if (t.waiting) return (t.last.departs() > now ? "Leaves " : "Was due to leave ") + when(t.last.departs(), t.last.code);
+        if (!t.place.stands && t.coming() != null) return "Next " + t.coming().name;
         if (!t.place.stands) return t.due() == null ? "" : "Next " + t.due().name;
         if (t.at() != null && t.at() == t.due()) return (t.next.size() < 2 ? "Arrived at " : "Stopped at ") + t.due().name;
         if (t.last != null && t.last.here) return t.last.departs() > now ? "Stopped, leaves " + when(t.last.departs(), t.last.code) : "Stopped at " + t.last.name;
@@ -718,7 +719,7 @@ final class Railway {
         if (!draw) return;
         m.panel(c, box, 36);
         float pace = t.pace();
-        boolean guess = t.place.guess || t.speed < 0 || now - t.at > 150000;
+        boolean guess = t.place.guess || t.speed < 0 || now - t.at > 150000 || Math.abs(pace - t.speed) > 8;
         String big = t.done ? "Arrived" : t.place.stands ? "Stopped" : Math.round(pace / (m.prefs.miles ? 1.609344f : 1)) + (m.prefs.miles ? " mph" : " km/h");
         boolean called = !t.said.trim().isEmpty();
         String two = t.place.stands && t.still > 0 && now - t.still > 2 * 60000 ? "For " + span(now - t.still) : t.place.stands ? "" : guess ? "Estimated" : "Reported";
@@ -760,7 +761,7 @@ final class Railway {
     }
 
     private void stop(Canvas c, Train t, Train.Stop s, String[] time, float x, float y, float inner, long now, boolean gap) {
-        boolean past = s.left || s == t.last;
+        boolean past = s != t.coming() && (s.left || s == t.last);
         if (s != t.last || !t.place.stands) { paint.setColor(past ? 0xff7f8a88 : 0x66ffffff); if (past || gap) for (int i = 0; i < (gap ? 3 : 1); i++) c.drawCircle(x + 5, y - 5 - (gap ? 12 - i * 6 : 0), gap ? 1.6f : 3.4f, paint); }
         paint.setColor(s == t.last && t.place.stands && s.here ? SEA : past ? 0xff7f8a88 : 0xffffffff);
         if (!gap) c.drawCircle(x + 5, y - 5, s == t.last && s.here ? 5 : 3.4f, paint);

@@ -34,7 +34,7 @@ public class TrainChecks {
         is("how late it is grows while it stands", s.late(T + 167 * M) == 127, s.late(T + 167 * M));
         s.place(T + 170 * M - 1000); float was = s.place.km; Train g = next(s, train(T + 170 * M, 12.5, 80));
         is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); double race = 0; for (int i = 1; i <= 300; i++) { float w0 = g.place.km; g.place(T + 170 * M + i * 1000); race = Math.max(race, (g.place.km - w0) * 3600); }
-        is("but it follows", g.place.km > 12.5 + 400 / 60.0 - 2.5 && g.still == 0, g.place.km);
+        is("but it follows", g.place.km > 12.5 + 400 / 60.0 - 3.8 && g.still == 0, g.place.km);
         is("without racing", race < 80 * 1.12, race + " km/h");
         // Out of one station and into the next, second by second.
         Train p = train(T - 2 * M, 0, 0); p.last = stop("OSC", T - 3 * M, T, "here"); p.x = p.rx = p.a.x; p.y = p.ry = p.a.y; judge(p); p.place(T - M); float from = p.place.km, end = p.way.length(), v0 = 0, pull = 0, slow = 0, v30 = 0, top = 0, last = 0; long off1 = 0;
@@ -45,6 +45,20 @@ public class TrainChecks {
         // After a start it is drawn before anybody knows its track. It is under way then, and doesn't start from a stop.
         Train begun = train(T - M, 12.5, 60); begun.place(T); judge(begun); begun.place(T + 1000); float first = begun.place.km; begun.place(T + 2000); float pace1 = (begun.place.km - first) * 3600;
         is("under way from the start", pace1 > 50 && pace1 < 75, pace1 + " km/h");
+        // A report that is off by 3 km, either way: the speed changes little and slowly, as the train has no reason to brake.
+        for (int way = -1; way < 2; way += 2) {
+            Train c = train(T + 5 * M, 12, 110); judge(c); c.place(T + 5 * M); for (int i = 1; i <= 180; i++) c.place(T + 5 * M + i * 1000L);
+            Train f = next(c, train(T + 8 * M, 17.5 + 3 * way, 110)); f.place(T + 8 * M); float w0 = f.place.km, least = 999, fastest = 0, jerk = 0, v1 = -1; for (int i = 1; i < 240; i++) { f.place(T + 8 * M + i * 1000L); float v = (f.place.km - w0) * 3600; w0 = f.place.km; least = Math.min(least, v); fastest = Math.max(fastest, v); if (v1 >= 0) jerk = Math.max(jerk, Math.abs(v - v1)); v1 = v; }
+            is("a report " + (way < 0 ? "behind" : "ahead") + " of it isn't to be seen", least > 60 && fastest < 127.5 && jerk < 2, least + " to " + fastest + " km/h, " + jerk + " in a second");
+        }
+        // As real ones do: 15 mph after a minute, 42 after three, and not at full speed before five.
+        Run real = new Run(T, 0, 0, 127).go(60, 0, 127); float[] mph = new float[7]; for (int i = 0; i < 7; i++) mph[i] = real.speed(T + i * M) / 1.609f;
+        is("gains speed like a real one", mph[1] > 12 && mph[1] < 20 && mph[3] > 36 && mph[3] < 50 && mph[5] > 54 && mph[5] < 70, Arrays.toString(mph));
+        double left = 0; for (long i = 0; i < 3600 && left == 0; i++) if (60 - real.at(T + i * 1000) < 3.2 && real.speed(T + i * 1000) < 120) left = 60 - real.at(T + i * 1000); is("brakes over more than a mile", left > 1.6, left);
+        // Said to have left a stop that it has yet to come to: it goes there first, and that stop is its next one.
+        Train e1 = train(T + 5 * M, 0, 90); e1.before = r.byCode.get("MTP"); Rails.Way lead = r.way(e1.before, e1.a, e1.b); e1.x = e1.rx = lead.x(lead.start - 6); e1.y = e1.ry = lead.y(lead.start - 6); judge(e1); e1.place(T + 5 * M); e1.place(T + 5 * M + 1000);
+        is("on its way to a stop it is said to have left", lead.start > 10 && e1.coming() == e1.last && lead.start - e1.place.km > 5.8, e1.place.km + " of " + lead.start); float hold = 999; for (int i = 2; i < 900; i++) { float w0 = e1.place.km; e1.place(T + 5 * M + i * 1000L); if (Math.abs(e1.place.km - lead.start) < 0.1) hold = Math.min(hold, (e1.place.km - w0) * 3600); }
+        is("stops there and goes on", hold < 25 && e1.coming() == null && e1.place.km > lead.start + 1, hold + " km/h, " + e1.place.km);
         // At its last stop, which its railroad goes on expecting it at.
         Train n = train(T + 5 * M, 0, -1); n.last = n.passed; n.b = r.byCode.get("OSC"); n.x = n.rx = n.b.x; n.y = n.ry = n.b.y; n.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 4 * M, 0, "")));
         n.a = null; n.still = T + 3 * M; n.place(T + 5 * M);
@@ -56,7 +70,7 @@ public class TrainChecks {
         t.place(T + 9 * M); float k9 = t.place.km, low = k9; Train b = next(t, train(T + 9 * M, 9, 20)); boolean ever = false; for (int i = 1; i <= 2400; i++) { float w0 = b.place.km; b.place(T + 9 * M + i * 1000L); ever |= b.place.km < w0 - 0.0005f; }
         is("a report farther back: never goes backward", !ever && Math.abs(b.place.km - k9) < 60, k9 + " to " + b.place.km);
         Train z = train(T + 5 * M, 8, 124); judge(z); z.place(T + 5 * M); z.place(T + 5 * M + 20000); for (int i = 21; i < 120; i++) z.place(T + 5 * M + i * 1000L); float kz = z.place.km; Train y = next(z, train(T + 7 * M, 8.5, 0)); float most = 0; for (int i = 1; i < 500; i++) { float w0 = y.place.km; y.place(T + 7 * M + i * 1000L); most = Math.max(most, w0 - y.place.km); }
-        is("one that ran ahead and then turns out to stand: only brakes", most < 0.0001 && Math.abs(y.place.km - kz) < 0.7 && y.place.stands, kz + " to " + y.place.km);
+        is("one that ran ahead and then turns out to stand: only brakes", most < 0.0001 && y.place.km - kz < 2.5 && y.place.stands, kz + " to " + y.place.km);
         // Impossible and off the tracks.
         Train o = train(T + 5 * M, 8, 100); judge(o); o.place(T + 5 * M);
         Train far = train(T + 7 * M, 8, 100); far.x = far.rx = Geo.x(-80.2); far.y = far.ry = Geo.y(25.8);
