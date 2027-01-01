@@ -772,7 +772,7 @@ final class Ship {
             any = true;
         }
         any |= scheduled(now, true);
-        looked = any ? 0 : now;
+        looked = any ? 0 : looked == 0 ? now - ids[0] % 6 * 10000 : now;  // Not all of them in the same moment, again and again.
         return any;
     }
 

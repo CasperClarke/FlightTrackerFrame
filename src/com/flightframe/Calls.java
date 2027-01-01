@@ -39,17 +39,23 @@ final class Calls {
         int lastDay() { return leaves > 0 ? Math.max(day, (int) Math.floor((leaves + zone) / (double) DAY)) : day; }
     }
 
-    private static final Map<Long, List<Call>> read = new HashMap<>();
+    private static final Map<Long, List<Call>> read = new HashMap<>(), filed = new HashMap<>();  // filed: what the livery file alone says. Reading it takes far longer than all the rest, and it is the same after every new page of a board or plan.
+    private static final Map<String, Long> until = new HashMap<>();  // By port: until when its calendar has every ship.
     private static Object from, harbors;
     private static int boards, plans;
 
     /** All of a ship's, in their order. Main thread. */
     static List<Call> of(Ship s) {
+        if (from != Tables.mark() || harbors != Ship.ports) {
+            filed.clear(); until.clear();
+            for (String[] f : Tables.of("calls")) try { filed.put(Long.parseLong(f[0]), read(f[1], f[2])); } catch (NumberFormatException e) { }
+            for (String[] f : Tables.of("listed")) try { until.put(f[0], first(f[1]) * DAY); } catch (RuntimeException e) { }
+        }
         if (from != Tables.mark() || harbors != Ship.ports || boards != Boards.version || plans != Plans.version) { read.clear(); from = Tables.mark(); harbors = Ship.ports; boards = Boards.version; plans = Plans.version; }
         List<Call> l = read.get(s.ids[0]);
         if (l == null) {
-            l = Collections.emptyList();
-            for (String[] f : Tables.of("calls")) if (f[0].equals(String.valueOf(s.ids[0]))) l = read(f[1], f[2]);
+            l = filed.get(s.ids[0]);
+            if (l == null) l = Collections.emptyList();
             l = planned(s, posted(s, l));
             read.put(s.ids[0], l);
         }
@@ -107,9 +113,8 @@ final class Calls {
 
     /** Whether that port's calendar has every ship then. */
     private static boolean full(Ship.Port p, long then) {
-        boolean full = false;
-        for (String[] f : Tables.of("listed")) if (f[0].equals(p.code)) full = then < first(f[1]) * DAY;
-        return full;
+        Long end = until.get(p.code);
+        return end != null && then < end;
     }
 
     /** "20261230", "BSNAS 4 0830 1800 -5;~KNBAS 7 - - -4;...". A call that makes no sense, or in a port the file doesn't have, is left out. */
