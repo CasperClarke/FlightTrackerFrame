@@ -378,6 +378,7 @@ final class MapView extends View {
         log = null;
         tracker.select(p);
         peek = p;
+        recalled = false;  // Only back() says otherwise. Left from an earlier one, closing this card would open the tour's list.
         visiting = true;  // Closing the aircraft's card leads back to the airport.
         moved = false;
         keepZoom();
