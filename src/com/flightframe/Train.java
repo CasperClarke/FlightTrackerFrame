@@ -115,8 +115,18 @@ final class Train {
         doubts = 0; held = free = away = false;
     }
 
-    /** As fast as it may be thought to go: a late one doesn't make up for it by flying. */
-    private float most() { return speed < 0 ? 200 : Math.min(FASTEST, Math.max(130, speed * 1.2f)); }
+    /** As fast as it may be thought to go. Most lines in America allow 79 mph; where one allows more, its last two reports tell. Brightline says nothing. */
+    float most() { return speed < 0 && provider.equals("Brightline") ? QUICK : Math.min(FASTEST, Math.max(USUAL, Math.max(speed, before1))); }
+    private static final float USUAL = 127, QUICK = 200;
+    private float before1;    // The speed of the report before this one.
+
+    /** How far it comes in so many hours while it gets from one speed to a higher one. */
+    private static float gains(float from, float to, float hours) {
+        float until = Math.max(0, to - from) / PICKS, in = Math.min(hours, until);
+        return from * in + PICKS * in * in / 2 + to * (hours - in);
+    }
+    private static final float PICKS = 2400, SLOWS = 5000, STOPS = 15000;  // Km an hour in an hour: how it gains speed, and loses it, and at most before a stop.
+    private static final long SOON = MINUTE;  // One that is slower than it should be goes on like that for so long.
 
     /** How far it is along the way by now. */
     private float along(long now) {
@@ -132,20 +142,22 @@ final class Train {
             long goes = Math.max(last.departs(), at) + (reckoned ? 0 : SLACK);  // They seldom leave on the minute, and it isn't to go back.
             gone = Math.max(0, now - goes) / 3600000f;
             hours = d.comes > goes ? (d.comes - goes) / 3600000f : 0;
-            return began + Math.min(left, hours > 0 ? left * Math.min(1, gone / hours) : 50 * gone);
+            return began + Math.min(left, gains(0, hours > 0 ? Math.min(left / hours, most()) : 50, gone));
         }
         if (speed < 0) return began + Math.min(left, must * gone);
-        float same = Math.min(gone, SAME / 3600000f), far = speed * same;
+        float same = Math.min(gone, (must > speed ? SOON : SAME) / 3600000f), far = speed * same;
         if (gone > same) {
             float rest = Math.max(0, left - far);
             must = hours > same ? Math.min(most(), rest / (hours - same)) : Math.max(SLOWEST * 2, speed);
-            far += must * (gone - same);
+            must = Math.min(must, Math.max(speed * 1.15f, speed + 20));  // Most are as fast in the next minutes as they were: on a slow piece of track, or in a city.
+            far += must > speed ? gains(speed, must, gone - same) : must * (gone - same);
         }
         return began + Math.min(left, far);
     }
 
     /** Takes over how the one with the last report was drawn. */
     void follows(Train old, long now) {
+        before1 = old.speed; went = old.went;
         seenAt = old.seenAt; docked = old.docked; track = old.track; drawnAt = old.drawnAt;
         if (all == null) all = old.all;
         place.x = old.place.x; place.y = old.place.y; place.course = old.place.course; place.guess = old.place.guess;
@@ -163,19 +175,27 @@ final class Train {
     }
 
     /**
-     * Nobody is to see a train jump, or go backward because we had thought it was farther: one that is ahead of its report goes on slowly until the
-     * real one has come up, or stays where it is while that one stands; one that is behind goes somewhat faster. km: where it should be by now.
+     * Nobody is to see a train jump, or go backward because we had thought it was farther, or race: it goes on from where it is drawn and only
+     * gets to where it should be by now, km, by going a little faster or slower than that. It gains and loses speed as trains do. Where it is then.
      */
     private float closer(float km, long now) {
-        float hours = Math.max(0, now - placedAt) / 3600000f;
-        float went = waiting || done ? 0 : Math.max(0, km - along(placedAt));
-        // Somewhat faster than the real one, so that nobody sees it race; one that is far behind, or whose real one already stands, has more to make up.
-        if (lag < 0) return Math.min(0, lag + (went > 0 ? went * (lag < -FAR ? MORE : EASY) + hours * 5 : hours * Math.max(40, Math.min(120, -lag * 20))));
-        if (went == 0) return still > 0 && now - still > LONG || last != null && last.here && now - at > LONG ? Math.max(0, lag - hours * CREEP) : lag;
-        return Math.max(0, lag - (lag > FAR ? MORE : EASY) * went);
+        float hours = Math.max(0, now - placedAt) / 3600000f, behind, at1 = lastKm + lag, goes = hours == 0 ? 0 : Math.max(0, km - lastKm) / hours, want;
+        if (hours == 0) return at1;
+        behind = km - at1;
+        if (goes < 1) {  // The real one stands.
+            want = behind > 0 ? Math.min(most(), Math.max(20, behind * 60)) : still > 0 && now - still > LONG || last != null && last.here && now - at > LONG ? CREEP : 0;
+            if (behind <= 0 && want > 0) { went = 0; return Math.max(km, at1 - hours * CREEP); }
+        } else want = behind > 0 ? goes + Math.min(EASY * goes, behind * 60) : goes - Math.min(MORE * goes, -behind * 60);
+        float room = Math.max(0, goes < 1 && behind > 0 ? behind : way.length() - at1);
+        want = Math.min(want, (float) Math.sqrt(2 * SLOWS * room) + 3);
+        went = want > went ? Math.min(want, went + 1.5f * PICKS * hours) : Math.max(want, went - STOPS * hours);
+        if (went < 1 && want < 1) went = 0;
+        float to = at1 + went * hours;
+        return goes < 1 && behind > 0 ? Math.min(km, to) : to;
     }
-    private static final float EASY = 0.2f, MORE = 0.35f, FAR = 6;  // So much faster or slower than the real one, and from how many km on how much more.
-    private static final float HOP = 20, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
+    private float went, lastKm;  // Km an hour that it is drawn with, and where it should have been then.
+    private static final float EASY = 0.1f, MORE = 0.35f;  // So much faster than the real one where it is behind, and slower where it is ahead.
+    private static final float HOP = 15, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
     private static final long UNSEEN = 30000;
     private long placedAt;
     private boolean fresh;    // There was a new report, or a new way.
@@ -184,6 +204,8 @@ final class Train {
     /** How much of it is to be seen: one that had to be put somewhere else appears there softly. */
     float seen(long now) { return hopAt == 0 || now < hopAt || now - hopAt > 2000 ? 1 : (now - hopAt) / 2000f; }
 
+    private float pacing(long now) { return waiting || done ? 0 : Math.max(0, along(now + 1000) - along(now)) * 3600; }
+
     /** It is still drawn ahead of the station where it stands. */
     boolean ahead() { return lag > 0.3f; }
 
@@ -191,7 +213,7 @@ final class Train {
         Place p = place;
         p.gone = now - at > OLD;
         p.stands = waiting || done || (last != null && last.here && !reckoned ? now < last.departs() || last.departs() <= at : reckoned ? now < last.departs() : still > 0);
-        if (settled && p.stands && lag == 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
+        if (settled && p.stands && lag == 0 && went == 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
         settled = true;
         if (held || way == null && !judged && !free && goodX != 0) { if (goodX != 0) { p.x = goodX; p.y = goodY; } p.km = -1; p.guess |= held && judged; settled = false; placedAt = now; return p; }
         if (way == null) {
@@ -213,10 +235,15 @@ final class Train {
                 else if (far < 1.5) { shiftX = p.x - way.x(km); shiftY = p.y - way.y(km); shiftAt = now; }
                 else hopAt = now;
             }
-        } else if (lag != 0) lag = now - placedAt > UNSEEN ? 0 : closer(km, now);
+            if (p.x == 0 || hopAt == now || now - placedAt >= UNSEEN) went = pacing(now);
+        } else if (now - placedAt > UNSEEN) { lag = 0; went = pacing(now); }
+        else lag = closer(km, now) - km;
         placedAt = now;
+        lastKm = km;
         km += lag;
         km = Math.max(0, Math.min(way.length(), km));
+        lag = km - lastKm;
+        if (went > 4 && !waiting && !done) p.stands = false;  // It still rolls.
         p.km = km;
         double tox = way.x(km), toy = way.y(km);
         if (shiftX != 0 || shiftY != 0) {  // From another track it glides over.
@@ -230,7 +257,7 @@ final class Train {
         int i = way.before(km);
         p.course = (float) (Math.toDegrees(Math.atan2(way.x[i + 1] - way.x[i], way.y[i] - way.y[i + 1])) + 360) % 360;
         p.guess = now - at > 5 * MINUTE;
-        p.stands |= km >= way.length() - 0.01f;
+        p.stands |= km >= way.length() - 0.01f && went <= 4;
         return p;
     }
 
@@ -253,15 +280,15 @@ final class Train {
         return true;
     }
 
-    /** Km an hour that it seems to go now. */
+    /** Km an hour that it goes now, for its card: as it was reported, and once that is old as fast as it is drawn. */
     float pace() {
         if (place.stands) return 0;
-        Stop d = due();
         long now = System.currentTimeMillis();
-        if (speed >= 0 && now - at < SAME) return speed;
-        if (way == null || place.km < 0 || d == null || d.comes <= now) return speed >= 0 ? speed : 60;
-        return Math.max(SLOWEST, Math.min(most(), (way.length() - place.km) / ((d.comes - now) / 3600000f)));
+        boolean drawn = way != null && place.km >= 0;
+        if (speed >= 4 && (now - at < SAID || !drawn) && !(drawn && went < speed * 0.6f)) return speed;
+        return drawn ? Math.min(went, most()) : Math.max(0, speed);
     }
+    static final long SAID = 150000;
 
     private boolean reckoned;  // It left its last stop by our own reckoning.
 

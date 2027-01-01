@@ -62,7 +62,8 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 ## Trains
 
 - **Drawn too large they get too long.** A plane that is drawn ten times its size is a large plane; a train covers miles of track. So while they are larger than life only four vehicles are drawn.
-- **Nobody may see a correction.** A new report is somewhere else than the train was drawn. It goes up to a fifth faster or slower until that is made up, never backward.
+- **Nobody may see a correction.** A new report is somewhere else than the train was drawn. It goes up to a tenth faster, or up to a third slower, until that is made up, never backward. Only over 15 km it fades to its new place.
+- **An ordinary train at 100 mph looks wrong, and is.** Most lines allow 79 mph. An estimate from the timetable alone, or one that catches up, easily goes over that, so `Train.most()` holds both down, and the card shows the speed it is drawn with. Trains take minutes to gain speed.
 - **A stopped train's picture stands still,** all of it. Looking along the cars looks like a train that rolls.
 - **"At the station" is one question,** `Train.at()`, for the map, the train's card and the station's. Amtraker has two codes for some stations (`Station.one`), railroads say "left" too early, and Brightline goes on expecting a train that stands at its last stop.
 
