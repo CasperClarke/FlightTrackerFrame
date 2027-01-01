@@ -684,6 +684,8 @@ final class MapView extends View {
             String when = prefs.time(o.at), state = s == null && !o.train() ? tracker.doing(o) : tracker.touring && tracker.guest.equals(o.id) ? "On the map now" : s != null ? harbor.state(s, true) : railway.doing(o.id);
             say(c, fit(o.title, 17, medium, room), tx, y + 22, 17, TEXT, medium);
             say(c, fit(when + (o.what.isEmpty() ? "" : " \u00b7 " + o.what), 13.5f, regular, room), tx, y + 40, 13.5f, SOFT, regular);
+            int there = state.lastIndexOf(" (");  // Too long with both clocks, it is the port's alone: half a time says nothing.
+            if (there > 0 && measure(state, 13.5f, medium) > room) state = state.substring(0, there);
             say(c, fit(state, 13.5f, medium, room), tx, y + 57, 13.5f, o.now != null && o.now.airborne() ? tint : TEXT, medium);
             buttons.add(new Button(area, () -> back(o)));
             y += row;
