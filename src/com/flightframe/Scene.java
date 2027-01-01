@@ -98,7 +98,7 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; whose = null; due = 0; setVisibility(INVISIBLE); unrail(); land(); }
+    void rest() { shown = ""; wrote = ""; written = null; whose = null; due = 0; setVisibility(INVISIBLE); unrail(); land(); }
 
     /** The train's card made way for another one: its large pictures go. */
     private void unrail() { if (rail != null) { rail.close(); rail = null; train = null; } }
@@ -150,6 +150,27 @@ final class Scene extends View {
 
     /** Of a time with the frame's own beside it only the first is written: there is no room, and the list on the card has both. */
     private void words(Canvas c, String big, String one, String two) {
+        String all = big + '\n' + one + '\n' + two;
+        if (!all.equals(wrote)) { wrote = all; written = null; write(c, big, one, two); return; }
+        // The same as in the picture before, as nearly always: measuring and writing it twelve times a second took as long as the sea.
+        if (written == null) {
+            written = android.graphics.Bitmap.createBitmap((int) Math.ceil(WIDE * m.unit), (int) Math.ceil((TALL - H) * m.unit), android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas on = new Canvas(written);
+            on.scale(m.unit, m.unit);
+            on.translate(0, -H);
+            write(on, big, one, two);
+        }
+        c.save();
+        c.translate(0, H);
+        c.scale(1 / m.unit, 1 / m.unit);
+        c.drawBitmap(written, 0, 0, null);
+        c.restore();
+    }
+
+    private String wrote = "";
+    private android.graphics.Bitmap written;
+
+    private void write(Canvas c, String big, String one, String two) {
         one = Times.halves(one)[0];
         float room = W - 6 - 4 - 12 - Math.max(m.measure(one, 16, m.medium), m.measure(two, 14, m.regular));
         text.setTextAlign(Paint.Align.LEFT);
