@@ -155,6 +155,18 @@ public class TourChecks {
         is("leaves in minutes", Tour.sight(s, clock).about, "Carnival. About to leave Nassau");
         s.sails = clock + 200 * minute;
         is("leaves in the evening", Tour.sight(s, clock), null);
+
+        // Trains.
+        Tour rail = new Tour();
+        List<Tour.Stop> trains = Arrays.asList(new Tour.Stop("T5-1", 39.7, -105, "California Zephyr 5", "Chicago to Emeryville", "California Zephyr"), new Tour.Stop("T6-1", 41, -112, "California Zephyr 6", "Emeryville to Chicago", "California Zephyr"));
+        Tour.Stop first = rail.next(t, t, Collections.<Ship>emptyList(), trains, false), second = rail.next(t + minute, t, Collections.<Ship>emptyList(), trains, false);
+        is("a train", first != null && first.train != null, true);
+        is("then the other one", second != null && !second.train.equals(first.train), true);
+        is("then none", rail.next(t + 2 * minute, t, Collections.<Ship>emptyList(), trains, false), null);
+        is("nor while aircraft are asked for", new Tour().next(t, t, Collections.<Ship>emptyList(), trains, true), null);
+        Tour after = new Tour();
+        after.kept(rail.keep(t + 2 * minute, t), t, t);
+        is("nor after a restart", after.next(t + 2 * minute, t, Collections.<Ship>emptyList(), trains, false), null);
         System.out.println(failed == 0 ? "All right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
     }
