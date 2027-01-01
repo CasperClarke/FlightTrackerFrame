@@ -1,6 +1,6 @@
 # Drawings: start here
 
-Everything the frame draws of planes, rockets, spacecraft, ships and ports comes from one data file, `assets/liveries.txt`. Frames fetch a newer one at night by themselves, so a new drawing needs no new version of the app. This page says where things are and in which order to work. Then read the page for the kind you are drawing:
+Everything the frame draws of planes, rockets, spacecraft, ships and ports comes from one data file, `assets/liveries.txt`; only subway cars have [their own](metros.md). Frames fetch a newer one at night by themselves, so a new drawing needs no new version of the app. This page says where things are and in which order to work. Then read the page for the kind you are drawing:
 
 | Kind | How it is made |
 |---|---|
@@ -9,6 +9,7 @@ Everything the frame draws of planes, rockets, spacecraft, ships and ports comes
 | Cruise ships | [ships.md](ships.md) |
 | Ports: berths, the way in, turning basins, anchorages, landmarks, the sea chart | [ports.md](ports.md) |
 | Trains, what passes behind them on the card, platforms | [trains.md](trains.md) |
+| Subway cars and streetcars, tunnels and stations: in a file of their own | [metros.md](metros.md) |
 
 How frames fetch and check the file, and how it is published: [LIVERIES.md](../../LIVERIES.md).
 
