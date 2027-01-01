@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 29 checks of destinations, landings, searches, orbits, ships' schedules, the Panama Canal, time zones | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 30 checks of destinations, landings, searches, orbits, ships' schedules, the Panama Canal, Boston's trains, time zones | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
