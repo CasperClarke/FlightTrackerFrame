@@ -63,8 +63,8 @@ public class TrainChecks {
         double left = 0; for (long i = 0; i < 3600 && left == 0; i++) if (60 - real.at(T + i * 1000) < 3.2 && real.speed(T + i * 1000) < 120) left = 60 - real.at(T + i * 1000); is("brakes over more than a mile", left > 1.6, left);
         // Said to have left a stop that it has yet to come to: it goes there first, and that stop is its next one.
         Train e1 = train(T + 5 * M, 0, 90); e1.before = r.byCode.get("MTP"); Rails.Way lead = r.way(e1.before, e1.a, e1.b); e1.x = e1.rx = lead.x(lead.start - 6); e1.y = e1.ry = lead.y(lead.start - 6); judge(e1); e1.place(T + 5 * M); e1.place(T + 5 * M + 1000);
-        is("on its way to a stop it is said to have left", lead.start > 10 && e1.coming() == e1.last && lead.start - e1.place.km > 5.8, e1.place.km + " of " + lead.start); float hold = 999; for (int i = 2; i < 900; i++) { float w0 = e1.place.km; e1.place(T + 5 * M + i * 1000L); if (Math.abs(e1.place.km - lead.start) < 0.1) hold = Math.min(hold, (e1.place.km - w0) * 3600); }
-        is("stops there and goes on", hold < 25 && e1.coming() == null && e1.place.km > lead.start + 1, hold + " km/h, " + e1.place.km);
+        is("on its way to a stop it is said to have left", lead.start > 10 && e1.coming() == e1.last && lead.start - e1.place.km > 5.8, e1.place.km + " of " + lead.start); float hold = 999; boolean early = false; for (int i = 2; i < 900; i++) { float w0 = e1.place.km; e1.place(T + 5 * M + i * 1000L); if (e1.coming() == null && e1.place.km < lead.start - 0.06) early = true; if (Math.abs(e1.place.km - lead.start) < 0.1) hold = Math.min(hold, (e1.place.km - w0) * 3600); }
+        is("stops there and goes on, and only then the next stop is its next one", !early && hold < 25 && e1.coming() == null && e1.place.km > lead.start + 1, hold + " km/h, " + e1.place.km);
         // At its last stop, which its railroad goes on expecting it at.
         Train n = train(T + 5 * M, 0, -1); n.last = n.passed; n.b = r.byCode.get("OSC"); n.x = n.rx = n.b.x; n.y = n.ry = n.b.y; n.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 4 * M, 0, "")));
         n.a = null; n.still = T + 3 * M; n.place(T + 5 * M);
