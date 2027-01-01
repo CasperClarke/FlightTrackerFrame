@@ -35,7 +35,7 @@ Every store has a fixed size. Something new needs one too:
 
 | Store | At most |
 |---|---|
-| Map pictures, `Tiles.java` | 96 MB where the app may have 256 MB, less where it may have less (`OTHERS_KB` stays for all else), as on Android 6 they count in that; 40 MB two minutes after the last touch; 28 MB once Android is short |
+| Map pictures, `Tiles.java` | 64 MB (96 made the whole app 213 MB with everything on), less where the app may have less than 224 MB (`OTHERS_KB` stays for all else), as on Android 6 they count in that; 40 MB two minutes after the last touch; 28 MB once Android is short |
 | Pictures on the graphics chip, `Ground.java` | 40 MB |
 | The same, when the map is drawn the old way, `App.java` | 56 MB (Android's own: 24) |
 | Globe, `World.java` | 26 MB or a fifth of what the app may have; 6 MB at rest |

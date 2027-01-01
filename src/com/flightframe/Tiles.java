@@ -38,7 +38,7 @@ final class Tiles {
     private static final int SIZE = Geo.TILE;
     private static final String STYLE = "sat1";  // Change when the drawing changes, so old tiles are redrawn.
     private static final int LOW_KB = 28 * 1024;
-    private static final int MOST_KB = 96 * 1024, KEPT_KB = 40 * 1024, OTHERS_KB = 160 * 1024;  // Most in memory; what stays of it once nobody touches the map; room for all else in the app.
+    private static final int MOST_KB = 64 * 1024, KEPT_KB = 40 * 1024, OTHERS_KB = 160 * 1024;  // Most in memory; what stays of it once nobody touches the map; room for all else in the app.
     private static final long DISK_LIMIT = 1500L * 1024 * 1024, DISK_FREE = 2048L * 1024 * 1024;  // So much at most, and so much stays free for the frame's own photos.
     private static final long DISK_FRESH_MS = 180L * 24 * 3600 * 1000;  // The photos never change, names and borders hardly.
     private static final Set<String> LAYERS = new HashSet<>(Arrays.asList("boundary", "aeroway", "place", "aerodrome_label"));
