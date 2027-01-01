@@ -53,8 +53,12 @@ final class City {
         }
     }
 
-    /** When a train comes to a station ahead. */
-    static final class Due { final Stop stop; final long at; Due(Stop stop, long at) { this.stop = stop; this.at = at; } }
+    /** When a train comes to a station ahead; or, for the card of a station, leaves it. */
+    static final class Due {
+        final Stop stop; final long at;
+        Route route; String to = "", number = "", car = "";  // Only for a station: which train that is, as in Car.
+        Due(Stop stop, long at) { this.stop = stop; this.at = at; }
+    }
 
     static final class Car {
         String id = "", trip = "", to = "", number = "";
@@ -272,5 +276,44 @@ final class City {
         r.endObject();
         java.util.Collections.sort(out, (a, b) -> Long.compare(a.at, b.at));
         return out;
+    }
+
+    /** The next trains that leave a station. Those that end there, and those that were cancelled, have no time of leaving. Any thread. */
+    List<Due> leaving(InputStream in) throws IOException {
+        final List<Due> out = new ArrayList<>();
+        final List<String> of = new ArrayList<>();
+        final Map<String, String[]> trips = new HashMap<>();
+        JsonReader r = new JsonReader(new InputStreamReader(in, "UTF-8"));
+        boolean any = false;
+        r.beginObject();
+        while (r.hasNext()) {
+            String name = r.nextName();
+            if (name.equals("data")) {
+                any = true;
+                things(r, (said, id, links) -> {
+                    Due d = new Due(byId.get(or(links.get("stop"))), Train.time(said.get("departure_time")));
+                    d.route = routes.get(or(links.get("route")));
+                    if (d.stop == null || d.route == null || d.at <= 0 || out.size() >= 60) return;
+                    String car = or(links.get("vehicle"));
+                    d.car = car.isEmpty() ? "" : "M" + car;
+                    out.add(d);
+                    of.add(or(links.get("trip")));
+                });
+            } else if (name.equals("included")) things(r, (said, id, links) -> trips.put(id, new String[] {or(said.get("headsign")), or(said.get("name"))}));
+            else r.skipValue();
+        }
+        r.endObject();
+        if (!any) throw new IOException("another answer than usual");
+        for (int i = 0; i < out.size(); i++) { Due d = out.get(i); String[] t = trips.get(of.get(i)); if (t != null) { d.to = t[0]; if (d.route.kind == 'c') d.number = t[1]; } }
+        java.util.Collections.sort(out, (a, b) -> Long.compare(a.at, b.at));
+        return out;
+    }
+
+    /** Its station at the same place as another railroad's, or null. */
+    Stop beside(double lat, double lon) {
+        Stop best = null;
+        double to = 0.3;
+        for (Stop s : stops) { if (Math.abs(s.lat - lat) > 0.01 || Math.abs(s.lon - lon) > 0.01) continue; double d = Geo.km(lat, lon, s.lat, s.lon); if (d < to) { to = d; best = s; } }
+        return best;
     }
 }

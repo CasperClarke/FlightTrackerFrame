@@ -20,6 +20,11 @@ public class BostonChecks {
     }
     static double apart(City.Car t, double x, double y) { return Math.hypot(t.x - x, t.y - y) * Rails.kmPerWorld(y); }
 
+    static String link(String what, String id) { return "\"" + what + "\":{\"data\":" + (id == null ? "null" : "{\"id\":\"" + id + "\",\"type\":\"" + what + "\"}") + "}"; }
+    static String due(String at, String route, String stop, String trip, String car) {
+        return "{\"type\":\"prediction\",\"id\":\"p\",\"attributes\":{\"arrival_time\":null,\"departure_time\":" + (at == null ? "null" : "\"" + at + "\"") + "},\"relationships\":{" + link("route", route) + "," + link("stop", stop) + "," + link("trip", trip) + "," + link("vehicle", car) + "}}";
+    }
+
     public static void main(String[] a) throws Exception {
         try (InputStream in = new FileInputStream("assets/boston.txt")) { c = new City(in); }
         is("all its lines", c.routes.size() >= 20 && c.stops.size() > 240 && c.byId.containsKey("70061") && c.byId.containsKey("Alewife-01"), c.routes.size() + " " + c.stops.size());
@@ -55,6 +60,12 @@ public class BostonChecks {
         is("at a fork: on the way to its next station", q.way.nearest(q.stop.x, q.stop.y, 0)[1] < 0.2 && v.way.nearest(v.stop.x, v.stop.y, 0)[1] < 0.2 && q.way != v.way, "");
         City.Car o = car("Red", "Harvard", "Central", 0.5, false, false, T); o.ry += 3 / Rails.kmPerWorld(o.ry); o.on(null, T); o.place(T + 60 * S);
         is("off its line: where it was reported", o.way == null && apart(o, o.rx, o.ry) < 0.001, o.way);
+        // The card of a station.
+        String two = "{\"data\":[" + due("2027-01-01T01:30:00-05:00", "Orange", "70015", "t1", "O-1") + "," + due("2027-01-01T01:20:00-05:00", "CR-Providence", "NEC-2276", "t2", null) + "," + due(null, "Orange", "70015", "t1", "O-2")
+            + "],\"included\":[{\"type\":\"trip\",\"id\":\"t1\",\"attributes\":{\"headsign\":\"Oak Grove\",\"name\":\"\"}},{\"type\":\"trip\",\"id\":\"t2\",\"attributes\":{\"headsign\":\"Providence\",\"name\":\"845\"}}]}";
+        java.util.List<City.Due> next = c.leaving(new ByteArrayInputStream(two.getBytes("UTF-8")));
+        is("a station's trains by time, without those that don't leave", next.size() == 2 && next.get(0).to.equals("Providence") && next.get(0).number.equals("845") && next.get(1).car.equals("MO-1") && next.get(1).number.isEmpty(), next.size());
+        is("Amtrak's stations are found among them", c.beside(42.3473, -71.0752) == stop("Back Bay") && c.beside(42.3522, -71.0553) == stop("South Station") && c.beside(41.83, -71.41) != stop("Back Bay") && c.beside(40.75, -73.99) == null, c.beside(42.3473, -71.0752));
         boolean threw = false; try { new City(new ByteArrayInputStream(new byte[0])); } catch (IOException e) { threw = true; }
         is("an empty file is refused", threw, "taken");
         System.out.println(bad == 0 ? "ALL OK" : bad + " WRONG"); System.exit(bad == 0 ? 0 : 1);

@@ -17,8 +17,9 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Boston's subway, streetcars and commuter trains on the map, and the card of the one that is tapped. Part of MapView, in the same units.
- * Main thread only, but for the asking. What is followed is called M and the train's id.
+ * Boston's subway, streetcars and commuter trains on the map, and the card of the train or station that is tapped. Part of MapView, in the same
+ * units. Main thread only, but for the asking. What is followed is called M and the train's id, or M@ and the station's code. A station that
+ * Amtrak has too keeps its name of Railway's, and its card has the trains of both.
  *
  * The MBTA answers without a key, 20 questions a minute for everybody behind one internet connection. So all trains come in one answer, 8 KB, every
  * half minute, and only while the map shows them; the one on the card adds one a minute. Nothing is read, asked or kept while the map is elsewhere.
@@ -27,12 +28,13 @@ final class Subway {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT;
     private static final float GONE = MapView.GONE;
     private static final float FROM = 8.5f, STOPS = 11, NAMES = 12.5f, LABELS = 14.5f;  // Zooms from which on there are trains, stations, their names, and where each train goes.
-    static final long MINUTE = 60000, EACH = 30000, DROWSY = 2 * MINUTE, CARD = MINUTE, FORGET = 3 * MINUTE;
-    private static final long FOLLOW_MS = 30 * MINUTE, LOOK_MS = 5 * MINUTE;
+    static final long MINUTE = 60000, EACH = 30000, DROWSY = 2 * MINUTE, CARD = MINUTE, FORGET = 3 * MINUTE, GAP = 6000;
+    private static final long FOLLOW_MS = 30 * MINUTE, STATION_MS = 20 * MINUTE, LOOK_MS = 5 * MINUTE;
     private static final int MOST = 4 * 1024 * 1024;
     private static final String SITE = "https://api-v3.mbta.com/";
     static final String ALL = SITE + "vehicles?filter%5Broute_type%5D=0,1,2&include=trip&fields%5Bvehicle%5D=latitude,longitude,bearing,speed,current_status,updated_at,direction_id&fields%5Btrip%5D=headsign,name";
     private static final String ONE = SITE + "predictions?fields%5Bprediction%5D=arrival_time,departure_time&filter%5Btrip%5D=";
+    private static final String HERE = SITE + "predictions?fields%5Bprediction%5D=arrival_time,departure_time&fields%5Btrip%5D=headsign,name&include=trip&sort=departure_time&page%5Blimit%5D=60&filter%5Broute_type%5D=0,1,2&filter%5Bstop%5D=";
 
     private final MapView m;
     private final Context context;
@@ -42,10 +44,10 @@ final class Subway {
     private List<City.Car> cars = Collections.emptyList();
     private final Map<String, City.Car> byId = new HashMap<>();
     private List<City.Due> dues = Collections.emptyList();
-    private String duesOf = "";               // The trip they are of.
+    private String duesOf = "";               // The trip or station they are of, as in wanted().
     private boolean loading, asking;
     private int round, version;               // round: answers to questions from before it was let go don't count.
-    private long askAt, dueAt, restUntil, rest, seenAt, loadAt;
+    private long askAt, dueAt, restUntil, rest, seenAt, loadAt, cardAt = -MINUTE;
     private String last = "";                 // What the one that is followed was called.
     private Object zone;
 
@@ -54,6 +56,20 @@ final class Subway {
     static boolean mine(String id) { return id.startsWith("M"); }
     boolean on() { return m.prefs.boston && m.prefs.hasHome; }
     private City.Car car(String id) { return byId.get(id); }
+    private City.Stop stop(String id) { return city == null || !id.startsWith("M@") ? null : city.byId.get(id.substring(2)); }
+    /** The station here that is at the same place as this one of Amtrak's, or null, also while Boston isn't shown. */
+    City.Stop beside(Rails.Station s) { return city == null || s == null || !inView() ? null : city.beside(s.lat, s.lon); }
+    /** The station whose card is open, whoever it belongs to. */
+    private City.Stop looked() { City.Stop s = stop(m.tracker.guest); return s != null ? s : beside(m.railway.station(m.tracker.guest)); }
+
+    /** What the card needs to be asked for: T and a trip, S and a station, or "". */
+    private String wanted() {
+        City.Car c = car(m.tracker.guest);
+        if (c != null) return c.trip.isEmpty() ? "" : "T" + c.trip;
+        City.Stop s = looked();
+        return s == null ? "" : "S" + s.code;
+    }
+
     private double zoom() { return Math.log(m.scale() / Geo.TILE) / Math.log(2); }
 
     /** Whether any of it can be on the screen. Before the file was read, roughly where Boston is. */
@@ -77,9 +93,14 @@ final class Subway {
         if (seen && city == null && !loading && real >= loadAt) load();
         if (city == null) { if (mine(m.tracker.guest) && !loading) m.tracker.guestOver("That train is out of sight"); return; }
         City.Car looked = car(m.tracker.guest);
-        if (seen) ask(looked, real);
+        if (seen) ask(wanted(), real);
         if (!mine(m.tracker.guest)) return;
         long since = real - m.tracker.guestAt;
+        City.Stop here = stop(m.tracker.guest);
+        if (here != null) {
+            if (since > STATION_MS && !m.tracker.resting() || since > LOOK_MS && real - m.tracker.touchedAt > LOOK_MS && m.tracker.watchedUp()) m.tracker.guestOver("Enough of the station");
+            return;
+        }
         if (looked == null) m.tracker.guestOver(last.isEmpty() ? "That train isn't running" : last + " has finished its trip");
         else if (since > FOLLOW_MS || since > LOOK_MS && real - m.tracker.touchedAt > LOOK_MS && m.tracker.watchedUp()) m.tracker.guestOver("Enough of the " + name(looked));
         else last = name(looked);
@@ -110,22 +131,23 @@ final class Subway {
         });
     }
 
-    /** One question at a time: all trains, or else the stations ahead of the one on the card. */
-    private void ask(City.Car looked, long real) {
+    /** One question at a time: all trains, or else what the card needs. */
+    private void ask(final String what, long real) {
         if (asking || real < restUntil) return;
         final boolean whole = real >= askAt;
-        if (!whole && (looked == null || looked.trip.isEmpty() || real < dueAt && looked.trip.equals(duesOf))) return;
-        final String trip = whole ? "" : looked.trip;
+        if (!whole && (what.isEmpty() || real < dueAt && what.equals(duesOf))) return;
+        if (!whole && !what.equals(duesOf) && real - cardAt < GAP) return;  // Somebody taps one after the other.
         final City of = city;
         final int mine = round;
         asking = true;
-        if (whole) askAt = real + (m.drowsy ? DROWSY : EACH) + random.nextInt(5000); else dueAt = real + CARD;
+        if (whole) askAt = real + (m.drowsy ? DROWSY : EACH) + random.nextInt(5000); else { dueAt = real + CARD; cardAt = real; }
         m.tracker.feed.askTrains(() -> {
             List<City.Car> all = null;
             List<City.Due> ahead = null;
             long wait = 0;
             try {
-                if (whole) all = Net.read(ALL, MOST, of::cars); else ahead = Net.read(ONE + URLEncoder.encode(trip, "UTF-8"), MOST, of::dues);
+                if (whole) all = Net.read(ALL, MOST, of::cars); 
+                else { String id = URLEncoder.encode(what.substring(1), "UTF-8"); ahead = what.startsWith("S") ? Net.read(HERE + id, MOST, of::leaving) : Net.read(ONE + id, MOST, of::dues); }
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.i("FlightFrame", "Boston's trains: " + e);
                 wait = e instanceof Net.HttpError ? ((Net.HttpError) e).waitMs : 0;
@@ -138,7 +160,7 @@ final class Subway {
                 asking = false;
                 if (found == null && then == null) { refused(told); return; }
                 rest = 0;
-                if (found != null) took(found); else { dues = then; duesOf = trip; version++; }
+                if (found != null) took(found); else { dues = then; duesOf = what; version++; }
                 m.refresh();
             });
         });
@@ -171,18 +193,22 @@ final class Subway {
     /** Where the map should be for the one that is followed, as in Railway. */
     double[] aim() {
         City.Car c = car(m.tracker.guest);
-        if (c == null) return null;
-        float zoom = c.route.kind == 'c' ? 12.5f : 13.5f;
+        City.Stop s = stop(m.tracker.guest);
+        if (c == null && s == null) return null;
+        double wx = c != null ? c.x : s.x, wy = c != null ? c.y : s.y;
+        float zoom = c != null && c.route.kind == 'c' || s != null && !s.city ? 12.5f : 13.5f;
         boolean wide = m.w > m.h;
         double scale = Geo.TILE * Math.pow(2, zoom);
-        return new double[] {c.x - (wide ? 90 : 0) / scale, c.y + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
+        return new double[] {wx - (wide ? 90 : 0) / scale, wy + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
     }
 
     private final List<Object[]> spots = new ArrayList<>();  // What is drawn: a train, where.
+    private final List<Object[]> places = new ArrayList<>(); // And the stations.
     private float[] line = new float[1024];
 
     void draw(Canvas c) {
         spots.clear();
+        places.clear();
         if (city == null || !inView()) return;
         double zoom = zoom();
         long now = System.currentTimeMillis();
@@ -220,11 +246,13 @@ final class Subway {
     }
 
     private void stations(Canvas c, double zoom) {
+        City.Stop chosen = stop(m.tracker.guest);
         for (City.Stop s : city.stops) {
             if (!s.city && zoom < STOPS + 0.5) continue;
             float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
             if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10) continue;
-            float r = zoom < NAMES ? 2.6f : 4;
+            float r = s == chosen ? 7 : zoom < NAMES ? 2.6f : 4;
+            places.add(new Object[] {"M@" + s.code, x, y});
             paint.setColor(0xff1b2422);
             c.drawCircle(x, y, r + 1.4f, paint);
             paint.setColor(0xffffffff);
@@ -234,7 +262,9 @@ final class Subway {
 
     /** Over the trains, and only where none is in the way: under them nobody could read a name. */
     private void names(Canvas c) {
+        City.Stop theirs = stop(m.tracker.guest) == null ? looked() : null;  // Amtrak's, and Railway writes its name already.
         for (City.Stop s : city.stops) {
+            if (s == theirs) continue;
             float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
             if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10) continue;
             float half = width(s.name) * 12.5f / 28 + 3;
@@ -289,12 +319,13 @@ final class Subway {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    /** The train at this place on the screen and nearer than so many pixels, or null. */
+    /** The train or station at this place on the screen and nearer than so many pixels, or null. Trains go before stations. */
     String at(float tx, float ty, double near) {
         if (!on()) return null;
         String best = null;
         double to = Math.min(near, 30);
         for (Object[] s : spots) { double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty); if (d < to) { to = d; best = (String) s[0]; } }
+        for (Object[] s : places) { double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty) + 8; if (d < to) { to = d; best = (String) s[0]; } }
         return best;
     }
 
@@ -306,6 +337,7 @@ final class Subway {
     long showing() {
         long k = credit().length();
         City.Car c = car(m.tracker.guest);
+        if (c == null && looked() != null) return k * 31 + version * 7L + m.tracker.guest.hashCode() + duesOf.hashCode() + System.currentTimeMillis() / 10000;
         return c == null ? k : k * 31 + version * 7L + c.id.hashCode() + System.currentTimeMillis() / 10000;
     }
 
@@ -320,10 +352,12 @@ final class Subway {
 
     void card(Canvas c, boolean draw) {
         final City.Car t = car(m.tracker.guest);
+        City.Stop here = t == null ? stop(m.tracker.guest) : null;
+        if (here != null) board(c, here, here.name, Collections.<Object[]>emptyList(), draw);
         if (t == null) return;
         long now = System.currentTimeMillis();
         List<City.Due> next = new ArrayList<>();
-        if (duesOf.equals(t.trip)) for (City.Due d : dues) if (d.at > now - 30000 && !(t.stands && d.stop == t.stop)) next.add(d);
+        if (duesOf.equals("T" + t.trip)) for (City.Due d : dues) if (d.at > now - 30000 && !(t.stands && d.stop == t.stop)) next.add(d);
         float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, row = 42;
         int room = Math.max(1, Math.min(6, (int) ((m.h - 40 - 168 - 142 - 76) / row))), rows = Math.min(next.size(), room);
         float tall = 142 + rows * row + 62, top = m.h - tall - 40, x = left + 24, y = top + 48;
@@ -351,5 +385,41 @@ final class Subway {
         float foot = top + tall - 64;
         m.say(c, "Reported " + ago(now - t.at), x, foot + 30, 13, 0xffaeb7b5, m.regular);
         m.textButton(c, "Close", new RectF(x + inner - 120, foot, x + inner, foot + 46), true, m.tracker::stopGuest);
+    }
+
+    /** The card of a station: the next trains that leave it. others: those of Amtrak there, each with its time, what to say, and what a tap on it does. */
+    void board(Canvas c, final City.Stop s, String name, List<Object[]> others, boolean draw) {
+        long now = System.currentTimeMillis();
+        boolean known = duesOf.equals("S" + s.code);
+        List<Object[]> all = new ArrayList<>();  // When, what, its color, what a tap does, and the train.
+        for (Object[] o : others) all.add(new Object[] {o[0], o[1], 0xffe4e8e7, o[2], ""});
+        if (known) for (final City.Due d : dues) {
+            if (d.at < now - 20000) continue;
+            final boolean there = byId.containsKey(d.car);
+            all.add(new Object[] {d.at, d.to.isEmpty() ? d.route.name : "to " + d.to + (d.number.isEmpty() ? "" : " (" + d.number + ")"), d.route.color, there ? (Runnable) () -> m.pick(d.car) : null, d.car});
+        }
+        Collections.sort(all, (a, b) -> Long.compare((Long) a[0], (Long) b[0]));
+        float wide = Math.min(404, m.w - 44), left = 22, inner = wide - 48, row = 40;
+        int rows = Math.min(all.size(), Math.max(3, Math.min(9, (int) ((m.h - 40 - 168 - 104 - 24) / row))));
+        float tall = 104 + Math.max(1, rows) * row + 24, top = m.h - tall - 40, x = left + 24;
+        RectF box = new RectF(left, top, left + wide, top + tall);
+        m.taken.add(new RectF(box));
+        if (!draw) return;
+        m.panel(c, box, 36);
+        m.say(c, m.fit(name, 28, m.medium, inner - 44), x, top + 50, 28, TEXT, m.medium);
+        m.cross(c, left + wide - 40, top + 38, false, m.tracker::stopGuest);
+        m.say(c, "Next trains", x, top + 84, 15, SOFT, m.regular);
+        float y = top + 104;
+        if (rows == 0) m.say(c, known ? "None for now" : restUntil > SystemClock.elapsedRealtime() ? "Times can't be loaded right now" : "Loading", x, y + 26, 17, TEXT, m.regular);
+        for (int i = 0; i < rows; i++, y += row) {
+            Object[] o = all.get(i);
+            String when = Times.halves(when((Long) o[0]))[0];
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor((Integer) o[2]);
+            c.drawCircle(x + 6, y + 20, 6, paint);
+            m.say(c, m.fit((String) o[1], 17, m.medium, inner - 34 - m.measure(when, 14.5f, m.regular)), x + 22, y + 26, 17, TEXT, m.medium);
+            m.aside(c, when, x + inner, y + 25, 14.5f, SOFT, m.regular);
+            if (o[3] != null) m.buttons.add(new MapView.Button(new RectF(x - 12, y, x + inner + 12, y + row), (Runnable) o[3]));
+        }
     }
 }

@@ -82,7 +82,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
 | Open-Meteo | 10,000 a day | waves once an hour, time zone once a day. The weather in the picture of an open card every 30 minutes, or 60 km farther on, with at least 5 minutes between two questions and 15 after a failure; planes, trains and ships share that |
 | Amtraker (trains) | nothing stated; a hobby project | only with trains switched on: all trains (120 KB) every 4 minutes while one can be seen, else every 15; the one on the card once a minute (1 KB), a watched one every 2. After a failure 1 to 30 minutes of rest |
-| MBTA (Boston's trains) | 20 a minute without a key | only with Boston trains switched on and while the map shows them: all trains (8 KB) every 30 to 35 s, every 2 minutes at night with nobody there; the one on the card once a minute. At most 3 a minute, so 6 frames fit. After a failure 1 to 30 minutes of rest, by chance |
+| MBTA (Boston's trains) | 20 a minute without a key | only with Boston trains switched on and while the map shows them: all trains (8 KB) every 30 to 35 s, every 2 minutes at night with nobody there; the train or station on the card once a minute (1 to 3 KB). 3 a minute, so 6 frames fit; up to 12 while somebody taps one after another, at most one every 6 s. After a failure 1 to 30 minutes of rest, by chance |
 | GitHub | | once a night between 2 and 5 AM |
 
 What the services allow was read in December 2026. Read their pages again before you ask for more. Requests say `FlightFrame/1.0` and nothing about the owner.
