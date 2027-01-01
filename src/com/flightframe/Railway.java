@@ -25,7 +25,7 @@ final class Railway {
     private static final int MANY = 40;          // With more than that on the screen nobody sees each of them move.
     private static final float CARS = 12;        // From this zoom on each car is drawn, along the track.
     private static final float SIGNS = 9;        // Until here a train is a small sign of itself, which then grows into its cars.
-    private static final double BEND = 0.3;       // So far, in radians, one vehicle of such a sign turns from the one ahead.
+    private static final double BEND = 0.12;      // So far, in radians, one vehicle of such a sign turns from the one ahead.
     private static final float METER = 0.95f, FIRST = 0.8f, BROAD = 2.2f;  // Then a meter is at least so many pixels long, FIRST at CARS and METER from NEAR on, and so much wider.
     private static final float NEAR = 13, PLATFORMS = 12;
     private static final float RIGHT = 1.95f;    // So many meters to the right of the line each keeps, for those that come the other way.
@@ -260,7 +260,7 @@ final class Railway {
         long now = System.currentTimeMillis(), up = SystemClock.uptimeMillis();
         float passed = Math.min(1, (up - drawnAt) / 1000f);
         drawnAt = up;
-        if (zoom >= PLATFORMS) for (Rails.Station s : rails.stations) if (!s.twin && onScreen(s.x, s.y, 500)) platforms(c, s, real, meter);
+        if (zoom >= PLATFORMS - 1) for (Rails.Station s : rails.stations) if (!s.twin && onScreen(s.x, s.y, 500)) platforms(c, s, real, meter, (float) Math.min(1, zoom - PLATFORMS + 1));
         if (zoom < PLATFORMS) stations(c, zoom, guest);
         for (int pass = 0; pass < 2; pass++) for (Train t : visible) {  // The chosen one goes over the others.
             boolean chosen = t.id.equals(guest);
@@ -309,7 +309,8 @@ final class Railway {
     }
 
     /** What lies between the tracks of a station. */
-    private void platforms(Canvas c, Rails.Station s, float real, float meter) {
+    private void platforms(Canvas c, Rails.Station s, float real, float meter, float grown) {
+        meter *= 0.4f + 0.6f * grown;  // They grow out of the dot.
         Rails.Way w = through(s);
         Rails.Kind[] set = rails.platform(s);
         if (w == null || set.length == 0) return;
@@ -319,7 +320,7 @@ final class Railway {
         float all, stretch = meter / real / 1000;
         int pieces = Rails.many(set, real / meter);
         all = Rails.long1(set, real / meter);
-        image.setAlpha(255);
+        image.setAlpha(Math.round(255 * grown));
         for (int n = 0; n <= most / 2; n++) {
             float off = (n == 0 ? 0 : n == 1 ? TRACK[3] : TRACK[4]) * BROAD * meter, far = -all / 2;
             for (int i = 0; i < pieces; i++) {
@@ -386,9 +387,10 @@ final class Railway {
                     step *= Math.min(2, each / Math.max(1, far));
                 }
                 if (x != GONE) { bx = x; by = y; km -= step; }
-                // It is miles long on the map, and the track has curves much smaller than that: it only bends as far as still looks like a train.
-                double to = Math.atan2(by - ay, bx - ax), most = BEND + near, bend = i == 0 ? 0 : Math.IEEEremainder(to - way, 2 * Math.PI);
-                way = i == 0 ? to : way + Math.max(-most, Math.min(most, bend));
+                // It is miles long on the map, and the track has curves much smaller than that: the first points along the track where the train is, as it does
+                // closer in, and the others only bend as far as still looks like a train.
+                double to = Math.atan2(by - ay, bx - ax), most = BEND + near, bend = Math.IEEEremainder(to - way, 2 * Math.PI);
+                way = i == 0 ? Math.atan2(-fy, -fx) : way + Math.max(-most, Math.min(most, bend));
                 bx = ax + each * (float) Math.cos(way); by = ay + each * (float) Math.sin(way);
             }
             boolean last = both && i == many - 1;
@@ -510,7 +512,7 @@ final class Railway {
             if (zoom < 8 && !chosen && !(at.containsKey(s.code) && at.get(s.code).size() > 1) || !onScreen(s.x, s.y, 20)) continue;
             List<Train> in = this.at.get(s.code);
             int many = in == null ? 0 : in.size();
-            float at = x, top = y, r = chosen ? 7 : zoom >= CARS ? 5 : many > 1 ? 9 : zoom < 9.5 ? 3.4f : 5;
+            float at = x, top = y, r = dot((float) zoom, many, chosen);
             paint.setColor(0xff1b2422);
             c.drawCircle(at, top, r + 1.8f, paint);
             paint.setColor(0xffffffff);
@@ -520,6 +522,13 @@ final class Railway {
             spots.add(new Object[] {s.id(), at, top});
             if ((zoom >= 9.5 || chosen || many > 1) && name(c, many > 1 ? s.name + ", " + many + " trains" : s.name, at, top - 11, chosen ? 15 : 12.5f, 0.9f, chosen)) plates.add(new Object[] {s.id(), m.taken.get(m.taken.size() - 1)});
         }
+    }
+
+    /** How large a station is: a little larger the closer the map is, with no step anywhere. One with several trains says how many, until they are drawn themselves. */
+    private static float dot(float zoom, int many, boolean chosen) {
+        float r = 3 + 2.5f * Math.max(0, Math.min(1, (zoom - 6) / 7));
+        if (many > 1) r += (8.5f - r) * Math.max(0, Math.min(1, (CARS + 0.5f - zoom) * 2));
+        return chosen ? r + 2 : r;
     }
 
     /** What is at this place on the screen and nearer than so many pixels, or null. Trains go before stations. */
@@ -617,7 +626,10 @@ final class Railway {
         if (!on()) { out.add(new Named.Thing("T", "Passenger trains", "Turned off", "Trains", "Trains", "Amtrak", "Brightline", "VIA Rail", "Acela")); return out; }
         long now = System.currentTimeMillis();
         for (Train t : byKey.values()) out.add(new Named.Thing(t.key(), t.title(), rail(t) + " \u00b7 " + state(t, now), "Train " + rail(t) + " " + t.from + " " + t.to, t.number, "Train " + t.number, rail(t) + " " + t.number));
-        if (rails != null) for (Rails.Station s : rails.stations) out.add(new Named.Thing(s.id(), s.name, "Train station", "Station " + s.code));
+        if (rails == null) return out;
+        Map<String, Integer> names = new HashMap<>();
+        for (Rails.Station s : rails.stations) if (!s.twin) names.put(s.name, names.containsKey(s.name) ? 2 : 1);
+        for (Rails.Station s : rails.stations) if (!s.twin) out.add(new Named.Thing(s.id(), s.name, names.get(s.name) > 1 ? "Train station " + s.code : "Train station", "Station " + s.code));
         return out;
     }
 

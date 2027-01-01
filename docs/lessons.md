@@ -66,6 +66,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Speed belongs to a place, not to a time.** A train drawn behind the real one has to brake where the station is, not at the moment when the real one gets there. Else it crawls on the open line, and then runs through the station.
 - **Trains take minutes to gain speed.** Amtrak's, by 1,900 reports: 15 mph one minute after leaving, 27 after two, 42 after three, about 60 after five. They brake over more than a mile. `Run` does it like that.
 - **An ordinary train at 100 mph looks wrong, and is.** Most lines allow 79 mph, and `Train.most()` holds it to that. The card shows the speed it is drawn with, and its next stop is the next one on the map (`Train.coming()`), even if the real train has left that one already.
+- **Zooming turns nothing and nothing jumps in size.** A train that is drawn miles long along its track points elsewhere at every zoom: half of them by 20 degrees or more. Its locomotive goes by the track right there (`Way.course()`), and the other vehicles bend only a little. Stations grow without a step.
 - **A stopped train's picture stands still,** all of it. Looking along the cars looks like a train that rolls.
 - **"At the station" is one question,** `Train.at()`, for the map, the train's card and the station's. Amtraker has two codes for some stations (`Station.one`), railroads say "left" too early, and Brightline goes on expecting a train that stands at its last stop.
 

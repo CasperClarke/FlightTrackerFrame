@@ -291,8 +291,7 @@ final class Train {
             settled = false;
         }
         goodX = p.x = tox; goodY = p.y = toy;
-        int i = way.before(km);
-        p.course = (float) (Math.toDegrees(Math.atan2(way.x[i + 1] - way.x[i], way.y[i] - way.y[i + 1])) + 360) % 360;
+        p.course = way.course(km);
         p.guess = now - at > 5 * MINUTE;
         p.stands |= km >= way.length() - 0.01f && went <= 4;
         return p;
