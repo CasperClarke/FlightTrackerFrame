@@ -107,6 +107,11 @@ final class Approach {
 
     /** The same with so many km more at sea. */
     static Sea.Way way(Sea sea, double lat, double lon, float heading, Ship.Berth out, float lies, Ship.Berth goal, float lies2, double lat2, double lon2, double more) {
+        return way(sea, lat, lon, heading, out, lies, goal, lies2, lat2, lon2, more, java.util.Collections.<Scenic.Visit>emptyList(), 0);
+    }
+
+    /** The same by way of what it goes to see between, when it is there at "now". */
+    static Sea.Way way(Sea sea, double lat, double lon, float heading, Ship.Berth out, float lies, Ship.Berth goal, float lies2, double lat2, double lon2, double more, List<Scenic.Visit> visits, long now) {
         List<double[]> all = new ArrayList<>();
         all.add(new double[] {lat, lon});
         double left = 0;       // How long the channels are at both ends.
@@ -128,10 +133,11 @@ final class Approach {
             at = all.get(all.size() - 1);
         }
         if (goal == null || goal.track.length < 2) {
-            join(all, sea.way(at[0], at[1], lat2, lon2, more).at);
+            join(all, Passage.through(sea, at, lat2, lon2, more, visits, now).toArray(new double[0][]));
             Sea.Way w = new Sea.Way(all, left, 0, first, -1, turns, -1);
             w.begun = begun;
             w.between(out, null);
+            w.passages = Passage.on(w, visits);
             return w;
         }
         if (goal.anchor) lies2 = -1;  // It comes as the track runs, and swings with the wind once it is there.
@@ -139,7 +145,7 @@ final class Approach {
         List<double[]> in = new ArrayList<>();
         boolean back = goal.basin != null && !goal.anchor && back(goal, lies2);
         int basin = -1;
-        if (s.km < JOIN) {
+        if (s.km < JOIN && visits.isEmpty()) {
             in.add(at);
             double along = track(goal.track, s);
             // Past the basin, or already the way round that it will lie: it only has to back in.
@@ -147,7 +153,7 @@ final class Approach {
             if (s.km > 0.05) in.add(new double[] {s.lat, s.lon});
             if (back) basin = basin(goal, s.gone, in); else in.addAll(Arrays.asList(goal.track).subList(s.next, goal.track.length));
         } else {
-            join(all, sea.way(at[0], at[1], goal.track[0][0], goal.track[0][1], more).at);
+            join(all, Passage.through(sea, at, goal.track[0][0], goal.track[0][1], more, visits, now).toArray(new double[0][]));
             if (back) basin = basin(goal, -1, in); else Collections.addAll(in, goal.track);
         }
         if (!back) in.add(new double[] {goal.lat, goal.lon});
@@ -156,6 +162,7 @@ final class Approach {
         Sea.Way w = new Sea.Way(all, left, length(in), first, lies2, turns, basin < 0 ? -1 : before + length(in.subList(0, basin + 1)));
         w.begun = begun;
         w.between(out, goal);
+        w.passages = Passage.on(w, visits);
         return w;
     }
 

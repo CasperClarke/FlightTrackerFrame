@@ -103,6 +103,34 @@ final class Plans {
         return l;
     }
 
+    private static final String SIGHT = "*";  // In front of what is no port, but seen from the ship: "*canal".
+    private static final Map<String, List<Scenic.Visit>> sights = new HashMap<>();
+    private static int sightsOf = -1;
+    private static Object sightsIn;
+
+    /** What its schedule has it see without calling there, by day. */
+    static List<Scenic.Visit> visits(Ship s) {
+        if (sightsOf != version || sightsIn != Tables.mark()) { sights.clear(); sightsOf = version; sightsIn = Tables.mark(); }
+        List<Scenic.Visit> l = sights.get(s.id());
+        if (l != null) return l;
+        l = new ArrayList<>();
+        of(s);  // So that the lines of a new livery file are known.
+        for (Stop t : one(Boards.plain(s.name))) {
+            Scenic.Pass p = t.port.startsWith(SIGHT) ? Scenic.pass(t.port.substring(1)) : null;
+            if (p != null) l.add(new Scenic.Visit(p, t.day, t.comes, t.goes, Times.at(p.path[0][0], p.path[0][1])));
+        }
+        sights.put(s.id(), l);
+        return l;
+    }
+
+    /** The code of the port that a page means, or of what is only seen from the ship, or null. */
+    private static String code(Map<String, Ship.Port> ports, String name) {
+        Scenic.Pass s = Scenic.named(letters(name));
+        if (s != null) return SIGHT + s.id;
+        Ship.Port p = port(ports, name);
+        return p == null ? null : p.code;
+    }
+
     /** The site that one of those calls is from, to count which of them helps; -1 for none. */
     static int source(Ship s, Calls.Call c) {
         for (Stop t : one(Boards.plain(s.name))) if (t.day == c.day && t.port.equals(c.port.code)) return t.source;
@@ -117,7 +145,7 @@ final class Plans {
     }
 
     private static List<Stop> one(String name) {
-        List<Stop> out = new ArrayList<>();
+        List<Stop> out = new ArrayList<>(), sights = new ArrayList<>();
         Set<Integer> days = new HashSet<>();
         List<Stop> its = all.get(name);
         for (int source : ORDER) {
@@ -125,6 +153,12 @@ final class Plans {
             if (its == null || source >= 0 && !on[source]) continue;
             int had = out.size();
             for (Stop t : its) if (t.source == source) {
+                if (t.port.startsWith(SIGHT)) {  // It can also call somewhere that day, and a site that only knows ports doesn't speak against it.
+                    boolean has = false;
+                    for (Stop o : out) has |= o.day == t.day && o.port.equals(t.port);
+                    if (!has) sights.add(t);
+                    continue;
+                }
                 if (!days.contains(t.day)) { out.add(t); continue; }
                 for (int i = 0; i < had; i++) {  // The same call: a time that the better site doesn't have.
                     Stop o = out.get(i);
@@ -137,6 +171,7 @@ final class Plans {
                 }
             }
             for (Stop t : out.subList(had, out.size())) for (int d = t.day; d <= t.day + Math.max(0, t.goes) / 1440; d++) days.add(d);
+            out.addAll(sights); sights.clear();
         }
         Collections.sort(out, (x, y) -> x.day != y.day ? Integer.compare(x.day, y.day) : Integer.compare(x.comes, y.comes));
         return out;
@@ -155,7 +190,7 @@ final class Plans {
             t.source = FILE;
             t.ship = name; t.port = w[0];
             t.day = first + Integer.parseInt(w[1]); t.comes = Integer.parseInt(w[2]); t.goes = Integer.parseInt(w[3]);
-            if (t.day < from || t.day > to) out.add(t);
+            if (t.day < from || t.day > to || t.port.startsWith(SIGHT)) out.add(t);
         } catch (RuntimeException e) { }  // One that makes no sense is left out.
         return out;
     }
@@ -509,11 +544,11 @@ final class Plans {
                 understood++;
                 String name = part.substring(0, a).trim();
                 if (name.startsWith(":")) name = name.substring(1).trim();
-                Ship.Port p = port(ports, name);
-                if (p == null) continue;
+                String code = code(ports, name);
+                if (code == null) continue;
                 Stop t = new Stop();
                 t.ship = g.of;
-                t.port = p.code;
+                t.port = code;
                 t.day = day;
                 String when = f[f.length - 1];
                 if (f.length == 4 && f[2].equals("arr")) t.comes = clock(when);
@@ -720,6 +755,7 @@ final class Plans {
     }
 
     private static boolean far(Stop t, Stop o) {
+        if (t.port.startsWith(SIGHT) || o.port.startsWith(SIGHT)) return false;
         Ship.Port p = Ship.port(t.port), q = Ship.port(o.port);
         return p == null || q == null || Geo.km(p.lat, p.lon, q.lat, q.lon) > FAST * 24 * (Math.abs(o.day - t.day) + 0.5);
     }

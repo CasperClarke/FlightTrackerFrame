@@ -474,7 +474,7 @@ final class Ship {
         if (r == null && track.isEmpty()) at = 0;
         if (r != null) {
             lat = r.lat; lon = r.lon; speed = r.speed; course = r.course; heading = r.heading; status = r.status; said = r.said; due = r.due; at = r.at;
-            in = speed < 1.5 && (speed < 0.7 || moored()) ? near(lat, lon, 14) : null;
+            in = speed < 1.5 && (speed < 0.7 || moored()) && !Scenic.inside(lat, lon) ? near(lat, lon, 14) : null;
             if (in != null) lies(at);
             else if (said.indexOf('>') > 0) left(bound(said.substring(0, said.indexOf('>')), lat, lon), at);  // "USMIA>BSCOC"
             to = bound(said, lat, lon);
@@ -604,10 +604,25 @@ final class Ship {
     private boolean astray() { return to == null && in == null && speed >= 1.5 && course >= 0; }
 
     private String leg() {
-        if (legText == null || legAt != at || legTo != to) { legAt = at; legTo = to; legText = at + (to == null ? "" : to.code); }
+        if (legText == null || legAt != at || legTo != to || legDue != due || legPlans != Plans.version || legFile != Tables.mark()) {
+            legAt = at; legTo = to; legDue = due; legPlans = Plans.version; legFile = Tables.mark();
+            StringBuilder b = new StringBuilder().append(at).append(to == null ? "" : to.code);
+            for (Scenic.Visit v : visits()) b.append(' ').append(v.of.id).append(v.from / 60000);
+            legText = b.toString();
+        }
         return legText;
     }
-    private long legAt;
+
+    /** What its schedule has it see on the way to the port ahead. */
+    private List<Scenic.Visit> visits() {
+        List<Scenic.Visit> out = new ArrayList<>();
+        if (to == null) return out;
+        for (Scenic.Visit v : Plans.visits(this)) if (v.to > at && v.from < (due > at ? due : at + 36 * HOUR)) out.add(v);
+        return out;
+    }
+    private long legAt, legDue;
+    private int legPlans;
+    private Object legFile;
     private Port legTo;
     private String legText;
 
@@ -960,6 +975,8 @@ final class Ship {
         Berth out, goal;
         double hours;          // How long it has for all that, 0 when that isn't known.
         float heading = -1, lies, lies2;  // Where the bow points now, at the one and at the other.
+        List<Scenic.Visit> visits = Collections.emptyList();  // What it goes to see between.
+        long now;              // When it is here.
     }
 
     /** Any thread. */
@@ -967,9 +984,9 @@ final class Ship {
         Sea.Way ahead = e.on ? sea.straight(e.lat, e.lon, e.lat2, e.lon2) : null;
         if (e.on && !e.then) return ahead;
         double[] from = e.on ? ahead.at[1] : new double[] {e.lat, e.lon};
-        Sea.Way w = Approach.way(sea, from[0], from[1], e.heading, e.on ? null : e.out, e.lies, e.goal, e.lies2, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2);
+        Sea.Way w = Approach.way(sea, from[0], from[1], e.heading, e.on ? null : e.out, e.lies, e.goal, e.lies2, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2, 0, e.on ? Collections.<Scenic.Visit>emptyList() : e.visits, e.now);
         double hours = e.hours - (e.on ? ALONG / (double) HOUR : 0);
-        if (hours > 0 && w.knots(hours) < SLOW) w = Approach.way(sea, from[0], from[1], e.heading, e.on ? null : e.out, e.lies, e.goal, e.lies2, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2, (hours - w.hours(EASY)) * EASY * 1.852);
+        if (hours > 0 && w.passages.isEmpty() && w.knots(hours) < SLOW) w = Approach.way(sea, from[0], from[1], e.heading, e.on ? null : e.out, e.lies, e.goal, e.lies2, e.on ? e.lat3 : e.lat2, e.on ? e.lon3 : e.lon2, (hours - w.hours(EASY)) * EASY * 1.852);
         return e.on ? w.after(ahead) : w;
     }
 
@@ -980,6 +997,7 @@ final class Ship {
         long from = in == null ? at : sails > at ? sails : 0;
         // One that was heard going slowly close to a port has its reasons.
         if (from > 0 && to != null && due > from && due - from < 10 * 24 * HOUR && (in != null || rough || speed >= SLOW || Geo.km(lat, lon, to.lat, to.lon) > 100)) e.hours = (due - from) / (double) HOUR;
+        e.visits = visits(); e.now = from > 0 ? from : at;
         goal = to == null ? null : berth(to);
         e.goal = goal;
         e.heading = heading;
@@ -1041,7 +1059,7 @@ final class Ship {
             boolean planned = due > at && due - at < 25 * 24 * HOUR;
             if (in == null && !rough && way != null && way.lands() && way.length() < CLOSE) planned = false;  // So close its own speed says more than a plan.
             double usual = in == null && speed > 8 && (way == null || !way.leaves()) ? Math.min(MOST, speed) : USUAL;
-            hours = way != null ? way.hours(usual) : km / usual;
+            hours = way != null ? way.hours(usual) + Passage.longer(way, usual) : km / usual;
             lands = planned ? Math.max(due, at + (long) ((way != null ? way.hours(MOST) : km / MOST) * HOUR)) : at + (long) (hours * HOUR);
             if (in != null && planned) leaves = Math.max(at, lands - (long) ((way != null ? way.hours(USUAL) : km / USUAL) * HOUR));
             if (in != null && sails > at && sails < lands) leaves = sails;
@@ -1075,6 +1093,13 @@ final class Ship {
             double most = Math.max(way.bend, way.length() * 0.98), rest = (age - ALONG) / Math.max(1.0, lands - at - ALONG);
             along(p, age <= ALONG ? Math.min(way.bend, speed * 1.852 * age / HOUR) : Math.min(most, way.after(way.bend, rest)));
         } else {
+            Passage.Clock sights = clock(leaves, lands);
+            if (sights != null) {
+                double[] there = sights.at(now);
+                along(p, there[0]);
+                p.knots = (float) there[1];
+                return p;
+            }
             double all = (lands - leaves) / (double) HOUR, knots = way.knots(all);
             double far = way.gone((now - leaves) / (double) HOUR * way.hours(knots) / Math.max(0.01, all), knots);  // With days to spare it goes slowly, and doesn't wait outside.
             // But hardly any ship is that slow. It stays out longer and hurries home in the end, or calls somewhere that nobody knows of: once it is
@@ -1086,6 +1111,16 @@ final class Ship {
         // It may be turning otherwise than the way does: first as it said, and within minutes as the way runs.
         if (in == null && !rough && heading >= 0 && age < POINTS) p.course = (float) ((heading + Sea.turn(heading, p.course) * Math.max(0, age - 2 * 60000) / (POINTS - 2 * 60000) + 360) % 360);
         return p;
+    }
+
+    private Passage.Clock sights;
+    private Sea.Way sightsFor;
+    private long sightsLeaves, sightsLands;
+
+    /** When it is where, if its way leads through a canal or to a glacier; else null. */
+    private Passage.Clock clock(long leaves, long lands) {
+        if (sightsFor != way || sightsLeaves != leaves || sightsLands != lands) { sights = Passage.clock(way, leaves, lands); sightsFor = way; sightsLeaves = leaves; sightsLands = lands; }
+        return sights;
     }
 
     private void along(Place p, double km) {

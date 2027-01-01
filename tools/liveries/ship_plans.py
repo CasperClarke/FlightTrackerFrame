@@ -7,6 +7,8 @@ known. And lines Q page: MMSI, "crew", "shore" or "radar", and what Crew Center 
 (schiffsradar24.de) calls that ship's page, for the frames and for plans.sh. From pages.txt: new ships are added there by hand, these pages link to them:
 https://crew-center.com/cruise-ship-itineraries (AIDA's have no days), https://www.onshoreday.com/hub-sitemap.xml, https://schiffsradar24.de/page-sitemap.xml.
 
+A stop like *canal is a place that the ship sails through and is seen from it: a "pass" of ship_scenes.py.
+
 Every ship has a line, "-" when there is nothing. CruiseTimetables.com keeps Claude out, so Claude never
 reads it. Its part, timetables.txt, is a list that Zack made with tools/look/get-cruise-schedules.ps1; the frames read that site themselves.
 """
@@ -15,9 +17,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def lines(say=print):
+    from ship_calls import DAYS, sights
     from ship_fleet import fleet
     ships = {}
     with open(os.path.join(HERE, 'plans.txt'), encoding='utf-8') as f: rows = [l.split() for l in f if l.strip() and l[0] != '#']
+    # A ship that only comes to Colon for an evening has been in the canal since the morning, as far as Gatun Lake and back: a partial transit. Few lists say so.
+    days = [(r[0], r[2]) for r in rows]
+    rows += [[r[0], '*canal', r[2], '-1', '-1'] for r in rows if r[1] == 'PAONX' and int(r[3]) >= 16 * 60 and int(r[3]) < int(r[4]) <= 23 * 60 and days.count((r[0], r[2])) == 1]
+    had = {(r[0], r[1], r[2]) for r in rows}
+    rows += [r for r in sights(D.date.today() + D.timedelta(DAYS)) if (r[0], r[1], r[2]) not in had]
+    rows.sort(key=lambda r: (r[0], r[2], int(r[3])))
     first = min(D.date.fromisoformat(r[2]) for r in rows)
     for mmsi, port, day, comes, goes in rows: ships.setdefault(mmsi, []).append('%s %d %s %s' % (port, (D.date.fromisoformat(day) - first).days, comes, goes))
     ids = sorted({f[0].split(',')[0] for f in fleet()})

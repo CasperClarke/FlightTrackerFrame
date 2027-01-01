@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -108,6 +109,7 @@ final class Sea {
         final double[][] at;
         static final double USUAL = 17;     // Knots at sea, when nothing else is known.
         final double[] far;
+        List<Passage> passages = Collections.emptyList();  // Where it takes its time on purpose: in a canal, at a glacier.
         double bend;           // Up to here, in km, it only goes straight on.
 
         private final double out, in;        // How much of it is a channel, at its start and at its end, in km.
@@ -294,6 +296,9 @@ final class Sea {
             double a = v[i - 1], b = a + (v[i] - a) * k, mid = Math.abs(b - a) < 0.01 ? a : (b - a) / Math.log(b / a);
             return t[i - 1] + (x[i] - x[i - 1]) * k / 1.852 / mid + turning(i) * k;
         }
+
+        /** How many hours it takes up to there. */
+        double hours(double km, double knots) { pace(knots); return until(km); }
 
         /** How far it has come, in km, after so many hours at so many knots at sea. */
         double gone(double hours, double knots) {
