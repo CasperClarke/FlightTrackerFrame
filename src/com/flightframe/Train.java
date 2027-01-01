@@ -193,7 +193,7 @@ final class Train {
         float to = at1 + went * hours;
         return goes < 1 && behind > 0 ? Math.min(km, to) : to;
     }
-    private float went, lastKm;  // Km an hour that it is drawn with, and where it should have been then.
+    private float went = -1, lastKm;  // Km an hour that it is drawn with, -1 before it was on a track, and where it should have been then.
     private static final float EASY = 0.1f, MORE = 0.35f;  // So much faster than the real one where it is behind, and slower where it is ahead.
     private static final float HOP = 15, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
     private static final long UNSEEN = 30000;
@@ -213,7 +213,7 @@ final class Train {
         Place p = place;
         p.gone = now - at > OLD;
         p.stands = waiting || done || (last != null && last.here && !reckoned ? now < last.departs() || last.departs() <= at : reckoned ? now < last.departs() : still > 0);
-        if (settled && p.stands && lag == 0 && went == 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
+        if (settled && p.stands && lag == 0 && went <= 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
         settled = true;
         if (held || way == null && !judged && !free && goodX != 0) { if (goodX != 0) { p.x = goodX; p.y = goodY; } p.km = -1; p.guess |= held && judged; settled = false; placedAt = now; return p; }
         if (way == null) {
@@ -235,7 +235,7 @@ final class Train {
                 else if (far < 1.5) { shiftX = p.x - way.x(km); shiftY = p.y - way.y(km); shiftAt = now; }
                 else hopAt = now;
             }
-            if (p.x == 0 || hopAt == now || now - placedAt >= UNSEEN) went = pacing(now);
+            if (went < 0 || p.x == 0 || hopAt == now || now - placedAt >= UNSEEN) went = pacing(now);
         } else if (now - placedAt > UNSEEN) { lag = 0; went = pacing(now); }
         else lag = closer(km, now) - km;
         placedAt = now;
