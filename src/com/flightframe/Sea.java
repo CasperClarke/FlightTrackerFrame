@@ -651,6 +651,10 @@ final class Sea {
         }
     }
 
+    // The same for all parts of a row. Worked out once, as on Android 6 that was a third of the work for a way.
+    private final double[] rowCos = new double[DOWNWARD];
+    private final float[] rowEast = new float[DOWNWARD], rowSlant = new float[DOWNWARD];
+
     private int[] parts(double[] from, double[] to, float[] cost) {
         int r1 = fineRow(from[0]), c1 = fineColumn(from[1]), r2 = fineRow(to[0]), c2 = fineColumn(to[1]);
         if (place[(r2 >> 4) * WIDE + (c2 >> 4)] == 0 || place[(r1 >> 4) * WIDE + (c1 >> 4)] == 0) return null;
@@ -665,8 +669,13 @@ final class Sea {
             partCame[n] |= 16;
             if (n == end) break;
             int cell = squares[n / 256], r = (cell / WIDE) * FINE + (n & 255) / FINE, c = (cell % WIDE) * FINE + (n & 15);
-            double cos = Math.cos(Math.toRadians(fineLat(r)));
-            float east = (float) (1.7375 * cos), slant = (float) Math.hypot(east, 1.7375);
+            if (rowCos[r] == 0) {
+                rowCos[r] = Math.cos(Math.toRadians(fineLat(r)));
+                rowEast[r] = (float) (1.7375 * rowCos[r]);
+                rowSlant[r] = (float) Math.hypot(rowEast[r], 1.7375);
+            }
+            double cos = rowCos[r];
+            float east = rowEast[r], slant = rowSlant[r];
             for (int d = 0; d < 8; d++) {
                 int nr = r + DOWN[d], nc = (c + OVER[d] + ACROSS) % ACROSS;
                 if (nr < 0 || nr >= DOWNWARD || place[(nr >> 4) * WIDE + (nc >> 4)] == 0) continue;
@@ -722,6 +731,9 @@ final class Sea {
         for (int r = 0; r < TALL; r++) { east[r] = (float) (27.8 * Math.cos(Math.toRadians(80 - (r + 0.5) / 4))); slant[r] = (float) Math.hypot(east[r], 27.8); }
         int[] ends = new int[lanes.size() * 2];
         for (int i = 0; i < lanes.size(); i++) { double[][] at = lanes.get(i).at; ends[2 * i] = cell(at[0][0], at[0][1]); ends[2 * i + 1] = cell(at[at.length - 1][0], at[at.length - 1][1]); }
+        double[] sin = new double[TALL], cos = new double[TALL], aside = new double[WIDE];
+        for (int r = 0; r < TALL; r++) { double la = Math.toRadians(lat(r * WIDE)); sin[r] = Math.sin(la); cos[r] = Math.cos(la); }
+        for (int c = 0; c < WIDE; c++) aside[c] = Math.cos(Math.toRadians(lon(c) - lonTo));
         open.add(from, 0);
         while (open.size > 0) {
             int cell = open.take();
@@ -748,8 +760,7 @@ final class Sea {
                 if (all >= cost[next]) continue;
                 cost[next] = all;
                 came[next] = (byte) d;
-                double la = Math.toRadians(lat(next));
-                double left = 6371 * Math.acos(Math.max(-1, Math.min(1, Math.sin(la) * sinTo + Math.cos(la) * cosTo * Math.cos(Math.toRadians(lon(next) - lonTo)))));
+                double left = 6371 * Math.acos(Math.max(-1, Math.min(1, sin[next / WIDE] * sinTo + cos[next / WIDE] * cosTo * aside[next % WIDE])));
                 open.add(next, all + (float) left * 0.98f);
             }
         }
