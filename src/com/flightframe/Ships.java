@@ -63,8 +63,11 @@ final class Ships {
 
     boolean late() { return startedAt > 0 && SystemClock.elapsedRealtime() - startedAt >= FIRST; }
 
+    private Ship looked;
+
     /** Called about once a second. looked: the ship that is followed, or null. */
     void tick(long now, Ship looked) {
+        this.looked = looked;
         if (!prefs.ships || !prefs.hasHome || asking || now < Launches.NO_TIME || Ship.fleet == 0) return;  // The watched ships are there before the livery file's: what was kept waits for those.
         if (startedAt == 0) startedAt = SystemClock.elapsedRealtime();
         if (!read) { read = true; asking = true; worker.execute(this::open); return; }
@@ -215,6 +218,7 @@ final class Ships {
         return true;
     }
 
+    /** Nothing else has to hear of it unless somebody waits for this ship: one way after the other is worked out for minutes, and each would have every ship placed and every card painted again. The others are placed by it within 10 seconds anyway. */
     private void work(final Ship s) {
         asking = true;
         final Ship.Leg ends = s.ends();
@@ -223,7 +227,7 @@ final class Ships {
             Sea.Way w = null;
             try { Sea x = sea.get(); if (x != null) w = s.work(x, ends); } catch (RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "way of " + s.name, e); }
             final Sea.Way done = w;
-            main.post(() -> { asking = false; s.took(done, at); s.found |= opening; version++; if (SystemClock.elapsedRealtime() < askAt) next(System.currentTimeMillis()); });
+            main.post(() -> { asking = false; s.took(done, at); s.found |= opening; if (s == looked || waiting.contains(s)) version++; if (SystemClock.elapsedRealtime() < askAt) next(System.currentTimeMillis()); });
         });
     }
 
