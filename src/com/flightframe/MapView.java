@@ -3622,7 +3622,7 @@ final class MapView extends View {
         RectF one = new RectF(x, by, visiting ? x + inner : x + inner / 2 - 5, by + 50);
         textButton(c, watched ? "Watching" : visiting ? "Watch this airport" : "Watch", one, !watched, () -> {
             if (!watched && prefs.airports.size() >= Prefs.MAX_AIRPORTS) {
-                message("Already watching " + Prefs.MAX_AIRPORTS + " airports", "Remove one in settings first", false);
+                message("Already watching " + Prefs.MAX_AIRPORTS + " airports", "Remove one in Settings, under Aircraft", false);
                 return;
             }
             if (watched) prefs.airports.remove(a.code); else prefs.airports.add(a.code);
