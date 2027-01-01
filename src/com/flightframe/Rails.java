@@ -95,13 +95,20 @@ final class Rails {
             start = far[first];
         }
 
+        /** So that it leads to where a train there with this heading goes. */
+        Way toward(float heading, double px, double py) {
+            int i = before(nearest(px, py, 0)[0]);
+            double a = Math.toRadians(heading);
+            return (x[i + 1] - x[i]) * Math.sin(a) - (y[i + 1] - y[i]) * Math.cos(a) < 0 ? back() : this;
+        }
+
         /** The other way round. Only for one piece of track. */
         private Way back() {
             int n = x.length;
             double[] px = new double[n], py = new double[n];
             for (int i = 0; i < n; i++) { px[i] = x[n - 1 - i]; py[i] = y[n - 1 - i]; }
             Way w = new Way(px, py, known);
-            w.land.add(new Object[] {0f, land.get(0)[1], length()});
+            if (!land.isEmpty()) w.land.add(new Object[] {0f, land.get(0)[1], length()});
             return w;
         }
 
@@ -344,17 +351,15 @@ final class Rails {
     synchronized Way closest(double x, double y, float most, float heading) {
         double room = most / kmPerWorld(y) + 1e-6;
         Way best = null;
-        float off = most, at = 0;
+        float off = most;
         for (int i = 0; i < km.length; i++) {
             if (from[i] < 0 || x < west[i] - room || x > east[i] + room || y < north[i] - room || y > south[i] + room) continue;
             Way w = alone(i);
             float[] near = w.nearest(x, y, 0);
-            if (near[1] < off) { off = near[1]; best = w; at = near[0]; }
+            if (near[1] < off) { off = near[1]; best = w; }
         }
         if (best == null) return null;
-        int i = best.before(at);
-        double a = Math.toRadians(heading);
-        return (best.x[i + 1] - best.x[i]) * Math.sin(a) - (best.y[i + 1] - best.y[i]) * Math.cos(a) < 0 ? best.back() : best;
+        return best.toward(heading, x, y);
     }
 
     private Way alone(int t) {

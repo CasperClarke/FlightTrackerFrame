@@ -27,6 +27,7 @@ final class Railway {
     private static final float METER = 1.5f, FIRST = 0.8f, BROAD = 1.9f;  // Then a meter is at least so many pixels long, FIRST at CARS and METER from NEAR on, and so much wider.
     private static final float NEAR = 13, PLATFORMS = 12;
     private static final float RIGHT = 1.95f;    // So many meters to the right of the line each keeps, for those that come the other way.
+    private static final float SIDING = 5;       // Or on a siding, to either side.
     private static final float[] TRACK = {0, 7.05f, -4, -11.05f, 11.05f, 18.1f};  // Where trains at one station stand, in meters to the left of its line: pairs with a platform between.
     private static final float TRACKS = 6;       // Closer than this trains run along their tracks. Farther out nobody could tell.
     private static final long LOOK_MS = 5 * 60000, TRAIN_MS = 3 * 3600000, STATION_MS = 20 * 60000, UNSEEN_MS = 5 * 60000;
@@ -141,6 +142,7 @@ final class Railway {
         for (Train r : visible) if (each || r == looked) { r.onward(rails, now); r.place(now); }
         seenNow = real;
         ways();
+        for (Train r : visible) if (r.stood >= 3 && !r.sided && !r.waiting && !r.done && (r.last == null || !r.last.here)) { siding(r); break; }
         stand(now, looked);
         if (!mine(t.guest)) return;
         long since = real - t.guestAt;
@@ -158,6 +160,19 @@ final class Railway {
         return (r.place.x != 0) && onScreen(r.x, r.y, 120);
     }
 
+    /** Whether a train that has stood on the open line for some reports may be letting another one pass. */
+    private void siding(final Train t) {
+        t.sided = true;
+        final double px = t.place.x, py = t.place.y;
+        final float course = t.place.course;
+        m.tracker.feed.askTrains(() -> {
+            int side = 0;
+            try { side = Lines.siding(context, px, py, course); } catch (IOException | RuntimeException e) { Log.w("FlightFrame", "siding", e); }
+            final int got = side;
+            m.post(() -> { Train now = train(t.id); if (now == null) now = t; if (now.still > 0) now.side = got; m.refresh(); });
+        });
+    }
+
     /** Looks for the ways of those that have none, a few at a time. */
     private void ways() {
         final List<Train> all = new ArrayList<>();
@@ -167,7 +182,7 @@ final class Railway {
         final Rails of = rails;
         m.tracker.feed.askTrains(() -> {
             final Rails.Way[] found = new Rails.Way[all.size()], other = new Rails.Way[all.size()];
-            for (int i = 0; i < found.length; i++) { Train r = all.get(i); try { found[i] = r.a == null || r.b == null ? null : of.way(r.before, r.a, r.b); if (found[i] == null || !found[i].known || found[i].nearest(r.x, r.y, 0)[1] > Train.OFF) other[i] = of.closest(r.x, r.y, Train.OFF, r.heading); } catch (RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "way", e); } }
+            for (int i = 0; i < found.length; i++) { Train r = all.get(i); try { found[i] = r.a == null || r.b == null ? null : of.way(r.before, r.a, r.b); if (found[i] == null || !found[i].known || found[i].nearest(r.x, r.y, 0)[1] > Train.OFF) { other[i] = of.closest(r.x, r.y, 0.3f, r.heading); if (other[i] == null) other[i] = Lines.closest(context, r.x, r.y, Train.OFF, r.heading); } } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "way", e); } }
             m.post(() -> {
                 long now = System.currentTimeMillis();
                 for (int i = 0; i < found.length; i++) { Train r = all.get(i); r.on(found[i], other[i]); r.place(now); }
@@ -361,7 +376,7 @@ final class Railway {
             float ax = 0, ay = 0, bx = 0, by = 0;
             if (t.docked < 1) {
                 if (w != null) {
-                    float side = -RIGHT * BROAD * meter;
+                    float side = -(t.side == 0 ? RIGHT : t.side * SIDING) * BROAD * meter;
                     spot(w, t.place.km - behind * stretch, side, real); ax = x; ay = y;
                     spot(w, t.place.km - (behind + k.metres) * stretch, side, real); bx = x; by = y;
                 } else { ax = px - fx * behind * meter; ay = py - fy * behind * meter; bx = ax - fx * k.metres * meter; by = ay - fy * k.metres * meter; }
@@ -496,7 +511,7 @@ final class Railway {
         Rails.Station near = null;
         double best = Double.MAX_VALUE;
         for (Rails.Station s : rails.stations) { double d = Math.hypot(s.x - t.place.x, s.y - t.place.y); if (d < best) { best = d; near = s; } }
-        return near == null ? "Stopped" : "Stopped near " + near.name;
+        return near == null ? "Stopped" : t.side != 0 ? "Likely on a siding near " + near.name : "Stopped near " + near.name;
     }
 
     /** For the search and the settings, by its number: "Next Denver", or what is known of it. */
