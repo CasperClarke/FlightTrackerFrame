@@ -178,6 +178,8 @@ Between ports ships take the shortest way over water on `assets/coast.bin`: the 
 
 A ship's card shows its next seven days, and the app uses them to tell where a ship is headed that doesn't say. Both come from the calendars that ports publish. **Every month:**
 
+For a ship in port the card and the port's list say when it leaves (`Calls.leaving()`): by a pilots' board if that has a time, else by the schedule. Once that time is past and the ship is still there it says "Was due out", for up to 12 hours. Without a time it says that it isn't known; the app's own guess from a ship's habits is never shown as one.
+
 ```
 python tools/look/calendars.py            # some minutes; needs pdftotext, from poppler-utils
 python tools/liveries/ship_rhythm.py STOPS.json      # the same file as for ship_usual.py, with new stops

@@ -1006,19 +1006,19 @@ final class Harbor {
         Ship.Port in = p.how == Ship.DOCKED ? p.in : null;
         boolean here = false, said = s.listed || s.to == null || s.to == in || p.how == Ship.LATE || p.lands <= now;  // Whether these two already have a line.
         for (Calls.Call c : all) {
-            if (c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR) here = true;
+            if (c.at(in, now)) here = true;
             if (c.port == s.to && c.begins() - Calls.DAY < p.lands && p.lands < c.over() + Calls.DAY) said = true;
         }
         int bare = -1;  // The first of the days without anything.
         for (int d = today; d <= today + DAYS; d++) {
             List<Stop> some = new ArrayList<>();
             if (d < today + DAYS) {
-                if (d == today && in != null && !here) some.add(new Stop(day(d, today, true), in.name, "In port now", true));
+                if (d == today && in != null && !here) some.add(new Stop(day(d, today, true), in.name, leaves(s, in, now), true));
                 if (d == today && p.how == Ship.LATE) some.add(new Stop(day(d, today, true), p.in.name, "Was due " + when(p.lands, p.in), false));
                 for (Calls.Call c : all) {
                     if (c.day != d && !(d == today && c.day < d)) continue;
-                    boolean on = c.port == in && c.begins() - 12 * Ship.HOUR <= now && now < c.over() + 12 * Ship.HOUR;
-                    some.add(new Stop(day(d, today, true), c.port.name, hours(c, on), on));
+                    boolean on = c.at(in, now);
+                    some.add(new Stop(day(d, today, true), c.port.name, on ? leaves(s, in, now) : hours(c), on));
                 }
                 if (!said && (s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands)) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands, s.to.zone()), false)); said = true; }
             }
@@ -1050,13 +1050,19 @@ final class Harbor {
         return from != null && Geo.km(from.lat, from.lon, next.lat, next.lon) > 8 * 24 * (comes - left);
     }
 
+    /** What is known about when a ship leaves the port it lies in. */
+    private String leaves(Ship s, Ship.Port in, long now) {
+        Calls.Leaving l = Calls.leaving(s, in, now);
+        return l == null ? "Leaving time not known" : (l.at < now ? "Was due out " : l.likely ? "Likely leaves " : "Leaves ") + when(l.at, in);
+    }
+
     /** On the port's own clock, as the ship's guests know it, and then on the frame's. */
-    private String hours(Calls.Call c, boolean on) {
+    private String hours(Calls.Call c) {
         if (c.arrives > 0 && c.leaves > 0) {
             String[] s = Times.span(c.arrives, c.leaves, c.clock(), m.prefs.here(), m.prefs.wholeDay);
             return s[0] + (s[1] == null ? "" : " (" + s[1] + ")");
         }
-        return on ? "In port now" : c.arrives > 0 ? "From " + m.prefs.time(c.arrives, c.clock()) : c.leaves > 0 ? "Until " + m.prefs.time(c.leaves, c.clock()) : c.likely ? "Likely" : "Time not listed";
+        return c.arrives > 0 ? "From " + m.prefs.time(c.arrives, c.clock()) : c.leaves > 0 ? "Until " + m.prefs.time(c.leaves, c.clock()) : c.likely ? "Likely" : "Time not listed";
     }
 
     /** The picture on a ship's card. The first time it appears when all of it is painted, not the pier before the ship. */
@@ -1086,6 +1092,12 @@ final class Harbor {
         String bound = s.to == null || docked && p.in == s.to ? "" : s.to.name + (p.lands > 0 ? ", " + when(p.lands, s.to) : "");
         String[][] lines = {docked ? new String[] {p.how == Ship.LATE ? "Was due in" : "In port", p.how == Ship.LATE ? p.in.name + ", " + when(p.lands, p.in) : p.in.name} : origin == null ? null : new String[] {"From", origin.name},
             {docked ? s.usual ? "Likely next" : "Next" : s.usual ? "Likely to" : "To", bound.isEmpty() ? docked || s.said.isEmpty() ? "Not known yet" : Ships.nice(s.said) : bound}};
+        if (p.how == Ship.DOCKED && !lost) {
+            Calls.Leaving l = Calls.leaving(s, p.in, System.currentTimeMillis());
+            boolean late = l != null && l.at < System.currentTimeMillis();
+            lines = new String[][] {lines[0], {late ? "Was due out" : l != null && l.likely ? "Likely leaves" : "Leaves", l == null ? "Not known yet" : when(l.at, p.in)}, lines[1]};
+            if (!listed) body += 26;
+        }
         if (lost) { String was = Party.bound(s); lines = new String[][] {{"Lost, partying in", p.in.name}, {"Was bound for", was.isEmpty() ? "Nobody knows" : was}}; }
         float tight = 1;
         if (listed) {
@@ -1116,11 +1128,10 @@ final class Harbor {
         y += 60;
         if (listed) week(c, week, x, y - 4, inner, tight);
         else {
-            if (lines[0] != null) {
-                line(c, lines[0][0], lines[0][1], x, y, inner);
-                y += 26 + more(lines[0][0], lines[0][1], inner);
+            for (String[] l : lines) if (l != null) {
+                line(c, l[0], l[1], x, y, inner);
+                y += 26 + more(l[0], l[1], inner);
             }
-            line(c, lines[1][0], lines[1][1], x, y, inner);
         }
         String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (s.posted && s.in != null ? p.guess ? "Estimated. Pilots' board " : "In port by the pilots' board " : p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
             + (listed ? ". Port times, can change" : p.guess && !s.supposed() && !s.said.isEmpty() ? ", bound for " + s.said : "");
@@ -1228,7 +1239,7 @@ final class Harbor {
         for (int i = from; i < Math.min(many, from + n); i++, y += row) {
             final Ship s = all.get(i);
             Ship.Place p = place(s);
-            row(c, s.brief(), s.id(), new RectF(x - 12, y, x + inner + 12, y + row), Party.at(p) ? "Heard " + ago(s) : here ? p.how == Ship.LATE ? "Was due " + when(p.lands, p.in) : p.guess ? "Estimated" : "" : when(p.lands, s.to), () -> open(s.id()));
+            row(c, s.brief(), s.id(), new RectF(x - 12, y, x + inner + 12, y + row), Party.at(p) ? "Heard " + ago(s) : here ? p.how == Ship.LATE ? "Was due " + when(p.lands, p.in) : p.guess && Calls.leaving(s, p.in, System.currentTimeMillis()) == null ? "Estimated" : leaves(s, p.in, System.currentTimeMillis()) : when(p.lands, s.to), () -> open(s.id()));
         }
         return y + (from + n - many > 0 && from > 0 ? (from + n - many) * row : 0);
     }
