@@ -184,7 +184,7 @@ final class Scene extends View {
         } else if (train != null) {
             float dark = dark(Geo.lat(train.place.y), Geo.lon(train.place.x));
             sky(c, 0, W, 0, dark);
-            rail.draw(c, W, m.unit, dark);
+            rail.draw(c, W, m.unit, dark, m.forecast.at(Geo.lat(train.place.y), Geo.lon(train.place.x), System.currentTimeMillis()));
             c.restore();
             words(c, said[0], said[1], said[2]);
             wait = 0;
