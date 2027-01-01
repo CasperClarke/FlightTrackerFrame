@@ -44,6 +44,7 @@ Every store has a fixed size. Something new needs one too:
 | Lights, `Lights.java` | 2 MB |
 | What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing from 3 minutes after such a card is closed; 1.6 MB for the map of lands and coasts |
 | Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
+| Boston's trains, `City.java` | 400 trains; lines and stations are a file of 36 KB, subway cars and tunnels are 95 KB of the livery file, read only then. An open card has up to 12 pictures of cars and 2 of what is behind; they go when it closes. Nothing while switched off, or 3 minutes after the map left Boston |
 | What passes behind an aircraft, painted, on disk, `Scenery.java` | no set limit: as many as there are drawings in their sizes, 1 to 3 MB. Gone when the app or the livery file changes |
 | Map pictures on disk, `Tiles.java` | 1.5 GB, less where under 2 GB would stay free; 180 days |
 
@@ -82,6 +83,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
 | Open-Meteo | 10,000 a day | waves once an hour, time zone once a day. The weather in the picture of an open card every 30 minutes, or 12 km farther on (78 km for an aircraft above the weather), at most 20 questions an hour; after a failure 2 to 15 minutes of rest, 15 at once when it refuses. Planes, trains and ships share that |
 | Amtraker (trains) | nothing stated; a hobby project | only with trains switched on: all trains (120 KB) every 4 minutes while one can be seen, else every 15; the one on the card once a minute (1 KB), a watched one every 2. After a failure 1 to 30 minutes of rest |
+| MBTA (Boston's trains) | 20 a minute without a key | only with Boston trains switched on and while the map shows them: all trains with the numbers of their cars (11 KB) every 30 to 35 s, every 2 minutes at night with nobody there; the train or station on the card once a minute (1 to 3 KB). 3 a minute, so 6 frames fit; up to 12 while somebody taps one after another, at most one every 6 s. After a failure 1 to 30 minutes of rest, by chance |
 | GitHub | | once a night between 2 and 5 AM |
 
 What the services allow was read in December 2026. Read their pages again before you ask for more. Requests say `FlightFrame/1.0` and nothing about the owner.

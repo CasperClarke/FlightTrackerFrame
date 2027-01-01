@@ -714,7 +714,8 @@ final class Railway {
         Train t = train(m.tracker.guest);
         if (t != null) { if (every && t.all != null) stops(c, t, draw); else trainCard(c, t, draw); return; }
         Rails.Station s = station(m.tracker.guest);
-        if (s != null) stationCard(c, s, draw);
+        City.Stop city = m.subway.beside(s);
+        if (city != null) m.subway.board(c, city, s.name, leaving(s), draw); else if (s != null) stationCard(c, s, draw);
     }
 
     private String pagesOf = "";
@@ -833,6 +834,21 @@ final class Railway {
         if (on) m.tracker.hold(t.id); else m.tracker.unwatched(t.id);
         m.message(on ? "Watching " + t.title() : "No longer watching " + t.title(), on ? "The map follows it whenever it runs" : "It's off your list", false);
         m.panels.invalidate();
+    }
+
+    /** The trains that leave there, for the card of a station that a city's own trains share: when, where to, and what a tap does. */
+    private List<Object[]> leaving(Rails.Station s) {
+        List<Object[]> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (final Train t : source.all) {
+            Train.Stop in = t.at(), stop = in != null && same(in.code, s) ? in : null;
+            if (t.done || !t.shown(now)) continue;
+            for (Train.Stop p : t.next) if (stop == null && same(p.code, s)) stop = p;
+            if (stop == null || !t.next.isEmpty() && stop == t.next.get(t.next.size() - 1)) continue;  // It ends there.
+            long at = stop == in ? Math.max(stop.departs(), now) : Math.max(stop.departs(), stop.comes > 0 ? stop.comes : stop.planned) + t.slip(now);
+            if (at > 0) out.add(new Object[] {at, t.title() + " to " + t.to, (Runnable) () -> m.pick(t.id)});
+        }
+        return out;
     }
 
     private void stationCard(Canvas c, final Rails.Station s, boolean draw) {

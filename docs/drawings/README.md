@@ -9,6 +9,7 @@ Everything the frame draws of planes, rockets, spacecraft, ships and ports comes
 | Cruise ships | [ships.md](ships.md) |
 | Ports: berths, the way in, turning basins, anchorages, landmarks, the sea chart | [ports.md](ports.md) |
 | Trains, what passes behind them on the card, platforms | [trains.md](trains.md) |
+| Subway cars and streetcars, tunnels and stations | [metros.md](metros.md) |
 
 How frames fetch and check the file, and how it is published: [LIVERIES.md](../../LIVERIES.md).
 
@@ -36,9 +37,10 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `U` | what passes behind an aircraft: airports, runway, apron, fields, sea, clouds | `airside.py` |
 | `ZS`, `ZT` | stations, and the tracks between them | `tracks.txt`, made with `tools/tracks/` |
 | `ZV` | routes of trains where the world tour stops | `trains.py` |
+| `mV`, `mF`, `mD`, `mB` | subway cars, which numbers they have, what a line usually runs, tunnels and stations | `metros.py` |
 | `Q` | lists: launch sites, orbits, crews' ways home, flame colors, legs, the catch tower's sizes, aircraft to point out, the world tour, the sea chart, when ships call where | `tables.py`; `assets/rare.txt`, `assets/tour.txt`; `ship_calls.py` with `calls.txt` |
 
-An older app skips lines it doesn't know. A new kind of line therefore needs a new letter or a new name in `Q`, never a changed old line. `Q`, landing places, legs and the sleigh are used from version 1.14.0 on, `E` from 1.10.0, `I` from 1.11.0, `K` and `J` from 1.8.0.
+An older app skips lines it doesn't know. A new kind of line therefore needs a new letter (the large ones are all taken: a small one) or a new name in `Q`, never a changed old line. `Q`, landing places, legs and the sleigh are used from version 1.14.0 on, `E` from 1.10.0, `I` from 1.11.0, `K` and `J` from 1.8.0.
 
 ## What still needs a new version of the app
 

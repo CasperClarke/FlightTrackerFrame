@@ -77,6 +77,10 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   with the train in front of the land it goes through, in the weather there; tap a station
   for the trains there and on their way. **Watch** up to 6: the map follows one while it is under way and leaves it while it stands for long.
   The world tour stops at them too. Positions are some minutes old when they come; in between, the app works out where a train should be.
+- **Boston's own trains.** Off until switched on in **Settings > Trains > Boston trains**. Once the map is over Boston and close enough, it shows the lines
+  of the subway, the streetcars and the commuter trains in their colors, and every train on them. Tap one for where it goes, its next stations and when it gets there; the map follows it.
+  The card of a subway train or streetcar shows its own cars with their numbers, going through the tunnel or standing at the station. When nobody says which cars it has, it shows what that line usually runs.
+  Tap a station for the next trains that leave it, and one of those to follow it. Where Amtrak stops too, its trains are in the same list.
 - **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, trains, stations, spacecraft and launches. While somebody types,
   ships and ports whose names fit are offered with what they are and where the ship is: a part of the name is enough, other spellings work (ST THOMAS, CHARLOTTE AMALIE), and with a small mistake it
   asks what was meant. Tap one to go there, as with a tap on the map: a port, or a ship in port, with all the ships around it. A ship nobody has heard yet is asked for first, and the map goes there if it is heard within two minutes.
@@ -374,6 +378,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Weather in the picture on the card of an aircraft, a ship or a train | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. While the card is open every 30 minutes, or sooner when it has moved on; at most 20 questions an hour. Whether it rains or snows is taken from the radar below while the map shows it |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Passenger trains | [Amtraker](https://amtraker.com): Amtrak, VIA Rail Canada and Brightline | ODC-By, credit shown on the map; no key. Only with trains switched on: all of them every 4 minutes while one can be seen, else every 15, the one on the card once a minute |
+| Boston's trains, and their lines and stations (`assets/boston.txt`) | [MBTA](https://www.mbta.com/developers), provided by MassDOT | [MassDOT Developers License Agreement](https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf), credit shown on the map, no logos; no key. Only with Boston trains switched on and while the map shows them: all of them every 30 seconds, what the card of a train or station shows once a minute |
 | Railroad lines, in the livery file and `assets/rails.bin` | [North American Rail Network](https://catalog.data.gov/dataset/north-american-rail-network-lines1) of the US Department of Transportation | public domain |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
@@ -512,6 +517,8 @@ the listed destination for 191 of 197.
 | `Train.java`, `Run.java`, `Trains.java` | a train and where it should be by now; how it gains speed and brakes; when trains are asked for, and reading the answers |
 | `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |
 | `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
+| `Metro.java`, `MetroScene.java`, `tools/liveries/metros.py` | what subway cars and tunnels look like, which car has which number, and the moving picture on the card; the script that draws them |
+| `City.java`, `Subway.java`, `assets/boston.txt`, `tools/make_boston.py` | Boston's lines, stations and trains and where each should be by now; drawing and asking for them, and the card; the script that makes the lines |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
 | `Ground.java`, `Overlay.java` | the map drawn by the graphics chip itself, and the panels as pictures on top of it |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |

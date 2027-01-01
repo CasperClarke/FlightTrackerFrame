@@ -727,7 +727,7 @@ final class Tracker implements Feed.Listener {
     boolean justLooking() { return boat() && !touring && !resting(); }
 
     /** A launch that is still to come is likewise only looked at for a while. */
-    private static boolean mooring(String id) { return Harbor.mine(id) || Railway.mine(id) || Space.ahead(id); }
+    private static boolean mooring(String id) { return Harbor.mine(id) || Railway.mine(id) || Subway.mine(id) || Space.ahead(id); }
 
     /** Whether a watched aircraft is up that the map would follow, were there no ship. */
     boolean watchedUp() { for (Watch w : watches) if (wanted(w)) return true; return false; }

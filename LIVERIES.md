@@ -102,6 +102,7 @@ It takes a file only when all of this holds, and otherwise keeps the one it has:
 - The download matches the checksum in `latest.json`, and the file carries the same number.
 - It has at least 80% as many shapes, paints, tail numbers, names, rockets, spacecraft, ships and ports as the frame has now, and everything it refers to is there. So a few can go, but not a whole kind. From version 1.14.0 on the same goes for landmarks of ports and each kind of list. (Version 1.10.0 doesn't count rockets and spacecraft, and takes a file without any ships.)
 - It is at most 12 MB unpacked. Version 1.10.0 and older take 6 MB and otherwise keep the file they have.
+- Its subway cars, if it has any, are at least 80% as many lines as the frame has now, and each can be drawn. A file without any leaves the app's own in use.
 - The frame can draw every shape, from the side and from above, and every paint in it. This happens in the background, at a small size.
 
 A file that fails three times is left alone. An app release with a higher number replaces the download.
