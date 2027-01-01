@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 26 checks of destinations, landings, searches, orbits, ships' schedules, time zones | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 29 checks of destinations, landings, searches, orbits, ships' schedules, the Panama Canal, time zones | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
@@ -36,7 +36,10 @@ bash tools/sim/sim.sh StayTest port      # one
 | `KeepTest` | centering keeps the zoom |
 | `ZoomTest` | the automatic zoom while a plane climbs, cruises and lands |
 | `TourTest` | the world tour: starting, stopping, what may interrupt it, how little it asks |
+| `RecallTest` | the list of the tour's last stops |
 | `StepTest` | nothing jumps from one picture to the next. `wild1` and `wild2` press at random for 5 minutes each, and only run by name |
+| `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
+| `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
 | `TapTest` | presses everything there is, with ships on, with ships off, and upright |
 
 Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.

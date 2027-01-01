@@ -185,6 +185,35 @@ final class Net {
         }
     }
 
+    interface Reader<T> { T read(InputStream in) throws IOException; }
+
+    /** For answers that are read while they come in, so that they are never held whole. */
+    static <T> T read(String url, final int most, Reader<T> reader) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", "FlightFrame/1.0");
+        final long until = SystemClock.elapsedRealtime() + 90000;
+        try {
+            int code = c.getResponseCode();
+            if (code != 200) throw new HttpError(code, c.getHeaderField("Retry-After"));
+            try (InputStream in = new java.io.FilterInputStream(c.getInputStream()) {
+                private int had;
+                private int count(int n) throws IOException {
+                    if (n > 0 && (had += n) > most) throw new TooLarge();
+                    if (SystemClock.elapsedRealtime() > until) throw new IOException("reply too slow");
+                    return n;
+                }
+                @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count(1); return b; }
+                @Override public int read(byte[] to, int from, int n) throws IOException { return count(super.read(to, from, n)); }
+            }) { return reader.read(in); }
+        } catch (IOException | RuntimeException e) {
+            c.disconnect();
+            throw e;
+        }
+    }
+
     static String text(String url) throws IOException { return new String(get(url), "UTF-8"); }
 
     /** Keeps requests to one service apart, and leaves it alone for a while after it refuses or fails. */

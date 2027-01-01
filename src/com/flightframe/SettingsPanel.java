@@ -64,6 +64,10 @@ final class SettingsPanel extends FrameLayout {
         void space(String word);
         /** The launches that are coming, among others. */
         Space space();
+        /** The trains and stations that are known. */
+        Railway railway();
+        /** Moves the map to a train or a station. */
+        void train(String id);
         void drill();
         void close();
     }
@@ -71,7 +75,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7;
+    static final int WATCHING = 0, AIRPORTS = 1, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7, TRAINS = 8;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -272,9 +276,12 @@ final class SettingsPanel extends FrameLayout {
         main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Space", "Map", "Frame"}, tab, 22, i -> { tab = i; removed = null; showMain(); });
+        final int[] tabs = {WATCHING, AIRPORTS, SHIPS, TRAINS, SPACE, MAP, FRAME};
+        int chosen = 0;
+        for (int i = 0; i < tabs.length; i++) if (tabs[i] == tab) chosen = i;
+        segments(box, new String[] {"Aircraft", "Airports", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == AIRPORTS) airportsPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -366,6 +373,69 @@ final class SettingsPanel extends FrameLayout {
             undo(page, r[1], () -> prefs.sail(Ship.add(Long.parseLong(r[0]), r[1]), true));
         }
         portsPart(page);
+    }
+
+    private void trainsPage(LinearLayout page) {
+        toggle(group(page), "Passenger trains", "Show Amtrak, Brightline and VIA Rail trains on the map", prefs.trains, true, () -> prefs.trains = !prefs.trains);
+        if (!prefs.trains) return;
+        int n = prefs.rides.size();
+        TextView tip = label(n == 0 ? "Add a train and the map will follow it whenever it runs" : "Tap a train to find it on the map", 15, SOFT, regular);
+        tip.setPadding(px(4), 0, 0, 0);
+        page.addView(tip, spaced(14));
+        for (int i = 0; i < n || (i == n && n < Prefs.MAX_TRAINS); i += 2) {
+            LinearLayout line = new LinearLayout(activity);
+            for (int j = i; j < i + 2; j++) line.addView(j < n ? train(prefs.rides.get(j)) : j == n && n < Prefs.MAX_TRAINS ? add("+  Add a train", this::showTrain) : new View(activity), cell(j > i));
+            page.addView(line, spaced(10));
+        }
+        if (removed != null && removed.indexOf(' ') > 0) {
+            final String[] r = removed.split(" ", 2);
+            undo(page, r[1] + " " + Railway.number(r[0]), () -> prefs.ride(r[0], r[1], true));
+        }
+    }
+
+    private View train(final String kept) {
+        final String key = kept.substring(0, kept.indexOf(' ')), name = kept.substring(kept.indexOf(' ') + 1) + " " + Railway.number(key);
+        String[] state = Times.halves(host.railway().state(key));
+        LinearLayout t = chip(name, state[1] == null ? state[0] : state[0] + "\n" + state[1], "Remove " + name, () -> {
+            prefs.ride(key, "", false);
+            removed = kept;
+            host.settingsChanged();
+        });
+        t.setBackground(touchable(0x1fffffff, 0x40ffffff, 22));
+        t.setOnClickListener(v -> { host.close(); host.train(key); });
+        return t;
+    }
+
+    private void showTrain() {
+        at = OTHER;
+        keyboard("Add a train", "Enter the train's name or number, like Acela or 2162", true, "Search", this::findTrain);
+    }
+
+    private void findTrain(String s) {
+        results.removeAllViews();
+        List<Train> found = host.railway().like(s);
+        final String number = s.trim();
+        if (found.isEmpty() && number.matches("\\d{1,4}")) { addTrain("T" + number, "Amtrak"); return; }  // It may run tomorrow.
+        if (found.isEmpty()) { warn(number.length() < 2 ? "Enter a name or number first." : "No train with that name is running now. You can also add one by its number."); return; }
+        if (found.size() == 1) { addTrain(found.get(0).key(), found.get(0).name()); return; }
+        note.setTextColor(SOFT);
+        note.setText(found.size() > 4 ? found.size() + " trains. Choose one, or enter its number" : "Choose the train");
+        for (final Train t : found.subList(0, Math.min(4, found.size()))) {
+            TextView b = button(t.title() + ", " + t.from + " to " + t.to, false, v -> addTrain(t.key(), t.name()));
+            b.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = px(6);
+            results.addView(b, lp);
+        }
+    }
+
+    private void addTrain(String key, String name) {
+        if (prefs.rides(key)) { warn(name + " " + Railway.number(key) + " is already on your list."); return; }
+        if (prefs.rides.size() < Prefs.MAX_TRAINS) { prefs.ride(key, name, true); prefs.held = key; }  // The map goes there, as after Watch on its card.
+        prefs.save();
+        removed = null;
+        host.settingsChanged();
+        showMain();
     }
 
     /** The watched ports, on the same page as the ships. */
@@ -731,7 +801,7 @@ final class SettingsPanel extends FrameLayout {
         toggle(g, "Weather", "Show rain, snow and storms where radar is available", prefs.weather, () -> prefs.weather = !prefs.weather);
         toggle(g, "Clouds", "Show clouds from satellite images, updated hourly", prefs.clouds, () -> prefs.clouds = !prefs.clouds);
 
-        toggle(g, "World tour", "Visit cool planes" + (prefs.ships ? " and ships" : "") + " around the world when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
+        toggle(g, "World tour", "Visit cool planes" + (prefs.ships && prefs.trains ? ", ships and trains" : prefs.ships ? " and ships" : prefs.trains ? " and trains" : "") + " around the world when nothing is being followed", prefs.tour, () -> prefs.tour = !prefs.tour);
 
         toggle(g, "Rare aircraft", "Show an alert when a rare plane is nearby", prefs.rare, () -> prefs.rare = !prefs.rare);
 
@@ -1397,9 +1467,11 @@ final class SettingsPanel extends FrameLayout {
     private void showFind(String before) {
         finding = true;
         operated = null;
-        keyboard("Search", "Search for a flight, tail number, cruise ship, port or spacecraft", true, "Search", this::find);
+        keyboard("Search", prefs.trains ? "Search for a flight, tail number, ship, port, train, station or spacecraft" : "Search for a flight, tail number, cruise ship, port or spacecraft", true, "Search", this::find);
         spots();
-        Named.space(host.space().things(System.currentTimeMillis()));
+        List<Named.Thing> things = host.space().things(System.currentTimeMillis());
+        things.addAll(host.railway().things());
+        Named.space(things);
         type(before);
     }
 
@@ -1408,7 +1480,7 @@ final class SettingsPanel extends FrameLayout {
     private static final int OFFERS = 4;
     private Offer[] offers;  // Only while flights, ships and ports are searched for.
 
-    private static final int PLANE = 0, SHIP = 1, PORT = 2, CRAFT = 3, ROCKET = 4;
+    private static final int PLANE = 0, SHIP = 1, PORT = 2, CRAFT = 3, ROCKET = 4, TRAIN = 5, STATION = 6;
 
     private final class Offer extends LinearLayout {
         private final TextView name = label("", 19, TEXT, medium), detail = label("", 14, SOFT, regular);
@@ -1463,6 +1535,16 @@ final class SettingsPanel extends FrameLayout {
                 p.addRect(10, 17, 29, 20.6f, android.graphics.Path.Direction.CW);
                 p.addRect(13, 12.8f, 25, 15.8f, android.graphics.Path.Direction.CW);
                 p.addRect(20, 8.5f, 23.5f, 11.8f, android.graphics.Path.Direction.CW);
+            } else if (what == TRAIN || what == STATION) {
+                boolean small = what == STATION;
+                if (small) { p.addRect(8, 11, 32, 13.6f, android.graphics.Path.Direction.CW); p.addRect(10, 13.6f, 12, 31, android.graphics.Path.Direction.CW); p.addRect(28, 13.6f, 30, 31, android.graphics.Path.Direction.CW); p.addRect(8, 31, 32, 33, android.graphics.Path.Direction.CW); c.drawPath(p, paint); p.reset(); c.translate(20, 24); c.scale(0.55f, 0.55f); c.translate(-20, -20); }
+                p.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+                p.addRoundRect(new android.graphics.RectF(12.5f, 7.5f, 27.5f, 28), 4, 4, android.graphics.Path.Direction.CW);
+                p.addRoundRect(new android.graphics.RectF(15, 11.5f, 25, 18.5f), 1.5f, 1.5f, android.graphics.Path.Direction.CW);
+                p.addCircle(16.3f, 23.6f, 1.5f, android.graphics.Path.Direction.CW);
+                p.addCircle(23.7f, 23.6f, 1.5f, android.graphics.Path.Direction.CW);
+                p.moveTo(14.5f, 29.5f); p.lineTo(17, 29.5f); p.lineTo(14, 34); p.lineTo(11.5f, 34); p.close();
+                p.moveTo(25.5f, 29.5f); p.lineTo(23, 29.5f); p.lineTo(26, 34); p.lineTo(28.5f, 34); p.close();
             } else if (what == CRAFT) {
                 c.rotate(-35, 20, 20);
                 p.addRoundRect(new android.graphics.RectF(16, 13.5f, 24, 26.5f), 2.5f, 2.5f, android.graphics.Path.Direction.CW);
@@ -1495,7 +1577,7 @@ final class SettingsPanel extends FrameLayout {
             example(0, PLANE, "AA123", "Flight number");
             example(1, SHIP, "Icon of the Seas", "Cruise ship");
             example(2, PORT, "Nassau", "Cruise port");
-            example(3, CRAFT, "Space Station", "Spacecraft");
+            if (prefs.trains) example(3, TRAIN, "Acela", "Train"); else example(3, CRAFT, "Space Station", "Spacecraft");
             note.setText(hint);
             return;
         }
@@ -1524,7 +1606,7 @@ final class SettingsPanel extends FrameLayout {
                 state = prefs.ships ? host.portState(h.port) : "";
                 about = h.also.isEmpty() ? "Cruise port" : "Port \u00b7 " + h.also;
             }
-            offers[n++].show(h.ship != null ? SHIP : h.port != null ? PORT : h.thing.orbits() || h.thing.id.startsWith("R") ? CRAFT : ROCKET, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
+            offers[n++].show(h.ship != null ? SHIP : h.port != null ? PORT : h.thing.rails() ? h.thing.id.startsWith("V") ? STATION : TRAIN : h.thing.orbits() || h.thing.id.startsWith("R") ? CRAFT : ROCKET, h.name(), state.isEmpty() ? about : about.isEmpty() ? state : about + " \u00b7 " + state, v -> go(h));
         }
         if (after) flight(n++, a);
         while (n < OFFERS) offers[n++].hide();
@@ -1548,11 +1630,12 @@ final class SettingsPanel extends FrameLayout {
 
     /** Goes to a ship, a port or something in space. */
     private void go(final Named.Hit h) {
-        final boolean orbits = h.thing != null && h.thing.orbits(), launches = h.thing != null && !orbits;
-        if (orbits ? prefs.orbits : launches ? prefs.launches : prefs.ships) {
+        final boolean orbits = h.thing != null && h.thing.orbits(), rails = h.thing != null && h.thing.rails(), launches = h.thing != null && !orbits && !rails;
+        if (orbits ? prefs.orbits : rails ? prefs.trains : launches ? prefs.launches : prefs.ships) {
             if (launches && h.thing.id.equals(Named.Thing.LIST)) { finding = false; Named.forget(); tab = SPACE; showMain(); return; }
+            if (rails && h.thing.id.length() < 2) { finding = false; Named.forget(); tab = TRAINS; showMain(); return; }
             host.close();
-            if (h.thing != null) host.space(h.thing.id); else if (h.ship != null) host.ship(h.ship); else host.port(h.port);
+            if (rails) host.train(h.thing.id); else if (h.thing != null) host.space(h.thing.id); else if (h.ship != null) host.ship(h.ship); else host.port(h.port);
             return;
         }
         typing = false;
@@ -1561,11 +1644,11 @@ final class SettingsPanel extends FrameLayout {
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(LinearLayout.VERTICAL);
         box.addView(page, spaced(20));
-        row(group(page), orbits ? "Space stations are turned off" : launches ? "Rocket launches are turned off" : "Cruise ships are turned off",
-            orbits ? "Turn them on to see spacecraft on the map" : launches ? "Turn them on to see upcoming launches" : "Turn them on to see ships and ports on the map");
-        say(page, "You can turn them off again in Settings, under " + (h.thing != null ? "Space" : "Ships") + ".");
-        page.addView(button(launches ? "Turn on" : "Turn on and show on map", true, v -> {
-            if (orbits) prefs.orbits = true; else if (launches) prefs.launches = true; else prefs.ships = true;
+        row(group(page), rails ? "Trains are turned off" : orbits ? "Space stations are turned off" : launches ? "Rocket launches are turned off" : "Cruise ships are turned off",
+            rails ? "Turn them on to see passenger trains and stations on the map" : orbits ? "Turn them on to see spacecraft on the map" : launches ? "Turn them on to see upcoming launches" : "Turn them on to see ships and ports on the map");
+        say(page, "You can turn them off again in Settings, under " + (rails ? "Trains" : h.thing != null ? "Space" : "Ships") + ".");
+        page.addView(button(launches || rails ? "Turn on" : "Turn on and show on map", true, v -> {
+            if (rails) prefs.trains = true; else if (orbits) prefs.orbits = true; else if (launches) prefs.launches = true; else prefs.ships = true;
             prefs.save();
             host.settingsChanged();
             go(h);

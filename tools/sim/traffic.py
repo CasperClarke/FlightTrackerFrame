@@ -3,7 +3,8 @@
     python3 tools/sim/traffic.py [aircraft]      how many are within 60 miles of wherever the map is (default 120); stop it with Ctrl+C
 
 Everything is made up. Aircraft fly in straight lines around any place that is asked about; N123TS crosses the USA all day, to try following with.
-Map pictures are noise, and everything else (ships, launches, weather, names) is answered with 404, as if it were down. Listens on port 8099, and the emulator reaches it as 10.0.2.2.
+Norwegian Sun is in the Gatun Locks of the Panama Canal, in a thunderstorm: search for it to see a picture with everything that moves.
+Map pictures are noise, and everything else (other ships, launches, names) is answered with 404, as if it were down. Listens on port 8099, and the emulator reaches it as 10.0.2.2.
 """
 import http.server, json, math, random, re, struct, sys, time, zlib
 
@@ -82,6 +83,11 @@ class Answers(http.server.BaseHTTPRequestHandler):
             found = None
         if found is not None:
             body = json.dumps({"ac": found, "now": int(time.time() * 1000), "total": len(found), "msg": "No error"}).encode()
+        elif "/v1/vessels" in p:
+            there = {"mmsi": 311109000, "name": "NORWEGIAN SUN", "position_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cog": 160, "heading": 160, "sog": 2, "nav_status": 0, "destination": "CRPAS"}
+            body = json.dumps({"features": [{"properties": there, "geometry": {"coordinates": [-79.918, 9.2725]}}] if "311109000" in p else []}).encode()
+        elif "/v1/forecast" in p and "weather_code" in p:
+            body = b'{"current":{"weather_code":95,"cloud_cover":100,"wind_speed_10m":15,"wind_direction_10m":90}}'
         elif p.endswith("/planet"):
             body = b'{"tiles":["https://tiles.openfreemap.org/x/{z}/{x}/{y}.pbf"]}'
         elif p.endswith(".pbf"):

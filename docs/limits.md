@@ -42,13 +42,15 @@ Every store has a fixed size. Something new needs one too:
 | Aircraft, `Shapes.java` | 10 MB |
 | Weather, `Weather.java` | 7 MB painted, 3 MB downloaded |
 | Lights, `Lights.java` | 2 MB |
+| What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing while no such card is open; 0.1 MB for the map of lands from the first card on |
+| Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
 | Map pictures on disk, `Tiles.java` | 400 MB, 60 days |
 
 ## Files
 
 | | |
 |---|---|
-| Livery file, unpacked | 12 MB, or every frame refuses it (6 MB up to 1.10.0). 7.5 MB now |
+| Livery file, unpacked | 12 MB, or every frame refuses it (6 MB up to 1.10.0). 8.1 MB now |
 | Livery file, number of shapes, paints, ships and so on | at least 80% of what the frame has |
 | Livery file, tries | 3, then it is left alone |
 | Any download | 24 MB; one day's path of an aircraft 3 MB |
@@ -65,7 +67,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 
 | Service | It allows | A frame asks |
 |---|---|---|
-| adsb.fi | 1 a second | at least 1.2 s apart. View every 8 s (16 s when wide), watched tails every 20 s. About 11 a minute, 22 while the map is moved; about 5 frames fit |
+| adsb.fi | 1 a second | at least 1.2 s apart. View every 8 s (16 s when wide), watched tails every 20 s. About 11 a minute, 22 while the map is moved; about 5 frames fit. World tour: about 9 an hour, and one a minute while its list of stops is open |
 | adsb.lol | 500 a day | when adsb.fi fails; abroad once a minute. Stops the extra questions at 200 left |
 | OpenSky | 400 credits a day, 4 a request | every 2 to 15 minutes, only in wide views |
 | FreeFlightMap | 6 a minute | once per card; delays every 10 minutes, a parked tail every 30 |
@@ -77,7 +79,8 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | NOAA OSMC (ships' weather reports) | | one question for the whole fleet every 30 minutes |
 | Pilots' boards, Cruise Port Live, Cozumel's port | Port Canaveral's wants 20 s between requests | every 20 minutes when a ship is due, else every hour |
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
-| Open-Meteo | | waves once an hour, time zone once a day |
+| Open-Meteo | 10,000 a day | waves once an hour, time zone once a day. The weather in the picture of an open card every 30 minutes, or 60 km farther on, with at least 5 minutes between two questions and 15 after a failure; planes, trains and ships share that |
+| Amtraker (trains) | nothing stated; a hobby project | only with trains switched on: all trains (120 KB) every 4 minutes while one can be seen, else every 15; the one on the card once a minute (1 KB), a watched one every 2. After a failure 1 to 30 minutes of rest |
 | GitHub | | once a night between 2 and 5 AM |
 
 What the services allow was read in December 2026. Read their pages again before you ask for more. Requests say `FlightFrame/1.0` and nothing about the owner.

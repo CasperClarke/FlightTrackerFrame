@@ -35,6 +35,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
+- **What is around it.** On its card an aircraft flies through a picture of where it is: a sky as light as it is there, the weather there
+  (clouds, rain, snow, fog, thunderstorms), and below it farmland, woods, mountains, desert, a city, ice or the sea. Above about 12,000 feet
+  the weather lies below it. Near the ground there is the runway, and parked or taxiing the airport: one of three drawings, by its size.
 - **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
   5 degrees at most and the faster the more. In level flight it is level.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
@@ -66,7 +69,12 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   stands until one higher up takes off. **Stop following** goes home two minutes later and leaves the
   aircraft that are up now alone until their next flight.
   Any other aircraft you follow by hand is let go the same way after it lands.
-- **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, spacecraft and launches. While somebody types,
+- **Passenger trains.** Off until switched on in **Settings > Trains**. Amtrak, VIA Rail and Brightline trains run along their tracks, a
+  locomotive and a few cars from far away, as many and as long as the real one when zoomed in. Tap one for its speed, how late it is and its stops,
+  with the train in front of the land it goes through, in the weather there; tap a station
+  for the trains there and on their way. **Watch** up to 6: the map follows one while it is under way and leaves it while it stands for long.
+  The world tour stops at them too. Positions are some minutes old when they come; in between, the app works out where a train should be.
+- **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, trains, stations, spacecraft and launches. While somebody types,
   ships and ports whose names fit are offered with what they are and where the ship is: a part of the name is enough, other spellings work (ST THOMAS, CHARLOTTE AMALIE), and with a small mistake it
   asks what was meant. Tap one to go there, as with a tap on the map: a port, or a ship in port, with all the ships around it. A ship nobody has heard yet is asked for first, and the map goes there if it is heard within two minutes.
   The names are the frame's own, so nothing is asked for while typing. With cruise ships, launches or space stations switched off it offers to switch them on.
@@ -112,14 +120,18 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   within 80 km of its middle. Each comes once a day, at most three in an hour, and a tap on the line follows it. The list, chosen by hand, is
   `assets/rare.txt`: types, single tails and a few paints. **Settings > Map > Rare aircraft** turns it off.
 - **World tour.** Off until **Settings > Map > World tour** is on. While there is nothing to follow and nobody has touched the screen for 3 minutes, the map goes to a cool aircraft
-  somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. With cruise ships
-  switched on, every third stop is a ship. It goes on early when the aircraft has landed or its signal is lost, and doesn't come back to the same one within a day. Everything else goes first: aircraft
+  somewhere in the world, stays 15 minutes and goes on to another: the rare ones above, special paints and the types in `assets/tour.txt`, such as the A380 or a C-17. It likes best what is just happening: one of those that is
+  about to land or to take off and, with cruise ships switched on, a ship that comes in, leaves or crosses a canal. Then the map stays until it is down or at its pier, up to 25 minutes. To take off means that it taxies after it has stood for 20 minutes or more; if it is still on the ground after 10 minutes, the tour goes on. Other ships are stops where there is something to see, such as fjords or
+  islands (the list is in `Tour.java`), hardly ever on the open sea, and never while they only lie in port. Two stops of the same group don't follow each other while there is something else; a common airliner in special paint comes less often than a rare type.
+  It goes on early when the aircraft has landed or its signal is lost. It doesn't come back to the same one, a rare type or a special paint within a day, nor to another of a type like the A380 within hours, also after a restart. The choice is by chance, so two frames seldom show the same. Everything else goes first: aircraft
   on the list that take off (as **Follow automatically** and **Only near home** say), launches, emergencies in the US, Santa and what is picked by hand. An aircraft or ship of the tour stays once somebody asks for it or puts the aircraft on the list, and aircraft on the list are never stops. **Follow** on its card does that as well.
   The globe at the top of the map starts it at once,
   also with the setting off and while aircraft on the list are up: those don't interrupt it, but one that takes off after that does, and then the tour goes on. A second tap ends it and goes home for at least 3 minutes. Anything
   picked by hand ends it too: an aircraft (also the one the tour is at), a ship, an airport, or an aircraft on an airport's card. With the setting on, the tour comes back once that is over. With the screen dimmed at night it rests once nobody has touched it for half an hour, and nothing of it wakes the night clock. **Next**, beside the globe, goes to another stop at once.
+  The clock that runs back, beside them once there is a stop, opens the list of the last 24 hours, also after a restart: what was to see, when, and what each one does now, such as when it should land. A tap goes there and shows its card with **Follow** and **Watch this tail**, which ends the tour like any other pick. Where
+  they are is only asked for while the list is open, in one request a minute for all aircraft in it.
   The next stop is chosen once, 3 minutes ahead, and the map there is loaded; a minute before, one request makes sure that the aircraft still flies, and its path is loaded. adsb.lol is asked at most once an hour who flies those types, and adsb.fi then
-  where they are. Within that hour, only a few of those that were found are asked about again.
+  where they are. Within that hour, up to 200 of those that were found, also those on the ground, are asked about again in one request for each stop, which tells who is about to land or to take off.
 - **Santa.** On Christmas Eve he is at the top of the list and the map follows him: from 4 AM Eastern time on the 24th until he is back at the North Pole on the
   25th, he reaches each place just after midnight there, the home of the frame too. Pick another aircraft to follow that instead, until it lands;
   **Stop following** leaves him alone for the night, and a tap on his line in the list goes back to him. The way is worked out on the frame, without a connection.
@@ -142,7 +154,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
   Behind a ship the map is about 430 miles wide on the open sea and closes in bit by bit: so that the nearest land is in view (down to about 45 miles), about 11 miles near a port, and up to 2 in its channel.
   Near land a slow ship is shown from closer than a fast one. A zoom set by hand stays until nobody has touched the screen for three minutes.
-  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
+  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Rain, snow, fog, clouds and thunderstorms are the real ones there.
+  In the Panama Canal the picture shows the locks filling and emptying, in Alaska ice breaking off a glacier, and there are more such places, from Norway's fjords to Antarctica. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
   A light blue line shows where the tapped ship has been in the last 10 days, brighter since its last port. It is dashed where nobody heard the ship for hours, because that part is only estimated. This is asked for once a ship is tapped, one or two short questions, and kept on the frame for the last 12 ships.
   *From* is the last port the ship was seen lying in, or the last one in the port calendars. When it was silent for so long that it may have called somewhere unseen, the card has no such line.
   A ship that nobody has heard for three days, and that can't be placed any more, isn't left standing somewhere: it joins the other lost ships at a party in the middle of nowhere, at 0, 0, and its card says *Lost*. It is back in its real place as soon as somebody hears it.
@@ -353,7 +366,10 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
 | Cruise ships' calls | the pilots' boards of Port Canaveral and [Miami](https://www.bbpilots.com/), [Cruise Port Live](https://cruiseportlive.com), Cozumel's port, [Crew Center](https://crew-center.com), [OnShore](https://www.onshoreday.com), [Schiffsradar24](https://schiffsradar24.de), Caribbean Shore Excursion Planner | no key; Cruise Port Live wants a visible link, shown on the map. Only with ships switched on. Boards every 20 to 60 minutes, the other sites at night, one page at a time. What is known of their terms: [docs/drawings/ports.md](docs/drawings/ports.md) |
+| Weather in the picture on the card of an aircraft, a ship or a train | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Every 30 minutes while the card is open, and never more than one question in 5 minutes |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
+| Passenger trains | [Amtraker](https://amtraker.com): Amtrak, VIA Rail Canada and Brightline | ODC-By, credit shown on the map; no key. Only with trains switched on: all of them every 4 minutes while one can be seen, else every 15, the one on the card once a minute |
+| Railroad lines, in the livery file and `assets/rails.bin` | [North American Rail Network](https://catalog.data.gov/dataset/north-american-rail-network-lines1) of the US Department of Transportation | public domain |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
 | Clouds | LibreWXR, from the GMGSI satellite pictures of NOAA | the same, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). New once an hour |
@@ -365,6 +381,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
 | Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Kinds of land behind aircraft on their cards (`assets/lands.bin`) | [Natural Earth](https://www.naturalearthdata.com): land, lakes, cities, glaciers and land cover; heights from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, by Mapzen | public domain; the heights' [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) are named there. Bundled |
 | Coasts and canals for the ways of ships (`assets/coast.bin`, `assets/lanes.txt`), and berths and channels of ports in the livery file | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, by way of [Overture Maps](https://docs.overturemaps.org/attribution/) | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), credit shown on the map: `assets/coast-LICENSE.txt` |
 | Place search | Open-Meteo, freeairportdb | |
 | Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
@@ -373,7 +390,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the aircraft or ship on the card to Open-Meteo (for the weather to within about a kilometer), the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
@@ -466,6 +483,7 @@ the listed destination for 191 of 197.
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
+| `Recall.java` | the tour's stops of the last day |
 | `Onward.java`, `Runways.java` | where an aircraft that has gone quiet should be by now |
 | `Stage.java`, `Lights.java` | landing gear and lights, and when they are out or on |
 | `Distress.java`, `Trouble.java` | aircraft with an emergency code, and what the card says of it |
@@ -481,7 +499,14 @@ the listed destination for 191 of 197.
 | `PortNews.java` | which ships have come into a watched port or left it, and when that is told |
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
+| `Scenic.java`, `Passage.java`, `ScenicArt.java` | places worth seeing at sea: where they are, when a ship that nobody hears gets there, and what moves in the picture |
+| `Forecast.java`, `Skies.java` | the weather at whatever is on the card: asking for it, and drawing it into the picture |
+| `PlaneScene.java`, `Scenery.java` | the moving picture on an aircraft's card, and what passes behind it: `tools/liveries/airside.py`, in the livery file |
+| `Lands.java`, `assets/lands.bin`, `tools/make_lands.py` | the kind of land in every quarter of a degree of the world, for that picture, and the script that makes it |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
+| `Train.java`, `Trains.java` | a train and where it should be by now; when trains are asked for, and reading the answers |
+| `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |
+| `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
 | `Ground.java`, `Overlay.java` | the map drawn by the graphics chip itself, and the panels as pictures on top of it |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |

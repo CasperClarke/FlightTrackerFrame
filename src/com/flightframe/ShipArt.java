@@ -64,6 +64,9 @@ final class ShipArt {
 
     void trim() { sides.evictAll(); }
 
+    /** Work on the same thread, where find() may be used. */
+    void beside(Runnable work) { if (!closed) painter.execute(work); }
+
     private void fresh() {
         if (version == Ship.version) return;
         version = Ship.version;
@@ -122,6 +125,16 @@ final class ShipArt {
         if (p == null || p.shore.isEmpty()) return null;
         fresh();
         String key = "I" + p.shore + "\t" + wide + (lit ? "\tlit" : "");
+        Bitmap b = sides.get(key);
+        if (b == null) want(key);
+        return b;
+    }
+
+    /** What stands behind a ship at a place worth seeing, by the name of its line I. */
+    Bitmap sight(String name, int wide, boolean lit) {
+        if (name.equals("-")) return null;
+        fresh();
+        String key = "I" + name + "\t" + wide + (lit ? "\tlit" : "");
         Bitmap b = sides.get(key);
         if (b == null) want(key);
         return b;
@@ -233,7 +246,7 @@ final class ShipArt {
         return out;
     }
 
-    /** Where the lines W, B and I begin, by what stands before their first comma or tab. */
+    /** Where the lines W, B, I, U and ZL begin, by what stands before their first comma or tab. */
     static void places(InputStream in, Map<String, Long> places) throws IOException {
         byte[] part = new byte[65536];
         StringBuilder start = new StringBuilder();
@@ -244,11 +257,12 @@ final class ShipArt {
             if (b == '\n') { begins = true; reads = false; line = at + i + 1; }
             else if (begins) {
                 begins = false;
-                reads = b == 'W' || b == 'B' || b == 'I';
+                reads = b == 'W' || b == 'B' || b == 'I' || b == 'U' || b == 'Z';
                 start.setLength(0);
                 if (reads) start.append((char) b);
             } else if (reads) {
-                if (b == ',' || b == '\t') { places.put(start.toString(), line); reads = false; } else start.append((char) b);
+                if (start.length() == 1 && start.charAt(0) == 'Z' && b != 'L') reads = false;  // Of the trains' many lines only the landscapes.
+                else if (b == ',' || b == '\t') { places.put(start.toString(), line); reads = false; } else start.append((char) b);
             }
         }
     }
@@ -339,6 +353,8 @@ final class ShipArt {
                     shapes.put(l.substring(1, l.indexOf('\t')), "W\t0\t0\t[[\"paint\"],[\"own\"]]\t[]");
                 } else if (l.startsWith("I")) {
                     shore(l, 60, font, false).recycle();
+                } else if (l.startsWith("U")) {
+                    for (int i = 0; i < 2; i++) { Scenery.Strip s = Scenery.paint(l, 100, i == 1); if (s.picture != null) s.picture.recycle(); }
                 } else if (l.startsWith("B")) {
                     String[] f = l.split("\t", 6);
                     if (!shapes.containsKey(f[3])) throw new IOException("no ship " + f[3]);
@@ -349,7 +365,7 @@ final class ShipArt {
     }
 
     /** Draws the steps. For the lit windows alone, everything takes away the light behind it, so only windows that can be seen shine. */
-    private static final class Steps {
+    static final class Steps {  // Trains are drawn with it too.
         private final Canvas c;
         private final Typeface font;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -357,6 +373,8 @@ final class ShipArt {
         private final Path path = new Path();
 
         private final boolean lit;
+        float tall = 9;      // Windows lower than that can be lit, and darker than this.
+        int pale = 190;
 
         Steps(Canvas c, Typeface font, boolean lit) {
             this.c = c;
@@ -409,7 +427,7 @@ final class ShipArt {
                         p.setColor(color(s, 7));
                         for (float x = num(s, 1); x + w <= to + 0.01f; x += step) { r.set(x, y, x + w, y + h); c.drawRoundRect(r, round, round, p); }
                         // Also posts, rails, chairs and pale window frames are drawn this way: those are narrow or light.
-                        if (lit && w >= 2.2f && h >= 1.8f && h < 9 && light(color(s, 7)) < 190) for (float x = num(s, 1), from = x; x + w <= to + 0.01f; x += step) lamp(Math.round((x - from) / step) + (int) y * 97, x, y, w, h);
+                        if (lit && w >= 2.2f && h >= 1.8f && h < tall && light(color(s, 7)) < pale) for (float x = num(s, 1), from = x; x + w <= to + 0.01f; x += step) lamp(Math.round((x - from) / step) + (int) y * 97, x, y, w, h);
                         break;
                     }
                     case "bal": balconies(s); break;

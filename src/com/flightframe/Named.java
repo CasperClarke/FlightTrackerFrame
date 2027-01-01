@@ -10,7 +10,7 @@ import java.util.Locale;
  * when nothing else fits. Only what the frame already has, nothing is asked for. Main thread, like the lists it reads.
  */
 final class Named {
-    /** A spacecraft, a launch, or the list of launches. */
+    /** A spacecraft, a launch, the list of launches, a train or its station. */
     static final class Thing {
         static final String LIST = "list";
         final String id, name, about;  // id: as the map follows it, or LIST.
@@ -18,6 +18,7 @@ final class Named {
         final String words;            // What else it may be asked for with: its maker, or "Spacecraft".
         Thing(String id, String name, String about, String words, String... names) { this.id = id; this.name = name; this.about = about; this.words = words; this.names = names; }
         boolean orbits() { return id.startsWith("S"); }
+        boolean rails() { return Railway.mine(id); }
     }
 
     static final class Hit {

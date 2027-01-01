@@ -11,7 +11,10 @@
 #   look.sh landing OUT.png "Falcon 9" "Landing Zone 4" ship tower      the rocket, then where it comes down
 #   look.sh craft OUT.png "Crew Dragon up" 25544 sleigh     any drawing of spacecraft.py, rocketart.py or places.py, large
 #   look.sh ship OUT.png "Icon of the Seas"         from the side and from above
+#   look.sh train OUT.png "m alc42 vsleep"          a landscape (a letter of landscapes.py) and the vehicles before it, then from above
+#   look.sh behind OUT.png big runway night:big      what passes behind an aircraft on its card (names of airside.py)
 #   look.sh port OUT.png USMIA "USMIA=Icon of the Seas" night:USMIA     a port alone, with a ship at its quay, at night
+#   look.sh scene OUT.png gatun "hubbard,snow=Zuiderdam@8" sea,night,thunder    a ship at a place of ship_scenes.py, in weather, a second of it
 #   look.sh ways OUT.txt                           sails into and out of every berth; for tools/ports/hullway.py. No line may say WRONG.
 #   look.sh check                                   everything that has to be all right before publishing. No line may say WRONG.
 set -e
@@ -77,6 +80,6 @@ check() {
 case $1 in
   setup) setup;; build) build;; check) check;;
   ways) [ -n "$2" ] || { echo "a file for the ships' places"; exit 1; }; [ -f "$O/app/done" ] || build; run "$O/app" Ways ways -Dout="$(realpath -m "$2")";;
-  plane|above|rocket|liftoff|landing|craft|ship|port) [ $# -gt 2 ] || { echo "a picture's name, and what to draw"; exit 1; }; draw "$@";;
-  *) sed -n 2,18p "$0";;
+  plane|above|rocket|liftoff|landing|craft|ship|train|behind|port|scene) [ $# -gt 2 ] || { echo "a picture's name, and what to draw"; exit 1; }; draw "$@";;
+  *) sed -n 2,21p "$0";;
 esac

@@ -1,10 +1,10 @@
 # Flight Frame: start here
 
-An Android app for a cheap 10-inch photo frame. It shows live aircraft, cruise ships and rocket launches over satellite imagery, all day, with nobody touching it. Everything runs on the frame: no server, no keys, no accounts. About a dozen frames are in people's homes and update themselves at night, so **whatever is published reaches them within a day, without anybody looking at it first**.
+An Android app for a cheap 10-inch photo frame. It shows live aircraft, cruise ships, passenger trains and rocket launches over satellite imagery, all day, with nobody touching it. Everything runs on the frame: no server, no keys, no accounts. About a dozen frames are in people's homes and update themselves at night, so **whatever is published reaches them within a day, without anybody looking at it first**.
 
 Plain Java in one package, drawn by hand on a `Canvas`. No Gradle, no AndroidX, one library (Conscrypt).
 
-**Released: 1.20.0** (January 1, 2027), with livery file 2027010102. Trains are being tried on a branch of their own that may never be merged; leave them out unless an owner asks. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
+**Newest version: 1.21.0** (January 1, 2027), with livery file 2027010105. Passenger trains are in it, switched off until somebody turns them on in the settings. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
 
 ## Read before you start
 

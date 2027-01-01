@@ -49,6 +49,7 @@ final class Feed {
     private final ExecutorService quick = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Small questions, which shouldn't wait for a long path to load.
     private final ExecutorService tables = Executors.newSingleThreadExecutor(Easel.beside("asking")), reports = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Each asks another service: one that hangs holds up only its own.
     private final ExecutorService ships = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Also works out their ways.
+    private final ExecutorService trains = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Likewise, and reads the tracks. No thread is made before the first question.
     private final ExecutorService sweeps = Executors.newSingleThreadExecutor(Easel.beside("asking"));  // Circles of a wide view: large, and never worth waiting for.
     java.io.File folder;  // Where the route list is kept.
     // Those on the map come and go within 75 seconds, a watched one counts as gone after 120.
@@ -376,6 +377,7 @@ final class Feed {
     void ask(Runnable r) { ask(quick, r); }
     void askWeather(Runnable r) { ask(reports, r); }
     void askShips(Runnable r) { ask(ships, r); }
+    void askTrains(Runnable r) { ask(trains, r); }
 
     void close() {
         synchronized (lock) { closed = true; lock.notifyAll(); }
@@ -387,6 +389,7 @@ final class Feed {
         tables.shutdownNow();
         reports.shutdownNow();
         ships.shutdownNow();
+        trains.shutdownNow();
     }
 
     /** Answers can come in after the map has closed: then nobody waits for them, and nothing more is asked. */

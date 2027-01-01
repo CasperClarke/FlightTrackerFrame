@@ -80,8 +80,9 @@ def aruba():
 
 
 ALASKA = dict(JNU='USJNU', KTN='USKTN', SKG='USSGY', SIT='USSIT', ISP='USICY', WHT='USWHT', SEW='USSWD', SEA='USSEA', VAN='CAVAN', LAX='USLAX')
+SIGHTS = dict(GB='*glacier-bay', HUB='*hubbard', TA='*tracy-arm', END='*tracy-arm', CFJ='*college-fjord')  # No ports: ice that ships go to see. Passes of ship_scenes.py.
 def alaska():
-    """The ships' agents there: a sheet for each week, a column for each day, two lines for each call. Seattle and Vancouver are in it."""
+    """The ships' agents there: a sheet for each week, a column for each day, two lines for each call. Seattle and Vancouver are in it, and the days at the glaciers."""
     page = get('https://claalaska.com/?page_id=1250').decode()
     x = pdf(re.search(r'https://claalaska\.com/[^"]*All-Ports-All-Vessels-\d{4}\.pdf', page)[0], '-bbox')
     for sheet in x.split('<page ')[2:]:
@@ -103,7 +104,8 @@ def alaska():
                 if m and open_[i]:  # One time alone: on the left it arrives, on the right it leaves.
                     port, ship = open_[i]; open_[i] = None
                     late = not m[2] and min(a for a, w in r if a >= left[i] - 3) - left[i] > 25
-                    if port in ALASKA: yield ALASKA[port], days[i], '-' if late else clock(m[1]), clock(m[1] if late else m[2] or ''), ship, '', ''
+                    where = ALASKA.get(port) or SIGHTS.get(port)
+                    if where: yield where, days[i], '-' if late else clock(m[1]), clock(m[1] if late else m[2] or ''), ship, '', ''
                 else:
                     n = re.match(r'([A-Z]{2,3}) ([A-Z].+)$', c)
                     if n: open_[i] = n[1], n[2]

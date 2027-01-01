@@ -71,6 +71,8 @@ final class Tables {
             case "party": full(f, 4); Party.read(f); return true;
             case "page": full(f, 3); Long.parseLong(f[0]); return true;  // For Plans: what a site calls that ship's page.
             case "plan": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Plans.
+            case "scene": full(f, 6); new Scenic.Scene(f); return true;
+            case "pass": full(f, 8); new Scenic.Pass(f); return true;
             case "listed": full(f, 2); Calls.first(f[1]); return true;  // For Calls.
             case "calls": full(f, 3); Long.parseLong(f[0]); Calls.first(f[1]); return true;  // For Calls.
             default: return false;

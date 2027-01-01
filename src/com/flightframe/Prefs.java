@@ -19,8 +19,10 @@ final class Prefs {
     long santaGone;              // The one on which he was taken off the list.
     boolean blink;               // Whether the lights of aircraft flash, or stay on.
     boolean wholeDay;            // 24 hours on the clock instead of 12.
+    boolean trains;              // Whether trains and their stations are shown.
     boolean ships;               // Whether cruise ships and their ports are shown.
-    static final int MAX_SHIPS = 6;
+    static final int MAX_SHIPS = 6, MAX_TRAINS = 6;
+    final List<String> rides = new ArrayList<>();  // Watched trains: "T2162 Acela", the name after the first space. Every day another one runs by that number.
     final List<String> fleet = new ArrayList<>();  // Those that are watched: number and name.
     static final int MAX_PORTS = 4;
     final List<String> ports = new ArrayList<>();  // Codes of the cruise ports that are watched.
@@ -76,6 +78,8 @@ final class Prefs {
         launches = store.getBoolean("launches", true);
         orbits = store.getBoolean("orbits", true);
         ships = store.getBoolean("ships", false);
+        trains = store.getBoolean("trains", false);
+        for (String s : store.getString("rides", "").split("\n")) if (s.indexOf(' ') > 1) rides.add(s);
         for (String s : store.getString("fleet", "").split("\n")) if (!s.isEmpty()) fleet.add(s);
         for (String s : store.getString("ports", "").split(",")) if (!s.isEmpty()) ports.add(s);
         portAlerts = store.getBoolean("portAlerts", true);
@@ -215,8 +219,16 @@ final class Prefs {
         e.putString("name", homeName).putFloat("zoom", homeZoom).putFloat("brightness", brightness).putBoolean("miles", miles).putBoolean("autoFollow", autoFollow)
                 .putBoolean("nearOnly", nearOnly).putLong("santaOff", santaOff).putLong("santaGone", santaGone).putBoolean("nightDim", night != USUAL).putInt("night", night).putInt("nightFrom", nightFrom).putInt("nightUntil", nightUntil).putBoolean("rare", rare).putBoolean("distress", distress).putBoolean("tour", tour).putBoolean("sounds", sounds).putBoolean("launches", launches).putBoolean("orbits", orbits).putString("names", packNames()).putBoolean("airportAlerts", airportAlerts).putBoolean("nightMap", nightMap).putBoolean("showWeather", weather).putBoolean("clouds", clouds).putBoolean("autoUpdate", autoUpdate).putInt("aircraft", look).putInt("look", look)
                 .putString("tails", android.text.TextUtils.join(",", tails)).putString("airports", android.text.TextUtils.join(",", airports)).putString("landings", landings).putBoolean("assistant", assistant).putString("broker", broker).putString("brokerUser", brokerUser).putString("brokerPassword", brokerPassword)
-                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
+                .putString("frameName", frameName).putString("remoteButtons", remoteButtons).putString("remoteId", remoteId).putBoolean("alexa", alexa).putString("relay", relay).putString("relayKey", relayKey).putBoolean("wholeDay", wholeDay).putBoolean("blink", blink).putString("zone", zone).putString("zoneFor", zoneFor).putString("zoneName", zoneName).putLong("zoneAt", zoneAt).putString("trips", android.text.TextUtils.join(",", flights)).putBoolean("ships", ships).putBoolean("trains", trains).putString("rides", android.text.TextUtils.join("\n", rides)).putString("fleet", android.text.TextUtils.join("\n", fleet)).putString("ports", android.text.TextUtils.join(",", ports)).putBoolean("portAlerts", portAlerts).putString("portTold", portTold).putString("held", held).apply();
     }
+
+    /** What the world tour has shown lately, as Tour.keep() packs it. Every quarter of an hour something new, so it isn't saved along with the settings. */
+    String toured() { return store.getString("toured", ""); }
+    void toured(String seen) { if (!gone) store.edit().putString("toured", seen).apply(); }
+
+    /** Its stops of the last day, as Recall.pack() makes them. */
+    String stops() { return store.getString("stops", ""); }
+    void stops(String all) { if (!gone) store.edit().putString("stops", all).apply(); }
 
     /** Made the first time it is needed. */
     String remoteId() {
@@ -289,6 +301,15 @@ final class Prefs {
         if (at >= 0) fleet.remove(at);
         if (!on) Ship.drop(s);
         if (on && fleet.size() < MAX_SHIPS) fleet.add(s.ids[0] + " " + s.name.replaceAll("\\s+", " "));
+        save();
+    }
+
+    /** Whether the train that runs by this number, like "T2162", is watched. */
+    boolean rides(String key) { for (String s : rides) if (s.startsWith(key + " ")) return true; return false; }
+
+    void ride(String key, String name, boolean on) {
+        for (int i = rides.size() - 1; i >= 0; i--) if (rides.get(i).startsWith(key + " ")) rides.remove(i);
+        if (on && rides.size() < MAX_TRAINS) rides.add(key + " " + name.replaceAll("\\s+", " "));
         save();
     }
 

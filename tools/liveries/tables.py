@@ -27,6 +27,8 @@ anywhere in the name; the first line that fits counts.
     party     name, latitude, longitude, berths     where lost ships go (from 1.19.0 on). See ship_party.py.
     page      ship, site, page            what a site calls the page of that ship (from the version after 1.19.0 on). See ship_plans.py.
     plan      ship, day, stops            what three web sites say of the coming weeks (from the version after 1.19.0 on). See ship_plans.py.
+    scene     name, name, words, circles, drawing, movements    what a ship's card shows at a place that it sails past, like a glacier (from the version after 1.20.0 on). See ship_scenes.py.
+    pass      name, name, in schedules, hours, always?, turn, tempo, path    when and how ships go there (from the version after 1.20.0 on). See ship_scenes.py.
     listed    port, day                   until when a port's calendar has every ship (from 1.19.0 on). See ship_calls.py.
     lane      name, places                from assets/lanes.txt: a way for ships that the coastline has no room for, such as a canal, from one open end to the other. Edit them there.
     sea       row, lengths                sea.bin with FIXES, for version 1.14.0 only: for each row from the north how many squares are water, land, water and so on
@@ -40,6 +42,7 @@ from ship_usual import lines as usual
 from ship_lanes import lines as ways
 from ship_been import lines as been
 from ship_party import lines as party
+from ship_scenes import lines as scenes
 
 SITES = [
     (11, 'Vandenberg', 'California', 70, 'yes', 'yes'),
@@ -154,7 +157,7 @@ def sea():
 
 def lines():
     all = [('site', *s) for s in SITES] + [('tilt', *t) for t in TILTS] + [('starlink', *g) for g in STARLINK.items()] + [('crew', *c) for c in CREWS] + [('place', *p) for p in PLACES]
-    all += [('flame', *f) for f in FLAMES] + [('leg', *l) for l in LEGS] + [('catch', *CATCH)] + listed('rare') + listed('tour') + lanes() + [('pace', *p) for p in paces()] + [('usual', *u) for u in usual()] + [('way', *w) for w in ways()] + [('been', *b) for b in been()] + [('party', *p) for p in party()] + sea()
+    all += [('flame', *f) for f in FLAMES] + [('leg', *l) for l in LEGS] + [('catch', *CATCH)] + listed('rare') + listed('tour') + lanes() + [('pace', *p) for p in paces()] + [('usual', *u) for u in usual()] + [('way', *w) for w in ways()] + [('been', *b) for b in been()] + [('party', *p) for p in party()] + scenes() + sea()
     out = ['Q ' + '\t'.join(map(str, f)) for f in all]
     assert not [l for l in out if '\n' in l or l.endswith('\t') or '\t\t' in l], 'an empty field'
     return out

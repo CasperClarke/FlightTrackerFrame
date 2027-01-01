@@ -30,6 +30,32 @@ NEAR = dict(ANT='AGSJO', PR='USSJU', SXM='SXPHI', SK='KNBAS', STT='VISTT', DOM='
 def plain(s): return re.sub('[^A-Z0-9]', '', s.upper())
 
 
+def known(ship, ids):
+    """The MMSI of a ship that a calendar calls so, or None. ids: MMSI by plain(name)."""
+    for x, y in SHIPS.items(): ship = re.sub(x, y, ship)
+    if plain(ship) in ids: return ids[plain(ship)]
+    # Cut or lengthened names count when only one ship fits.
+    fits = {i for n, i in ids.items() if len(plain(ship)) > 9 and (n.startswith(plain(ship)) or plain(ship).startswith(n))}
+    if not fits: fits = {ids[n] for n in difflib.get_close_matches(plain(ship), ids, 2, .93)}  # "Carniva Legend".
+    return fits.pop() if len(fits) == 1 else None
+
+
+def sights(until, today=None):
+    """Visits to ice and the like that calendars have until that day, as rows of plans.txt: MMSI, *pass, day, comes, goes."""
+    from ship_fleet import fleet
+    today = today or D.date.today()
+    ids = {plain(f[1]): f[0].split(',')[0] for f in fleet()}
+    out = {}
+    with open(os.path.join(HERE, 'calls.txt'), encoding='utf-8') as f: rows = [l.split('|') for l in f if l[0] != '#' and '|*' in l]
+    for cal, code, day, a, b, ship, *_ in rows:
+        mmsi = known(ship, ids)
+        if not mmsi or not str(today) <= day <= str(until) or '-' in (a, b): continue
+        comes, goes = (int(t[:2]) * 60 + int(t[2:4]) for t in (a, b))
+        if goes < comes: goes += 1440
+        if goes - comes >= 90: out[mmsi, code, day] = [mmsi, code, day, str(comes), str(goes)]  # In half an hour it only lets a tour boat off.
+    return list(out.values())
+
+
 def lines(today=None, say=print):
     from ship_fleet import fleet
     from ship_ports import ports
@@ -62,16 +88,12 @@ def lines(today=None, say=print):
     ships, unknown, nowhere, until = {}, set(), set(), {}
     with open(os.path.join(HERE, 'calls.txt'), encoding='utf-8') as f: rows = [l.rstrip('\n').split('|') for l in f if l[0] != '#']
     for cal, code, day, a, b, ship, before, after in rows:
-        for x, y in SHIPS.items(): ship = re.sub(x, y, ship)
+        if code[0] == '*': continue  # Ice, no port: sights().
         day = D.date.fromisoformat(day)
         if cal in LISTED: until[LISTED[cal]] = max(day - D.timedelta(1), until.get(LISTED[cal], day - D.timedelta(1)))
         if not 0 <= (day - today).days < DAYS: continue
-        if plain(ship) not in ids:  # Cut or lengthened names count when only one ship fits.
-            fits = {i for n, i in ids.items() if len(plain(ship)) > 9 and (n.startswith(plain(ship)) or plain(ship).startswith(n))}
-            if not fits: fits = {ids[n] for n in difflib.get_close_matches(plain(ship), ids, 2, .93)}  # "Carniva Legend".
-            if len(fits) != 1: unknown.add(ship); continue
-            mmsi = fits.pop()
-        else: mmsi = ids[plain(ship)]
+        mmsi = known(ship, ids)
+        if not mmsi: unknown.add(ship); continue
         assert code in spots and hours(code, day) is not None, code
         ships.setdefault(mmsi, []).append([day, code, a, b, before, after, cal])
     out, calls, guessed, weekly, dropped, twice, often = [], 0, 0, 0, [], [], regular()
