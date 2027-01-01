@@ -32,6 +32,8 @@ Installing takes about 10 seconds, and the map comes back by itself. A frame onl
 
 ## Publishing a new version
 
+Publishing needs the owners' OK: frames install it by themselves the next night. Look at `main` and the latest release right before, as others publish too. What to test: [docs/testing.md](docs/testing.md).
+
 1. **Try it on one frame first**, over USB or Wi-Fi:
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1
@@ -50,6 +52,7 @@ Installing takes about 10 seconds, and the map comes back by itself. A frame onl
    ```powershell
    python tools/make_release.py
    ```
+   This needs Windows and `debug.keystore`, and stops without the key.
    This builds the app, checks its version and signature, and writes `release/flight-frame.apk` and `release/manifest.json`. The `release/` folder is not committed.
 
 5. **Publish the release.** This creates the tag and attaches both files:

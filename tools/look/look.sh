@@ -2,6 +2,7 @@
 # Draws anything in the livery file with the app's own code, on a computer, and checks that frames will take the file.
 # Needs bash, Java 17 or newer, Python 3, curl and unzip; about 900 MB in /tmp/flightframe-look (or $LOOK) the first time.
 #
+#   look.sh setup                                   only get the simulator and the build tools. Changes nothing here.
 #   look.sh build                                   make_liveries.py, then compile the app. After every change.
 #   look.sh plane OUT.png b738:SWA g280:N565AB      side views, wheels and lights on; shape:paint, more after another colon: a tail number
 #   look.sh above OUT.png B738:SWA C172:CESS        from above; type code:paint
@@ -75,7 +76,7 @@ check() {
     echo "version $t"; run "$O/$t" Takes "$t"; done; }
 
 case $1 in
-  build) build;; check) check;;
+  setup) setup;; build) build;; check) check;;
   ways) [ -n "$2" ] || { echo "a file for the ships' places"; exit 1; }; [ -f "$O/app/done" ] || build; run "$O/app" Ways ways -Dout="$(realpath -m "$2")";;
   plane|above|rocket|liftoff|landing|craft|ship|train|port) [ $# -gt 2 ] || { echo "a picture's name, and what to draw"; exit 1; }; draw "$@";;
   *) sed -n 2,18p "$0";;

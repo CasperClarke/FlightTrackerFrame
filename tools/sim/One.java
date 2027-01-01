@@ -1,0 +1,2 @@
+/** Runs one test: class, method. */
+public class One { public static void main(String[] a) throws Exception { org.junit.runner.Result r = new org.junit.runner.JUnitCore().run(org.junit.runner.Request.method(Class.forName(a[0]), a[1])); for (org.junit.runner.notification.Failure f : r.getFailures()) System.out.println(f.getTrace()); System.out.println(r.wasSuccessful() ? "PASSED" : "FAILED"); System.exit(0); } }
