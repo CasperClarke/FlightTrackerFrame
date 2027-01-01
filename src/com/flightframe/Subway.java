@@ -26,7 +26,7 @@ import java.util.Random;
 final class Subway {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT;
     private static final float GONE = MapView.GONE;
-    private static final float FROM = 8.5f, STOPS = 11, NAMES = 12.5f, LABELS = 13;  // Zooms from which on there are trains, stations, their names, and where each train goes.
+    private static final float FROM = 8.5f, STOPS = 11, NAMES = 12.5f, LABELS = 14.5f;  // Zooms from which on there are trains, stations, their names, and where each train goes.
     static final long MINUTE = 60000, EACH = 30000, DROWSY = 2 * MINUTE, CARD = MINUTE, FORGET = 3 * MINUTE;
     private static final long FOLLOW_MS = 30 * MINUTE, LOOK_MS = 5 * MINUTE;
     private static final int MOST = 4 * 1024 * 1024;
@@ -191,6 +191,7 @@ final class Subway {
         City.Car looked = car(m.tracker.guest);
         for (City.Car one : cars) if (one != looked) car(c, one, zoom, now, false);
         if (looked != null) car(c, looked, zoom, now, true);
+        if (zoom >= NAMES) names(c);
     }
 
     private void lines(Canvas c, double zoom) {
@@ -228,15 +229,33 @@ final class Subway {
             c.drawCircle(x, y, r + 1.4f, paint);
             paint.setColor(0xffffffff);
             c.drawCircle(x, y, r, paint);
-            if (zoom >= NAMES) label(c, s.name, x, y - 10, 12.5f, 0.9f, false);
         }
     }
 
+    /** Over the trains, and only where none is in the way: under them nobody could read a name. */
+    private void names(Canvas c) {
+        for (City.Stop s : city.stops) {
+            float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
+            if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10) continue;
+            float half = width(s.name) * 12.5f / 28 + 3;
+            if (!covered(x, y - 10, half)) label(c, s.name, x, y - 10, 12.5f, 0.9f, false); else if (!covered(x, y + 21, half)) label(c, s.name, x, y + 21, 12.5f, 0.9f, false);
+        }
+    }
+
+    private boolean covered(float x, float y, float half) {
+        for (Object[] s : spots) { float dx = Math.abs((Float) s[1] - x), dy = Math.abs((Float) s[2] - (y - 4)); if (dx < half + 6 && dy < 12) return true; }
+        return false;
+    }
+
     private final Map<String, Float> widths = new HashMap<>();  // measureText is slow on Android 6.
-    private void label(Canvas c, String s, float x, float y, float size, float shown, boolean must) {
+    private float width(String s) {
         Float wide = widths.get(s);
         if (wide == null) { if (widths.size() > 400) widths.clear(); widths.put(s, wide = m.measure(s, 14, m.medium)); }
-        float half = wide * size / 28 + 3;
+        return wide;
+    }
+
+    private void label(Canvas c, String s, float x, float y, float size, float shown, boolean must) {
+        float half = width(s) * size / 28 + 3;
         RectF r = new RectF(x - half, y - size + 2, x + half, y + 4);
         if (!must) for (RectF o : m.taken) if (RectF.intersects(o, r)) return;
         m.taken.add(r);
