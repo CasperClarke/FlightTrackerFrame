@@ -40,7 +40,7 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 ```bash
 bash tools/sim/sim.sh build              # after every change
 JOBS=3 bash tools/sim/sim.sh release     # before every release: 16 tests, about 2 minutes
-JOBS=3 bash tools/sim/sim.sh             # everything: 75 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
+JOBS=3 bash tools/sim/sim.sh             # everything: 79 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
 bash tools/sim/sim.sh StayTest port      # one
 ```
 
