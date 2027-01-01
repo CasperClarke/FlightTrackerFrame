@@ -973,7 +973,9 @@ final class MapView extends View {
                 && (leader && !tracker.justLooking() || tracker.selected == null && (tracker.open == null || visiting))) {
             if (leader || tracker.resting()) { moved = false; log = null; flingX = flingY = 0; } else goHome(false);
         }
-        if (zoomedByHand && !moved && !fingers && now - Math.max(touchedAt, keptAt) > KEEP_ZOOM_MS) { zoomedByHand = false; arrived = true; }
+        // Somebody reads the card of an aircraft that came by where they had sent the map: closing in on that place would take it out of view.
+        boolean reading = tracker.selected != null && tracker.selected != peek && (tracker.justLooking() || visiting && !tracker.resting());
+        if (zoomedByHand && !moved && !fingers && !reading && now - Math.max(touchedAt, keptAt) > KEEP_ZOOM_MS) { zoomedByHand = false; arrived = true; }
         if (peek != tracker.selected) peek = null;
         visiting &= tracker.open != null;
         if (Math.hypot(flingX, flingY) > 15) {
