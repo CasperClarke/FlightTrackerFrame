@@ -12,7 +12,7 @@ import android.view.View;
 import java.util.Locale;
 
 /**
- * The moving picture on the card of a rocket, a crew on its way home, a space station or a cruise ship, and the clock or speed under it. A small
+ * The moving picture on the card of an aircraft, a rocket, a crew on its way home, a space station, a cruise ship or a train, and the clock or speed under it. A small
  * view of its own over the card: only this is drawn again twelve times a second, and once a second while nothing moves.
  */
 final class Scene extends View {
@@ -45,7 +45,7 @@ final class Scene extends View {
 
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
-        launch = l; home = h; orbit = o; ship = null; train = null; less = 0; shown = "";
+        launch = l; home = h; orbit = o; ship = null; train = null; less = 0; shown = ""; land();
         put(left, top);
     }
 
@@ -58,13 +58,27 @@ final class Scene extends View {
         wanted = true;
         launch = null; home = null; orbit = null; ship = null; shown = "";
         rail = r; train = t; this.said = said; this.less = less;
+        land();
         put(left, top);
     }
+
+    private PlaneScene plane;
+
+    /** Nothing stands under it: an aircraft's card has its speed in a row below. */
+    void show(PlaneScene with, float left, float top, float less) {
+        wanted = true;
+        launch = null; home = null; orbit = null; ship = null; train = null; shown = "";
+        plane = with; this.less = less;
+        put(left, top);
+    }
+
+    private void land() { if (plane != null) { plane.close(); plane = null; } }
 
     void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, boolean ready, float left, float top, float less) {
         wanted = true;
         launch = null; home = null; orbit = null; train = null;
         ship = s; place = p;
+        land();
         this.less = less;
         sea.side(side, lit, shore, lamps);
         if (ready && !s.id().equals(shown)) { shown = s.id(); shownAt = SystemClock.uptimeMillis(); }
@@ -74,7 +88,7 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; setVisibility(INVISIBLE); if (rail != null) { rail.close(); rail = null; train = null; } }
+    void rest() { shown = ""; setVisibility(INVISIBLE); if (rail != null) { rail.close(); rail = null; train = null; } land(); }
 
     private void put(float left, float top) {
         setTranslationX(left * m.unit);
@@ -188,6 +202,11 @@ final class Scene extends View {
             c.restore();
             words(c, said[0], said[1], said[2]);
             wait = 0;
+        } else if (plane != null) {
+            c.translate(0, less);
+            double high = sun.high(plane.lat(), plane.lon());
+            wait = plane.draw(c, H - less, high, sun.dark(high));
+            c.restore();
         } else c.restore();
         long at = SystemClock.uptimeMillis();
         postDelayed(again, m.still ? 1000 : wait > 0 ? wait + 5 : Lights.wait(at, at + 1));

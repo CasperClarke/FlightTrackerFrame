@@ -42,6 +42,7 @@ Every store has a fixed size. Something new needs one too:
 | Aircraft, `Shapes.java` | 10 MB |
 | Weather, `Weather.java` | 7 MB painted, 3 MB downloaded |
 | Lights, `Lights.java` | 2 MB |
+| What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing while no such card is open; 0.1 MB for the map of lands from the first card on |
 | Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
 | Map pictures on disk, `Tiles.java` | 400 MB, 60 days |
 
@@ -78,7 +79,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | NOAA OSMC (ships' weather reports) | | one question for the whole fleet every 30 minutes |
 | Pilots' boards, Cruise Port Live, Cozumel's port | Port Canaveral's wants 20 s between requests | every 20 minutes when a ship is due, else every hour |
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
-| Open-Meteo | | waves once an hour, time zone once a day |
+| Open-Meteo | | waves once an hour, time zone once a day; weather at what is on the card at most every 5 minutes, for the same place every 30 |
 | Amtraker (trains) | nothing stated; a hobby project | only with trains switched on: all trains (120 KB) every 4 minutes while one can be seen, else every 15; the one on the card once a minute (1 KB), a watched one every 2. After a failure 1 to 30 minutes of rest |
 | GitHub | | once a night between 2 and 5 AM |
 

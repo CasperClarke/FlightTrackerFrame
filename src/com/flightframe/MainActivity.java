@@ -89,7 +89,6 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         for (View ring : map.rings) root.addView(ring);
         root.addView(map.panes);
         root.addView(map.panels);
-        root.addView(map.lamps);
         Commands commands = new Commands(prefs, tracker, map, this);
         assistant = new HomeAssistant(this, prefs, tracker, commands);
         assistant.start();
@@ -251,7 +250,7 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
         map.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
         if (map.ground != null) map.ground.setVisibility(map.getVisibility());
         for (View v : new View[] {map.panes, map.panels}) v.setVisibility(on ? View.INVISIBLE : View.VISIBLE);
-        if (on) { map.crowd.setVisibility(View.INVISIBLE); map.lamps.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
+        if (on) { map.crowd.setVisibility(View.INVISIBLE); map.scene.setVisibility(View.INVISIBLE); for (View ring : map.rings) ring.setVisibility(View.INVISIBLE); }
         else map.awake();
         rest();
     }
