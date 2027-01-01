@@ -349,7 +349,7 @@ final class ShipArt {
     }
 
     /** Draws the steps. For the lit windows alone, everything takes away the light behind it, so only windows that can be seen shine. */
-    private static final class Steps {
+    static final class Steps {  // Trains are drawn with it too.
         private final Canvas c;
         private final Typeface font;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -357,6 +357,8 @@ final class ShipArt {
         private final Path path = new Path();
 
         private final boolean lit;
+        float tall = 9;      // Windows lower than that can be lit, and darker than this.
+        int pale = 190;
 
         Steps(Canvas c, Typeface font, boolean lit) {
             this.c = c;
@@ -409,7 +411,7 @@ final class ShipArt {
                         p.setColor(color(s, 7));
                         for (float x = num(s, 1); x + w <= to + 0.01f; x += step) { r.set(x, y, x + w, y + h); c.drawRoundRect(r, round, round, p); }
                         // Also posts, rails, chairs and pale window frames are drawn this way: those are narrow or light.
-                        if (lit && w >= 2.2f && h >= 1.8f && h < 9 && light(color(s, 7)) < 190) for (float x = num(s, 1), from = x; x + w <= to + 0.01f; x += step) lamp(Math.round((x - from) / step) + (int) y * 97, x, y, w, h);
+                        if (lit && w >= 2.2f && h >= 1.8f && h < tall && light(color(s, 7)) < pale) for (float x = num(s, 1), from = x; x + w <= to + 0.01f; x += step) lamp(Math.round((x - from) / step) + (int) y * 97, x, y, w, h);
                         break;
                     }
                     case "bal": balconies(s); break;

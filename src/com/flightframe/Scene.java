@@ -45,13 +45,25 @@ final class Scene extends View {
 
     void show(Launch l, Homecoming h, Orbit o, float left, float top) {
         wanted = true;
-        launch = l; home = h; orbit = o; ship = null; less = 0; shown = "";
+        launch = l; home = h; orbit = o; ship = null; train = null; less = 0; shown = "";
+        put(left, top);
+    }
+
+    private RailScene rail;
+    private Train train;
+    private String[] said;
+
+    /** said: what stands under it, large and then two small lines. */
+    void show(RailScene r, Train t, String[] said, float left, float top, float less) {
+        wanted = true;
+        launch = null; home = null; orbit = null; ship = null; shown = "";
+        rail = r; train = t; this.said = said; this.less = less;
         put(left, top);
     }
 
     void show(Ship s, Ship.Place p, android.graphics.Bitmap side, android.graphics.Bitmap lit, android.graphics.Bitmap shore, android.graphics.Bitmap lamps, boolean ready, float left, float top, float less) {
         wanted = true;
-        launch = null; home = null; orbit = null;
+        launch = null; home = null; orbit = null; train = null;
         ship = s; place = p;
         this.less = less;
         sea.side(side, lit, shore, lamps);
@@ -62,7 +74,7 @@ final class Scene extends View {
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
     /** Nothing to show for now. */
-    void rest() { shown = ""; setVisibility(INVISIBLE); }
+    void rest() { shown = ""; setVisibility(INVISIBLE); if (rail != null) { rail.close(); rail = null; train = null; } }
 
     private void put(float left, float top) {
         setTranslationX(left * m.unit);
@@ -168,6 +180,13 @@ final class Scene extends View {
             String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
             if (lost) words(c, "Lost", "At the party", "Until it's heard again");
             else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
+            wait = 0;
+        } else if (train != null) {
+            float dark = dark(Geo.lat(train.place.y), Geo.lon(train.place.x));
+            sky(c, 0, W, 0, dark);
+            rail.draw(c, W, m.unit, dark);
+            c.restore();
+            words(c, said[0], said[1], said[2]);
             wait = 0;
         } else c.restore();
         long at = SystemClock.uptimeMillis();

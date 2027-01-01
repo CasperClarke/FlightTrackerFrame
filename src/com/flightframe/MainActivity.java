@@ -433,6 +433,8 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void drill() { map.drill(); }
     @Override public void space(String word) { map.rehearse(word); }
     @Override public Space space() { return map.space; }
+    @Override public Railway railway() { return map.railway; }
+    @Override public void train(String id) { map.railway.open(id); map.panels.invalidate(); }
     @Override public void ship(Ship s) { map.harbor.open(s.id()); map.panels.invalidate(); }
     @Override public void port(Ship.Port p) { map.pick(p.id); map.panels.invalidate(); }
     @Override public String portState(Ship.Port p) { return map.harbor.state(p); }

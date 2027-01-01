@@ -1,0 +1,150 @@
+package com.flightframe;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LightingColorFilter;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.IOException;
+import java.util.concurrent.Executor;
+import org.json.JSONArray;
+import org.json.JSONException;
+
+/**
+ * The picture on a train's card: the train on its track, and behind it the land it is going through, or the platform where it stands. Drawn by
+ * Scene. The land, lines ZL of the livery file, is painted once into two pictures, which then only slide past: what is far slowly, what is near fast.
+ * Only one land is kept, and nothing once the card is closed. Main thread, but for the painting.
+ */
+final class RailScene {
+    static final float ACROSS = 660, DOWN = 218;        // A land in Android's units; its picture is 1000 by 330 of its own.
+    private static final float RAIL = DOWN * 300 / 330, METER = 17 * ACROSS / 1000;  // Pixels to a meter of train.
+    private static final float NEAR = 1.35f, FAR = 0.11f;  // Pixels a second for each km an hour.
+    private static final float EDGE = 26, WALK = 21;      // In front of the train, and how fast one looks along it, in pixels a second.
+    private static final long STAY = 9000;                // So long one looks at either end.
+
+    private final Context context;
+    private final Executor worker;
+    private final TrainArt art;
+    private final Runnable changed;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final RectF to = new RectF();
+    private final Matrix by = new Matrix();
+
+    private Bitmap far, near;
+    private String have = "", failed = "";              // Which land and size that is.
+    private boolean painting;
+    private Rails rails;
+    private Train train;
+    private String of = "";
+    private long openedAt, drawnAt;
+    private double gone;                                  // Pixels the near ground has slid by.
+    private float shade = -1;
+    private float pace;                                   // As fast as it seems to go: it doesn't start with a jolt.
+
+    RailScene(Context context, Executor worker, TrainArt art, Runnable changed) { this.context = context; this.worker = worker; this.art = art; this.changed = changed; }
+
+    void show(Rails r, Train t) {
+        rails = r; train = t;
+        if (!t.id.equals(of)) { of = t.id; openedAt = SystemClock.uptimeMillis(); pace = going(t); }
+    }
+
+    /** The card is closed: the large pictures go. */
+    void close() { far = near = null; have = ""; of = ""; train = null; rails = null; }
+
+    private static float going(Train t) { return t.place.stands ? 0 : t.pace(); }
+
+    private void land(final String letter, final float unit) {
+        final String name = letter + unit;
+        if (name.equals(have) || name.equals(failed) || painting) return;
+        final Rails r = rails;
+        final Rails.Kind k = r.lands.get(letter);
+        if (k == null) { failed = name; return; }
+        painting = true;
+        worker.execute(() -> {
+            Bitmap[] got = null;
+            try {
+                String[] f = r.line(context, k).split("\t", 4);
+                got = new Bitmap[] {paint(f[2], unit), paint(f[3], unit)};
+            } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "land " + letter, e); }
+            final Bitmap[] b = got;
+            main.post(() -> {
+                painting = false;
+                if (rails != r) return;
+                if (b == null) failed = name; else { far = b[0]; near = b[1]; have = name; changed.run(); }
+            });
+        });
+    }
+
+    static Bitmap paint(String steps, float unit) throws JSONException {
+        Bitmap b = Bitmap.createBitmap(Math.round(ACROSS * unit), Math.round(DOWN * unit), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.scale(b.getWidth() / 1000f, b.getHeight() / 330f);
+        new ShipArt.Steps(c, null, false).draw(new JSONArray(steps), null);
+        return b;
+    }
+
+    /** wide: what of it can be seen. dark: from 0 by day to 1 at night. True while something moves. */
+    boolean draw(Canvas c, float wide, float unit, float dark) {
+        if (train == null || rails == null) return false;
+        long now = SystemClock.uptimeMillis();
+        float passed = drawnAt == 0 ? 0 : Math.min(0.5f, (now - drawnAt) / 1000f);
+        drawnAt = now;
+        float going = going(train);
+        pace += Math.max(-25 * passed, Math.min(25 * passed, going - pace));
+        gone += pace * NEAR * passed;
+        boolean stands = going == 0 && pace < 3;
+        Rails.Way w = train.way;
+        land(stands ? "s" : String.valueOf(w == null || train.place.km < 0 ? 'p' : w.land(train.place.km)), unit);
+        float step = Math.round(dark * 20) / 20f;
+        if (step != shade) {
+            shade = step;
+            int k = (int) (255 * (1 - 0.72f * shade)), blue = (int) (255 * (1 - 0.58f * shade));
+            LightingColorFilter f = shade == 0 ? null : new LightingColorFilter(k << 16 | k << 8 | blue, 0);
+            image.setColorFilter(f);
+        }
+        slide(c, far, gone * FAR / NEAR, wide);
+        slide(c, near, gone, wide);
+        train(c, wide, unit, now);
+        return true;
+    }
+
+    /** The train goes to the left, so the land goes to the right. */
+    private void slide(Canvas c, Bitmap b, double by, float wide) {
+        if (b == null) return;
+        float from = (float) (by % ACROSS) - ACROSS;
+        for (; from < wide; from += ACROSS) if (from + ACROSS > 0) { to.set(from, 0, from + ACROSS, DOWN); c.drawBitmap(b, null, to, image); }
+    }
+
+    private void train(Canvas c, float wide, float unit, long now) {
+        Rails.Look l = train.look;
+        if (l == null) return;
+        float all = l.metres * METER, walk = Math.max(0, all + 2 * EDGE - wide), x = EDGE;
+        if (walk > 0) {  // Along the train to its end, and back.
+            long there = (long) (walk / WALK * 1000), at = (now - openedAt) % (2 * (there + STAY));
+            float k = at < STAY ? 0 : at < STAY + there ? (at - STAY) / (float) there : at < 2 * STAY + there ? 1 : 1 - (at - 2 * STAY - there) / (float) there;
+            x -= walk * k;
+        } else x = (wide - all) / 2;
+        // On the rails it is never quite still.
+        float sway = pace < 5 ? 0 : 0.5f * (float) Math.sin(now / 190.0);
+        for (Rails.Kind k : l.kinds) {
+            float long1 = k.metres * METER;
+            if (x < wide && x + long1 > 0) {
+                Bitmap b = art.side(rails, k, METER * unit);
+                float high = TrainArt.TALL * METER, top = RAIL - (TrainArt.TALL - 0.1f) * METER + sway;
+                if (b != null) { to.set(x, top, x + long1, top + high); c.drawBitmap(b, null, to, image); }
+                if (shade > 0.35f) {
+                    Bitmap lit = art.lit(rails, k, METER * unit);
+                    if (lit != null) { glow.setAlpha((int) (225 * Math.min(1, (shade - 0.35f) / 0.3f))); to.set(x, top, x + long1, top + high); c.drawBitmap(lit, null, to, glow); }
+                }
+            }
+            x += long1;
+        }
+    }
+}

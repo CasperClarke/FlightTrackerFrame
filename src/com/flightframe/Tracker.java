@@ -375,12 +375,32 @@ final class Tracker implements Feed.Listener {
     private long restedAt;
     private String heldBefore = "", leaving = "";  // leaving: a place that was taken off the list while the map was there. It stays for a moment, for somebody who changes their mind.
 
+    /** What the map knows of trains. */
+    interface Rides {
+        /** The one that runs by this number now, as the map follows it, or null. */
+        String running(String key);
+        String name(String key);
+        /** Trains worth a stop of the tour. */
+        List<Tour.Stop> sights();
+    }
+    Rides rides;
+
+    /** A watched train that is under way, of several the one chosen last, or "". Each day another one runs by its number. */
+    private String riding() {
+        if (!prefs.trains || rides == null) return "";
+        if (rides.running(prefs.held) != null) return prefs.held;
+        for (String s : prefs.rides) { String key = s.substring(0, s.indexOf(' ')); if (rides.running(key) != null) return key; }
+        return "";
+    }
+
     private boolean listed(String place) {
+        if (place.startsWith("T")) return prefs.rides(place);
         return place.length() > 1 && (place.charAt(0) == 'A' ? prefs.airports : prefs.ports).contains(place.substring(1));
     }
 
     /** Chosen by hand. One that isn't watched is only looked at. */
     void hold(String place) {
+        place = Train.key(place);
         if (!listed(place)) return;
         exploring = false;
         if (place.equals(prefs.held)) return;
@@ -388,26 +408,27 @@ final class Tracker implements Feed.Listener {
         prefs.save();
     }
 
-    void unwatched(String place) { letGo(place); leaving = place; }
+    void unwatched(String place) { place = Train.key(place); letGo(place); leaving = place; }
 
     /** Closed by hand, or taken off the list. */
     void letGo(String place) {
-        if (prefs.held.isEmpty() || !prefs.held.equals(place)) return;
+        if (prefs.held.isEmpty() || !prefs.held.equals(Train.key(place)) && !(prefs.held.startsWith("T") && place.startsWith("T"))) return;
         prefs.held = "";
         prefs.save();
     }
 
     /** The place that keeps the map, or "" when there is none, also while ships are switched off. */
-    String held() { return listed(prefs.held) && (prefs.held.charAt(0) == 'A' || prefs.ships) ? prefs.held : ""; }
+    String held() { return !listed(prefs.held) ? "" : prefs.held.charAt(0) == 'T' ? riding() : listed(prefs.held) && (prefs.held.charAt(0) == 'A' || prefs.ships) ? prefs.held : ""; }
 
     /** Whether the map is there now. */
     boolean resting() { String h = held(); return !h.isEmpty() && h.equals(where()); }
 
-    private String where() { return open != null ? "A" + open.airport.code : guest; }
+    private String where() { return open != null ? "A" + open.airport.code : Train.key(guest); }
 
     /** "Miami", or "". */
     private String placeName(String h) {
         if (h.isEmpty()) return "";
+        if (h.charAt(0) == 'T') return rides == null ? "" : rides.name(h);
         Ship.Port p = h.charAt(0) == 'D' ? Ship.port(h.substring(1)) : null;
         Airports.Airport a = h.charAt(0) == 'A' && airports != null ? airports.find(h.substring(1)) : null;
         return p != null ? p.name : a != null ? a.shown() : h.substring(1);
@@ -432,7 +453,7 @@ final class Tracker implements Feed.Listener {
         if (!h.equals(heldBefore)) {  // Added in the settings: from another place it goes there once they are closed.
             if (host.onBusy()) return;
             heldBefore = h;
-            if (followed == null && !resting() && where().length() > 1 && "AD".indexOf(where().charAt(0)) >= 0) { if (open != null) host.onMakeRoom(); else guest = ""; }
+            if (followed == null && !resting() && where().length() > 1 && "ADT".indexOf(where().charAt(0)) >= 0) { if (open != null) host.onMakeRoom(); else guest = ""; }
         }
         if (open != null) {
             if (followed != null && !touring && selected == null && resting() && now - touchedAt > ROOM_MS) host.onMakeRoom();
@@ -442,7 +463,8 @@ final class Tracker implements Feed.Listener {
         if (h.charAt(0) == 'A') {
             Airports.Airport a = airports == null ? null : airports.find(h.substring(1));
             if (a != null) host.onRest(a);
-        } else if (Ship.port(h.substring(1)) != null && host.onRest(null)) followGuest(h, false);
+        } else if (h.charAt(0) == 'T') { if (host.onRest(null)) followGuest(rides.running(h), false); }
+        else if (Ship.port(h.substring(1)) != null && host.onRest(null)) followGuest(h, false);
     }
 
     // ------------------------------------------------------------ airports
@@ -669,7 +691,7 @@ final class Tracker implements Feed.Listener {
     private boolean boat() { return mooring(guest); }
 
     /** A launch that is still to come is likewise only looked at for a while. */
-    private static boolean mooring(String id) { return Harbor.mine(id) || Space.ahead(id); }
+    private static boolean mooring(String id) { return Harbor.mine(id) || Railway.mine(id) || Space.ahead(id); }
 
     /** Whether a watched aircraft is up that the map would follow, were there no ship. */
     boolean watchedUp() { for (Watch w : watches) if (wanted(w)) return true; return false; }
@@ -1391,10 +1413,10 @@ final class Tracker implements Feed.Listener {
         if (checking && next != null) next.at = now;  // No answer: the map will see. It isn't asked again.
         checking = false;
         if (skipping && now - skipAt > SKIP_WAIT_MS) { noOther(); return; }
-        if (next != null && (next.plane != null ? watchFor(next.plane) != null || followed != null && next.plane.hex.equals(followed.hex) : !Tour.ships(System.currentTimeMillis()).contains(next.ship) || !prefs.ships)) next(null);
+        if (next != null && (next.plane != null ? watchFor(next.plane) != null || followed != null && next.plane.hex.equals(followed.hex) : next.train != null ? !prefs.trains || rides == null || rides.running(Train.key(next.train)) == null : !Tour.ships(System.currentTimeMillis()).contains(next.ship) || !prefs.ships)) next(null);
         if (next == null) {
             boolean may = tourAsking || asks() && now >= tourAskAt;
-            Tour.Stop s = tour.next(now, prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), may);
+            Tour.Stop s = tour.next(now, prefs.ships ? Tour.ships(System.currentTimeMillis()) : java.util.Collections.<Ship>emptyList(), prefs.trains && rides != null ? rides.sights() : java.util.Collections.<Tour.Stop>emptyList(), may);
             if (s == null) {
                 if (may) lookAround(now); else if (skipping && tourRest > 5000) noOther();
                 return;
@@ -1472,7 +1494,8 @@ final class Tracker implements Feed.Listener {
 
     private void visit(Tour.Stop s, long now) {
         arriving = true;
-        if (s.ship != null) followGuest(s.ship.id(), false);
+        if (s.train != null) followGuest(s.train, false);
+        else if (s.ship != null) followGuest(s.ship.id(), false);
         else {
             Plane known = planes.get(s.plane.hex);
             start(known != null && known.fixAt >= s.plane.fixAt ? known : take(s.plane));
@@ -1483,7 +1506,7 @@ final class Tracker implements Feed.Listener {
         tourSoon = skipping = false;
         tourOver = 0;
         tourUntil = now + Tour.STAY_MS;
-        String where = s.ship != null ? "" : near(s.plane);
+        String where = s.plane == null ? "" : near(s.plane);
         host.onMessage("World tour: " + s.title, s.about + (where.isEmpty() || s.about.isEmpty() ? "" : ". ") + where, true);
     }
 

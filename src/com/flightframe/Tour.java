@@ -21,14 +21,22 @@ final class Tour {
     private static final int FEW = 6, OF_A_TYPE = 4, MOST = 90, MOST_TAILS = 300, DRAWS = 4, SHIP_EVERY = 3, AT_ONCE = 12;
 
     static final class Stop {
-        final Plane plane;   // One of these two.
+        final Plane plane;   // One of these three.
         final Ship ship;
+        final String train;  // As the map follows it.
+        double lat, lon;     // Of a train.
         final String title, about;
         final boolean rare;
         private final String kind;  // Those of one kind take turns with others.
         long at;  // When it was last known to be there.
 
+        Stop(String train, double lat, double lon, String title, String about, String kind) {
+            plane = null; ship = null; rare = false;
+            this.train = train; this.lat = lat; this.lon = lon; this.title = title; this.about = about; this.kind = kind;
+        }
+
         Stop(Plane plane, Ship ship, String title, String about, String kind, boolean rare) {
+            train = null;
             this.plane = plane; this.ship = ship; this.title = title; this.about = about; this.kind = kind; this.rare = rare;
         }
 
@@ -193,12 +201,28 @@ final class Tour {
     // ------------------------------------------------------------ choosing
 
     /** The next stop, or null when there is none now. asking: aircraft may be known in a moment, so a ship doesn't jump in for them. */
-    Stop next(long now, List<Ship> ships, boolean asking) {
+    Stop next(long now, List<Ship> ships, boolean asking) { return next(now, ships, Collections.<Stop>emptyList(), asking); }
+
+    private boolean railTurn = true;  // Ships and trains share their turns.
+
+    Stop next(long now, List<Ship> ships, List<Stop> trains, boolean asking) {
+        List<Stop> rail = new ArrayList<>();
+        for (Stop s : trains) if (!recent(s.train, now, AGAIN_MS) && !recent(s.kind, now, KIND_MS)) rail.add(s);
         List<Ship> fresh = new ArrayList<>();
         for (Ship s : ships) if (!recent(s.id(), now, AGAIN_MS)) fresh.add(s);
         List<Stop> planes = left(now, FRESH_MS);
         boolean turn = sinceShip >= SHIP_EVERY - 1;
-        if (planes.isEmpty() && asking && (fresh.isEmpty() || !turn)) return null;
+        if (planes.isEmpty() && asking && (fresh.isEmpty() && rail.isEmpty() || !turn)) return null;
+        if (!rail.isEmpty() && (planes.isEmpty() || turn) && (fresh.isEmpty() || railTurn)) {
+            Stop s = null;
+            for (int i = 0; i < DRAWS; i++) {
+                Stop o = rail.get(random.nextInt(rail.size()));
+                if (s == null || far(o.lat, o.lon) > far(s.lat, s.lon)) s = o;
+            }
+            sinceShip = 0;
+            railTurn = false;
+            return take(s, s.train, s.lat, s.lon, now);
+        }
         if (!fresh.isEmpty() && (planes.isEmpty() || turn)) {
             Ship s = null;
             for (int i = 0; i < DRAWS; i++) {
@@ -208,6 +232,7 @@ final class Tour {
             Ship.Place p = s.place(System.currentTimeMillis());
             String about = s.line + (p.how == Ship.DOCKED && p.in != null ? ". In " + p.in.name : s.to != null ? ". On the way to " + s.to.name : ". At sea");
             sinceShip = 0;
+            railTurn = true;
             return take(new Stop(null, s, s.name, about, "", false), s.id(), s.lat, s.lon, now);
         }
         if (planes.isEmpty()) return null;
