@@ -116,7 +116,7 @@ final class Subway {
     // ------------------------------------------------------------ watched stations elsewhere
 
     /** A city that has a watched station and isn't on the map. */
-    private static final class Ear { City city; boolean asking; long askAt, rest; }
+    private static final class Ear { City city; boolean asking; long askAt, rest, at; List<City.Car> cars = Collections.emptyList(); }
     private final Map<Transit, Ear> ears = new HashMap<>();
     private long listenAt;
 
@@ -153,10 +153,26 @@ final class Subway {
                     e.city = read;
                     if (found == null) { e.rest = Math.min(30 * MINUTE, Math.max(MINUTE, e.rest * 2)); e.askAt = SystemClock.elapsedRealtime() + Math.max(told, e.rest); return; }
                     e.rest = 0;
+                    e.cars = found; e.at = SystemClock.elapsedRealtime();
+                    version++;
                     if (ears.get(t) == e) heard(t, found);
                 });
             });
         }
+    }
+
+    int version() { return version; }
+
+    /** How many trains stand at a station, and how many come there next; null while nobody knows. */
+    int[] busy(String id) {
+        Transit t = Transit.of(id);
+        Ear e = ears.get(t);
+        List<City.Car> all = t == from && city != null && !cars.isEmpty() ? cars : e != null && e.at > 0 && SystemClock.elapsedRealtime() - e.at < 5 * MINUTE ? e.cars : null;
+        if (all == null) return null;
+        String code = id.substring(2 + t.tag.length());
+        int[] n = new int[2];
+        for (City.Car c : all) if (c.stop != null && c.stop.code.equals(code)) n[c.stands ? 0 : 1]++;
+        return n;
     }
 
     private void heard(Transit t, List<City.Car> all) {

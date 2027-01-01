@@ -646,8 +646,9 @@ final class Railway {
 
     /** Stands for what the card shows. */
     long showing() {
-        if (!on()) return 0;
-        long k = m.tracker.guest.hashCode() + source.version * 7L;
+        long halts = m.prefs.stations.isEmpty() || !on() && !m.subway.on() ? 0 : m.prefs.stations.hashCode() * 31L + counted() * 7;
+        if (!on()) return halts;
+        long k = halts * 31 + m.tracker.guest.hashCode() + source.version * 7L;
         for (String s : m.prefs.rides) k = k * 31 + s.hashCode();
         if (!m.prefs.rides.isEmpty() || mine(m.tracker.guest)) k = k * 31 + System.currentTimeMillis() / 20000;
         Train t = train(m.tracker.guest);
@@ -741,7 +742,9 @@ final class Railway {
 
     /** The trains somebody watches. */
     float rows(Canvas c, float top, boolean draw) {
-        int n = on() ? m.prefs.rides.size() : 0;
+        List<String> halts = new ArrayList<>();
+        for (String s : m.prefs.stations) if (s.startsWith("V") ? on() : m.subway.on()) halts.add(s);
+        int rides = on() ? m.prefs.rides.size() : 0, n = rides + halts.size();
         float row = 42, right = m.w - 22;
         int fields = m.tracker.boards.size();
         n = (int) Math.min(n, (m.h - 90 - top - 12 - (fields == 0 ? 0 : fields * 48 + 24)) / row);
@@ -752,13 +755,54 @@ final class Railway {
         m.panel(c, box, 28);
         long now = System.currentTimeMillis();
         for (int i = 0; i < n; i++) {
+            RectF area = new RectF(box.left + 6, top + 6 + i * row, box.right - 6, top + 6 + (i + 1) * row);
+            if (i >= rides) {
+                final String halt = halts.get(i - rides), id = Prefs.first(halt);
+                row(c, halt.substring(id.length() + 1), id, area, busy(id), () -> m.pick(id));
+                continue;
+            }
             String s = m.prefs.rides.get(i);
             final String key = s.substring(0, s.indexOf(' '));
             Train t = byKey.get(key);
             String state = t == null ? source.answeredAt == 0 ? "" : "Not running" : t.done ? "Arrived" : t.waiting ? m.prefs.when(t.last.departs(), null) : t.place.stands ? "Stopped" : late(t.late(now));
-            row(c, s.substring(s.indexOf(' ') + 1) + " " + number(key), t == null ? "" : t.id, new RectF(box.left + 6, top + 6 + i * row, box.right - 6, top + 6 + (i + 1) * row), state, () -> open(key));
+            row(c, s.substring(s.indexOf(' ') + 1) + " " + number(key), t == null ? "" : t.id, area, state, () -> open(key));
         }
         return box.bottom + 12;
+    }
+
+    private final Map<String, String> counts = new HashMap<>();
+    private long countsOf;
+    /** Another number whenever stations have to be counted again. */
+    private long counted() { return (System.currentTimeMillis() / 10000 * 31 + source.version) * 31 + m.subway.version() + (on() ? 1 : 0) + (m.subway.on() ? 2 : 0) + (rails == null ? 0 : 4) + (news.places.isEmpty() ? 0 : 8); }
+
+    /** As below, but counted every 10 seconds only: it goes through all trains, and the list is drawn more often than that. */
+    private String busy(String id) {
+        if (countsOf != counted()) { countsOf = counted(); counts.clear(); }
+        String s = counts.get(id);
+        if (s == null) counts.put(id, s = count(id));
+        return s;
+    }
+
+    /** "2 here", "3 on the way" or "Quiet", for the list. Nobody asks for a city's trains only for this: until they are known it says which city. */
+    String count(String id) {
+        int here = 0, due = 0;
+        String metro = id;
+        if (id.startsWith("V")) {
+            Rails.Station s = station(id);
+            if (s == null || source.answeredAt == 0) return "";
+            long now = System.currentTimeMillis();
+            for (Train t : source.all) {
+                if (!t.shown(now)) continue;
+                Train.Stop in = t.at();
+                if (in != null && same(in.code, s)) { here++; continue; }
+                if (!t.done) for (Train.Stop p : t.next) if (same(p.code, s)) { due++; break; }
+            }
+            metro = m.subway.on() ? news.twin(s) : "";
+        }
+        int[] more = metro.isEmpty() ? null : m.subway.busy(metro);
+        if (more == null && !id.startsWith("V")) return Transit.of(id).name;
+        if (more != null) { here += more[0]; due += more[1]; }
+        return here > 0 ? here + " here" : due > 0 ? due + " on the way" : "Quiet";
     }
 
     /** "2162" of "T2162", and "5168" of "Tb5168". */
