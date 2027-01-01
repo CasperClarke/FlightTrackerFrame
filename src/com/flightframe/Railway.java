@@ -530,7 +530,7 @@ final class Railway {
             paint.setColor(0xff1b2422);
             if (many > 1 && zoom < CARS) m.word(c, String.valueOf(many), at, top + 4.5f, 12, m.medium, INK, 0, 1, true); else c.drawCircle(at, top, r * 0.45f, paint);
             spots.add(new Object[] {s.id(), at, top});
-            if ((zoom >= 9.5 || chosen || many > 1) && name(c, many > 1 ? s.name + ", " + many + " trains" : s.name, at, top - 11, chosen ? 15 : 12.5f, 0.9f, chosen)) plates.add(new Object[] {s.id(), m.taken.get(m.taken.size() - 1)});
+            if ((zoom >= 9.5 || chosen || many > 1) && name(c, many > 1 ? s.name + ", " + many + " trains" : s.name, at, top - Math.max(11, r + 7), chosen ? 15 : 12.5f, 0.9f, chosen)) plates.add(new Object[] {s.id(), m.taken.get(m.taken.size() - 1)});
         }
     }
 
