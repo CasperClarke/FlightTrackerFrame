@@ -9,6 +9,7 @@ Trains are painted like airlines: a few types, each in its railroad's paint. So 
 - `X` and `Y` are made in `tools/liveries/trains.py`, the format is at its top. 40 units are one meter for every vehicle, the front is on the left, and its length goes from coupler to coupler, so vehicles put end to end fit.
 - A vehicle that looks backward is a line of its own, `name.r`. `back()` makes it and keeps the lettering readable: put a 1 at the end of its entry in `V`.
 - `Y` uses the railroad and route as Amtraker spells them. The first line that fits wins, `*` is any. **The live data never says which vehicles a train has.** `Y` is what the route usually runs, and the card says "Usually".
+- On the map a train is a locomotive and three cars in the colors of `Y` until zoom 12, and from there its own vehicles from above. While they are drawn larger than life, it still has only four, and gets the rest as the map gets close enough for their real length.
 - `ZV` has the routes where the world tour stops: first those worth it by day for what can be seen, then those worth it at any time. `SCENIC` and `FAST` in `trains.py`.
 - `ZS` and `ZT` are the stations and the track between every two of them, from `tools/liveries/tracks.txt`: [tools/tracks/README.md](../../tools/tracks/README.md) says how it is made.
 - `ZL`, `ZP` and `ZR` are made in `tools/liveries/landscapes.py`, explained at its top. Both pictures of a landscape have to go on at the right edge where they begin at the left one: use `hills`, `treeline` and `each`.

@@ -26,6 +26,7 @@ final class Rails {
         private final int number;
         final boolean big;          // Many trains stop there.
         boolean twin;               // Another railroad's name for a station that is on the map already.
+        Station one = this;         // And that one; else itself. Trains at either are at the same place.
         private Station(int number, String[] f) {
             big = f.length > 4 && f[4].equals("b");
             this.number = number;
@@ -254,7 +255,8 @@ final class Rails {
             a.tracks = add(a.tracks, i); b.tracks = add(b.tracks, i);
         }
         for (int i = 0; i < many; i++) km[i] = long1(i);
-        for (Station s : stations) for (Station o : stations) if (o != s && !o.twin && Math.abs(o.x - s.x) < 1.5e-5 && Math.abs(o.y - s.y) < 1.5e-5 && (o.big || !s.big && o.tracks.length >= s.tracks.length)) s.twin = true;
+        for (Station s : stations) for (Station o : stations) if (o != s && !o.twin && Math.abs(o.x - s.x) < 1.5e-5 && Math.abs(o.y - s.y) < 1.5e-5 && (o.big || !s.big && o.tracks.length >= s.tracks.length)) { s.twin = true; s.one = o; }
+        for (Station s : stations) while (s.one.one != s.one) s.one = s.one.one;
     }
 
     private File file;  // Null for the app's own.
@@ -427,5 +429,23 @@ final class Rails {
         Way w = new Way(Arrays.copyOf(x, m), Arrays.copyOf(y, m), true);
         w.land = land;
         return w;
+    }
+
+    // ------------------------------------------------------------ how much of a train is drawn
+
+    static final int SHORT = 4;  // While they are drawn larger than they are, a train has only so many vehicles: all of them would cover miles of track.
+
+    /** How many of them are drawn: as many as fit into the real length, and all from where they are drawn in their real size. share: real size to drawn size. */
+    static int many(Kind[] set, float share) { return Math.min(set.length, Math.max(SHORT, (int) Math.ceil(set.length * share - 0.01f))); }
+    /** Which one is the i-th of them: the last stays the last, and a second locomotive is the first to be left out. */
+    static Kind one(Kind[] set, int i, int many) {
+        if (i == 0 || many == set.length) return set[i];
+        return set[i == many - 1 ? set.length - 1 : set[1] == set[0] ? i + 1 : i];
+    }
+    /** The meters of those that are drawn. */
+    static float long1(Kind[] set, float share) {
+        float all = 0;
+        for (int i = 0, n = many(set, share); i < n; i++) all += one(set, i, n).metres;
+        return all;
     }
 }

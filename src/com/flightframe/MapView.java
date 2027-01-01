@@ -981,7 +981,7 @@ final class MapView extends View {
             } else if (guest != null) {
                 if (!zoomedByHand) targetZoom = (float) guest[2];
                 // Room for the card takes as many pixels at every zoom.
-                double off = zoomedByHand ? 1 / scale() - Math.pow(2, -guest[2]) / Geo.TILE : 0;
+                double off = zoomedByHand || Railway.mine(tracker.guest) ? 1 / scale() - Math.pow(2, -guest[2]) / Geo.TILE : 0;
                 tx = guest[0] + guest[3] * off;
                 ty = guest[1] + guest[4] * off;
             } else if (tracker.santa && santa() != null) {

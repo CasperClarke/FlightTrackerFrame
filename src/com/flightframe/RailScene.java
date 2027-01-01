@@ -23,6 +23,7 @@ import org.json.JSONException;
  */
 final class RailScene {
     static final float ACROSS = 660, DOWN = 218;        // A land in Android's units; its picture is 1000 by 330 of its own.
+    private static final float HORIZON = DOWN * 190 / 330;  // Where most lands begin, for the sky's colors and the fog.
     private static final float RAIL = DOWN * 300 / 330, METER = 17 * ACROSS / 1000;  // Pixels to a meter of train.
     private static final float NEAR = 1.35f, FAR = 0.11f;  // Pixels a second for each km an hour.
     private static final float EDGE = 26, WALK = 21;      // In front of the train, and how fast one looks along it, in pixels a second.
@@ -33,7 +34,8 @@ final class RailScene {
     private final TrainArt art;
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint image = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), glow = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), behind = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Skies skies = new Skies();
     private final RectF to = new RectF();
     private final Matrix by = new Matrix();
 
@@ -45,7 +47,7 @@ final class RailScene {
     private String of = "";
     private long openedAt, drawnAt;
     private double gone;                                  // Pixels the near ground has slid by.
-    private float shade = -1;
+    private float shade;
     private float pace;                                   // As fast as it seems to go: it doesn't start with a jolt.
 
     RailScene(Context context, Executor worker, TrainArt art, Runnable changed) { this.context = context; this.worker = worker; this.art = art; this.changed = changed; }
@@ -90,50 +92,59 @@ final class RailScene {
         return b;
     }
 
-    /** wide: what of it can be seen. dark: from 0 by day to 1 at night. True while something moves. */
-    boolean draw(Canvas c, float wide, float unit, float dark) {
+    /** On the clear sky. wide: what of it can be seen. dark: from 0 by day to 1 at night. sky: the weather there, or null. True while something moves. */
+    boolean draw(Canvas c, float wide, float unit, float dark, Skies.Now sky) {
         if (train == null || rails == null) return false;
         long now = SystemClock.uptimeMillis();
+        int w = Math.round(wide), h = (int) Math.ceil(DOWN);
+        float beat = now % 3600000 / 1000f;
+        skies.set(sky, sky == null ? 0 : sky.lean(train.place.course, pace / 1.852f), System.currentTimeMillis());
+        skies.sky(c, w, HORIZON, dark, beat);
         float passed = drawnAt == 0 ? 0 : Math.min(0.5f, (now - drawnAt) / 1000f);
         drawnAt = now;
         float going = going(train);
         pace += Math.max(-25 * passed, Math.min(25 * passed, going - pace));
         gone += pace * NEAR * passed;
         boolean stands = going == 0 && pace < 3;
-        Rails.Way w = train.way;
-        land(stands ? "s" : String.valueOf(w == null || train.place.km < 0 ? 'p' : w.land(train.place.km)), unit);
-        float step = Math.round(dark * 20) / 20f;
-        if (step != shade) {
-            shade = step;
-            int k = (int) (255 * (1 - 0.72f * shade)), blue = (int) (255 * (1 - 0.58f * shade));
-            LightingColorFilter f = shade == 0 ? null : new LightingColorFilter(k << 16 | k << 8 | blue, 0);
-            image.setColorFilter(f);
-        }
+        Rails.Way way = train.way;
+        land(stands ? "s" : String.valueOf(way == null || train.place.km < 0 ? 'p' : way.land(train.place.km)), unit);
+        shade = Math.round(dark * 20) / 20f;
+        light(behind, skies.dull());
+        light(image, skies.dull() * 0.4f);
         float x = eye(wide, passed, stands);
         double seen = gone + x;  // Looking along the train, the land passes with it: a standing one stays at its platform.
-        slide(c, far, seen * FAR / NEAR, wide);
-        slide(c, near, seen, wide);
+        slide(c, far, seen * FAR / NEAR, wide, behind);
+        skies.veil(c, w, h, 0, HORIZON, dark);
+        slide(c, near, seen, wide, image);
         train(c, x, wide, unit);
+        skies.front(c, w, h, RAIL + 2, dark, beat);
         return true;
     }
 
+    /** As light as it is at that hour, and as the clouds leave it. */
+    private void light(Paint p, float dull) {
+        int k = (int) (255 * (1 - 0.72f * shade) * (1 - dull)), blue = (int) (255 * (1 - 0.58f * shade) * (1 - dull)), all = k << 16 | k << 8 | blue;
+        int i = p == image ? 0 : 1;
+        if (lit[i] == all) return;
+        lit[i] = all;
+        p.setColorFilter(all == 0xffffff ? null : new LightingColorFilter(all, 0));
+    }
+    private final int[] lit = {0xffffff, 0xffffff};
+
     /** The train goes to the left, so the land goes to the right. */
-    private void slide(Canvas c, Bitmap b, double by, float wide) {
+    private void slide(Canvas c, Bitmap b, double by, float wide, Paint p) {
         if (b == null) return;
         float from = (float) (by % ACROSS) - ACROSS;
-        for (; from < wide; from += ACROSS) if (from + ACROSS > 0) { to.set(from, 0, from + ACROSS, DOWN); c.drawBitmap(b, null, to, image); }
+        for (; from < wide; from += ACROSS) if (from + ACROSS > 0) { to.set(from, 0, from + ACROSS, DOWN); c.drawBitmap(b, null, to, p); }
     }
 
-    /** Where the train begins. Under way the view goes along it to its end and back; for one that stands it returns to the front and rests there. */
+    /** Where the train begins. Under way the view goes along it to its end and back; for one that stands it rests where it is, as anything else would look like a train that rolls. */
     private float eye(float wide, float passed, boolean stands) {
         Rails.Look l = train.look;
         if (l == null) return 0;
         float all = l.metres * METER, walk = Math.max(0, all + 2 * EDGE - wide);
         if (walk == 0) return (wide - all) / 2;
-        if (stands) {
-            looked = 0;
-            along = Math.max(0, along - Math.min(1, along / 80 + 0.05f) * 2 * WALK * passed);
-        } else {
+        if (stands) looked = 0; else {
             looked = (looked + passed) % (2 * (walk / WALK + STAY / 1000f));
             float there = walk / WALK, stay = STAY / 1000f, k = looked < stay ? 0 : looked < stay + there ? (looked - stay) / there : looked < 2 * stay + there ? 1 : 1 - (looked - 2 * stay - there) / there;
             along += Math.max(-3 * WALK * passed, Math.min(3 * WALK * passed, walk * k - along));

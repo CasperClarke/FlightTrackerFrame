@@ -5,6 +5,7 @@ import java.io.ByteArrayInputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 /** Tries out where trains are thought to be: standing for hours, late, backward, off their line, on a detour; and what the livery file alone can add. */
@@ -32,13 +33,27 @@ public class TrainChecks {
         is("it sits, so the map may leave", s.sits(T + 167 * M), s.stood + " reports");
         is("how late it is grows while it stands", s.late(T + 167 * M) == 127, s.late(T + 167 * M));
         s.place(T + 170 * M - 1000); float was = s.place.km; Train g = next(s, train(T + 170 * M, 12.5, 80));
-        is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); for (int i = 1; i <= 120; i++) g.place(T + 170 * M + i * 1000);
-        is("but it is there soon", Math.abs(g.place.km - (12.5 + 160 / 60.0)) < 0.7 && g.still == 0, g.place.km);
+        is("no jump when it goes on", Math.abs(g.place.km - was) < 0.2, g.place.km - was); double race = 0; for (int i = 1; i <= 300; i++) { float w0 = g.place.km; g.place(T + 170 * M + i * 1000); race = Math.max(race, (g.place.km - w0) * 3600); }
+        is("but it follows", g.place.km > 12.5 + 400 / 60.0 - 2.5 && g.still == 0, g.place.km);
+        is("without racing", race < 80 * 1.12, race + " km/h");
+        // Out of one station and into the next, second by second.
+        Train p = train(T - 2 * M, 0, 0); p.last = stop("OSC", T - 3 * M, T, "here"); p.x = p.rx = p.a.x; p.y = p.ry = p.a.y; judge(p); p.place(T - M); float from = p.place.km, end = p.way.length(), v0 = 0, pull = 0, slow = 0, v30 = 0, top = 0, last = 0; long off1 = 0;
+        for (int i = -59; i < 45 * 60; i++) { float w0 = p.place.km; p.place(T + i * 1000L); float v = (p.place.km - w0) * 3600; pull = Math.max(pull, v - v0); slow = Math.max(slow, v0 - v); top = Math.max(top, v); v0 = v; if (off1 == 0 && p.place.km > from + 0.001) off1 = i; if (i == off1 + 30) v30 = v; if (w0 < end - 0.1 && p.place.km >= end - 0.1) last = v; }
+        is("leaves slowly and gains speed", off1 > 0 && v30 > 5 && v30 < 45 && pull < 6, v30 + " km/h after 30 s, " + pull + " more in a second");
+        is("slows down for the next one", last < 45 && slow < 8 && p.place.km > end - 0.05 && p.place.stands, last + " km/h 100 m before, " + slow + ", ends " + (end - p.place.km));
+        is("never faster than that line allows", top < 127 * 1.12, top);
+        // At its last stop, which its railroad goes on expecting it at.
+        Train n = train(T + 5 * M, 0, -1); n.last = n.passed; n.b = r.byCode.get("OSC"); n.x = n.rx = n.b.x; n.y = n.ry = n.b.y; n.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 4 * M, 0, "")));
+        n.a = null; n.still = T + 3 * M; n.place(T + 5 * M);
+        is("arrived, though nobody said so", n.at() == n.due() && n.slip(T + 30 * M) == 0, n.at());
+        Train n2 = train(T + 9 * M, 0, -1); n2.last = null; n2.a = null; n2.b = n.b; n2.x = n2.rx = n.x; n2.y = n2.ry = n.y; n2.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 8 * M, 0, ""))); n2.since(n);
+        is("and when doesn't move along with the clock", n2.due().comes == T + 4 * M, (n2.due().comes - T) / M);
+        is("two names of one station", r.byCode.get("MCO").one == r.byCode.get("BMCO").one && r.byCode.get("LAK").one == r.byCode.get("LKL").one && r.byCode.get("NHV").one != r.byCode.get("STS").one, "");
         // Backward.
         t.place(T + 9 * M); float k9 = t.place.km, low = k9; Train b = next(t, train(T + 9 * M, 9, 20)); boolean ever = false; for (int i = 1; i <= 2400; i++) { float w0 = b.place.km; b.place(T + 9 * M + i * 1000L); ever |= b.place.km < w0 - 0.0005f; }
         is("a report farther back: never goes backward", !ever && Math.abs(b.place.km - k9) < 60, k9 + " to " + b.place.km);
         Train z = train(T + 5 * M, 8, 124); judge(z); z.place(T + 5 * M); z.place(T + 5 * M + 20000); for (int i = 21; i < 120; i++) z.place(T + 5 * M + i * 1000L); float kz = z.place.km; Train y = next(z, train(T + 7 * M, 8.5, 0)); float most = 0; for (int i = 1; i < 500; i++) { float w0 = y.place.km; y.place(T + 7 * M + i * 1000L); most = Math.max(most, w0 - y.place.km); }
-        is("one that ran ahead and then turns out to stand: stays where it was drawn", most < 0.0001 && Math.abs(y.place.km - kz) < 0.1 && y.place.stands, kz + " to " + y.place.km);
+        is("one that ran ahead and then turns out to stand: only brakes", most < 0.0001 && Math.abs(y.place.km - kz) < 0.7 && y.place.stands, kz + " to " + y.place.km);
         // Impossible and off the tracks.
         Train o = train(T + 5 * M, 8, 100); judge(o); o.place(T + 5 * M);
         Train far = train(T + 7 * M, 8, 100); far.x = far.rx = Geo.x(-80.2); far.y = far.ry = Geo.y(25.8);
@@ -64,6 +79,11 @@ public class TrainChecks {
         String[] f = {"-78.9369", "40.94082", "-78.95995", "40.95026"}; double mx = (Double.parseDouble(f[0]) + Double.parseDouble(f[2])) / 2, my = (Double.parseDouble(f[1]) + Double.parseDouble(f[3])) / 2; int[] sd = new int[3];
         for (int i = 0; i < 3; i++) try (InputStream in = new BufferedInputStream(new FileInputStream("assets/rails.bin"))) { sd[i] = Lines.siding(in, Geo.x(mx), Geo.y(i == 2 ? my + 0.05 : my), i == 0 ? 300 : 120); }
         is("a siding: left going one way, right the other, none beside it", sd[0] == -1 && sd[1] == 1 && sd[2] == 0, Arrays.toString(sd));
+        // Its length on the map: short while it is drawn larger than life, and never longer than that or the real one.
+        Rails.Look meteor = r.look("Amtrak", "Silver Meteor", "97"); Rails.Kind[] set = meteor.kinds; StringBuilder few = new StringBuilder(); for (int i = 0; i < 4; i++) few.append(Rails.one(set, i, 4).name).append(' ');
+        is("far away one locomotive, two cars and the last one", Rails.many(set, 0.07f) == 4 && few.toString().equals("alc42 am2coach am2coach vbag "), few);
+        is("all of it in its real size", Rails.many(set, 1) == 11 && Math.abs(Rails.long1(set, 1) - meteor.metres) < 0.1, Rails.long1(set, 1));
+        boolean grows = true; for (float k = 0.05f; k < 1; k += 0.01f) grows &= Rails.long1(set, k) <= Math.max(Rails.long1(set, 0), meteor.metres * k + 30) && Rails.many(set, k + 0.01f) >= Rails.many(set, k); is("in between as long as the real one", grows, "");
         // Keys.
         is("the same number on another day is the same watched train", Train.key("T5-31").equals(Train.key("T5-1")), Train.key("Tb5168-1"));
         file();
