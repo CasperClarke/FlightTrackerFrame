@@ -700,6 +700,7 @@ final class MapView extends View {
         if (o.ship()) { log = null; pick(o.id); return; }
         if (o.train()) { log = null; railway.open(o.id); return; }
         Plane p = tracker.again(o);
+        if (p == null && !o.asked) { message("Looking for " + (o.reg.isEmpty() ? o.title : o.reg), "Try again in a moment", false); return; }
         if (p == null) { message((o.reg.isEmpty() ? o.title : o.reg) + " can't be found right now", "Nobody hears it. It may have landed or be far from any receiver", false); return; }
         look(p);
         visiting = false;
