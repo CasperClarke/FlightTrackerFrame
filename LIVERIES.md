@@ -78,6 +78,18 @@ Versions 1.7.0 and older skip lines `K` and `J`; they don't show launches. Versi
 - **Names and signs** have to stay clear of windows, doors and the hull's edge: `fit()` picks the size for the room there is.
 - **Look at the date of a photo.** Ships get new funnels, slides and paint in refits; draw how a ship looks today.
 
+### Places worth seeing
+
+A ship that sails through the Panama Canal, to a glacier or along a fjord has that place behind it on its card, with things that move, and the world tour likes to stop there. All of it is in `ship_scenes.py`, from version 1.21.0 on; older versions skip it.
+
+- **A place** is a row of `SCENES`: its name, a line of text, circles of `lat,lon,km`, the drawing behind it, and what moves: `locks`, `calve`, `erupt`, `floes`, `penguins`, `whale`, `birds`, `boats`, `buoys`, `ferry`, `freighter`, and `water` in two colors for calm water instead of waves. The first row that fits counts, so small places stand before wide ones.
+- **Its drawing** is a function in `DRAWINGS`, made like those behind a port, 1000 wide and up to 330 high. Several places can share one.
+- **How ships sail through** is a row of `passes()`: the words that schedules have for it, the usual hours, the path, and how the time is spread along it. A ship that nobody hears follows it when its schedule has such a visit; through a canal it does so always. Look at the path on a satellite photo: never over land.
+- **When ships go there** comes with the schedules: a stop like `*canal` or `*hubbard` in `plans.txt`, and the rows with a `*` that `tools/look/calendars.py` writes for Alaska.
+- Look at it with `bash tools/look/look.sh scene OUT.png hubbard "gatun,night,rain=Norwegian Sun@10"`.
+
+A new place needs no new version of the app. A new kind of movement does.
+
 Ship drawings, ship names and numbers, and ports all come with this file. Only the app can change how waves, piers and ropes move, which kinds of drawing steps there are, and how a place is estimated. Mistakes in the sea chart are corrected with `FIXES` in `tables.py`.
 
 Versions 1.9.1 and older skip these lines. A file without them leaves the app's own ships in use; one with a ship that can't be drawn is refused.
@@ -98,7 +110,7 @@ The file holds drawings and names, never code. The checksum catches damaged down
 
 ## Publishing
 
-**Build only from the code of the newest released app, with a number above the public one** ([latest.json](https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/latest.json)). Newer apps need lines that older code doesn't write, refuse a file without them, and say nothing: 1.14.0 needs `Q` lines, 1.15.0 `Q pace`, 1.18.0 `Q way`, 1.19.0 `Q been` and `Q listed`, 1.20.0 `Q page`. Older apps skip lines they don't know. So add lines, and never change what an old one means.
+**Build only from the code of the newest released app, with a number above the public one** ([latest.json](https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/latest.json)). Newer apps need lines that older code doesn't write, refuse a file without them, and say nothing: 1.14.0 needs `Q` lines, 1.15.0 `Q pace`, 1.18.0 `Q way`, 1.19.0 `Q been` and `Q listed`, 1.20.0 `Q page`, 1.21.0 `Q scene` and `Q pass`. Older apps skip lines they don't know. So add lines, and never change what an old one means.
 
 1. Change the drawing in `tools/liveries/` and look at it with `tools/look/look.sh`.
 2. `python tools/make_liveries.py` builds the file and raises its number, also when nothing else changed: to only look, put the old one back with `git checkout assets/liveries.txt`. Then `bash tools/look/look.sh check`: no line may say `WRONG`.

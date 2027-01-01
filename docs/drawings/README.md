@@ -29,7 +29,8 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `W`, `B` | classes of ships, and each ship with its numbers and paint | `ships.py`, `ship_*.py`, `ship_fleet.py` |
 | `D` | ports with berths, ways in, basins, anchorages | `ship_ports.py`, `ship_berths.py`, `ship_tracks.py`; worked out with `tools/ports/` |
 | `W` | the boats of ships at anchor | `ship_boats.py` |
-| `I` | what stands behind the ships in a port | `ship_shores.py` |
+| `I` | what stands behind the ships in a port, and at a place worth seeing (`at-...`) | `ship_shores.py`, `ship_scenes.py` |
+| `Q scene`, `Q pass` | places worth seeing at sea, what moves there, and how ships sail through | `ship_scenes.py`; see [LIVERIES.md](../../LIVERIES.md#places-worth-seeing) |
 | `X`, `Y` | locomotives and cars, and which route usually runs what | `trains.py` |
 | `ZL`, `ZP`, `ZR` | what passes behind a train, and platforms | `landscapes.py` |
 | `ZS`, `ZT` | stations, and the tracks between them | `tracks.txt`, made with `tools/tracks/` |
@@ -42,7 +43,7 @@ An older app skips lines it doesn't know. A new kind of line therefore needs a n
 
 - **Planes:** when wheels, lights and landing light come on, how they glow, how fast propellers turn (`Stage.java`, `Lights.java`).
 - **Rockets:** smoke, how stages turn, burn and part, the glow of a capsule coming home, the built-in kinds of pads apart from their numbers. A pad of kind `none` with `PIECES` can be anything else.
-- **Ships and ports:** waves, how the small boats move, the anchor chain, quay, ropes, gangways and lamps, and how a place is worked out when nobody hears a ship (`SeaArt.java`, `Ship.java`, `Approach.java`).
+- **Ships and ports:** waves, how the small boats move, the anchor chain, quay, ropes, gangways and lamps, what can move at a place worth seeing (`ScenicArt.java`), the weather in the picture (`Skies.java`), and how a place is worked out when nobody hears a ship (`SeaArt.java`, `Ship.java`, `Approach.java`).
 - What a word typed into the search brings up, Santa's way around the world, sounds, the list of airports.
 
 The app also has its own copy of most lists, for a file without them. When a version of the app is made anyway, bring them up to date.
