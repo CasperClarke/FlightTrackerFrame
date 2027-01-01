@@ -18,6 +18,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | where the map goes, touch, buttons (`MapView`, `Tracker`) | `sim.sh StayTest`, `sim.sh KeepTest`, `sim.sh StepTest` |
 | the planes and airports page in the settings | `sim.sh ListTest` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
+| the screen's brightness, the night clock, their settings | `sim.sh NightTest` |
 | a drawing, a list, the livery file | layer 3 |
 | something that is drawn on the map, moves, is asked often or takes memory | layer 4 longer: compare with `main` with the same moves |
 | code whose test was removed | bring it back: [Removed tests](#removed-tests) |
@@ -39,7 +40,7 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 ```bash
 bash tools/sim/sim.sh build              # after every change
 JOBS=3 bash tools/sim/sim.sh release     # before every release: 16 tests, about 2 minutes
-JOBS=3 bash tools/sim/sim.sh             # everything: 68 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
+JOBS=3 bash tools/sim/sim.sh             # everything: 73 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
 bash tools/sim/sim.sh StayTest port      # one
 ```
 
@@ -53,6 +54,7 @@ bash tools/sim/sim.sh StayTest port      # one
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
 | `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
+| `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |
 | `TapTest` | presses everything there is, with ships on, with ships off, and upright |
 
 Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.

@@ -321,22 +321,26 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
 
     private void applyBrightness() {
         long now = android.os.SystemClock.elapsedRealtime();
-        boolean night = prefs.night != Prefs.USUAL && prefs.atNight() && panel == null, clocked = night && prefs.night == Prefs.CLOCK;
+        boolean night = prefs.nights() && prefs.atNight() && panel == null, clocked = night && prefs.clock, trying = panel != null && now < tryUntil;
         // Not before there is a place, nor while the frame doesn't know the time.
         showClock(clocked && prefs.hasHome && !Updates.settling() && now - wokenAt >= AWAKE_MS && !tracker.sounds.wanted() && System.currentTimeMillis() > 1735689600000L);
         if (map.dim != night) { map.dim = night; map.refresh(); }
         float day = prefs.brightness < 0 ? Prefs.eye(system()) : prefs.brightness, dimmed = prefs.dimmed(day, System.currentTimeMillis(), panel == null);
-        float want = clock != null ? 0.03f : dimmed < day || prefs.brightness >= 0 ? Prefs.light(dimmed) : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (trying) dimmed = Math.min(day, prefs.faint);
+        float want = dimmed < day || prefs.brightness >= 0 ? Prefs.light(dimmed) : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (clock != null && prefs.dims) want = Math.max(Prefs.light(0), (want < 0 ? system() : want) / 2);  // Its digits are easier to see than a map.
         if (prefs.brightness < 0 && want > 0) want = Math.min(want, system());
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         if (Math.round(lp.screenBrightness * 255) != Math.round(want * 255)) { lp.screenBrightness = want; getWindow().setAttributes(lp); }  // The screen has no finer steps.
         handler.removeCallbacks(brightness);
         // As the minute begins, and often enough in between that a fade shows no steps.
         long minute = 60000 - System.currentTimeMillis() % 60000 + 100, wait = clock != null ? minute : Math.min(minute, FADE_MS);
+        if (trying) wait = Math.min(wait, tryUntil - now + 50);
         handler.postDelayed(brightness, clock == null && clocked && now - wokenAt < AWAKE_MS ? Math.min(wait, AWAKE_MS - (now - wokenAt) + 50) : wait);
     }
 
     private static final long FADE_MS = 10000;
+    private long tryUntil;  // Until then the settings are as dim as the night will be.
 
     /** The frame's own setting, from 0 to 1. */
     private float system() { return Math.max(1, Math.min(255, android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 255))) / 255f; }
@@ -405,12 +409,15 @@ public final class MainActivity extends Activity implements Tracker.Host, Settin
     @Override public void close() {
         if (panel != null) { panel.closed(); root.removeView(panel); }
         panel = null;
+        tryUntil = 0;
         handler.removeCallbacks(leave);
         Updates.watch(null);
         map.onGlass(null);
         applyBrightness();
     }
     @Override public void brightnessChanged() { applyBrightness(); }
+    /** Shows the night's brightness while a finger sets it and a moment longer. Otherwise the settings are as bright as by day, so that they can always be read. */
+    @Override public void tryNight(boolean held) { tryUntil = android.os.SystemClock.elapsedRealtime() + (held ? 60000 : 2500); applyBrightness(); }
     @Override public void homeChanged() { map.goHome(false); zoneChanged(); }
     @Override public void zoneChanged() { Zones.tick(this, prefs, () -> { map.refresh(); if (clock != null) clock.invalidate(); if (panel != null) panel.zoneChanged(); }); }
     @Override public void tailsChanged() { tracker.tailsChanged(); }

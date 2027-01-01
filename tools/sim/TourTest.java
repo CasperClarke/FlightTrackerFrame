@@ -48,7 +48,7 @@ public class TourTest extends Base {
     prefs().ships = false; is("ships off", tr.guest, ""); 
     prefs().ships = true; tr.followGuest(s.id()); pass(1200); is("a ship picked by hand stays", on() + tr.touring, s.id() + "false"); end("ships"); }
 
-  @Test public void night() throws Exception { begin(true); feeding = true; pass(20); is("on tour", tr.touring, true); Calendar c = Calendar.getInstance(); int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); prefs().night = Prefs.DIM; prefs().nightFrom = (m + 1380) % 1440; prefs().nightUntil = (m + 180) % 1440; long t = SystemClock.elapsedRealtime(); for (int i = 0; i < 80 && tr.touring; i++) { pass(30); } System.out.println("  after " + (SystemClock.elapsedRealtime() - t) / 60000 + " min " + msg()); is("rests in the dark", on(), "home"); pass(1000); is("and stays home", on(), "home"); set(tr, Tracker.class, "touchedAt", SystemClock.elapsedRealtime()); pass(300); is("somebody was there: goes on", tr.touring, true);
+  @Test public void night() throws Exception { begin(true); feeding = true; pass(20); is("on tour", tr.touring, true); Calendar c = Calendar.getInstance(); int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); prefs().dims = true; prefs().nightFrom = (m + 1380) % 1440; prefs().nightUntil = (m + 180) % 1440; long t = SystemClock.elapsedRealtime(); for (int i = 0; i < 80 && tr.touring; i++) { pass(30); } System.out.println("  after " + (SystemClock.elapsedRealtime() - t) / 60000 + " min " + msg()); is("rests in the dark", on(), "home"); pass(1000); is("and stays home", on(), "home"); set(tr, Tracker.class, "touchedAt", SystemClock.elapsedRealtime()); pass(300); is("somebody was there: goes on", tr.touring, true);
     end("night"); }
 
   /** Refused, failing or empty answers for the tour's own questions, and how much is asked in all. */
@@ -121,7 +121,7 @@ public class TourTest extends Base {
 
   @Test public void button3() throws Exception { begin(false); prefs().ships = true; Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); now.add(mine(9000)); report(); wait_(1000); globe(); with(20); boolean ship = on().equals(s.id()); is("a ship first", ship, true); with(800); is("stays though Mine is up", on(), s.id()); with(200); is("then airplanes", tr.touring + " " + (tr.followed != null) + " " + list(), "true true false");
     tr.followGuest(s.id()); with(100); is("a ship picked by hand", on() + tr.onTour(), s.id() + "false"); globe(); with(20); is("from a ship", tr.touring + " " + list(), "true false"); 
-    Calendar c = Calendar.getInstance(); int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); prefs().night = Prefs.DIM; prefs().nightFrom = (m + 1380) % 1440; prefs().nightUntil = (m + 180) % 1440; with(2100); is("over in the dark", tr.onTour() + on(), "falseN123AB"); end("button3"); }
+    Calendar c = Calendar.getInstance(); int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); prefs().dims = true; prefs().nightFrom = (m + 1380) % 1440; prefs().nightUntil = (m + 180) % 1440; with(2100); is("over in the dark", tr.onTour() + on(), "falseN123AB"); end("button3"); }
 
   /** Taps an aircraft near the tour's stop on the map, then Follow on its card; tells what goes on for 25 minutes. */
   void other(String how, boolean button, String stop, boolean mineUp) throws Exception { begin(false); prefs().ships = stop.equals("ship"); if (mineUp) now.add(mine(9000)); report();

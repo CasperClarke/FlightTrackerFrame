@@ -26,6 +26,8 @@ final class SettingsPanel extends FrameLayout {
     interface Host {
         void homeChanged();
         void brightnessChanged();
+        /** Shows how dim the night will be. held: a finger is setting it. */
+        void tryNight(boolean held);
         void homeZoomChanged();
         void tailsChanged();
         void settingsChanged();
@@ -841,17 +843,17 @@ final class SettingsPanel extends FrameLayout {
 
     private void framePage(LinearLayout page) {
         LinearLayout g = group(page);
-        row(g, "Brightness", null).addView(new Slider(false), new LinearLayout.LayoutParams(px(330), px(60)));
-        LinearLayout night = row(g, "At night", new String[] {"Same brightness as daytime", "Dim after sunset, dimmer overnight", "Dim after sunset, clock overnight"}[prefs.night]), kinds = new LinearLayout(activity);
-        segments(kinds, new String[] {"Normal", "Dim", "Clock"}, prefs.night, 0, i -> { prefs.night = i; changed(); });
-        night.addView(kinds, new LinearLayout.LayoutParams(px(290), ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (prefs.night != Prefs.USUAL) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
+        row(g, "Brightness", null).addView(new Slider(Slider.DAY), new LinearLayout.LayoutParams(px(330), px(60)));
+        toggle(g, "Dim at night", "Lower the brightness a little after sunset and more overnight", prefs.dims, true, () -> prefs.dims = !prefs.dims);
+        if (prefs.dims) row(g, "Night brightness", "Raise it if daytime areas look like night").addView(new Slider(Slider.NIGHT), new LinearLayout.LayoutParams(px(330), px(60)));
+        toggle(g, "Night clock", "Show a clock instead of the map overnight", prefs.clock, true, () -> prefs.clock = !prefs.clock);
+        if (prefs.nights()) { hours(g, "Starts at", true); hours(g, "Ends at", false); }
         row(g, "Wi-Fi", Wifi.connected(activity) ? "Connected" : "Not connected").addView(button("Set up", false, v -> showWifi()));
 
         LinearLayout s = group(page);
         toggle(s, "Sounds", "Play when planes, ships or rockets you follow leave or arrive", prefs.sounds, true, () -> { prefs.sounds = !prefs.sounds; if (!prefs.sounds) host.sounds().stop(); });
         if (prefs.sounds) {
-            row(s, "Volume", prefs.night == Prefs.USUAL ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(true), new LinearLayout.LayoutParams(px(330), px(60)));
+            row(s, "Volume", !prefs.nights() ? null : "Muted from " + prefs.hour(prefs.nightFrom) + " to " + prefs.hour(prefs.nightUntil) + " " + zoneNow()).addView(new Slider(Slider.VOLUME), new LinearLayout.LayoutParams(px(330), px(60)));
             LinearLayout listen = row(s, "Test sounds", null);
             String[][] all = {{"Plane", Sounds.CHIME}, {"Ship", Sounds.HORN}, {"Rocket", Sounds.ROCKET}};
             for (final String[] one : all) {
@@ -1364,18 +1366,20 @@ final class SettingsPanel extends FrameLayout {
         });
     }
 
-    /** The screen's brightness, or the volume. The app has its own because Android's crashes on some frames, and has no buttons there. */
+    /** The screen's brightness by day or at night, or the volume. The app has its own because Android's crashes on some frames, and has no buttons there. */
     private final class Slider extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private float at;
         private long setAt;
 
-        private final boolean loud;  // It is the volume.
+        static final int DAY = 0, NIGHT = 1, VOLUME = 2;
+        private final int kind;
 
-        Slider(boolean loud) {
+        Slider(int kind) {
             super(activity);
-            this.loud = loud;
-            if (loud) { at = host.sounds().volume(); setContentDescription("Volume"); return; }
+            this.kind = kind;
+            if (kind == VOLUME) { at = host.sounds().volume(); setContentDescription("Volume"); return; }
+            if (kind == NIGHT) { at = prefs.faint; setContentDescription("Night brightness"); return; }
             at = prefs.brightness;
             if (at < 0) at = (float) Math.sqrt(android.provider.Settings.System.getInt(activity.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 255) / 255f);
             at = Math.min(1, at);
@@ -1385,20 +1389,20 @@ final class SettingsPanel extends FrameLayout {
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
             int what = e.getActionMasked();
             if (what == android.view.MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
-            if (what == android.view.MotionEvent.ACTION_CANCEL) { prefs.save(); return true; }
+            if (what == android.view.MotionEvent.ACTION_CANCEL) { prefs.save(); if (kind == NIGHT) host.tryNight(false); return true; }
             float r = px(15);
             at = Math.max(0, Math.min(1, (e.getX() - r) / (getWidth() - 2 * r)));
-            if (loud) {
+            if (kind == VOLUME) {
                 host.sounds().volume(at);
                 invalidate();
                 if (what == android.view.MotionEvent.ACTION_UP) { host.sounds().enough(); host.sounds().attempt(Sounds.CHIME); }
                 return true;
             }
-            prefs.brightness = at;
+            if (kind == NIGHT) prefs.faint = at; else prefs.brightness = at;
             // Android lays out the whole window again for each change, which is too much for every step of a finger.
             if (what != android.view.MotionEvent.ACTION_MOVE || android.os.SystemClock.uptimeMillis() - setAt > 120) {
                 setAt = android.os.SystemClock.uptimeMillis();
-                host.brightnessChanged();
+                if (kind == NIGHT) host.tryNight(what != android.view.MotionEvent.ACTION_UP); else host.brightnessChanged();
             }
             invalidate();
             if (what == android.view.MotionEvent.ACTION_UP) prefs.save();

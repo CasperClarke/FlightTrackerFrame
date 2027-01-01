@@ -174,7 +174,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   watched or followed cruise ship leaves port or comes in. They go by what was really heard: an aircraft that only turns up low and climbing has just taken off, but one that is first heard high up, or a ship whose
   report comes half an hour late or whose place is only estimated, makes no sound. For a launch the map follows, a made-up voice counts down and says what happens: a hold, a new time, a launch that is put off, the liftoff
   with the sound of the engines, the stages, the landing, the orbit, or that it went wrong. A real liftoff is only known a minute or so later. Until then the voice says that it waits, and after it the stages and landing go by the plan, so it says *expected* or *should*
-  unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless **At night** is *Normal*, and while another app
+  unless the launch list knows better. The volume is the frame's own, as many frames have no buttons for it, and three buttons there play the sounds. In the night hours, unless both **Dim at night** and **Night clock** are off, and while another app
   is in front there is none. The loudspeaker on a launch's card turns the sound on or off for that launch alone: in the night hours, or while sounds are switched off, it is off until it is tapped. A launch with the sound turned on that way keeps the night clock away until it is over. Stops of the world tour have none either. Type LAUNCH in the search to hear a launch, or LAUNCH HOLD or LAUNCH FAILURE for one with trouble.
 - **Airports.** Marked on the map, more of them as you zoom in, down to small airfields. Tap one for a card of what is
   [landing and what just left](#arrivals-and-departures); tap a flight on the card to see that aircraft. **Watch** up to
@@ -187,14 +187,16 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   Taken off the list, a place stays on the map for another two minutes without a touch.
 - **At night.** The frame has no light sensor, so it goes by the sun and the clock. Around sunset at its location the screen fades to a fifth
   less bright, as the eye sees it, over about an hour, and back around sunrise. In the night hours (10 PM to 7 AM at first) it is very dim; that fades in over the half hour
-  before them and out over the half hour after. **Settings > Frame > At night** has *Normal* for no dimming at all, *Dim*, and *Clock*, which shows only
-  a dim clock in the night hours. A tap on the clock brings the map back, still dim, until it hasn't been touched for 5 minutes. In the night hours a map
+  before them and out over the half hour after. Only the backlight is turned down; the map's colors stay as they are, so on a very dim screen the sunny side of the earth looks like night too.
+  **Settings > Frame > Night brightness** says how dim, and the screen shows it while the slider is moved. In the settings it is always as bright as by day, so that they can be read. **Dim at night** turns the dimming off.
+  **Night clock**, a switch of its own, shows only a clock in the night hours, half as bright as the map would be, or at the brightness of the day when nothing is dimmed.
+  A tap on the clock brings the map back until it hasn't been touched for 5 minutes. In the night hours a map
   that nobody touches and that follows nothing asks for positions every 20 seconds instead of 8 and is drawn less often. Behind the clock nothing is
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
 - **Settings.** Six pages: *Aircraft* (tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
-  (brightness, what shows at night, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
+  (brightness by day and at night, the night clock, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
   the list only to an app that may know the location: a frame set up with `setup.ps1` gives it that by itself, another one asks once. Networks
@@ -320,7 +322,7 @@ Optional. A frame without it works just the same, and nothing of this runs. With
 |---|---|
 | Brightness | by day, 0 to 100%. The frame still dims itself at night |
 | Weather, Follow automatically, Night map, Airport news | switches, as in Settings |
-| At night | Normal, Dim or Clock |
+| At night | Normal, Dim, or Clock, which dims too. How dim, and a clock without dimming, is set on the frame |
 | Home view | a button that stops following and goes home |
 | Follow | text: a tail or flight number, or the name of a watched aircraft. The map goes there if it is in the air; it isn't added to the list. Empty goes home |
 | Follow ... | a button for each watched tail and flight |

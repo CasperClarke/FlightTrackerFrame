@@ -45,7 +45,7 @@ final class Sounds {
     }
 
     /** Whether something that happens now can be heard. */
-    boolean on() { return prefs.sounds && shown && !(prefs.night != Prefs.USUAL && prefs.atNight()); }
+    boolean on() { return prefs.sounds && shown && !(prefs.nights() && prefs.atNight()); }
 
     // ------------------------------------------------------------ what happens
 
