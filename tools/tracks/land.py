@@ -63,7 +63,7 @@ def kind(lon, lat):
     if dry: return 'd'
     if z & WOODS and not (lat < 40 and lon < -119 and r < 150): return 'f'
     if r > 110: return 'h'
-    return 'f' if 'COASTAL PLAIN' in z and lat < 37.5 and lon > -94 else 'p'
+    return 'w' if 'COASTAL PLAIN' in z and lat < 37.5 and lon > -94 else 'p'
 def decode(s):
     at = lat = lon = 0; out = []
     while at < len(s):
