@@ -503,12 +503,21 @@ final class Railway {
         }
     }
 
+    private final List<Rails.Station> close = new ArrayList<>();  // Those on the screen.
+    private Rails closeOf;
+    private Rails.Station closeTo;
+    private int closeFor = -1;
+
     private void stations(Canvas c, double zoom, String guest) {
         if (zoom < 6 && !guest.startsWith("V")) return;
         Rails.Station picked = station(guest);
-        for (Rails.Station s : rails.stations) {
+        if (closeFor != m.view() || closeOf != rails || closeTo != picked) {  // They stay the same until the map moves.
+            closeFor = m.view(); closeOf = rails; closeTo = picked;
+            close.clear();
+            for (Rails.Station s : rails.stations) if (s == picked || !m.far(s.x, s.y, 20)) close.add(s);
+        }
+        for (Rails.Station s : close) {
             boolean chosen = s == picked;
-            if (!chosen && m.far(s.x, s.y, 20)) continue;
             if (s.twin && !chosen) continue;
             if (zoom < 8 && !chosen && !(at.containsKey(s.code) && at.get(s.code).size() > 1) || !onScreen(s.x, s.y, 20)) continue;
             List<Train> in = this.at.get(s.code);

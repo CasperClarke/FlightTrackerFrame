@@ -224,6 +224,7 @@ final class MapView extends View {
     private void aim() {
         if (zoom == atZoom && cx == atCx && cy == atCy) return;
         atZoom = zoom; atCx = cx; atCy = cy;
+        view++;
         atX = Double.NaN;
         scale = Geo.TILE * Math.pow(2, zoom);
         double lat = Math.toRadians(Geo.lat(cy));
@@ -292,6 +293,10 @@ final class MapView extends View {
         return true;
     }
     private boolean put(Plane p) { if (round() > 0) p.ball(); return put(p.ballX, p.ballY, p.ballZ, p.mapX(), p.mapY()); }
+
+    private int view;
+    /** Another number whenever the map has moved. */
+    int view() { aim(); return view; }
 
     /** Surely farther than so many pixels outside the screen. Quick, for going through hundreds of ports and stations at every drawing; on the globe it says nothing. */
     boolean far(double x, double y, double edge) {
