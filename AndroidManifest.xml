@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A new version changes only versionName, which release.ps1 does. See Updates.java for why versionCode stays 1. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.flightframe" android:versionCode="1" android:versionName="1.19.0">
+    package="com.flightframe" android:versionCode="1" android:versionName="1.20.0">
     <!-- 23 = Android 6, which many 10" Frameo frames run. 28 keeps the older, simpler start-on-boot rules. -->
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
     <uses-permission android:name="android.permission.INTERNET" />
