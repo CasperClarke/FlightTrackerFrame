@@ -440,8 +440,10 @@ final class Subway {
         y += 60;
         for (int i = 0; i < rows; i++, y += row) due(c, next.get(i == rows - 1 ? next.size() - 1 : i), x, y, inner);
         float foot = top + tall - 64;
-        m.say(c, m.fit((sure ? "" : "Usually: ") + cars.get(0).kind.label, 13, m.regular, inner), x, foot - 8, 13, 0xffaeb7b5, m.regular);
-        if (t.cars.length > 0) m.say(c, m.fit((t.cars.length == 1 ? "Car " : "Cars ") + android.text.TextUtils.join(", ", t.cars), 13, m.regular, inner - 132), x, foot + 28, 13, 0xffaeb7b5, m.regular);
+        String built = (sure ? "" : "Usually: ") + cars.get(0).kind.label, which = t.cars.length == 0 ? "" : (t.cars.length == 1 ? "Car " : "Cars ") + android.text.TextUtils.join(", ", t.cars);
+        boolean many = t.cars.length > 2;  // Six numbers need the whole width, one or two fit beside the button.
+        m.say(c, m.fit(many ? which : built, 13, m.regular, inner), x, foot - 8, 13, 0xffaeb7b5, m.regular);
+        m.say(c, m.fit(many ? built : which, 13, m.regular, inner - 132), x, foot + 28, 13, 0xffaeb7b5, m.regular);
         m.textButton(c, "Close", new RectF(x + inner - 120, foot, x + inner, foot + 46), true, m.tracker::stopGuest);
     }
 
