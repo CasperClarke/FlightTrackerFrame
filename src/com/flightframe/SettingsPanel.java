@@ -77,7 +77,7 @@ final class SettingsPanel extends FrameLayout {
     private interface Submit { void run(String text); }
 
     private static final int TEXT = 0xffffffff, SOFT = 0xffd3d9d8, INK = 0xff0a1410, WARN = 0xffffc070;
-    static final int WATCHING = 0, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7, TRAINS = 8;
+    static final int WATCHING = 0, SHIPS = 2, SPACE = 3, MAP = 4, FRAME = 5, FIND = 6, WIFI = 7, TRAINS = 8, ROADS = 9;
     private final int accent, pressedAccent;  // The highlight color the map has just now.
     private final Activity activity;
     private final Prefs prefs;
@@ -280,12 +280,12 @@ final class SettingsPanel extends FrameLayout {
         main.removeCallbacks(count);
         box.removeAllViews();
         header("Settings", "Done", v -> host.close());
-        final int[] tabs = {WATCHING, SHIPS, TRAINS, SPACE, MAP, FRAME};
+        final int[] tabs = {WATCHING, SHIPS, TRAINS, ROADS, SPACE, MAP, FRAME};
         int chosen = 0;
         for (int i = 0; i < tabs.length; i++) if (tabs[i] == tab) chosen = i;
-        segments(box, new String[] {"Aircraft", "Ships", "Trains", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
+        segments(box, new String[] {"Aircraft", "Ships", "Trains", "Roads", "Space", "Map", "Frame"}, chosen, 20, i -> { tab = tabs[i]; removed = null; showMain(); });
         LinearLayout page = scroller(0, from);
-        if (tab == WATCHING) watchingPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
+        if (tab == WATCHING) watchingPage(page); else if (tab == SHIPS) shipsPage(page); else if (tab == TRAINS) trainsPage(page); else if (tab == ROADS) roadsPage(page); else if (tab == SPACE) spacePage(page); else if (tab == MAP) mapPage(page); else framePage(page);
     }
 
     private void watchingPage(LinearLayout page) {
@@ -464,6 +464,10 @@ final class SettingsPanel extends FrameLayout {
         removed = null;
         host.settingsChanged();
         showMain();
+    }
+
+    private void roadsPage(LinearLayout page) {
+        toggle(group(page), "Major roads", "Highlight interstates and major highways on the map. United States only", prefs.roads, () -> prefs.roads = !prefs.roads);
     }
 
     private View train(final String kept) {

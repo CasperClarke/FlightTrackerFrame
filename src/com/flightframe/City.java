@@ -178,7 +178,7 @@ final class City {
     private static int color(String s) { return 0xff000000 | Integer.parseInt(s.substring(1), 16); }
 
     /** As in Google's "encoded polylines": five bits in a letter, the lowest first. */
-    private static double[][] points(String s) {
+    static double[][] points(String s) {
         double[] x = new double[s.length() / 2 + 1], y = new double[x.length];
         int n = 0;
         int[] sum = new int[2];
