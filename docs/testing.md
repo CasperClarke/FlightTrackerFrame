@@ -40,6 +40,7 @@ bash tools/sim/sim.sh StayTest port      # one
 | `StepTest` | nothing jumps from one picture to the next. `wild1` and `wild2` press at random for 5 minutes each, and only run by name |
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
 | `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
+| `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
 | `TapTest` | presses everything there is, with ships on, with ships off, and upright |
 
 Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.
