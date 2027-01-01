@@ -64,6 +64,9 @@ final class ShipArt {
 
     void trim() { sides.evictAll(); }
 
+    /** Work on the same thread, where find() may be used. */
+    void beside(Runnable work) { if (!closed) painter.execute(work); }
+
     private void fresh() {
         if (version == Ship.version) return;
         version = Ship.version;
@@ -243,7 +246,7 @@ final class ShipArt {
         return out;
     }
 
-    /** Where the lines W, B and I begin, by what stands before their first comma or tab. */
+    /** Where the lines W, B, I, U and ZL begin, by what stands before their first comma or tab. */
     static void places(InputStream in, Map<String, Long> places) throws IOException {
         byte[] part = new byte[65536];
         StringBuilder start = new StringBuilder();
@@ -254,11 +257,12 @@ final class ShipArt {
             if (b == '\n') { begins = true; reads = false; line = at + i + 1; }
             else if (begins) {
                 begins = false;
-                reads = b == 'W' || b == 'B' || b == 'I';
+                reads = b == 'W' || b == 'B' || b == 'I' || b == 'U' || b == 'Z';
                 start.setLength(0);
                 if (reads) start.append((char) b);
             } else if (reads) {
-                if (b == ',' || b == '\t') { places.put(start.toString(), line); reads = false; } else start.append((char) b);
+                if (start.length() == 1 && start.charAt(0) == 'Z' && b != 'L') reads = false;  // Of the trains' many lines only the landscapes.
+                else if (b == ',' || b == '\t') { places.put(start.toString(), line); reads = false; } else start.append((char) b);
             }
         }
     }
@@ -349,6 +353,8 @@ final class ShipArt {
                     shapes.put(l.substring(1, l.indexOf('\t')), "W\t0\t0\t[[\"paint\"],[\"own\"]]\t[]");
                 } else if (l.startsWith("I")) {
                     shore(l, 60, font, false).recycle();
+                } else if (l.startsWith("U")) {
+                    for (int i = 0; i < 2; i++) { Scenery.Strip s = Scenery.paint(l, 100, i == 1); if (s.picture != null) s.picture.recycle(); }
                 } else if (l.startsWith("B")) {
                     String[] f = l.split("\t", 6);
                     if (!shapes.containsKey(f[3])) throw new IOException("no ship " + f[3]);

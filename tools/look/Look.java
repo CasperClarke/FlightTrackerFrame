@@ -37,7 +37,7 @@ public class Look {
     private interface Draw { void at(Canvas c, String name) throws Exception; }
 
     private final String repo = System.getProperty("repo");
-    private final Map<String, String> lines = new HashMap<>(), ships = new HashMap<>();  // Lines W, I and B of ships and ports, and ships by their name.
+    private final Map<String, String> lines = new HashMap<>(), ships = new HashMap<>();  // Lines W, I and B of ships and ports, U and some of trains, and ships by their name.
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RocketArt art = new RocketArt();
     private Livery.Book book;
@@ -50,7 +50,7 @@ public class Look {
         book = new Livery.Book(new FileInputStream(repo + "/assets/liveries.txt"));
         livery = new Livery(RuntimeEnvironment.getApplication(), font, () -> { });
         for (String l : Files.readAllLines(Paths.get(repo, "assets/liveries.txt"))) {
-            if (l.startsWith("W") || l.startsWith("I") || l.startsWith("X") || l.startsWith("ZL") || l.startsWith("ZP")) lines.put(l.substring(0, l.indexOf('\t')), l);
+            if (l.startsWith("W") || l.startsWith("I") || l.startsWith("U") || l.startsWith("X") || l.startsWith("ZL") || l.startsWith("ZP")) lines.put(l.substring(0, l.indexOf('\t')), l);
             if (l.startsWith("B")) ships.put(l.split("\t")[1], l);
         }
         Rocket.take(book.rockets, book.pieces);
@@ -70,6 +70,7 @@ public class Look {
                 case "ship": sheet(names, 1, 1600, 700, 0xffa9cbe0, this::ship); break;
                 case "train": sheet(names, 1, 1500, 760, 0xffa9cbe0, this::train); break;
                 case "scene": Tables.take(book.tables); sheet(names, 3, 560, 352, 0xff101c26, this::scene); break;
+                case "behind": sheet(names, 1, 1500, 560, 0xffa9cbe0, this::behind); break;
                 case "port": sheet(names, 2, 760, 500, 0xff101c26, this::port); break;
                 default: throw new IOException(what);
             }
@@ -246,6 +247,14 @@ public class Look {
         return (Bitmap) call(new ShipArt(RuntimeEnvironment.getApplication(), font, () -> { }), ShipArt.class, "paint", new Class<?>[] {String.class, Map.class}, key, from);
     }
 
+    /** What passes behind an aircraft. night: in front, and only what shines then. */
+    private void behind(Canvas c, String name) throws Exception {
+        boolean night = name.startsWith("night:");
+        if (night) c.drawColor(0xff141c28);
+        Scenery.Strip s = Scenery.paint(there(lines.get("U" + name.substring(night ? 6 : 0)), name), 1500, night);
+        if (s.picture != null) c.drawBitmap(s.picture, 0, s.from + 30, null);
+    }
+
     private void port(Canvas c, String name) throws Exception {
         boolean night = name.startsWith("night:");
         String[] f = name.substring(night ? 6 : 0).split("=");
@@ -315,10 +324,10 @@ public class Look {
         each("shapes", new TreeSet<>(book.shapes.keySet()), s -> side(s, "PLAIN", "", true, 300).recycle());
         each("paints", new TreeSet<>(book.paints.keySet()), s -> side("a320", s, "N1", false, 300).recycle());
         each("types from above", new TreeSet<>(book.above.keySet()), s -> Above.body(book.above.get(s), 60, Above.PLAIN, true).recycle());
-        List<String> kinds = new ArrayList<>(), crafts = new ArrayList<>(), classes = new ArrayList<>(), shores = new ArrayList<>(), trains = new ArrayList<>();
+        List<String> kinds = new ArrayList<>(), crafts = new ArrayList<>(), classes = new ArrayList<>(), shores = new ArrayList<>(), trains = new ArrayList<>(), behind = new ArrayList<>();
         for (String l : book.rockets) kinds.add(l.substring(0, l.indexOf('|')));
         for (String l : book.crafts) crafts.add(l.substring(0, l.indexOf('|')));
-        for (String l : lines.keySet()) (l.startsWith("W") ? classes : l.startsWith("I") ? shores : trains).add(l);
+        for (String l : lines.keySet()) (l.startsWith("W") ? classes : l.startsWith("I") ? shores : l.startsWith("U") ? behind : trains).add(l);
         each("rockets", kinds, s -> { if (!s.equals(Rocket.of(s, false).kind)) throw new IOException("its line can't be read, or another one takes its name"); c.save(); rocket(c, s, 1); c.restoreToCount(1); });
         each("spacecraft and parts of rockets", crafts, s -> { c.save(); craft(c, s); c.restoreToCount(1); });
         for (String l : book.tables) if (!l.startsWith("sea\t") && Tables.take(Collections.singletonList(l)) != 1) { wrong++; System.out.println("WRONG list line " + l.replace('\t', ' ')); }
@@ -329,6 +338,7 @@ public class Look {
         each("ship classes", classes, s -> { ShipArt.side(lines.get(s), null, 300, font).recycle(); ShipArt.top(lines.get(s), 100, 1).recycle(); });
         each("ships", ships.keySet(), s -> ShipArt.side(there(lines.get("W" + ships.get(s).split("\t")[3]), "class of it"), ships.get(s), 300, font).recycle());
         each("shores", shores, s -> made(s + "\t300", lines).recycle());
+        each("pictures behind aircraft", behind, s -> { Scenery.paint(lines.get(s), 300, false); Scenery.paint(lines.get(s), 300, true); });
         each("vehicles of trains, landscapes and platforms", trains, s -> { String[] v = lines.get(s).split("\t"); steps(c, v[s.startsWith("ZL") ? 2 : 3]); steps(c, v[s.startsWith("ZL") ? 3 : 4]); });
         System.out.println("say " + Ship.readPorts(book.ports).size() + " of " + book.ports.size() + " ports");
         if (Ship.readPorts(book.ports).size() != book.ports.size()) wrong++;

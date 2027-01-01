@@ -35,6 +35,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   the colors of their livery. Helicopters turn their rotors. Rarer types are one of 88 silhouettes. They move
   smoothly between reports. Emergency squawks (7500, 7600, 7700) turn red, and the map can [follow them](#emergencies). **Settings > Map > Plane colors** has two other
   looks: **Edge**, with an edge in the color of the altitude, and **Classic**, one-color silhouettes by altitude.
+- **What is around it.** On its card an aircraft flies through a picture of where it is: a sky as light as it is there, the weather there
+  (clouds, rain, snow, fog, thunderstorms), and below it farmland, woods, mountains, desert, a city, ice or the sea. Above about 12,000 feet
+  the weather lies below it. Near the ground there is the runway, and parked or taxiing the airport: one of three drawings, by its size.
 - **Climbing and descending.** On its card an aircraft points its nose up while it climbs and down while it descends, by
   5 degrees at most and the faster the more. In level flight it is level.
 - **Wheels, lights and propellers.** On its card an aircraft has its landing gear out on the ground, on takeoff and on
@@ -375,6 +378,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | City lights | NASA Black Marble 2016 (GIBS) | public domain |
 | Names, borders, runways | [OpenFreeMap](https://openfreemap.org), OpenStreetMap | credit shown on the map |
 | Country names and borders on the globe | [Natural Earth](https://www.naturalearthdata.com) | public domain |
+| Kinds of land behind aircraft on their cards (`assets/lands.bin`) | [Natural Earth](https://www.naturalearthdata.com): land, lakes, cities, glaciers and land cover; heights from [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, by Mapzen | public domain; the heights' [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) are named there. Bundled |
 | Coasts and canals for the ways of ships (`assets/coast.bin`, `assets/lanes.txt`), and berths and channels of ports in the livery file | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, by way of [Overture Maps](https://docs.overturemaps.org/attribution/) | [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), credit shown on the map: `assets/coast-LICENSE.txt` |
 | Place search | Open-Meteo, freeairportdb | |
 | Time zone | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. Asked when the location changes and once a day, with the location to within about a kilometer |
@@ -383,7 +387,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Aircraft shapes | adsb.fi / [tar1090](https://github.com/wiedehopf/tar1090) | GPL |
 
 Imagery is saved on the frame (up to 400 MB), so places seen before load without a connection. The area on screen is
-sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the ship on the card to Open-Meteo, the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
+sent to the aircraft, map and weather services in order to fetch it; watched tail numbers, watched flights and the places of watched airports are sent to adsb.fi or adsb.lol, the place of the aircraft or ship on the card to Open-Meteo (for the weather to within about a kilometer), the airport where a flight looked up by airline and route lands also to Open-Meteo (for its local time), watched tail numbers also to FreeFlightMap, the code of an airport whose card is open to the Aviation Weather Center or FreeFlightMap, flight and tail numbers
 you look up to those and adsbdb, and
 the flight number of the aircraft on the card to adsbdb, adsb.lol and FreeFlightMap, and for some airlines its tail number to adsbdb.
 
@@ -493,6 +497,8 @@ the listed destination for 191 of 197.
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
 | `Scenic.java`, `Passage.java`, `ScenicArt.java` | places worth seeing at sea: where they are, when a ship that nobody hears gets there, and what moves in the picture |
 | `Forecast.java`, `Skies.java` | the weather at whatever is on the card: asking for it, and drawing it into the picture |
+| `PlaneScene.java`, `Scenery.java` | the moving picture on an aircraft's card, and what passes behind it: `tools/liveries/airside.py`, in the livery file |
+| `Lands.java`, `assets/lands.bin`, `tools/make_lands.py` | the kind of land in every quarter of a degree of the world, for that picture, and the script that makes it |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Train.java`, `Trains.java` | a train and where it should be by now; when trains are asked for, and reading the answers |
 | `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |

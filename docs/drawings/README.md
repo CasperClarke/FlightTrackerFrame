@@ -32,7 +32,8 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `I` | what stands behind the ships in a port, and at a place worth seeing (`at-...`) | `ship_shores.py`, `ship_scenes.py` |
 | `Q scene`, `Q pass` | places worth seeing at sea, what moves there, and how ships sail through | `ship_scenes.py`; see [LIVERIES.md](../../LIVERIES.md#places-worth-seeing) |
 | `X`, `Y` | locomotives and cars, and which route usually runs what | `trains.py` |
-| `ZL`, `ZP`, `ZR` | what passes behind a train, and platforms | `landscapes.py` |
+| `ZL`, `ZP`, `ZR` | what passes behind a train, the far part also behind an aircraft, and platforms | `landscapes.py` |
+| `U` | what passes behind an aircraft: airports, runway, apron, fields, sea, clouds | `airside.py` |
 | `ZS`, `ZT` | stations, and the tracks between them | `tracks.txt`, made with `tools/tracks/` |
 | `ZV` | routes of trains where the world tour stops | `trains.py` |
 | `Q` | lists: launch sites, orbits, crews' ways home, flame colors, legs, the catch tower's sizes, aircraft to point out, the world tour, the sea chart, when ships call where | `tables.py`; `assets/rare.txt`, `assets/tour.txt`; `ship_calls.py` with `calls.txt` |
@@ -42,6 +43,7 @@ An older app skips lines it doesn't know. A new kind of line therefore needs a n
 ## What still needs a new version of the app
 
 - **Planes:** when wheels, lights and landing light come on, how they glow, how fast propellers turn (`Stage.java`, `Lights.java`).
+- **Behind planes:** how large, how fast and at which height each picture is there (`PlaneScene.java`), and which kind of land is where (`assets/lands.bin`, `tools/make_lands.py`).
 - **Rockets:** smoke, how stages turn, burn and part, the glow of a capsule coming home, the built-in kinds of pads apart from their numbers. A pad of kind `none` with `PIECES` can be anything else.
 - **Ships and ports:** waves, how the small boats move, the anchor chain, quay, ropes, gangways and lamps, what can move at a place worth seeing (`ScenicArt.java`), the weather in the picture (`Skies.java`), and how a place is worked out when nobody hears a ship (`SeaArt.java`, `Ship.java`, `Approach.java`).
 - What a word typed into the search brings up, Santa's way around the world, sounds, the list of airports.

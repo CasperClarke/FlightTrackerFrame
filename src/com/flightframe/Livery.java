@@ -136,7 +136,7 @@ final class Livery {
         }
 
         List<String> rockets = new ArrayList<>(), pieces = new ArrayList<>(), crafts = new ArrayList<>(), tables = new ArrayList<>();  // For Rocket, Craft and Tables.
-        final Map<Character, Integer> trains = new HashMap<>();  // How many lines for trains there are of each kind.
+        final Map<Character, Integer> trains = new HashMap<>();  // How many lines there are of each kind for trains, and, as U, for what passes behind aircraft.
         static int had(Map<Character, Integer> of, char kind) { Integer n = of.get(kind); return n == null ? 0 : n; }
         int shores;  // How many ports have something standing there.
         List<String> ships = new ArrayList<>(), ports = new ArrayList<>(), hulls = new ArrayList<>();  // For Ship.
@@ -169,7 +169,7 @@ final class Livery {
             if (l.charAt(0) == 'W') { hulls.add(l.substring(1, Math.min(l.length(), 60)).split("\t\\[")[0]); return; }  // ShipArt reads the rest when it needs it.
             if (l.charAt(0) == 'B') { ships.add(l.substring(1, l.lastIndexOf('\t'))); return; }
             if (l.charAt(0) == 'D') { ports.add(l.substring(1)); return; }
-            if (l.charAt(0) >= 'X' && l.charAt(0) <= 'Z') { trains.put(l.charAt(0), had(trains, l.charAt(0)) + 1); return; }  // Rails reads them when trains are switched on.
+            if (l.charAt(0) >= 'X' && l.charAt(0) <= 'Z' || l.charAt(0) == 'U') { trains.put(l.charAt(0), had(trains, l.charAt(0)) + 1); return; }  // Rails reads them when trains are switched on, and Scenery those with U.
             if (l.charAt(0) == 'I') { shores++; return; }  // The shore of a port. For ShipArt too.
             String rest = l.substring(2);
             int cut = rest.indexOf(' ');
@@ -358,7 +358,7 @@ final class Livery {
         whole(b.rockets.size(), old.rocketsHad, "rockets");
         whole(b.crafts.size(), old.craftsHad, "spacecraft");
         whole(b.shores, old.shores, "shores");
-        for (Map.Entry<Character, Integer> e : old.trains.entrySet()) whole(Book.had(b.trains, e.getKey()), e.getValue(), "lines " + e.getKey() + " for trains");
+        for (Map.Entry<Character, Integer> e : old.trains.entrySet()) whole(Book.had(b.trains, e.getKey()), e.getValue(), "lines " + e.getKey());
         Map<String, Integer> lists = Tables.count(b.tables);  // How many ships have calls goes with the season.
         for (Map.Entry<String, Integer> e : old.tablesHad.entrySet()) if (!e.getKey().equals("calls") && !e.getKey().equals("plan")) whole(lists.containsKey(e.getKey()) ? lists.get(e.getKey()) : 0, e.getValue(), e.getKey() + " lines");
         whole(b.hulls.size(), old.hullsHad, "ship classes");

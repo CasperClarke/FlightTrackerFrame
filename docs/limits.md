@@ -42,6 +42,7 @@ Every store has a fixed size. Something new needs one too:
 | Aircraft, `Shapes.java` | 10 MB |
 | Weather, `Weather.java` | 7 MB painted, 3 MB downloaded |
 | Lights, `Lights.java` | 2 MB |
+| What passes behind an aircraft on its card, `Scenery.java` | 4 MB, nothing while no such card is open; 0.1 MB for the map of lands from the first card on |
 | Trains, `Rails.java`, `Trains.java` | about 2 MB for all tracks and trains, nothing while they are switched off |
 | Map pictures on disk, `Tiles.java` | 400 MB, 60 days |
 
