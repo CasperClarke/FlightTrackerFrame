@@ -1,0 +1,83 @@
+# Limits
+
+## The frame
+
+| | |
+|---|---|
+| Model | DPF102, a 10.1-inch Frameo photo frame |
+| Android | 6.0.1 (API 23). Only this level matters |
+| Screen | 1280 x 800, 160 dpi (1 dp = 1 pixel), 16-bit color, touch. Lies on its side, but can stand upright: 800 x 1280 |
+| Memory | 1 GB for everything, Android included |
+| Storage | 32 GB |
+| Graphics | Mali-400, OpenGL ES 2.0 |
+| Processor | ARM, 32-bit apps. The repository has Conscrypt for `armeabi-v7a` and `arm64-v8a` |
+| Sound | speakers, no volume buttons: the app has to offer volume itself |
+| Missing | a light sensor: the app dims by the sun and the clock |
+| Connection | Wi-Fi; a USB-A to USB-C cable for `adb` |
+| Oddities | rooted; several frames can have the same serial number |
+
+Java 8 language level. Nothing newer than API 23 may be called without a check of the level: `tools/check_api.py` finds it.
+
+## Memory
+
+Aims, measured with `tools/sim/emulator.sh memory` or `adb shell dumpsys meminfo com.flightframe`, line TOTAL:
+
+| | Aim | Measured in the emulator |
+|---|---|---|
+| Left alone | under 100 MB | 58 to 69 MB after a start, 87 after 15 minutes (1.18 and 1.19) |
+| World tour | under 120 MB | 102 MB (1.19) |
+| At the most, while somebody moves the map all over the place | under 170 MB | 166 MB (1.19), 111 after 900 random taps and swipes (1.20) |
+| Three minutes after the last touch | falling again | 75 MB, from 120 (1.18) |
+
+The aims are ours, not Android's. Graphics memory on a real frame comes on top; the emulator doesn't show it. Nobody has measured a whole night on a real frame yet.
+
+Every store has a fixed size. Something new needs one too:
+
+| Store | At most |
+|---|---|
+| Map pictures, `Tiles.java` | 56 MB or a third of what the app may have, whichever is less; 28 MB once Android is short |
+| Pictures on the graphics chip, `Ground.java` | 40 MB |
+| The same, when the map is drawn the old way, `App.java` | 56 MB (Android's own: 24) |
+| Globe, `World.java` | 26 MB or a fifth of what the app may have; 6 MB at rest |
+| Aircraft, `Shapes.java` | 10 MB |
+| Weather, `Weather.java` | 7 MB painted, 3 MB downloaded |
+| Lights, `Lights.java` | 2 MB |
+| Map pictures on disk, `Tiles.java` | 400 MB, 60 days |
+
+## Files
+
+| | |
+|---|---|
+| Livery file, unpacked | 12 MB, or every frame refuses it (6 MB up to 1.10.0). 7.5 MB now |
+| Livery file, number of shapes, paints, ships and so on | at least 80% of what the frame has |
+| Livery file, tries | 3, then it is left alone |
+| Any download | 24 MB; one day's path of an aircraft 3 MB |
+| `assets/` | no folders. Built on Windows, files in folders can't be opened on Android: that silenced 1.16.0 and 1.16.1 |
+| `versionCode` | stays 1. Android refuses a lower one, and frames have to be able to go back |
+
+## What a user can set
+
+8 tail numbers, 4 flights, 4 airports, 6 ships, 4 ports; names up to 24 characters. Map zoom 2.1 to 14, near a port to 16.
+
+## How often a service may be asked
+
+Limits are **per internet connection**, so all frames in a house share them: count with several. Links and terms of each are in the table under [Data](../README.md#data) in the README; how frames share is under [Several frames in one house](../README.md#several-frames-in-one-house).
+
+| Service | It allows | A frame asks |
+|---|---|---|
+| adsb.fi | 1 a second | at least 1.2 s apart. View every 8 s (16 s when wide), watched tails every 20 s. About 11 a minute, 22 while the map is moved; about 5 frames fit |
+| adsb.lol | 500 a day | when adsb.fi fails; abroad once a minute. Stops the extra questions at 200 left |
+| OpenSky | 400 credits a day, 4 a request | every 2 to 15 minutes, only in wide views |
+| FreeFlightMap | 6 a minute | once per card; delays every 10 minutes, a parked tail every 30 |
+| Launch Library 2 | 15 an hour | every 6 hours, never more than 7 an hour |
+| RainViewer | 100 a minute | at most 90 a minute |
+| CelesTrak | once per update; it blocks who asks more | once a day |
+| Aviation Weather Center | | every 15 minutes at most |
+| Open Waters (ships) | 120 a minute, 20 for areas and names; a beta | 10 ships a request. All every 15 minutes, up to 40 on the map every 5, the one on the card every 3, a watched one near port every 2 |
+| NOAA OSMC (ships' weather reports) | | one question for the whole fleet every 30 minutes |
+| Pilots' boards, Cruise Port Live, Cozumel's port | Port Canaveral's wants 20 s between requests | every 20 minutes when a ship is due, else every hour |
+| Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |
+| Open-Meteo | | waves once an hour, time zone once a day |
+| GitHub | | once a night between 2 and 5 AM |
+
+What the services allow was read in December 2026. Read their pages again before you ask for more. Requests say `FlightFrame/1.0` and nothing about the owner.

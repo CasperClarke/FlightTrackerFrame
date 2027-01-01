@@ -98,8 +98,10 @@ The file holds drawings and names, never code. The checksum catches damaged down
 
 ## Publishing
 
+**Build only from the code of the newest released app, with a number above the public one** ([latest.json](https://github.com/CasperClarke/FlightTrackerFrame/releases/download/liveries-v1/latest.json)). Newer apps need lines that older code doesn't write, refuse a file without them, and say nothing: 1.14.0 needs `Q` lines, 1.15.0 `Q pace`, 1.18.0 `Q way`, 1.19.0 `Q been` and `Q listed`, 1.20.0 `Q page`. Older apps skip lines they don't know. So add lines, and never change what an old one means.
+
 1. Change the drawing in `tools/liveries/` and look at it with `tools/look/look.sh`.
-2. `python tools/make_liveries.py` builds the file and raises its number. Then `bash tools/look/look.sh check`: no line may say `WRONG`.
+2. `python tools/make_liveries.py` builds the file and raises its number, also when nothing else changed: to only look, put the old one back with `git checkout assets/liveries.txt`. Then `bash tools/look/look.sh check`: no line may say `WRONG`.
 3. `python tools/publish_liveries.py` packs it into `release/liveries/` and prints the commands that publish it.
 4. Run those commands in that order. The first time, one of them creates the release. The new file goes up before `latest.json`, so no frame is ever sent to a file that isn't there.
 5. Check that the latest release is still the app's:

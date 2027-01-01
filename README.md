@@ -1,5 +1,7 @@
 # Flight Frame
 
+Working on the app, yourself or with an AI agent? Start at [AGENTS.md](AGENTS.md).
+
 ![The map at rest, over Chicago](screenshot-home.png)
 
 [Flight Dial](https://github.com/CasperClarke/FlightDial) for a 10-inch Android photo frame (Frameo and similar). It shows live aircraft over real satellite imagery,
@@ -204,41 +206,17 @@ python tools/check_api.py
 ```
 
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
-over a copy signed with the same key. `assets` has no folders: on Windows the build writes them so that Android can't open what is in them, and then stops.
+over a copy signed with the same key. Without one the build makes a new key, and frames refuse an update that has it. `assets` has no folders: on Windows the build writes them so that Android can't open what is in them, and then stops.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, the harbor pilots' boards, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
-[org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
+On Linux, or in WSL, without anything but Java, Python and a few usual tools; it gets the SDK's parts itself:
 
-```powershell
-$jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\BoardsChecks.java tools\checks\PlansChecks.java tools\checks\android\util\SparseArray.java
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.NamedChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.StageChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ShortFinalChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SharingChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.ReportChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LogChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SantaChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SunChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.RadarChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpokenChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MqttChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LineChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SpaceChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.DistressChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TroubleChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TourChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.OnwardChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.MovesChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.AnnouncerChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TimesChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.GoAroundChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.BoardsChecks
-java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.PlansChecks assets\zones.bin
+```bash
+bash tools/build.sh
+bash tools/checks/run.sh
 ```
+
+`tools/checks` tries out the rules on a computer: destinations, landings, searches, time zones, sunset, rockets and orbits, emergency codes, ships' schedules, sharing requests and more.
+How to test the rest, on a simulated and on an emulated Android 6: [docs/testing.md](docs/testing.md). What the frame, the files and the services allow: [docs/limits.md](docs/limits.md).
 
 ## Install on a frame
 
@@ -374,6 +352,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
 | Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
+| Cruise ships' calls | the pilots' boards of Port Canaveral and [Miami](https://www.bbpilots.com/), [Cruise Port Live](https://cruiseportlive.com), Cozumel's port, [Crew Center](https://crew-center.com), [OnShore](https://www.onshoreday.com), [Schiffsradar24](https://schiffsradar24.de), Caribbean Shore Excursion Planner | no key; Cruise Port Live wants a visible link, shown on the map. Only with ships switched on. Boards every 20 to 60 minutes, the other sites at night, one page at a time. What is known of their terms: [docs/drawings/ports.md](docs/drawings/ports.md) |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
@@ -487,6 +466,9 @@ the listed destination for 191 of 197.
 | `Report.java`, `Reports.java` | the weather at an airport |
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
+| `Onward.java`, `Runways.java` | where an aircraft that has gone quiet should be by now |
+| `Stage.java`, `Lights.java` | landing gear and lights, and when they are out or on |
+| `Distress.java`, `Trouble.java` | aircraft with an emergency code, and what the card says of it |
 | `NightClock.java` | the dim clock |
 | `Sounds.java`, `Moves.java`, `Announcer.java` | The sounds, what an aircraft or ship has just done, and what the voice says about a launch. `tools/sounds` makes them |
 | `Santa.java`, `Sleigh.java` | Santa's way around the world, and his sleigh |
@@ -494,6 +476,8 @@ the listed destination for 191 of 197.
 | `Launch.java`, `Homecoming.java`, `Orbit.java` | the way of a rocket and its boosters, of a crew coming home, and of what is in orbit (SGP4) |
 | `Rocket.java`, `RocketArt.java`, `Scene.java` | kinds of rockets, how they and their pads are drawn, and the moving picture on the card. The rockets are in the livery file too: `tools/liveries/rockets.py` and `rocketart.py`, see [LIVERIES.md](LIVERIES.md) |
 | `Ship.java`, `Ships.java` | the cruise ships and their ports, where a ship is or should be by now; when ships and waves are asked for |
+| `Calls.java`, `Plans.java`, `Boards.java` | when ships call where: ports' calendars, web sites' schedules read at night, and the harbor pilots' boards |
+| `Been.java`, `Habits.java`, `Voyage.java`, `Lanes.java`, `Party.java` | where a ship has been, what it usually does, the lanes ships take, and where those go that nobody can place any more |
 | `PortNews.java` | which ships have come into a watched port or left it, and when that is told |
 | `Approach.java` | the ends of a ship's way: along the usual track from the sea to its berth, and out again |
 | `Sea.java`, `assets/coast.bin`, `assets/lanes.txt`, `tools/make_coast.py` | the way by sea between two places, the canals, and the script that makes the chart of all coasts |
@@ -521,4 +505,7 @@ the listed destination for 191 of 197.
 | `Updates.java`, `App.java`, `Admin.java` | updates, and going back from a bad one |
 | `Wireless.java`, `Wifi.java`, `Props.java` | wireless debugging, steady Wi-Fi, Android's system properties |
 | `setup.ps1`, `install.ps1`, `setup/` | putting the app on a frame |
+| `AGENTS.md`, `docs/` | where to start, [limits](docs/limits.md), [testing](docs/testing.md), [lessons](docs/lessons.md) |
+| `build.ps1`, `tools/build.sh`, `tools/check_api.py` | building on Windows and on Linux, and finding calls that Android 6 doesn't have |
+| `tools/checks/`, `tools/sim/` | the rules, and the whole app on a simulated and an emulated Android 6 |
 | `tools/make_release.py` | builds a release, see [RELEASING.md](RELEASING.md) |

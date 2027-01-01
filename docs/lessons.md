@@ -1,0 +1,66 @@
+# Lessons
+
+What already went wrong, by subject. Each line cost a version or a day.
+
+## Speed
+
+The processor that prepares each picture is the bottleneck, not the graphics chip. Everything happens on the main thread unless code says otherwise.
+
+- **Slow on Android 6:** `SystemClock`, `String.matches`, `Paint.measureText`. Ask once per drawing, never per aircraft or label. The simulator doesn't show this, the emulator does.
+- **Every `invalidate()` costs a whole drawing.** At rest the map is drawn a few times a second at most, and less the more aircraft there are. Delayed redraws must not pile up.
+- **While the map moves,** do only what moves. Aircraft that nobody follows are redrawn a few times a second, and no new weather is painted for places passed on the way.
+- **One new map picture per drawing.** More is a visible hitch.
+- **Paint beside the main thread,** and hand over the finished bitmap.
+- **Reading big answers:** one aircraft at a time. A whole answer as objects takes 5 MB every few seconds.
+- **A start with everything switched on** is the worst case: ships watched, all ships' last places saved. 1.19 was about to stand still for 28 seconds that way; it is 3 to 6 in the emulator now, and could be cut into slices.
+
+## Memory
+
+- **On Android 6 pictures count in the app's own memory, and the chip holds a copy.** So one picture can cost twice.
+- **Let go when nobody looks.** Map pictures that aren't on the screen go two minutes after the last touch. That alone took a long trip from 108 to 60 MB.
+- **Dusk is the worst moment:** the map needs its day and its night pictures at once.
+- New stores get a limit, and a line in [limits.md](limits.md).
+
+## Drawing
+
+- **Blur:** before Android 9, `drawPath` under `canvas.scale()` is a small picture stretched. Paint into a bitmap at its real size first, as `Scene.sharp`, `MapView.sketch` and `Overlay` do.
+- **Silently ignored by Android 6 on the screen:** `setMaskFilter`, and `setShadowLayer` on anything but text. Into a bitmap they work.
+- **Since 1.16 the chip draws the map.** `MapView` draws onto a sheet that only notes pictures (`Ground.java`): a path or text drawn there is lost. Put it into a bitmap, or on the panels' layer (`Overlay.java`).
+- **The chip can fail.** After two crashes in a day the app draws the old way for a day. Keep both ways working.
+- **Tried and dropped:** aircraft as a hardware layer. The Mali-400 took over a second for each drawing.
+
+## Touch
+
+- **The map has to see every touch,** or it doesn't know when it was last touched and goes home too early.
+- **`buttons` in `MapView` must match what is on the screen.** A button that is drawn but not listed is dead, one that is listed but gone catches taps.
+- A dead spot on one frame was its screen protector. Ask for that before you look for it in the code.
+
+## Requests
+
+- **The services are free because people are kind.** Have one answer do for several things, and ask only for what is on the screen or watched. Never add a request for each aircraft or ship.
+- **After a refusal wait a random time, longer each time.** Several frames behind one connection otherwise refuse each other in step.
+- **All recurring work runs at a random minute of the night, on the frame itself.** Nobody's computer is always on.
+- **A page that looks different counts as a failure.** What was read before stays and gets old.
+- **Never the same number of calls twice for one thing:** after a change, count them. `TourTest services` is an example.
+
+## Aircraft
+
+- No free source says where a flight is going, and lists by flight number are wrong about a third of the time. Show only what holds up, and leave the rest blank: [From and to](../README.md#from-and-to).
+- What was really heard and what is estimated must stay apart, on the card too. An estimated place never sets off a sound.
+
+## Ships
+
+- **Most positions come from stations on the coast,** and many of them through AISHub, whose terms may end that in January 2027. So ships nobody hears are estimated from schedules, pilots' boards and habits: [drawings/ports.md](drawings/ports.md).
+- **Look ships up by MMSI number.** Names arrive cut short and misspelled.
+- **Old positions sometimes come again as new ones.** `Ship.really()` catches them.
+
+## Words and times
+
+- **Settings:** the label says what it does, verb first. At most one line below it, about 70 letters. Say "plane" and "you"; no clever fragments.
+- **Every time on the screen names its zone,** and adds the frame's own time where that differs: `Prefs.time(ms, zone)` and `Prefs.when(ms, zone)`, never a format of your own. Android 6 has old rules for daylight saving, so the zones come from `assets/zones.bin`.
+
+## Updates
+
+- **A frame updates with the code it already has.** A fix to updating only helps from the version after it.
+- **A newer app refuses a livery file without its newer lines,** and says nothing: [LIVERIES.md](../LIVERIES.md), "Publishing".
+- **Android 6 keeps one entry for each Wi-Fi name,** so a new password replaces the old one before it was tried.

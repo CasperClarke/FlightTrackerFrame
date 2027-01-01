@@ -27,10 +27,12 @@ def since(cls, member):
 
 files = [str(p) for p in (ROOT / "build" / "classes").rglob("*.class")]
 out = subprocess.run(["javap", "-c", "-p", "-cp", str(ROOT / "build" / "classes")] + files, capture_output=True, text=True).stdout
+# Always there, but inherited from a class that Android's list leaves out.
+KNOWN = {("java/lang/StringBuilder", "setCharAt"), ("java/lang/StringBuilder", "setLength")}
 bad, checked = set(), 0
 for m in re.finditer(r"// (?:Interface)?(Method|Field) ([\w/$]+)\.\"?([\w$<>]+)\"?:(\S+)", out):
     kind, cls, name, sig = m.groups()
-    if cls not in classes:
+    if cls not in classes or (cls, name) in KNOWN:
         continue
     checked += 1
     level = since(cls, name + sig if kind == "Method" else name)
