@@ -119,6 +119,9 @@ final class Train {
         doubts = 0; held = free = away = false;
     }
 
+    /** Nobody has looked at it for a while, so its track needn't be kept. Once somebody does, it is looked for again and the train is put where it is by then. */
+    void forget() { way = null; judged = false; went = -1; }
+
     /** As fast as it may be thought to go. Most lines in America allow 79 mph; where one allows more, its last two reports tell. Brightline says nothing. */
     float most() { return speed < 0 && provider.equals("Brightline") ? QUICK : Math.min(FASTEST, Math.max(USUAL, Math.max(speed, before1))); }
     private static final float USUAL = 127, QUICK = 200;

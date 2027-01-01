@@ -135,7 +135,7 @@ final class Railway {
         visible.clear();
         for (Train r : source.all) {
             if (!r.shown(now)) continue;
-            if (r != looked && !seen(r, now)) { if (r.way != null && real - r.seenAt > UNSEEN_MS) r.way = null; continue; }
+            if (r != looked && !seen(r, now)) { if (r.way != null && real - r.seenAt > UNSEEN_MS) r.forget(); continue; }
             r.seenAt = real;
             visible.add(r);
         }

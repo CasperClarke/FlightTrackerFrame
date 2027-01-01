@@ -55,6 +55,8 @@ public class TrainChecks {
         }
         Train b1 = train(T + 5 * M, 12, -1); judge(b1); Train b2 = train(T + 6 * M, 12, -1), b3 = train(T + 7 * M, 12, -1), b4 = train(T + 8 * M, 12, -1); Train n1 = Trains.after(b1, b2, T + 6 * M), n2b = Trains.after(n1, b3, T + 7 * M), n3 = Trains.after(n2b, b4, T + 8 * M);
         is("the same place twice more is no news, three times is a stop", n1 == b1 && n2b == b1 && n3 == b4 && b4.still > 0, n3.still);
+        Train g1 = train(T + 20 * M, 40, 100); judge(g1); g1.place(T + 20 * M); g1.forget(); g1.place(T + 27 * M); judge(g1); g1.place(T + 27 * M + 1000);
+        is("one that nobody looked at is where it has to be by now", g1.way != null && g1.place.km > 48, g1.place.km);
         // As real ones do: 15 mph after a minute, 42 after three, and not at full speed before five.
         Run real = new Run(T, 0, 0, 127).go(60, 0, 127); float[] mph = new float[7]; for (int i = 0; i < 7; i++) mph[i] = real.speed(T + i * M) / 1.609f;
         is("gains speed like a real one", mph[1] > 12 && mph[1] < 20 && mph[3] > 36 && mph[3] < 50 && mph[5] > 54 && mph[5] < 70, Arrays.toString(mph));
