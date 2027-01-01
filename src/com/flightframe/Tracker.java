@@ -691,6 +691,9 @@ final class Tracker implements Feed.Listener {
     /** A cruise ship or a port is there for days, so it makes room for whatever the map would leave home for. */
     private boolean boat() { return mooring(guest); }
 
+    /** Whether the map is at a ship, port or train only because somebody picked it once. It then doesn't pull the map away from a card that was opened later. */
+    boolean justLooking() { return boat() && !touring && !resting(); }
+
     /** A launch that is still to come is likewise only looked at for a while. */
     private static boolean mooring(String id) { return Harbor.mine(id) || Railway.mine(id) || Space.ahead(id); }
 

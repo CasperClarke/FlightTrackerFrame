@@ -970,7 +970,7 @@ final class MapView extends View {
         behind = -1;
         double[] guest = tracker.guest.isEmpty() ? null : Harbor.mine(tracker.guest) ? harbor.aim() : Railway.mine(tracker.guest) ? railway.aim() : space.aim();
         if (!fingers && moved && now - touchedAt > (leader ? RESUME_AFTER_MS : HOME_AFTER_MS)
-                && (leader || tracker.selected == null && (tracker.open == null || visiting))) {
+                && (leader && !tracker.justLooking() || tracker.selected == null && (tracker.open == null || visiting))) {
             if (leader || tracker.resting()) { moved = false; log = null; flingX = flingY = 0; } else goHome(false);
         }
         if (zoomedByHand && !moved && !fingers && now - Math.max(touchedAt, keptAt) > KEEP_ZOOM_MS) { zoomedByHand = false; arrived = true; }
