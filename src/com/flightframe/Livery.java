@@ -265,7 +265,7 @@ final class Livery {
     private final Runnable changed;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService painter = Executors.newSingleThreadExecutor(Easel.beside("painting")), registry = Executors.newSingleThreadExecutor(Easel.beside("painting"));
-    private final LruCache<String, Side> pictures = new LruCache<>(4);
+    private final LruCache<String, Side> pictures = new LruCache<>(4), small = new LruCache<>(24);  // small: for lists.
     private Side last;
     private final Set<String> painting = new HashSet<>();
     private final Map<String, String> brands = new HashMap<>();  // Tail number to the airline it is painted for; "" when not listed.
@@ -317,7 +317,7 @@ final class Livery {
 
     private void use(final Book b) {
         b.count();
-        main.post(() -> { book = b; b.handOut(); brands.clear(); askedAt.clear(); pictures.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
+        main.post(() -> { book = b; b.handOut(); brands.clear(); askedAt.clear(); pictures.evictAll(); small.evictAll(); last = null; painting.clear(); coats.clear(); houses.clear(); era++; changed.run(); colored.run(); });
     }
 
     /** Called every minute: looks for newer liveries now and then, while nobody is using the frame. */
@@ -509,9 +509,17 @@ final class Livery {
     }
 
     /** The side view, this many pixels wide, with the wheels up or down and the engines running or not. null when there is none, or not yet. */
-    Side picture(Plane p, boolean down, boolean on, final int wide) {
+    Side picture(Plane p, boolean down, boolean on, final int wide) { return picture(p, down, on, wide, pictures); }
+
+    /** A small one for a list, or null when there is none, or not yet. Nobody is asked about its paint. */
+    Bitmap small(Plane p, int wide) {
+        Side s = picture(p, false, false, wide, small);
+        return s == null ? null : s.picture;
+    }
+
+    private Side picture(Plane p, boolean down, boolean on, final int wide, final LruCache<String, Side> pictures) {
         if (book == null) return null;
-        final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind, true);
+        final String kind = book.types.get(p.type), paint = kind == null ? null : paint(p, kind, pictures != small);
         if (paint == null) return null;
         final String look = book.paints.get(paint);
         if (look == null) return null;
@@ -521,8 +529,8 @@ final class Livery {
         final boolean running = on && gears != null && gears.contains("\"spin\"");
         final String of = shape + " " + paint + " " + wide + " " + number, key = of + (out ? " down" : "") + (running ? " running" : "");
         Side have = pictures.get(key);
-        if (have != null) return last = have;
-        Side other = last != null && last.of.equals(of) ? last : null;  // Until this one is painted.
+        if (have != null) return pictures == small ? have : (last = have);
+        Side other = pictures != small && last != null && last.of.equals(of) ? last : null;  // Until this one is painted.
         if (closed || !painting.add(key)) return other;
         final String form = book.shapes.get(shape);
         final Book from = book;

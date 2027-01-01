@@ -108,6 +108,9 @@ final class MapView extends View {
     private Plane messagePlane;                // Likewise.
 
     private String log;              // The tail whose last flights are on the card and the map, or null.
+    private static final String STOPS = "*";  // In place of a tail: the list of the tour's last stops is open.
+    private int older;               // Its page, 0 for the newest.
+    private boolean recalled;        // peek was picked from that list, and closing its card leads back there.
     private long logOf;              // When the one that is picked from them began; 0 for the newest.
     private boolean logGo;           // The map hasn't gone to it yet.
 
@@ -407,7 +410,7 @@ final class MapView extends View {
     }
 
     /** One that the map went to from an airport's card leads back to that card. */
-    private void closePlane() { if (peek != null && tracker.open == null) closeHere(() -> tracker.select(null)); else tracker.select(null); }
+    private void closePlane() { boolean back = recalled && peek != null; if (peek != null && tracker.open == null) closeHere(() -> tracker.select(null)); else tracker.select(null); if (back) openStops(older); }
 
     /** Lets go of everything and goes home. */
     void leave() {
@@ -620,6 +623,86 @@ final class MapView extends View {
             if (room - in > 60) say(c, fit(places, 13, regular, room - in), x + in, y + 43, 13, SOFT, regular);
             buttons.add(new Button(area, () -> { logOf = f.left; showFlight(); }));
         }
+    }
+
+    // ------------------------------------------------------------ where the world tour has been
+
+    private void openStops(int page) {
+        recalled = false;
+        tracker.select(null);
+        visit(null, false);
+        log = STOPS;
+        older = page;
+        tracker.lookBack();
+        invalidate();
+        panels.invalidate();
+    }
+
+    private List<Recall.One> stops() {
+        List<Recall.One> all = tracker.recall.last(System.currentTimeMillis());
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).ship() ? !prefs.ships || ship(all.get(i)) == null : all.get(i).train() && !prefs.trains) all.remove(i);
+        return all;
+    }
+
+    private static Ship ship(Recall.One o) {
+        for (Ship s : Ship.all) if (s.id().equals(o.id)) return s;
+        return null;
+    }
+
+    /** The stops of the last day, newest first. A tap goes there. */
+    private void stopsCard(Canvas c, boolean draw) {
+        List<Recall.One> all = stops();
+        int page = w > h ? 6 : 9, pages = Math.max(1, (all.size() + page - 1) / page);
+        older = Math.min(older, pages - 1);
+        List<Recall.One> some = all.subList(older * page, Math.min(all.size(), (older + 1) * page));
+        float row = 66, wide = Math.min(404, w - 44), left = 22, tall = 92 + Math.max(1, pages > 1 ? page : some.size()) * row + (pages > 1 ? 74 : 16), top = h - tall - 40, pic = 92;
+        RectF box = new RectF(left, top, left + wide, top + tall);
+        taken.add(new RectF(box));
+        if (!draw) return;
+        panel(c, box, 36);
+        float x = left + 24, inner = wide - 48, y = top + 86;
+        say(c, "World tour", x, top + 48, 30, TEXT, medium);
+        say(c, "Last 24 hours \u00b7 " + all.size() + (all.size() == 1 ? " stop" : " stops"), x, top + 72, 15, SOFT, regular);
+        cross(c, left + wide - 40, top + 40, () -> log = null);
+        for (final Recall.One o : some) {
+            RectF area = new RectF(x - 14, y + 1, x + inner + 14, y + row - 1);
+            if (held(area.centerX(), area.centerY())) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x26ffffff);
+                c.drawRoundRect(area, 18, 18, paint);
+            }
+            Ship s = o.ship() ? ship(o) : null;
+            Bitmap b = s != null ? harbor.art.side(s, Math.round(pic * unit)) : o.train() ? null : tracker.livery.small(o.plane(), Math.round(pic * unit));
+            if (b != null) {
+                float high = b.getHeight() / unit * pic / (b.getWidth() / unit), k = Math.min(1, (row - 10) / high);
+                rect.set(x + pic / 2 * (1 - k), y + row / 2 - high * k / 2, x + pic / 2 * (1 + k), y + row / 2 + high * k / 2);
+                image.setAlpha(255);
+                c.drawBitmap(b, null, rect, image);
+            }
+            float tx = x + pic + 14, room = inner - pic - 14;
+            String when = prefs.time(o.at), state = s == null && !o.train() ? tracker.doing(o) : tracker.touring && tracker.guest.equals(o.id) ? "On the map now" : s != null ? harbor.state(s, true) : railway.doing(o.id);
+            say(c, fit(o.title, 17, medium, room), tx, y + 22, 17, TEXT, medium);
+            say(c, fit(when + (o.what.isEmpty() ? "" : " \u00b7 " + o.what), 13.5f, regular, room), tx, y + 40, 13.5f, SOFT, regular);
+            say(c, fit(state, 13.5f, medium, room), tx, y + 57, 13.5f, o.now != null && o.now.airborne() ? tint : TEXT, medium);
+            buttons.add(new Button(area, () -> back(o)));
+            y += row;
+        }
+        if (pages == 1) return;
+        float by = top + tall - 62, half = (inner - 10) / 2;
+        if (older > 0) textButton(c, "Newer", new RectF(x, by, x + half, by + 44), false, () -> older--);
+        if (older < pages - 1) textButton(c, "Older", new RectF(x + half + 10, by, x + inner, by + 44), false, () -> older++);
+    }
+
+    /** Goes to one of them, and shows its card with Follow and Watch. */
+    private void back(Recall.One o) {
+        if (tracker.touring && o.id.equals(tracker.followed != null ? tracker.followed.hex : tracker.guest)) { log = null; return; }  // It is there.
+        if (o.ship()) { log = null; pick(o.id); return; }
+        if (o.train()) { log = null; railway.open(o.id); return; }
+        Plane p = tracker.again(o);
+        if (p == null) { message((o.reg.isEmpty() ? o.title : o.reg) + " can't be found right now", "Nobody hears it. It may have landed or be far from any receiver", false); return; }
+        look(p);
+        visiting = false;
+        recalled = true;
     }
 
     /** All its flights faintly, and the picked one in the colors of its altitude. */
@@ -881,11 +964,13 @@ final class MapView extends View {
         }
         if (log != null && now - touchedAt > HOME_AFTER_MS) { goHome(false); panels.invalidate(); }
         if (log != null && (tracker.selected != null || tracker.open != null)) log = null;  // Another card took its place.
-        FlightLog.Flight old = log == null || !logGo ? null : flight();
+        if (STOPS.equals(log)) tracker.lookBack();
+        boolean flights = log != null && !STOPS.equals(log);
+        FlightLog.Flight old = !flights || !logGo ? null : flight();
         double[] around = old == null ? null : around(old);
-        if (!moved && !fingers && (f != null || prefs.hasHome) && (log == null || around != null)) {
+        if (!moved && !fingers && (f != null || prefs.hasHome) && (!flights || around != null)) {
             double tx, ty;
-            if (log != null) {
+            if (flights) {
                 if (!zoomedByHand) targetZoom = (float) around[2];
                 tx = around[0];
                 ty = around[1];
@@ -1053,7 +1138,7 @@ final class MapView extends View {
             if (d < to && best == null) { to = d; field = f; }
         }
         if (field != null) { visit(field.airport, false); return; }
-        if (best == null && log != null) { closeLog(); return; }
+        if (best == null && log != null) { if (STOPS.equals(log)) log = null; else closeLog(); return; }
         if (best == null && tracker.selected == null && tracker.open != null) { if (!tracker.resting()) closeAirport(); return; }  // The one where the map rests has a button for that.
         if (peek != null && best != peek) closePlane();  // It isn't what led the map here any more.
         tracker.select(best == tracker.followed ? null : best);
@@ -1281,7 +1366,7 @@ final class MapView extends View {
         k = k * 31 + space.showing();
         k = k * 31 + harbor.showing();
         k = k * 31 + railway.showing();
-        k = k * 31 + (log == null ? 0 : log.hashCode() + logOf + tracker.log.version);
+        k = k * 31 + (log == null ? 0 : STOPS.equals(log) ? 1 + tracker.recall.version * 7 + older + tracker.guest.hashCode() : log.hashCode() + logOf + tracker.log.version);
         for (Tracker.Watch t : tracker.watches) k = k * 31 + (t.carried ? 5 : t.live() ? t.plane.airborne() ? 2 : tracker.taxiing(t.plane) ? 3 : 1 : 0) + (t.plane != null && t.plane == tracker.followed ? 4 : 0) + prefs.called(t.tail).hashCode() + Math.round(t.due / 300) * 7 + (t.trip == null ? 0 : t.trip.from);
         for (Board b : tracker.boards) k = k * 31 + b.airport.code.hashCode();
         if (p == null) return k;
@@ -2446,7 +2531,7 @@ final class MapView extends View {
     }
 
     private void drawTrack(Canvas c) {
-        if (log != null) { drawLog(c); return; }
+        if (log != null && !STOPS.equals(log)) { drawLog(c); return; }
         if (tracker.santa) drawSantaWay(c);
         space.drawWays(c);
         harbor.drawWay(c);
@@ -3161,13 +3246,13 @@ final class MapView extends View {
         if (!prefs.hasHome) { if (draw) welcome(c); return; }  // Nothing else is useful before there is a place.
         clock(c, draw);
         if (onGlass != null) { if (draw) legend(c); return; }  // Settings are open on top.
-        if (!draw) taken.add(new RectF(w - (away() ? 288 : 220), 0, w, 84));  // Round buttons.
+        if (!draw) taken.add(new RectF(w - (away() ? 288 : 220) - (tracker.recall.any(System.currentTimeMillis()) ? 68 : 0), 0, w, 84));  // Round buttons.
         if (!draw) taken.add(new RectF(w - 775, h - 34, w, h));  // Credits.
         if (!draw) taken.add(new RectF(w - 420, h - 75, w, h));  // Scale and altitude legend.
         if (draw) corner(c);
         airportList(c, railway.rows(c, harbor.rows(c, watchList(c, space.rows(c, santaRow(c, 94, draw), draw), draw), draw), draw), draw);
         Plane p = tracker.shown();
-        if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (Harbor.mine(tracker.guest)) harbor.card(c, draw); else if (Railway.mine(tracker.guest)) railway.card(c, draw); else if (!tracker.guest.isEmpty()) space.card(c, draw); else if (tracker.santa) santaCard(c, draw);
+        if (STOPS.equals(log)) stopsCard(c, draw); else if (log != null) logCard(c, draw); else if (p != null) card(c, p, draw); else if (tracker.open != null) airportCard(c, tracker.open, draw); else if (Harbor.mine(tracker.guest)) harbor.card(c, draw); else if (Railway.mine(tracker.guest)) railway.card(c, draw); else if (!tracker.guest.isEmpty()) space.card(c, draw); else if (tracker.santa) santaCard(c, draw);
         if (draw) { legend(c); zoomButtons(c); }
     }
 
@@ -3318,6 +3403,17 @@ final class MapView extends View {
             paint.setColor(TEXT);
             paint.setStrokeWidth(2.4f);
             x += 28 - half;  // The next one is as far from its edge as from a round one.
+        }
+        if (tracker.recall.any(System.currentTimeMillis())) {
+            x -= 68;
+            roundButton(c, x, y, () -> { if (STOPS.equals(log)) log = null; else openStops(0); });
+            paint.setStrokeCap(Paint.Cap.ROUND);  // A clock that runs back.
+            rect.set(x - 11, y - 11, x + 11, y + 11);
+            c.drawArc(rect, -150, 300, false, paint);
+            c.drawLine(x - 9.5f, y - 5.5f, x - 10.5f, y - 12, paint);
+            c.drawLine(x - 9.5f, y - 5.5f, x - 3, y - 6, paint);
+            c.drawLine(x, y - 5, x, y + 1, paint);
+            c.drawLine(x, y + 1, x + 4.5f, y + 3.5f, paint);
         }
         if (away()) {
             x -= 68;

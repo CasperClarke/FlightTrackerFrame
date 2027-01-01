@@ -541,6 +541,9 @@ final class Railway {
     }
 
     /** For the search and the settings, by its number: "Next Denver", or what is known of it. */
+    /** For the list of the tour's stops: what that very one does now. */
+    String doing(String id) { Train t = byId.get(id); return t != null ? state(t, System.currentTimeMillis()) : byId.isEmpty() ? "" : "No longer under way"; }
+
     String state(String key) {
         Train t = byKey.get(key);
         return !on() ? "" : t == null ? source.answeredAt == 0 ? "" : "Not running now" : state(t, System.currentTimeMillis());
