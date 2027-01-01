@@ -181,6 +181,7 @@ final class Weather {
     // Where RainViewer has radar at all: a picture of the whole world, one bit for each 20 to 40 km. Its pictures of the rain are just as empty where no radar reaches.
     private static final int REACH = 1024;
     private volatile java.util.BitSet reach;
+    private long reachFrom;  // Not asked for before: when it fails, once an hour is enough.
 
     private void askReach() throws IOException {
         java.util.BitSet all = new java.util.BitSet(REACH * REACH);
@@ -458,7 +459,7 @@ final class Weather {
             }
             lock.notifyAll();
         }
-        if (found != null && from == 0 && !clouds && reach == null) try { askReach(); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "where radar reaches: " + e); }
+        if (found != null && from == 0 && !clouds && reach == null && SystemClock.elapsedRealtime() >= reachFrom) try { reachFrom = SystemClock.elapsedRealtime() + 3600000; askReach(); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "where radar reaches: " + e); }
         changed.run();  // Also when nothing came: what is on the map may have become too old.
     }
 
