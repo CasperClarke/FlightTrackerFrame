@@ -343,6 +343,7 @@ final class Harbor {
         source.shown = shown();
         source.waiting = waiting();
         source.tick(now, sought != null ? sought : ship(t.guest));
+        t.sailing = source.late();
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
         if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || !hidden.isEmpty() && source.late()) {
