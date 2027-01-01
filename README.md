@@ -81,6 +81,8 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   of the subway, the streetcars and the commuter trains in their colors, and every train on them. Tap one for where it goes, its next stations and when it gets there; the map follows it.
   The card of a subway train or streetcar shows its own cars with their numbers, going through the tunnel or standing at the station. When nobody says which cars it has, it shows what that line usually runs.
   Tap a station for the next trains that leave it, and one of those to follow it. Where Amtrak stops too, its trains are in the same list.
+- **Interstates and major roads.** Off until switched on in **Settings > Roads**. Interstates are pale yellow lines from zoom 5 on, other freeways and US highways thinner ones from closer up, below everything that moves.
+  United States only, and no traffic. They come with the app, so nothing is asked for.
 - **Search.** The magnifying glass beside the settings button finds flights, tail numbers, cruise ships, ports, trains, stations, spacecraft and launches. While somebody types,
   ships and ports whose names fit are offered with what they are and where the ship is: a part of the name is enough, other spellings work (ST THOMAS, CHARLOTTE AMALIE), and with a small mistake it
   asks what was meant. Tap one to go there, as with a tap on the map: a port, or a ship in port, with all the ships around it. A ship nobody has heard yet is asked for first, and the map goes there if it is heard within two minutes.
@@ -202,7 +204,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   asked of the aircraft, map or weather services, so nothing is followed either.
 - **Look.** Panels are dark and let a little of the map through. Highlights take the altitude color of the aircraft on
   the card, and are white without one.
-- **Settings.** Six pages: *Aircraft* (aircraft on or off, tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
+- **Settings.** Seven pages: *Aircraft* (aircraft on or off, tails, automatic following, and the airports you watch with their announcements), *Ships* (cruise ships on or off, the ships and ports you watch, and messages about ports), *Trains* (passenger trains on or off, and the trains you watch), *Roads* (interstates and major roads on or off), *Space* (rocket launches and space stations on or off, and the coming launches), *Map* (home, home view, night map, weather, clouds, world tour, rare aircraft, emergencies, units) and *Frame*
   (brightness by day and at night, the night clock, Wi-Fi, sounds, 12 or 24 hours, time zone, Alexa, Home Assistant, updates, wireless debugging, Android's own settings, resetting the frame; a floating **Map** button leads back from other apps). It has its own on-screen keyboard. It closes by itself after 3 minutes without a touch.
 - **Wi-Fi.** The first screen and **Settings > Frame > Wi-Fi** list the networks around. Tap one and type its password; it says whether that was
   wrong, and whether there is internet. **Other network** takes the name of a hidden one, and a saved one can be forgotten. Android shows
@@ -379,6 +381,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Passenger trains | [Amtraker](https://amtraker.com): Amtrak, VIA Rail Canada and Brightline | ODC-By, credit shown on the map; no key. Only with trains switched on: all of them every 4 minutes while one can be seen, else every 15, the one on the card once a minute |
 | Boston's trains, and their lines and stations (`assets/boston.txt`) | [MBTA](https://www.mbta.com/developers), provided by MassDOT | [MassDOT Developers License Agreement](https://www.mass.gov/files/documents/2017/10/27/develop_license_agree_0.pdf), credit shown on the map, no logos; no key. Only with Boston trains switched on and while the map shows them: all of them every 30 seconds, what the card of a train or station shows once a minute |
+| Interstates and major roads (`assets/roads.txt`) | [TIGER/Line 2025](https://www2.census.gov/geo/tiger/TIGER2025/), US Census Bureau | not copyrighted, but the Bureau has to be named as the source: credit shown on the map while there are roads on it; no key, nothing asked for by the frame |
 | Railroad lines, in the livery file and `assets/rails.bin` | [North American Rail Network](https://catalog.data.gov/dataset/north-american-rail-network-lines1) of the US Department of Transportation | public domain |
 | Rain and snow | [RainViewer](https://www.rainviewer.com/api.html) | personal use, credit shown on the map; no key. Asked every 5 minutes while weather is on, at most 90 requests a minute |
 | Rain and snow, when RainViewer fails | [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) | credit shown on the map; a volunteer's public server |
@@ -519,6 +522,7 @@ the listed destination for 191 of 197.
 | `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
 | `Metro.java`, `MetroScene.java`, `tools/liveries/metros.py` | what subway cars and tunnels look like, which car has which number, and the moving picture on the card; the script that draws them |
 | `City.java`, `Subway.java`, `assets/boston.txt`, `tools/make_boston.py` | Boston's lines, stations and trains and where each should be by now; drawing and asking for them, and the card; the script that makes the lines |
+| `Roads.java`, `assets/roads.txt`, `tools/make_roads.py` | interstates and major roads: reading and drawing them; the script that makes the file from the Census Bureau's |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
 | `Ground.java`, `Overlay.java` | the map drawn by the graphics chip itself, and the panels as pictures on top of it |
 | `Night.java`, `Sun.java` | the night map, and where it is dark |

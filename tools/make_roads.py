@@ -1,16 +1,15 @@
-"""Makes a compact file of interstates and major roads. A trial for docs/roads-feasibility.md: no app reads it yet, and it writes only where it is told.
+"""Makes assets/roads.txt: the interstates and other major roads of the United States, for Roads.java.
 
-  python tools/make_roads.py OUT.txt tl_2025_us_primaryroads.zip --kinds I --exact 60
-  python tools/make_roads.py OUT.txt tl_2025_25_prisecroads.zip --kinds IUS --exact 15 --box 42.1,-71.5,42.7,-70.7
+  python tools/make_roads.py FOLDER [assets/roads.txt]
 
-The zip files are TIGER/Line of the US Census Bureau, not copyrighted, but the Bureau has to be named as the source. From https://www2.census.gov/geo/tiger/TIGER2025/ (PRIMARYROADS for the whole
-country, PRISECROADS for a state). Kinds: I interstate, U US highway, S state highway, M other names. One thing a line, tab separated:
+FOLDER has TIGER/Line of the US Census Bureau: tl_2025_NN_prisecroads.zip of every state as NN.zip, from https://www2.census.gov/geo/tiger/TIGER2025/PRISECROADS/
+(360 MB; ask for one after the other). It isn't copyrighted, but the Bureau has to be named as the source: the app does so on the map. One road a line, tab separated:
 
-  R  kind  name  points       as an "encoded polyline" with five decimals, as in assets/boston.txt
+  R  I or U  points       an interstate, or another freeway or US highway. The points are an "encoded polyline" with five decimals, as in assets/boston.txt
 
 Both sides of a divided road become one line: on the map they lie on top of each other until zoom 13 or so.
 """
-import argparse, math, os, struct, zipfile
+import glob, math, os, struct, sys, zipfile
 
 
 def records(path):
@@ -117,43 +116,54 @@ def encode(points):
     return ''.join(out)
 
 
-def roads(paths, kinds, exact, box=None, same=120):
+EXACT = {'I': 30, 'U': 60}   # So many meters a line may be off. A pixel is 60 m at zoom 11.
+SHORT = {'I': 800, 'U': 2500}  # Shorter pieces are ramps, and ends that lie beside another road.
+
+
+def major(kind, cls):
+    """Interstates, and what else people drive far on: freeways by any name, and US highways."""
+    return 'I' if kind == 'I' else 'U' if kind == 'U' or cls == 'S1100' else ''
+
+
+def state(path, same=120):
+    """Of one state: (I or U, name, points), no road beside another."""
     named = {}
-    for path in paths:
-        for kind, name, _, points in records(path):
-            if kind not in kinds or not name: continue
-            if box:
-                run, runs = [], []
-                for p in points:
-                    if box[0] <= p[0] <= box[2] and box[1] <= p[1] <= box[3]: run.append(p)
-                    else: runs.append(run); run = []
-                runs.append(run)
-            else: runs = [points]
-            # "I- 95", "I- 95 Exp", "I- 95 Hov": express lanes lie beside the road.
-            base = ' '.join(w for w in name.replace('- ', '-').split() if w not in ('Exp', 'Express', 'Hov', 'Spur', 'Bus', 'Byp', 'Alt'))
-            named.setdefault((kind, base), []).extend(r for r in runs if len(r) > 1)
+    for kind, name, cls, points in records(path):
+        what = major(kind, cls)
+        if not what or not name or len(points) < 2: continue
+        # "I- 95", "I- 95 Exp", "I- 95 Hov": express lanes lie beside the road. Business routes are streets in a town.
+        words = name.replace('- ', '-').split()
+        if 'Bus' in words or 'Spur' in words: continue
+        named.setdefault((what, ' '.join(w for w in words if w not in ('Exp', 'Express', 'Hov', 'Byp', 'Alt'))), []).append(points)
     out = []
-    for (kind, name), lines in sorted(named.items()):
-        for l in joined(once(sorted([simple(l, 5) for l in lines], key=length, reverse=True), same)): out.append((kind, name, l))
-    # Roads that share their asphalt: the interstate's number wins, and names without a number come last.
-    out.sort(key=lambda r: ('IUSCMO'.find(r[0]), -length(r[2])))
-    done, rest = [], once([l for _, _, l in out], same)
-    named = {}
-    for kind, name, l in reversed(out):
-        for p in fine(l, same / 2): named[cell(p, same / 2)] = kind, name
-    for l in rest:
-        middle = fine(l, same / 2); kind, name = named.get(cell(middle[len(middle) // 2], same / 2), ('O', ''))
-        l = simple(l, exact)
-        if length(l) > 300: done.append((kind, name, l))
+    for (what, name), lines in sorted(named.items()):
+        for l in joined(once(sorted([simple(l, 5) for l in lines], key=length, reverse=True), same)): out.append((what, name, l))
+    out.sort(key=lambda r: (r[0], -length(r[2])))  # Roads that share their asphalt: interstates win.
+    done = []
+    for what in 'IU':
+        before = [l for w, _, l in out if w == 'I'] if what == 'U' else []
+        mine = [l for w, _, l in out if w == what]
+        names = {}
+        for w, name, l in out:
+            if w == what:
+                for p in fine(l, same / 2): names.setdefault(cell(p, same / 2), name)
+        skip = len(once(before, same)) if before else 0
+        for l in once(before + mine, same)[skip:]:
+            middle = fine(l, same / 2); done.append((what, names.get(cell(middle[len(middle) // 2], same / 2), ''), l))
     return done
 
 
 if __name__ == '__main__':
-    a = argparse.ArgumentParser()
-    a.add_argument('out'); a.add_argument('zips', nargs='+'); a.add_argument('--kinds', default='I'); a.add_argument('--exact', type=float, default=60); a.add_argument('--box')
-    a = a.parse_args()
-    found = roads(a.zips, a.kinds, a.exact, [float(v) for v in a.box.split(',')] if a.box else None)
-    with open(a.out, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('# US Census Bureau, TIGER/Line. Made by tools/make_roads.py\n')
-        for kind, name, l in found: f.write('R\t%s\t%s\t%s\n' % (kind, name, encode(l)))
-    print('%d lines, %d points, %.0f km, %d bytes' % (len(found), sum(len(l) for _, _, l in found), sum(length(l) for _, _, l in found) / 1000, os.path.getsize(a.out)))
+    named = {}
+    for path in sorted(glob.glob(os.path.join(sys.argv[1], '[0-9][0-9].zip'))):
+        for what, name, l in state(path): named.setdefault((what, name), []).append(l)
+        print(os.path.basename(path), flush=True)
+    out, to = [], sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'roads.txt')
+    for (what, name), lines in sorted(named.items()):
+        for l in joined(lines):   # Across the borders of states.
+            if length(l) > SHORT[what]: out.append((what, simple(l, EXACT[what])))
+    with open(to, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# Interstates and major roads. Source: US Census Bureau, TIGER/Line 2025. Made by tools/make_roads.py\n')
+        for what, l in out: f.write('R\t%s\t%s\n' % (what, encode(l)))
+    for w in 'IU': print(w, '%d lines, %d points, %.0f km' % (sum(a == w for a, _ in out), sum(len(l) for a, l in out if a == w), sum(length(l) for a, l in out if a == w) / 1000))
+    print(os.path.getsize(to), 'bytes')

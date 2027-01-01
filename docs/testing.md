@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 12 checks of what still changes: the world tour, trains, Boston's trains, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 13 checks of what still changes: the world tour, trains, Boston's trains, roads, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
@@ -20,6 +20,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | the switch for aircraft, or what stops with it | `sim.sh PlanesTest`, `sim.sh TapTest planesOff` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
 | Boston's trains (`City`, `Subway`), subway cars (`Metro`, `MetroScene`, `metros.py`) | `run.sh BostonChecks`, `sim.sh MetroTest`, and `look.sh metro` |
+| Roads (`Roads`, `make_roads.py`) | `run.sh RoadsChecks` and `sim.sh RoadsTest`; then the map in the emulator around New York at zoom 8.5, where there are the most |
 | the screen's brightness, the night clock, their settings | `sim.sh NightTest` |
 | a drawing, a list, the livery file | layer 3 |
 | something that is drawn on the map, moves, is asked often or takes memory | layer 4 longer: compare with `main` with the same moves |

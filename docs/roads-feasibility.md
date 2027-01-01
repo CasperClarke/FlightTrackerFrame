@@ -1,6 +1,6 @@
 # Roads and live traffic: is it feasible?
 
-Looked at on January 1, 2027. A study, not a plan anybody agreed to: no Java was changed. "Checked" means a file was fetched and opened that day; everything else says so.
+Looked at on January 1, 2027. A study. Plain roads were built after it (`Roads.java`, see the [README](../README.md)); live traffic was not, and isn't planned for now. "Checked" means a file was fetched and opened that day; everything else says so.
 
 ## In short
 
@@ -31,7 +31,7 @@ Real speeds of 11:15 AM, a holiday: green from 50 mph, orange from 30, red below
 
 ### Measured size
 
-Made with `tools/make_roads.py`. Both sides of a divided road become one line, and points are left out as long as the line is never farther off than the given distance.
+Made with the first version of `tools/make_roads.py`. The file in the app goes further: US highways for the whole country, 30 and 60 m, 1.1 MB. Both sides of a divided road become one line, and points are left out as long as the line is never farther off than the given distance.
 
 | What | Off by at most | Lines | Points | File | Zipped |
 |---|---|---|---|---|---|
@@ -171,11 +171,3 @@ California only, freeways only, with live colors, switched off until somebody tu
 4. Sources that state no terms (Minnesota, Delaware, Maryland): use them, ask first, or leave them?
 5. Is a free access code for an email address (Washington State) acceptable? It would be readable in this public repository. The rule today says no.
 6. Is 100 MB a day fine for a frame that shows Los Angeles all day?
-
-## Trying the tool
-
-```bash
-python tools/make_roads.py out.txt tl_2025_us_primaryroads.zip --kinds I --exact 100
-```
-
-It needs only Python, reads files that were downloaded before, and nothing in the app or the build uses it yet. The pictures were drawn with scripts that aren't in the repository.
