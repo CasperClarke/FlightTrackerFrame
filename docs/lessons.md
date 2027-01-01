@@ -80,6 +80,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Speed belongs to a place, not to a time.** A train drawn behind the real one has to brake where the station is, not at the moment when the real one gets there. Else it crawls on the open line, and then runs through the station.
 - **The same place with a new time isn't a stop.** Brightline sends that once or twice in a row for a train at 100 mph. Three times is a stop.
 - **A train has one point that is its place, standing or moving: its middle.** When it stood by its middle and moved by its nose, it jumped by half its length, which is over a mile on the map, at each stop.
+- **A train that was said to stand waits for the next word.** Leaving by the timetable, one in six set off while the real one still stood there, and stopped again a mile on. Now it waits 8 minutes, which is no farther off on average.
 - **Letting late trains pull away faster didn't help.** Replayed on recordings they were no closer to the real place, only rougher. The delay is in the source.
 - **Trains take minutes to gain speed.** Amtrak's, by 1,900 reports: 15 mph one minute after leaving, 27 after two, 42 after three, about 60 after five. They brake over more than a mile. `Run` does it like that.
 - **An ordinary train at 100 mph looks wrong, and is.** Most lines allow 79 mph, and `Train.most()` holds it to that. The card shows the speed it is drawn with, and its next stop is the next one on the map (`Train.coming()`), even if the real train has left that one already.
