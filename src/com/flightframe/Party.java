@@ -3,6 +3,7 @@ package com.flightframe;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +15,7 @@ import java.util.Map;
 final class Party {
     static final String CODE = "XXLST";
     private static final long LOST = 3 * 24 * Ship.HOUR, KNOWS = 24 * Ship.HOUR;
+    static final int GUESTS = 18;
     private static final double PIERS = 1.2;  // Km from the middle. Farther out they lie at anchor.
     private static final int[] COLORS = {0xffff5a7a, 0xffffc93c, 0xff4fd18b, 0xff4db8ff, 0xffc78bff};
 
@@ -55,6 +57,14 @@ final class Party {
         q.lat = to.lat; q.lon = to.lon; q.course = 270;
         q.guess = true;
         return q;
+    }
+
+    /** Only the ones lost last stay, in and places are changed. The others leave the map: the search still knows them. */
+    static void few(List<Ship> in, Map<Ship, Ship.Place> places) {
+        if (in.size() <= GUESTS) return;
+        Collections.sort(in, (a, b) -> a.heard != b.heard ? Long.compare(b.heard, a.heard) : Long.compare(a.ids[0], b.ids[0]));
+        for (Ship s : in.subList(GUESTS, in.size())) places.put(s, new Ship.Place());
+        in.subList(GUESTS, in.size()).clear();
     }
 
     /** Those that found no room at the piers lie around them. */

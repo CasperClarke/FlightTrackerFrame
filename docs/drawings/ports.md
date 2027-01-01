@@ -68,7 +68,13 @@ It reads the pages with the app's own `Plans.java`, one every two seconds. When 
 
 **How long to guess.** From the version after 1.19.0 on for 14 days after the last report instead of 8. On 352 voyages from November and December 2026, without calendars and boards, the ship was in the right port in 91% of the calls after a day, 69% after three, about 30% after five to nine and 23% after ten to fourteen; half were within 450 km after eight days, 404 after ten and 769 after two weeks. Of the 134 ships that only AISHub hears, 1.19.0 would have 133 at the lost ships' party after eight days of silence.
 
-**Schedules keep a ship from getting lost.** A call that a calendar, a board or a site's plan has for certain (not a `~` one) counts as a sign of life from five days before it on, so a ship whose schedule is renewed every night isn't given up after those 14 days (`Ship.known()`). When a schedule has it in a port now where it isn't thought to be, or nobody knows where it is and a call comes within three days, it goes there, unless its last report was less than 12 hours ago, is too far away for that, or named another port for about then (`Ship.scheduled()`).
+**Schedules keep a ship from getting lost.** A call that a calendar, a board or a site's plan has for certain (not a `~` one) counts as a sign of life from 14 days before it on, so a ship whose schedule is renewed every night isn't given up after those 14 days (`Ship.known()`). When a schedule has it in a port now where it isn't thought to be, or nobody knows where it is and a call comes within 14 days, it goes there, unless its last report was less than 12 hours ago, is too far away for that, or named another port for about then (`Ship.scheduled()`).
+
+**Ships that repeat a trip.** Most ships sail the same round trip again and again. `Been.round()` finds after how many days, 3 to 28, the calls of the last five weeks come again; when at least 0.4 of them do, the ship sails its last trip once more by the calendar (`Been.after()`), from 0.6 on at once, below that from the fifth day after its last call. Such a ship isn't given up after 14 days but after 28. On 710 voyages from autumn and winter 2026 those with 0.8 or more were in the right port in 60% of the calls after two weeks (43% before) and 48% after four (29% before).
+
+**Schedules with days between.** When a schedule has eight or more calls in the ten days around, nothing is missing in it: then the ship goes from one call to the next without a port that it usually visits between (`Calls.then()`). A call that was over before the frame had the schedule counts too: the ship goes on from there, not from where it was last heard (`Ship.passed()`). In port by its schedule, it leaves 75 minutes after its last report once the planned time is half an hour past; without one, after four hours.
+
+**Time to spare.** Ports are often close together and the calls a day apart. A ship that would need less than 10 knots to arrive on time (`SLOW`) gets a longer way instead of creeping along outside the harbor: `Sea.way()` with more km adds long rounds on the open sea, away from both ports and 15 km or more from land, so that it sails at about 10.5 knots (`EASY`) and still comes when it is due. One that was heard going slowly within 100 km of its port keeps its own way. Over five days from December 31, 2026, 22% of the arrivals in 1.19.0 took more than 4 hours for the last 30 miles, and 33 more than 12 hours; now 4%, and none more than 12. Of 394 real arrivals it was 5%. How far off the ships at sea are has hardly changed (35 km typically, 34 without the rounds).
 
 ## Where ships have been
 
@@ -87,6 +93,8 @@ Tried on 320 trips of 2026 in the app, each with only what was known by then; ho
 ## Where lost ships go
 
 From 1.19.0 on a ship that nobody has heard for three days, and that nobody can place any more, lies at a port that doesn't exist: "No man's land" at 0, 0. All lost ships have a party there until they are heard again. It is no line D but line `Q party`, so earlier versions don't know it, no ship is ever sent there, and neither the search nor the map from far away shows it. Its docks, berths, picture and name are in `tools/liveries/ship_party.py`, the lamps, balloons and confetti in `Party.java`. Sixteen ships fit at the piers and 48 at anchor around them.
+
+At most 18 are at the party, the ones heard last (`Party.few()`). The others are on the map no more; the search still knows them and says when they were last heard. A ship with a planned call within the next 14 days doesn't go there.
 
 ## Sea lanes
 

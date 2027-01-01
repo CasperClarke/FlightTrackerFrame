@@ -110,7 +110,7 @@ final class Harbor {
         Ship s = ship(id);
         if (s == null) return;
         if (s.at == 0 && place(s).how == Ship.LOST) { sought = s; soughtAt = SystemClock.elapsedRealtime(); }
-        if (place(s).how == Ship.LOST) { m.message(s.at == 0 ? "Looking for " + s.name : s.name + " hasn't been heard lately", s.at == 0 ? "Its place isn't known yet" : "It comes back once a receiver on the shore hears it", false); return; }
+        if (place(s).how == Ship.LOST) { m.message(s.at == 0 ? "Looking for " + s.name : s.name + " hasn't been heard lately", s.at == 0 ? "Its place isn't known yet" : "Last heard " + ago(s) + ". It comes back once somebody hears it", false); return; }
         m.pick(id);
     }
 
@@ -121,7 +121,7 @@ final class Harbor {
         Ship s = Ship.of(sought.ids[0]);  // Another livery file may have come.
         boolean heard = s != null && place(s).how != Ship.LOST;
         if (s == null || m.tracker.touchedAt > soughtAt || !heard && real - soughtAt > SEEK_MS) {
-            if (s != null && m.tracker.touchedAt <= soughtAt) m.message(s.name + " hasn't been heard lately", "It comes back once a receiver on the shore hears it", false);
+            if (s != null && m.tracker.touchedAt <= soughtAt) m.message(s.name + " hasn't been heard lately", "Last heard " + ago(s) + ". It comes back once somebody hears it", false);
             sought = null;
         } else if (heard) open(s.id());
     }
@@ -330,6 +330,7 @@ final class Harbor {
                 if (l == null) lying.put(p.in, l = new ArrayList<>());
                 l.add(s);
             }
+            if (lying.containsKey(Party.port())) Party.few(lying.get(Party.port()), places);
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
             if (lying.containsKey(Party.port())) Party.anchor(lying.get(Party.port()), places);
             glide(before, real, real - placed);

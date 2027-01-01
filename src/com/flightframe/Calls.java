@@ -12,6 +12,7 @@ import java.util.Map;
  */
 final class Calls {
     static final long DAY = 24 * Ship.HOUR;
+    private static final int MANY = 8;
     private static final double FAST = 50, NEAR = 30;  // In km/h, more than a cruise ship makes from port to port; and in km.
 
     static final class Call {
@@ -171,6 +172,22 @@ final class Calls {
             return c;
         }
         return null;
+    }
+
+    /**
+     * The one after a call that it leaves at that time, however many days are between, when its schedule looks complete: so many calls have
+     * no hole that a habit should fill. Null when it doesn't, or comes back to the same port, so that one must be missing.
+     */
+    static Call then(Ship s, long leaves) {
+        Call on = null, next = null;
+        int n = 0;
+        for (Call c : of(s)) {
+            if (c.likely) continue;
+            if (Math.abs(c.begins() - leaves) < 10 * DAY) n++;
+            if (c.port == s.in && c.begins() < leaves && leaves < c.over() + 6 * Ship.HOUR) on = c;
+            else if (on != null && next == null && c.begins() > leaves) next = c;
+        }
+        return next == null || n < MANY || next.port == s.in || next.begins() - leaves > 9 * DAY || !fits(s, next) ? null : next;
     }
 
     /** The first call after it left the port it is in, when that begins before then, or null. */

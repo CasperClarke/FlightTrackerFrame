@@ -28,7 +28,51 @@ final class Been {
     private static final int MOST = 11000;   // Stops, about 37 for each of 300 ships: 400,000 letters.
     private static final double FAST = 22 * 1.852;   // In km/h, over the direct way.
     private static final Map<Long, List<Stop>> read = new HashMap<>(), heard = new HashMap<>();
+    private static final Map<Long, Round> rounds = new HashMap<>();
     private static Object from, harbors;
+
+    /** A trip that a ship sails again and again: its last one, and after how many days it begins anew. */
+    static final class Round {
+        List<Stop> all;     // What it was worked out from.
+        final List<Stop> trip = new ArrayList<>();
+        long takes;         // 0 for a ship without one.
+        double sure;        // The part of its last calls that were the same one trip before.
+
+        /** The first call that begins after that time, in another port than this one. Null when there is none within so many days. */
+        Stop next(long after, Ship.Port not, int days) {
+            Stop best = null;
+            for (Stop x : trip) {
+                if (x.port == not) continue;
+                long by = Math.max(1, (long) Math.floor((after - x.comes) / (double) takes) + 1) * takes;
+                if (best == null || x.comes + by < best.comes) best = new Stop(x.port, x.comes + by, x.goes + by);
+            }
+            return best == null || best.comes - after > days * DAY ? null : best;
+        }
+    }
+
+    private static final double ROUND = 0.4, SURE = 0.6;  // From when on that is a trip; and when it is, already in the first days after its last call.
+    private static final long SOON = 5 * DAY;
+
+    /** The trip that it repeats, or null. */
+    static Round round(Ship s) {
+        List<Stop> all = of(s);
+        Round r = rounds.get(s.ids[0]);
+        if (r == null || r.all != all) {
+            r = new Round();
+            r.all = all;
+            int n = all.size();
+            long end = n == 0 ? 0 : all.get(n - 1).goes, last = n == 0 ? 0 : all.get(n - 1).comes;
+            for (int d = 3; d <= 28 && n >= 5; d++) {
+                int good = 0, bad = 0;
+                for (Stop x : all) if (last - x.comes < 35 * DAY) { if (same(all, x.port, x.comes - d * DAY, 13) > 0) good++; else bad++; }
+                double k = good / (double) Math.max(1, good + bad);
+                if (good >= 4 && k >= ROUND && k > r.sure + 0.03) { r.sure = k; r.takes = d * DAY; }
+            }
+            if (r.takes > 0) for (Stop x : all) if (x.comes > last - r.takes + 13 * HOUR) r.trip.add(x);
+            rounds.put(s.ids[0], r);
+        }
+        return r.takes > 0 ? r : null;
+    }
 
     /** It lies there now, or lay there for that time. */
     static void saw(Ship s, Ship.Port p, long comes, long goes) {
@@ -118,6 +162,34 @@ final class Been {
         List<Stop> all = of(s);
         long t0 = b != null ? comes : left, least = 130 * HOUR;
         if (all.size() < 4 || t0 <= 0) return null;
+        Round r = round(s);
+        if (r != null && (r.sure >= SURE || t0 - all.get(all.size() - 1).goes > SOON)) {
+            Ship.Port last = b != null ? b : a;
+            Next n = new Next();
+            Stop here = b == null ? null : r.next(comes - 16 * HOUR, null, 2);
+            if (here != null && here.port == b && here.goes > comes + 3 * HOUR) n.stays = (here.goes - comes) / (double) HOUR;
+            long gone = b == null ? left : comes + (long) ((n.stays > 0 ? n.stays : Habits.STAY) * HOUR), from = Math.max(t0, gone - 6 * HOUR);
+            Stop back = last == null ? null : r.next(gone + 6 * HOUR, null, 8);
+            if (back != null && back.port == last && back.comes - gone > DAY) {  // It comes back there, and nobody heard it between.
+                Map<Ship.Port, Integer> often = new HashMap<>();
+                long most = 0;
+                for (Stop x : all) {
+                    long needs = (long) (Geo.km(last.lat, last.lon, x.port.lat, x.port.lon) / FAST * HOUR);
+                    if (x.port == last || needs < 3 * HOUR || 2 * needs + 8 * HOUR > back.comes - gone) continue;
+                    int k = often.containsKey(x.port) ? often.get(x.port) + 1 : 1;
+                    often.put(x.port, k);
+                    if (k > most) { most = k; n.port = x.port; n.comes = gone + Math.max(needs, (back.comes - gone) / 2 - 5 * HOUR); }
+                }
+                if (n.port != null) return n;
+            }
+            for (int i = 0; i < 4; i++) {
+                Stop x = r.next(from, last, 8);
+                if (x == null) break;
+                long needs = last == null ? 0 : (long) (Geo.km(last.lat, last.lon, x.port.lat, x.port.lon) / FAST * HOUR);
+                if (x.comes - gone >= needs - 10 * HOUR) { n.port = x.port; n.comes = Math.max(x.comes, gone + needs); return n; }
+                from = x.comes;
+            }
+        }
         double best = -1e9;
         long shift = 0;
         for (Stop x : all) for (int by = 0; by < 2; by++) {
