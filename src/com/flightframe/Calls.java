@@ -12,6 +12,7 @@ import java.util.Map;
  */
 final class Calls {
     static final long DAY = 24 * Ship.HOUR;
+    private static final int MANY = 8;
     private static final double FAST = 50, NEAR = 30;  // In km/h, more than a cruise ship makes from port to port; and in km.
 
     static final class Call {
@@ -38,17 +39,75 @@ final class Calls {
 
     private static final Map<Long, List<Call>> read = new HashMap<>();
     private static Object from, harbors;
+    private static int boards, plans;
 
     /** All of a ship's, in their order. Main thread. */
     static List<Call> of(Ship s) {
-        if (from != Tables.mark() || harbors != Ship.ports) { read.clear(); from = Tables.mark(); harbors = Ship.ports; }
+        if (from != Tables.mark() || harbors != Ship.ports || boards != Boards.version || plans != Plans.version) { read.clear(); from = Tables.mark(); harbors = Ship.ports; boards = Boards.version; plans = Plans.version; }
         List<Call> l = read.get(s.ids[0]);
         if (l == null) {
             l = Collections.emptyList();
             for (String[] f : Tables.of("calls")) if (f[0].equals(String.valueOf(s.ids[0]))) l = read(f[1], f[2]);
+            l = planned(s, posted(s, l));
             read.put(s.ids[0], l);
         }
         return l;
+    }
+
+    /** The same with what the pilots' boards say: they know better than a calendar that was made months ago. */
+    private static List<Call> posted(Ship s, List<Call> had) {
+        List<Call> out = new ArrayList<>();
+        List<Boards.Visit> all = Boards.of(s);
+        for (Call c : had) {
+            long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
+            boolean stays = !Boards.absent(s, c.port, comes) && !Boards.off(s, c.port, comes);
+            for (Boards.Visit v : all) if (v.port == c.port && c.begins() < Math.max(v.comes, v.goes) + 14 * Ship.HOUR && c.over() > (v.comes > 0 ? v.comes : v.goes) - 14 * Ship.HOUR) stays = false;
+            if (stays) out.add(c);
+        }
+        for (Boards.Visit v : all) {
+            if (v.port == null) continue;
+            Times.Zone z = v.port.zone();
+            long begins = v.comes > 0 ? v.comes : v.goes - 10 * Ship.HOUR;
+            int zone = z == null ? 0 : z.offset(begins);
+            // One that is still there leaves later than was planned, one that isn't left before.
+            long goes = v.goes == 0 ? 0 : v.state == Boards.IN ? Math.max(v.goes, v.read + Ship.HOUR / 2) : v.state == Boards.GONE ? Math.min(v.goes, v.read) : v.goes;
+            out.add(new Call(v.port, false, (int) Math.floor((begins + zone) / (double) DAY), v.comes, goes, zone));
+        }
+        Collections.sort(out, (a, b) -> Long.compare(a.begins(), b.begins()));
+        return out;
+    }
+
+    /**
+     * The same with the plans of web sites, which fill the days that neither a port's own calendar nor a board has. They go before a call that is
+     * only thought likely because of other weeks or the port next to it.
+     */
+    private static List<Call> planned(Ship s, List<Call> had) {
+        List<Call> plan = Plans.of(s);
+        if (plan.isEmpty()) return had;
+        List<Call> out = new ArrayList<>(), more = new ArrayList<>();
+        for (Call c : had) if (!c.likely) out.add(c);
+        for (Call p : plan) {
+            long comes = p.arrives > 0 ? p.arrives : p.begins() + 7 * Ship.HOUR;
+            boolean free = !Boards.absent(s, p.port, comes) && !Boards.off(s, p.port, comes) && !(full(p.port, comes) && !Tables.of("calls").isEmpty());
+            for (Call c : out) if (c.port == p.port ? p.begins() < c.over() + 14 * Ship.HOUR && p.over() > c.begins() - 14 * Ship.HOUR : p.day <= c.lastDay() && p.lastDay() >= c.day && !(c.leaves > 0 && c.leaves < comes || p.leaves > 0 && p.leaves < c.begins())) free = false;
+            if (free) more.add(p);
+        }
+        int[] whole = Plans.whole(s);
+        for (Call c : had) if (c.likely) {
+            boolean stays = whole == null || c.lastDay() < whole[0] || c.day > whole[1];
+            for (Call p : more) if (p.day <= c.lastDay() && p.lastDay() >= c.day) stays = false;
+            if (stays) out.add(c);
+        }
+        out.addAll(more);
+        Collections.sort(out, (a, b) -> Long.compare(a.begins(), b.begins()));
+        return out;
+    }
+
+    /** Whether that port's calendar has every ship then. */
+    private static boolean full(Ship.Port p, long then) {
+        boolean full = false;
+        for (String[] f : Tables.of("listed")) if (f[0].equals(p.code)) full = then < first(f[1]) * DAY;
+        return full;
     }
 
     /** "20261230", "BSNAS 4 0830 1800 -5;~KNBAS 7 - - -4;...". A call that makes no sense, or in a port the file doesn't have, is left out. */
@@ -115,6 +174,22 @@ final class Calls {
         return null;
     }
 
+    /**
+     * The one after a call that it leaves at that time, however many days are between, when its schedule looks complete: so many calls have
+     * no hole that a habit should fill. Null when it doesn't, or comes back to the same port, so that one must be missing.
+     */
+    static Call then(Ship s, long leaves) {
+        Call on = null, next = null;
+        int n = 0;
+        for (Call c : of(s)) {
+            if (c.likely) continue;
+            if (Math.abs(c.begins() - leaves) < 10 * DAY) n++;
+            if (c.port == s.in && c.begins() < leaves && leaves < c.over() + 6 * Ship.HOUR) on = c;
+            else if (on != null && next == null && c.begins() > leaves) next = c;
+        }
+        return next == null || n < MANY || next.port == s.in || next.begins() - leaves > 9 * DAY || !fits(s, next) ? null : next;
+    }
+
     /** The first call after it left the port it is in, when that begins before then, or null. */
     static Call before(Ship s, long then) {
         for (Call c : of(s)) if (c.begins() > s.sails && c.port != s.in && (!c.likely || fits(s, c))) return c.begins() < then && fits(s, c) ? c : null;
@@ -129,9 +204,8 @@ final class Calls {
 
     /** Whether a calendar that has every ship says that it doesn't come there about then. */
     static boolean absent(Ship s, Ship.Port p, long then) {
-        boolean full = false;
-        for (String[] f : Tables.of("listed")) if (f[0].equals(p.code)) full = then < first(f[1]) * DAY;
-        if (!full || Tables.of("calls").isEmpty()) return false;
+        if (Boards.absent(s, p, then)) return true;
+        if (!full(p, then) || Tables.of("calls").isEmpty()) return false;
         for (Call c : of(s)) if (c.port == p && Math.abs(c.begins() + 7 * Ship.HOUR - then) < 30 * Ship.HOUR) return false;
         return true;
     }
@@ -141,7 +215,8 @@ final class Calls {
         for (Call c : of(s)) {
             long comes = c.arrives > 0 ? c.arrives : c.begins() + 7 * Ship.HOUR;
             if (c.port != p || c.begins() < s.sails || comes < then - 30 * Ship.HOUR || !fits(s, c)) continue;
-            return comes - then < 8 * DAY ? comes : then;
+            // Days later only where every ship is listed. Elsewhere it may well call there twice, and the first one is missing.
+            return comes - then < (full(p, then) ? 8 * DAY : DAY * 3 / 2) ? comes : then;
         }
         return then;
     }

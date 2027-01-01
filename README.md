@@ -206,12 +206,12 @@ python tools/check_api.py
 The second command checks that nothing newer than Android 6 is called. Keep `debug.keystore`: an update only installs
 over a copy signed with the same key. `assets` has no folders: on Windows the build writes them so that Android can't open what is in them, and then stops.
 
-`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
+`tools/checks` tries out the rules for destinations, delays, the age of weather, last landings, flight searches, searches for ships, ports and spacecraft, time zones, landing gear, landings nobody heard, go-arounds, the harbor pilots' boards, aircraft without a signal, sharing requests, airport weather, the flight log, Santa's way, sunset, rockets and orbits, emergency codes and what the card tells of an emergency, the world tour, the look of radar, spoken numbers, what makes a sound and the connections to an MQTT broker and Alexa's relay on a computer, after a build, with
 [org.json](https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar) (`:` instead of `;` outside Windows):
 
 ```powershell
 $jar = "$env:ANDROID_HOME\platforms\android-35\android.jar"
-javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\android\util\SparseArray.java
+javac -cp "build\classes;$jar" -d build\checks tools\checks\FlightChecks.java tools\checks\LandingChecks.java tools\checks\SearchChecks.java tools\checks\NamedChecks.java tools\checks\StageChecks.java tools\checks\ShortFinalChecks.java tools\checks\SharingChecks.java tools\checks\ReportChecks.java tools\checks\LogChecks.java tools\checks\SantaChecks.java tools\checks\SunChecks.java tools\checks\RadarChecks.java tools\checks\SpokenChecks.java tools\checks\MqttChecks.java tools\checks\LineChecks.java tools\checks\SpaceChecks.java tools\checks\DistressChecks.java tools\checks\TroubleChecks.java tools\checks\TourChecks.java tools\checks\OnwardChecks.java tools\checks\MovesChecks.java tools\checks\AnnouncerChecks.java tools\checks\TimesChecks.java tools\checks\GoAroundChecks.java tools\checks\BoardsChecks.java tools\checks\PlansChecks.java tools\checks\android\util\SparseArray.java
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.FlightChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.LandingChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.SearchChecks
@@ -236,6 +236,8 @@ java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.Mov
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.AnnouncerChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.TimesChecks
 java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.GoAroundChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.BoardsChecks
+java -cp "json-20240303.jar;build\checks;build\classes;$jar" com.flightframe.PlansChecks assets\zones.bin
 ```
 
 ## Install on a frame

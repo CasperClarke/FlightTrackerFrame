@@ -11,7 +11,7 @@ import java.util.Map;
  * where it really stopped in the last months; tools/liveries/ship_usual.py explains them. Only for a ship that nobody hears.
  */
 final class Habits {
-    static final double STAY = 9.5;  // Hours in a port, when nothing else is known.
+    static final double STAY = 11;  // Hours in a port, when nothing else is known.
 
     private static final double FAR = 3000;  // In km. Its home from last season, more likely.
 

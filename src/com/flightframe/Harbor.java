@@ -22,6 +22,7 @@ import java.util.Map;
 final class Harbor {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT, INK = MapView.INK, SEA = 0xff8fd3e8;
     private static final float GONE = MapView.GONE, NEAR = 13.3f;  // From this zoom on ships in a port lie at their piers with their names.
+    private static final int MANY = 40;  // With more than that on the screen nobody sees each of them move.
     private static final float FIRST = 11, FULL = 14.3f;  // They lie there from the first of these on, small and without a name, and at the second none is smaller than SHORT. Farther out they are over the anchor.
     private static final int SHORT = 60;
     private static final long SHIP_MS = 3 * Ship.HOUR, PORT_MS = 20 * 60000, LOOK_MS = 5 * 60000, CHART_MS = 60000;
@@ -110,7 +111,7 @@ final class Harbor {
         Ship s = ship(id);
         if (s == null) return;
         if (s.at == 0 && place(s).how == Ship.LOST) { sought = s; soughtAt = SystemClock.elapsedRealtime(); }
-        if (place(s).how == Ship.LOST) { m.message(s.at == 0 ? "Looking for " + s.name : s.name + " hasn't been heard lately", s.at == 0 ? "Its place isn't known yet" : "It comes back once a receiver on the shore hears it", false); return; }
+        if (place(s).how == Ship.LOST) { m.message(s.at == 0 ? "Looking for " + s.name : s.name + " hasn't been heard lately", s.at == 0 ? "Its place isn't known yet" : "Last heard " + ago(s) + ". It comes back once somebody hears it", false); return; }
         m.pick(id);
     }
 
@@ -121,7 +122,7 @@ final class Harbor {
         Ship s = Ship.of(sought.ids[0]);  // Another livery file may have come.
         boolean heard = s != null && place(s).how != Ship.LOST;
         if (s == null || m.tracker.touchedAt > soughtAt || !heard && real - soughtAt > SEEK_MS) {
-            if (s != null && m.tracker.touchedAt <= soughtAt) m.message(s.name + " hasn't been heard lately", "It comes back once a receiver on the shore hears it", false);
+            if (s != null && m.tracker.touchedAt <= soughtAt) m.message(s.name + " hasn't been heard lately", "Last heard " + ago(s) + ". It comes back once somebody hears it", false);
             sought = null;
         } else if (heard) open(s.id());
     }
@@ -278,11 +279,15 @@ final class Harbor {
     }
 
     /** Close in, those under way that can be seen are moved on every second, not every ten. */
-    private void onward(long now, long real) {
-        if (zoom() < FIRST) return;
-        for (Ship s : Ship.all) {
+    private void onward(Ship followed, long now, long real) {
+        if (zoom() < FIRST && followed == null) return;
+        List<Ship> all = new ArrayList<>();
+        for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey() != followed && e.getValue().how == Ship.SAILING && put(e.getValue())) all.add(e.getKey());
+        if (all.size() > MANY && zoom() < FIRST) all.clear();
+        if (followed != null && places.containsKey(followed)) all.add(followed);
+        for (Ship s : all) {
             Ship.Place a = places.get(s);
-            if (a == null || a.how != Ship.SAILING || !put(a)) continue;
+            if (a.how != Ship.SAILING) continue;
             Ship.Place b = s.place(now);
             if (b.how != Ship.SAILING) continue;  // With the others, as the port has to know.
             places.put(s, b);
@@ -313,7 +318,7 @@ final class Harbor {
         source.tick(now, sought != null ? sought : ship(t.guest));
         // It takes some megabytes, and ways are looked for all at once, every 15 minutes. A ship that is followed needs it for how close to look.
         if (chart != null && ship(t.guest) == null && SystemClock.elapsedRealtime() - chartAt > CHART_MS) { chart = null; charted = false; }
-        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0 || ship(t.guest) != null) {
+        if (placedFor != Ship.version + source.version * 1000 || now / 1000 % 10 == 0) {
             placedFor = Ship.version + source.version * 1000;
             long real = SystemClock.elapsedRealtime();
             long placed = placedAt;
@@ -330,10 +335,11 @@ final class Harbor {
                 if (l == null) lying.put(p.in, l = new ArrayList<>());
                 l.add(s);
             }
+            if (lying.containsKey(Party.port())) Party.few(lying.get(Party.port()), places);
             for (Map.Entry<Ship.Port, List<Ship>> e : lying.entrySet()) Ship.tie(e.getKey(), e.getValue(), places);
             if (lying.containsKey(Party.port())) Party.anchor(lying.get(Party.port()), places);
             glide(before, real, real - placed);
-        } else onward(now, SystemClock.elapsedRealtime());
+        } else onward(ship(t.guest), now, SystemClock.elapsedRealtime());
         if (heardFor != source.version) {
             heardFor = source.version;
             for (Ship s : Ship.all) {
@@ -361,7 +367,7 @@ final class Harbor {
         List<Ship> all = new ArrayList<>();
         long since = System.currentTimeMillis() - Ships.SILENT;  // Longer ago, it isn't asked for that often anyway.
         for (Map.Entry<Ship, Ship.Place> e : places.entrySet()) if (e.getKey().heard > since && e.getValue().how != Ship.LOST && put(e.getValue())) all.add(e.getKey());
-        return all.size() > 40 ? Collections.<Ship>emptyList() : all;
+        return all.size() > MANY ? Collections.<Ship>emptyList() : all;
     }
 
     /** Those on the screen that leave a port or come in, and then those that lie in one that is looked at from close by: they may cast off any minute. */
@@ -875,7 +881,7 @@ final class Harbor {
         return k;
     }
 
-    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors), NOAA" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
+    String credit() { return !on() ? "" : ", Open Waters AIS (AISHub contributors), NOAA, Cruise Port Live (cruiseportlive.com)" + (ship(m.tracker.guest) != null ? ", Open-Meteo" : ""); }
 
     /** "In Miami", "To Nassau, 7:00 AM". */
     String state(Ship s, boolean time) {
@@ -1116,7 +1122,7 @@ final class Harbor {
             }
             line(c, lines[1][0], lines[1][1], x, y, inner);
         }
-        String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
+        String word = lost ? "Nobody knows where it is. Last heard " + ago(s) : (s.posted && s.in != null ? p.guess ? "Estimated. Pilots' board " : "In port by the pilots' board " : p.guess ? "Estimated. " + (s.seen ? "Weather report " : "Last heard ") : s.seen ? "By its weather report " : "Heard ") + ago(s)
             + (listed ? ". Port times, can change" : p.guess && !s.supposed() && !s.said.isEmpty() ? ", bound for " + s.said : "");
         m.say(c, m.fit(word, 12.5f, m.regular, inner), x, top + tall - 80, 12.5f, 0xffaeb7b5, m.regular);
         boolean watched = m.prefs.sails(s);

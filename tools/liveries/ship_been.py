@@ -10,7 +10,7 @@ days and 295 after five, against 290 and 550 for "usual"; with stops that end th
 """
 import datetime as D, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from ship_usual import hours
+from ship_usual import hours, real
 DAYS = 125
 
 
@@ -19,7 +19,7 @@ def text(stops, known, now):
     some = [x for x in stops if x[0] in known and now - hours(x[2]) < DAYS * 24]
     if len(some) < 4: return None
     first = D.datetime.fromtimestamp(hours(some[0][1]) * 3600, D.timezone.utc).date(); start = hours(f'{first}T00:00:00')
-    return first.strftime('%Y%m%d'), ';'.join('%s %d %d' % (x[0], hours(x[1]) - start, hours(x[2]) - start) for x in some)
+    return first.strftime('%Y%m%d'), ';'.join('%s %.0f %.0f' % (x[0], max(0, hours(x[1]) - start), hours(x[2]) - start) for x in some)
 
 
 def lines():
@@ -42,6 +42,6 @@ if __name__ == '__main__':
     with open(os.path.join(HERE, 'been.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('# Where ships have been lying, made by ship_been.py, which explains it. Seen until %s.\n' % D.datetime.fromtimestamp(now * 3600, D.timezone.utc).date())
         for k, s in sorted(ships.items()):
-            t = text(s['stops'], known, now)
+            t = text(real(s['stops']), known, now)
             if t: f.write('|'.join((k, *t)) + '\n'); n += 1
     print(n, 'ships')

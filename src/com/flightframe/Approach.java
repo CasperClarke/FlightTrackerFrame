@@ -102,6 +102,11 @@ final class Approach {
      * that isn't known. lies and lies2: where the bow points at those two. heading: where it points now, or -1. lat2 and lon2: the port, for then.
      */
     static Sea.Way way(Sea sea, double lat, double lon, float heading, Ship.Berth out, float lies, Ship.Berth goal, float lies2, double lat2, double lon2) {
+        return way(sea, lat, lon, heading, out, lies, goal, lies2, lat2, lon2, 0);
+    }
+
+    /** The same with so many km more at sea. */
+    static Sea.Way way(Sea sea, double lat, double lon, float heading, Ship.Berth out, float lies, Ship.Berth goal, float lies2, double lat2, double lon2, double more) {
         List<double[]> all = new ArrayList<>();
         all.add(new double[] {lat, lon});
         double left = 0;       // How long the channels are at both ends.
@@ -123,7 +128,7 @@ final class Approach {
             at = all.get(all.size() - 1);
         }
         if (goal == null || goal.track.length < 2) {
-            join(all, sea.way(at[0], at[1], lat2, lon2).at);
+            join(all, sea.way(at[0], at[1], lat2, lon2, more).at);
             Sea.Way w = new Sea.Way(all, left, 0, first, -1, turns, -1);
             w.begun = begun;
             w.between(out, null);
@@ -142,7 +147,7 @@ final class Approach {
             if (s.km > 0.05) in.add(new double[] {s.lat, s.lon});
             if (back) basin = basin(goal, s.gone, in); else in.addAll(Arrays.asList(goal.track).subList(s.next, goal.track.length));
         } else {
-            join(all, sea.way(at[0], at[1], goal.track[0][0], goal.track[0][1]).at);
+            join(all, sea.way(at[0], at[1], goal.track[0][0], goal.track[0][1], more).at);
             if (back) basin = basin(goal, -1, in); else Collections.addAll(in, goal.track);
         }
         if (!back) in.add(new double[] {goal.lat, goal.lon});

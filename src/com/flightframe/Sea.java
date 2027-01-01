@@ -159,7 +159,7 @@ final class Sea {
         private void tables() {
             if (paces == Tables.mark()) return;
             paces = Tables.mark();
-            paced = wanted = -1;
+            paced = wanted = -1; Arrays.fill(asked, -1);
             away = AWAY; open = OPEN; home = HOME;
             slow = slow2 = TURNING;
             int a = 0, o = 0, h = 0, t = 0, t2 = 0;  // How closely the best line fits so far: 1 all ports, 2 this one, 3 this pier.
@@ -208,10 +208,12 @@ final class Sea {
         private double heard;                // How fast it went there, in knots, or 0.
         private double[] x, v, t;            // Places in km, how fast it is there and how many hours that takes, all for this speed at sea:
         private double paced = -1;
+        private final double[] asked = {-1, -1, -1, -1}, took = new double[4];  // How long it takes at the speeds asked for last, so that x, v and t aren't worked out again for that.
+        private int next;
         private double wanted = -1, found;   // The hours that a speed was last looked for, and that.
 
         /** What it was heard doing at the start. It goes on like that, and after a while as is usual there. */
-        void heard(double knots) { heard = knots; paced = wanted = -1; }
+        void heard(double knots) { heard = knots; paced = wanted = -1; Arrays.fill(asked, -1); }
 
         /** Whether it is near a port there: in a channel, or up to so far outside. */
         boolean beside(double km) { return out > 0 && km < out + 8 || in > 0 && length() - km < in + 8; }
@@ -273,7 +275,15 @@ final class Sea {
         }
 
         /** How many hours it takes at so many knots at sea. */
-        double hours(double knots) { pace(knots); return t[t.length - 1]; }
+        double hours(double knots) {
+            tables();
+            for (int i = 0; i < asked.length; i++) if (asked[i] == knots) return took[i];
+            double all = took(knots);
+            asked[next] = knots; took[next] = all; next = (next + 1) % asked.length;
+            return all;
+        }
+
+        private double took(double knots) { pace(knots); return t[t.length - 1]; }
 
         /** The same up to there. */
         private double until(double km) {
@@ -302,7 +312,7 @@ final class Sea {
             tables();
             if (hours == wanted) return found;
             double a = LEAST, b = MOST;
-            for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (hours(c) > hours) a = c; else b = c; }
+            for (int i = 0; i < 24; i++) { double c = (a + b) / 2; if (took(c) > hours) a = c; else b = c; }
             wanted = hours;
             return found = (a + b) / 2;
         }
@@ -320,7 +330,7 @@ final class Sea {
 
         /** How far it has come, in km, when it was at "from" and since then this share of the time has gone by. */
         double after(double from, double share) {
-            double all = hours(USUAL), before = until(from);
+            double all = took(USUAL), before = until(from);
             return gone(before + (all - before) * Math.max(0, Math.min(1, share)), USUAL);
         }
 
@@ -401,6 +411,77 @@ final class Sea {
             at = to;
         }
         return new Way(all);
+    }
+
+    private static final int CORNERS = 24, ROUND = 150;  // A round has so many corners and is at most about so long, in km.
+    private static final double[] CLEAR = {60, 45, 30};  // So far it stays from where it left and from the port ahead, in km.
+
+    /** The same with so many km more: rounds on the open sea, away from both ends. Without them if there is no room. */
+    Way way(double lat1, double lon1, double lat2, double lon2, double more) {
+        Way w = way(lat1, lon1, lat2, lon2);
+        if (more < 20) return w;
+        double end = w.length();
+        List<double[]> spots = new ArrayList<>();  // Where it could leave its way: latitude, longitude, course, km along it or -1.
+        for (int i = 1; i < 16; i++) { double[] p = w.on(end * i / 16); spots.add(new double[] {p[0], p[1], p[2], end * i / 16}); }
+        for (double off = 60; off <= 180 && off * 2 < more; off += 40) for (int i = 0; i < 12; i++) {
+            double[] p = off(w.on(end / 2), i * 30, off);
+            if (Math.abs(p[0]) < 75) spots.add(new double[] {p[0], p[1], Geo.bearing(lat1, lon1, p[0], p[1]), -1});
+        }
+        int least = (int) Math.ceil(more / ROUND);
+        for (double clear : CLEAR) for (int n = -3; n < least; n++) {
+            int rounds = n <= 0 ? least + 3 + n : least - n;  // Rather small rounds near its way, else large ones.
+            int tries = 0;
+            for (double[] p : spots) {
+                if (Math.min(Geo.km(p[0], p[1], lat1, lon1), Geo.km(p[0], p[1], lat2, lon2)) < clear || shore(p[0], p[1], 20) < 15) continue;
+                double left = more;
+                Way out = null, back = null;
+                if (p[3] < 0) {  // Off its way: there, and on from there.
+                    if (tries >= 6) break;
+                    if (Geo.km(lat1, lon1, p[0], p[1]) + Geo.km(p[0], p[1], lat2, lon2) - end > more * 0.7 || round(p, more * 0.3 / rounds, lat1, lon1, lat2, lon2, clear) == null) continue;
+                    tries++;
+                    out = way(lat1, lon1, p[0], p[1]); back = way(p[0], p[1], lat2, lon2);
+                    left = more + end - out.length() - back.length();
+                    if (left < 20) continue;
+                }
+                List<double[]> round = round(p, left / rounds, lat1, lon1, lat2, lon2, clear), all = new ArrayList<>();
+                if (round == null) continue;
+                if (out != null) all.addAll(Arrays.asList(out.at)); else { for (int i = 0; i < w.at.length && w.far[i] < p[3]; i++) all.add(w.at[i]); all.add(new double[] {p[0], p[1]}); }
+                for (int i = 0; i < rounds; i++) all.addAll(round);
+                if (back != null) all.addAll(Arrays.asList(back.at).subList(1, back.at.length)); else for (int i = 0; i < w.at.length; i++) if (w.far[i] > p[3]) all.add(w.at[i]);
+                return new Way(all);
+            }
+        }
+        return w;
+    }
+
+    /** A long round of so many km from there and back to it, over open sea only; null if there is no room. Without its start. */
+    private List<double[]> round(double[] p, double km, double lat1, double lon1, double lat2, double lon2, double clear) {
+        double wide = km / 9, tall = (km - Math.PI * wide) / 2;  // Two straights with half a circle at each end.
+        for (int turned = 0; turned < 12; turned++) {
+            double course = p[2] + (turned + 1) / 2 / 2 * 30 * (turned % 4 < 2 ? 1 : -1);
+            List<double[]> all = new ArrayList<>();
+            double[] last = {p[0], p[1]};
+            boolean good = true;
+            for (int i = 1; i <= CORNERS && good; i++) {
+                double at = km * i / CORNERS, x, y, side = turned % 2 == 0 ? 1 : -1;  // y along its course, x beside it.
+                double half = Math.PI * wide / 2;
+                if (at <= tall / 2) { x = 0; y = at; }
+                else if (at <= tall / 2 + half) { double a = (at - tall / 2) / wide * 2; x = wide / 2 * (1 - Math.cos(a)); y = tall / 2 + wide / 2 * Math.sin(a); }
+                else if (at <= tall * 1.5 + half) { x = wide; y = tall / 2 - (at - tall / 2 - half); }
+                else if (at <= tall * 1.5 + 2 * half) { double a = (at - tall * 1.5 - half) / wide * 2; x = wide / 2 * (1 + Math.cos(a)); y = -tall / 2 - wide / 2 * Math.sin(a); }
+                else { x = 0; y = -tall / 2 + at - tall * 1.5 - 2 * half; }
+                double[] q = i == CORNERS ? new double[] {p[0], p[1]} : off(p, course + Math.toDegrees(Math.atan2(x * side, y)), Math.hypot(x, y));
+                good = Math.abs(q[0]) < 78 && Math.min(Geo.km(q[0], q[1], lat1, lon1), Geo.km(q[0], q[1], lat2, lon2)) >= clear && clear(last, q, OPEN);
+                all.add(last = q);
+            }
+            if (good) return all;
+        }
+        return null;
+    }
+
+    private static double[] off(double[] p, double course, double km) {
+        double a = Math.toRadians(course);
+        return new double[] {p[0] + km * Math.cos(a) / 111.2, wrap(p[1] + km * Math.sin(a) / 111.2 / Math.max(0.1, Math.cos(Math.toRadians(p[0]))))};
     }
 
     private synchronized Way direct(double lat1, double lon1, double lat2, double lon2) {
