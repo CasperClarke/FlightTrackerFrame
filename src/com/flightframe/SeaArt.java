@@ -34,18 +34,25 @@ final class SeaArt {
     }
 
     /** tied: to the pier. off: at anchor off the shore. high: of the waves in meters, -1 when not known. period: in seconds. dark: from 0 by day to 1 at night. */
-    void draw(Canvas c, int w, int h, boolean tied, boolean off, float high, float period, float knots, float dark, long now) {
+    void draw(Canvas c, int w, int h, boolean tied, boolean off, float high, float period, float knots, float dark, long now) { draw(c, w, h, tied, off, high, period, knots, dark, now, null, null); }
+
+    /** The same with the weather, and with a place worth seeing behind the ship. Both can be null. */
+    void draw(Canvas c, int w, int h, boolean tied, boolean off, float high, float period, float knots, float dark, long now, Skies skies, ScenicArt place) {
+        gray = skies == null ? 0 : skies.gray();
         float t = now % 3600000 / 1000f, waves = tied ? 0.15f : high < 0 ? 0.6f : high;
         float swell = Math.min(13, 0.9f + waves * 2.3f), wide = tied ? 46 : Math.max(44, Math.min(170, 1.4f * (period > 0 ? period * period : 30)));
-        int far = RocketArt.mix(0xff5f9dbb, 0xff0c1c2c, dark), deep = RocketArt.mix(0xff17618c, 0xff061220, dark), front = RocketArt.mix(0xff1f76a3, 0xff0a1b2b, dark);
+        int far = water(0xff5f9dbb, 0xff0c1c2c, dark), deep = water(0xff17618c, 0xff061220, dark), front = water(0xff1f76a3, 0xff0a1b2b, dark);
         fill.setColor(0xff000000);
-        float sea = tied || off ? FAR - 4 : 118, water = tied ? BERTH : off ? ROADS : WATER, size = off ? SMALLER : 1;
+        float sea = tied || off || place != null ? FAR - 4 : 118, water = tied ? BERTH : off ? ROADS : place != null ? ScenicArt.WATER : WATER, size = off ? SMALLER : place != null ? ScenicArt.SIZE : 1;
         fill.setShader(new LinearGradient(0, sea, 0, h, far, deep, Shader.TileMode.CLAMP));
         c.drawRect(0, sea, w, h, fill);
         fill.setShader(null);
-        if ((tied || off) && shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, dark); }
+        if ((tied || off) && shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, skies == null ? dark : Math.max(dark, skies.dull())); }
+        if (place != null) place.far(c);
         float run = tied || off ? 5 : 12 + knots * 2.2f;  // The water goes by to the right, as the bow points to the left.
-        wave(c, w, tied || off ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, RocketArt.mix(0xff3f86aa, 0xff0b1a29, dark));
+        wave(c, w, tied || off || place != null ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, water(0xff3f86aa, 0xff0b1a29, dark));
+        if (place != null) place.middle(c);
+        if (skies != null) skies.veil(c, w, h, sea, sea, dark);
         float slow = Math.max(3.2f, period), beat = (float) Math.sin(t * 2 * Math.PI / slow), heave = tied ? beat * 0.3f : beat * swell * 0.2f;
         c.save();
         c.translate(w / 2f, water + heave);
@@ -63,11 +70,16 @@ final class SeaArt {
         wave(c, w, water + 4, swell * 0.55f, wide * 0.85f, t * run, h, front);
         if (off && tender != null) { boat(c, w, t / 56 + 0.5f, dark); boat(c, w, t / 56, dark); }
         if (waves > 1.2f) caps(c, w, water + 4, swell * 0.55f, wide * 0.85f, t * run, dark);
-        if (knots > 2) bow(c, w / 2f - 166, WATER + 3 + heave, knots, t, dark);
-        wave(c, w, water + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, h, RocketArt.mix(0xff175d86, 0xff081624, dark));
-        if (waves > 1.8f) caps(c, w, WATER + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, dark);
-        wave(c, w, water + 40, swell, wide * 1.5f, t * run * 1.8f, h, RocketArt.mix(0xff114a6d, 0xff050f1a, dark));
+        if (knots > 2) bow(c, w / 2f - 166 * size, water + 3 + heave, knots * size, t, dark);
+        wave(c, w, water + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, h, water(0xff175d86, 0xff081624, dark));
+        if (waves > 1.8f) caps(c, w, water + 20, swell * 0.8f, wide * 1.15f, t * run * 1.35f, dark);
+        if (water + 40 < h + swell) wave(c, w, water + 40, swell, wide * 1.5f, t * run * 1.8f, h, water(0xff114a6d, 0xff050f1a, dark));
     }
+
+    private float gray;  // How cloudy it is.
+
+    /** Under clouds the sea is gray too. */
+    private int water(int day, int night, float dark) { return RocketArt.mix(gray > 0 ? RocketArt.mix(day, 0xff4c6069, gray * 0.5f) : day, night, dark); }
 
     private static final float STEP = 42;  // Where the pontoon is, from the middle of the ship.
 

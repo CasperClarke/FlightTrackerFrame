@@ -285,6 +285,8 @@ final class Tour {
         for (Object[] c : CANALS) if (p.lat > num(c[1]) && p.lon > num(c[2]) && p.lat < num(c[3]) && p.lon < num(c[4])) return stop(s, "On its way through " + c[0], CANAL);
         if (p.guess && (p.how != Ship.SAILING || clock - s.heard > WATERS_MS)) return null;
         if (p.how == Ship.DOCKED) return p.in != null && s.sails > clock - SOON_MS && s.sails < clock + SOON_MS ? stop(s, "About to leave " + p.in.name, HARBOR, 2.5) : null;
+        Scenic.Scene place = Harbor.sight(p);  // Of the livery file. The wide ones have better words below.
+        if (place != null && place.small()) return stop(s, "Sailing by " + place.name, CANAL);
         if (p.how != Ship.SAILING || s.speed < 2) return null;
         Ship.Port near = Ship.near(p.lat, p.lon, HARBOR_KM);
         if (near != null && !p.guess) {

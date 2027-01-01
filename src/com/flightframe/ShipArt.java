@@ -127,6 +127,16 @@ final class ShipArt {
         return b;
     }
 
+    /** What stands behind a ship at a place worth seeing, by the name of its line I. */
+    Bitmap sight(String name, int wide, boolean lit) {
+        if (name.equals("-")) return null;
+        fresh();
+        String key = "I" + name + "\t" + wide + (lit ? "\tlit" : "");
+        Bitmap b = sides.get(key);
+        if (b == null) want(key);
+        return b;
+    }
+
     /** Counts what was asked for and is still being painted. Whoever sees it stand still while asking has all there is. */
     int missing;
 

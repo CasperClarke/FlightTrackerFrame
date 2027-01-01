@@ -30,6 +30,10 @@ final class Scene extends View {
     private Ship ship;
     private Ship.Place place;
     private final SeaArt sea = new SeaArt();
+    private final ScenicArt scenic = new ScenicArt();
+    private final Skies skies = new Skies();
+    private android.graphics.Bitmap hull, windows, land, glow;  // Of a ship at a place worth seeing, and that place with its lit windows.
+    private Scenic.Scene sight;
     private String shown = "";  // The ship whose picture was whole once, and since when. Until then its place stays empty.
     private long shownAt;
     boolean wanted;
@@ -67,9 +71,13 @@ final class Scene extends View {
         ship = s; place = p;
         this.less = less;
         sea.side(side, lit, shore, lamps);
+        hull = side; windows = lit;
         if (ready && !s.id().equals(shown)) { shown = s.id(); shownAt = SystemClock.uptimeMillis(); }
         put(left, top);
     }
+
+    /** The place worth seeing where that ship is, and its drawing, or null for both. Before show(). */
+    void sight(Scenic.Scene s, android.graphics.Bitmap drawing, android.graphics.Bitmap lit) { sight = s; land = drawing; glow = lit; }
 
     void boats(android.graphics.Bitmap tender, android.graphics.Bitmap pontoon) { sea.boats(tender, pontoon); }
 
@@ -173,13 +181,14 @@ final class Scene extends View {
             if (seen > 0) sky(c, 0, W, 0, dark);
             float high = now - ship.waveAt < 6 * Ship.HOUR ? ship.wave : -1;
             if (place.inside || off) high = Math.min(Math.max(high, off ? 0.2f : -1), 0.3f);  // The waves are those outside.
-            if (seen > 0) sea.draw(c, W, H, tied, off, high, ship.period, knots, dark, SystemClock.uptimeMillis());
+            if (seen > 0) ship(c, tied, off, lost, high, knots, dark, now);
             if (seen > 0 && lost) Party.over(c, fill, W, H, SystemClock.uptimeMillis());
             if (seen < 1) c.restore();
             c.restore();
             String waves = port ? place.how == Ship.LATE ? "May have left" : off ? "Boats go ashore" : "Tied to the pier" : high < 0 ? "Waves not known" : "Waves " + (m.prefs.miles ? (high * 3.28084f < 1.5f ? "1 ft" : Math.round(high * 3.28084f) + " ft") : String.format(Locale.US, "%.1f m", high));
+            if (sight != null) { waves = sight.name; if (ship.in == null && place.how == Ship.STILL) knots = 0; }
             if (lost) words(c, "Lost", "At the party", "Until it's heard again");
-            else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : high < 0 ? "" : SeaArt.called(high));
+            else words(c, off ? "At anchor" : tied ? "In port" : String.format(Locale.US, place.guess ? "~%d kn" : "%d kn", Math.round(knots)), waves, port ? place.guess ? "Estimated" : "" : sight != null ? sight.text : high < 0 ? "" : SeaArt.called(high));
             wait = 0;
         } else if (train != null) {
             float dark = dark(Geo.lat(train.place.y), Geo.lon(train.place.x));
@@ -191,6 +200,28 @@ final class Scene extends View {
         } else c.restore();
         long at = SystemClock.uptimeMillis();
         postDelayed(again, m.still ? 1000 : wait > 0 ? wait + 5 : Lights.wait(at, at + 1));
+    }
+
+    private void ship(Canvas c, boolean tied, boolean off, boolean lost, float high, float knots, float dark, long now) {
+        long real = SystemClock.uptimeMillis();
+        Skies.Now weather = lost ? null : m.forecast.at(place.lat, place.lon, now);
+        skies.set(weather, weather == null ? 0 : weather.lean(place.course, knots), now);
+        if (sight != null) scenic.set(sight, land, glow, hull, windows, dark, skies.dull(), real);
+        sail(c, sea, sight == null ? null : scenic, skies, tied, off, high, ship.period, knots, place.course, dark, real);
+    }
+
+    /** From back to front: the sky, the place or the open sea, the ship, and rain or snow before it all. Place may be null. */
+    static void sail(Canvas c, SeaArt sea, ScenicArt place, Skies skies, boolean tied, boolean off, float high, float period, float knots, float course, float dark, long real) {
+        float t = real % 3600000 / 1000f;
+        skies.sky(c, W, tied || off || place != null ? ScenicArt.FAR : 118, dark, t);
+        if (place != null && place.locks()) place.lock(c, course);
+        else if (place != null && place.calm()) {
+            place.far(c);
+            skies.veil(c, W, H, ScenicArt.FAR - 4, ScenicArt.FAR, dark);
+            place.ship(c, knots);
+        } else sea.draw(c, W, H, tied, off, high, period, knots, dark, real, skies, place);
+        if (place != null && !place.locks()) place.near(c);
+        skies.front(c, W, H, tied ? H : 150, dark, t);
     }
 
     private android.graphics.Bitmap plate;

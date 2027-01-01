@@ -2,8 +2,10 @@ package com.flightframe;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -14,6 +16,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -66,6 +69,7 @@ public class Look {
                 case "craft": sheet(names, 4, 480, 480, 0xff26425c, this::craft); break;
                 case "ship": sheet(names, 1, 1600, 700, 0xffa9cbe0, this::ship); break;
                 case "train": sheet(names, 1, 1500, 760, 0xffa9cbe0, this::train); break;
+                case "scene": Tables.take(book.tables); sheet(names, 3, 560, 352, 0xff101c26, this::scene); break;
                 case "port": sheet(names, 2, 760, 500, 0xff101c26, this::port); break;
                 default: throw new IOException(what);
             }
@@ -261,6 +265,38 @@ public class Look {
         c.drawRect(0, 0, 368, 218, paint);
         sea.side(made("Bx\t" + kind + "\t672", all), night ? made("Bx\t" + kind + "\t672\tlit", all) : null, land, lamps);
         sea.draw(c, 368, 218, true, false, 0, 0, 0, dark, 0);
+    }
+
+    /** gatun, or gatun,night,rain=Carnival Breeze@20 up: a place of ship_scenes.py or "sea", weather, a ship, the second and which way: up or down. */
+    private void scene(Canvas c, String name) throws Exception {
+        String[] when = name.split("@"), f = when[0].split("="), words = f[0].split(",");
+        List<String> how = Arrays.asList(words);
+        float t = when.length > 1 ? Float.parseFloat(when[1]) : 8, dark = how.contains("night") ? 1 : 0;
+        Scenic.Scene of = null;
+        for (String[] l : Tables.of("scene")) if (l[0].equals(words[0])) of = new Scenic.Scene(l);
+        if (of == null && !words[0].equals("sea")) throw new IOException("no such scene: " + words[0]);
+        int[][] codes = {{61, 90}, {65, 100}, {75, 100}, {45, 60}, {95, 100}, {3, 100}, {2, 45}};
+        int k = -1;
+        for (int i = 0; i < 7; i++) if (how.contains(new String[] {"drizzle", "rain", "snow", "fog", "thunder", "gray", "clouds"}[i])) k = i;
+        Skies skies = new Skies();
+        if (k >= 0) skies.set(new Skies.Now(Skies.kind(codes[k][0]), Skies.much(codes[k][0]), codes[k][1] / 100f, 15, 0, 0), 0.4f, 0);
+        String ship = f.length > 1 ? f[1] : "Norwegian Sun", own = there(ships.get(ship), "ship " + ship), hull = own.split("\t")[3];
+        Map<String, String> all = new HashMap<>(lines);
+        all.put("Bx", own);
+        Bitmap side = made("Bx\t" + hull + "\t672", all), lit = dark > 0 ? made("Bx\t" + hull + "\t672\tlit", all) : null;
+        Bitmap land = of == null || of.drawing.equals("-") ? null : made("I" + of.drawing + "\t736", lines), glow = land == null || dark == 0 ? null : made("I" + of.drawing + "\t736\tlit", lines);
+        long now = (long) (t * 1000);
+        SeaArt sea = new SeaArt();
+        sea.side(side, lit, null, null);
+        ScenicArt place = new ScenicArt();
+        if (of != null) place.set(of, land, glow, side, lit, dark, skies.dull(), now);
+        c.scale(1.5f, 1.5f);
+        c.clipRect(0, 0, 368, 218);
+        paint.setColor(-1);
+        paint.setShader(new LinearGradient(0, 0, 0, 218, Scene.high(dark), Scene.low(dark), Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, 368, 218, paint);
+        paint.setShader(null);
+        Scene.sail(c, sea, of == null ? null : place, skies, false, false, 1, 7, 9, how.contains("down") ? 330 : 150, dark, now);
     }
 
     // ------------------------------------------------------------ the check

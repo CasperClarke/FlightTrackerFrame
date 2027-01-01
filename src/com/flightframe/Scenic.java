@@ -23,6 +23,9 @@ final class Scenic {
             for (int i = 0; i < all.length; i++) { String[] c = all[i].split(","); where[i] = new double[] {Tables.number(c[0], -80, 80), Tables.number(c[1], -180, 180), Tables.number(c[2], 0.1, 600)}; }
         }
 
+        /** One sight, not a whole coast. */
+        boolean small() { for (double[] c : where) if (c[2] > 30) return false; return true; }
+
         boolean holds(double lat, double lon) {
             for (double[] c : where) if (Math.abs(lat - c[0]) * 111 <= c[2] && Geo.km(lat, lon, c[0], c[1]) <= c[2]) return true;
             return false;

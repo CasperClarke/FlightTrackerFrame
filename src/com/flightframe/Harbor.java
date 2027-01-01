@@ -1095,6 +1095,11 @@ final class Harbor {
                     boolean on = c.at(in, now);
                     some.add(new Stop(day(d, today, true), c.port.name, on ? leaves(s, in, now) : hours(c), on));
                 }
+                for (Scenic.Visit v : Plans.visits(s)) if (v.day == d) {
+                    boolean on = sight(p) != null && v.from <= now && now < v.to;
+                    String[] hours = v.timed && v.zone != null ? Times.span(v.from, v.to, v.zone, m.prefs.here(), m.prefs.wholeDay) : null;
+                    some.add(new Stop(day(d, today, true), v.of.name, hours == null ? "Sailing there" : hours[0] + (hours[1] == null ? "" : " (" + hours[1] + ")"), on));
+                }
                 if (!said && (s.to.zone() == null ? Times.today(p.lands) : s.to.zone().day(p.lands)) == d) { some.add(new Stop(day(d, today, true), s.to.name, "Due " + m.prefs.time(p.lands, s.to.zone()), false)); said = true; }
             }
             if (some.isEmpty() && d < today + DAYS) { if (bare < 0) bare = d; continue; }
@@ -1147,9 +1152,14 @@ final class Harbor {
         boolean dark = m.scene.dark(p.lat, p.lon, System.currentTimeMillis()) > 0;
         Bitmap side = art.side(s, across), lit = dark ? art.lit(s, across) : null, land = art.shore(in, shore, false), lamps = dark ? art.shore(in, shore, true) : null;
         Bitmap tender = p.anchored ? art.boat("tender", Math.round(SeaArt.BOAT * m.unit)) : null, pontoon = p.anchored ? art.boat("pontoon", Math.round(SeaArt.BOAT * m.unit)) : null;
-        if (left > -1) m.scene.boats(tender, pontoon);
+        Scenic.Scene sight = sight(p);
+        Bitmap scenery = sight == null ? null : art.sight(sight.drawing, shore, false), glow = sight == null || !dark ? null : art.sight(sight.drawing, shore, true);
+        if (left > -1) { m.scene.boats(tender, pontoon); m.scene.sight(sight, scenery, glow); }
         if (left > -1) m.scene.show(s, p, side, lit, land, lamps, art.missing == before, left, top, less);
     }
+
+    /** The place worth seeing that a ship is sailing through, or null. */
+    static Scenic.Scene sight(Ship.Place p) { return p.how == Ship.SAILING || p.how == Ship.STILL ? Scenic.at(p.lat, p.lon) : null; }
 
     /** Somebody touched the map here. Whether once or twice is known a moment later, enough to begin painting the ship. */
     void touched(float x, float y) {
