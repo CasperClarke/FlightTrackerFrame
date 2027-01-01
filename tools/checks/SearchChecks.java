@@ -43,7 +43,18 @@ public final class SearchChecks {
         return p;
     }
 
+    /** First heard high up, its departure isn't known: Fiji 810 had left Nadi two minutes before it came to Los Angeles. */
+    private static void left() throws Exception {
+        Airports all; try (FileInputStream in = new FileInputStream("assets/airports.txt")) { all = new Airports(in); }
+        double lat = 31, lon = -122.5, t = NOW / 1000.0; Airports.Airport lax = all.find("KLAX");
+        List<Track.Fix> path = Arrays.asList(new Track.Fix(t - 120, lat - 0.2, lon - 0.2, 39900), new Track.Fix(t - 60, lat - 0.1, lon - 0.1, 39900), new Track.Fix(t, lat, lon, 39900));
+        Route r = Route.work(path, "FJI810", null, new String[] {"NFFN", "KLAX"}, all, false, 39900, 0, (float) Geo.bearing(lat, lon, lax.lat, lax.lon), 480, lat, lon, t);
+        is("where a plane heard late comes from", r.from == null ? "-" : r.from.shown() + " " + r.to.shown(), "NAN LAX");
+        is("but not when it left", r.tookOff, 0.0);
+    }
+
     public static void main(String[] args) throws Exception {
+        left();
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
         Locale.setDefault(Locale.US);
         Livery.Book book = new Livery.Book(new FileInputStream("assets/liveries.txt"));

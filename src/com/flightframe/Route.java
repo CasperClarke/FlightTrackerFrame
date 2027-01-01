@@ -85,6 +85,7 @@ final class Route {
         }
         if (b == null) return false;
         from = a; to = b;
+        tookOff = 0;  // So far it was the time it was first heard.
         kind = LIKELY;
         return true;
     }
