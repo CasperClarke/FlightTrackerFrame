@@ -610,12 +610,13 @@ final class Railway {
         return !on() ? "" : t == null ? source.answeredAt == 0 ? "" : "Not running now" : state(t, System.currentTimeMillis());
     }
 
-    /** Trains by name or number, those under way first. */
+    /** Trains by name or number, those under way first. A number alone is that train, not each that has it in its own: 21 isn't 421. */
     List<Train> like(String typed) {
         String q = Named.plain(typed);
         List<Train> out = new ArrayList<>();
         if (q.isEmpty()) return out;
-        for (Train t : byKey.values()) if (t.number.equals(q) || q.length() > 1 && Named.plain(t.title()).contains(q)) out.add(t);
+        boolean number = q.matches("\\d+");
+        for (Train t : byKey.values()) if (t.number.equals(q) || !number && q.length() > 1 && Named.plain(t.title()).contains(q)) out.add(t);
         Collections.sort(out, (a, b) -> rank(a) != rank(b) ? rank(b) - rank(a) : a.title().compareTo(b.title()));
         return out;
     }

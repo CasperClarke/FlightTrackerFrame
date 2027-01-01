@@ -26,4 +26,7 @@ public class RecallTest extends TourTest {
     for (int i = 0; i < 90 && on().equals("home"); i++) pass(10); is("there", on() + tr.touring, "T5-1true"); System.out.println("  " + msg() + " | " + det()); Recall.One o = tr.recall.newest(); is("noted", o.title + " | " + o.what, "California Zephyr 5 | Chicago to Emeryville"); is("not asked for", tr.recall.hexes(System.currentTimeMillis()), "");
     map.message("", "", false); wait_(300); touch(948, 50); wait_(500); is("the list", log(), "*"); answer(); touch(200, 800 - 40 - (92 + 66 + 16) + 86 + 30); wait_(500); is("closed by a tap on it", log(), null);
     Recall kept = new Recall(); kept.unpack(new Prefs(a).stops(), System.currentTimeMillis()); is("kept", kept.newest().train(), true); end("train"); }
+  /** A number is that train, also when others have it in theirs or it isn't running. */
+  @SuppressWarnings("unchecked") @Test public void number() throws Exception { start(0); Railway r = (Railway) get(map, MapView.class, "railway"); Map<String, Train> by = (Map<String, Train>) get(r, Railway.class, "byKey"); for (String n : new String[] {"21", "210", "421", "2121"}) { Train t = new Train(); t.id = "T" + n + "-1"; t.number = n; t.route = "Texas Eagle"; by.put("T" + n, t); }
+    is("21", r.like("21").size() + " " + r.like("21").get(0).number, "1 21"); is("42 isn't running", r.like("42").size(), 0); is("by name", r.like("eagle").size(), 4); is("by both", r.like("Texas Eagle 421").size(), 1); end("number"); }
 }
