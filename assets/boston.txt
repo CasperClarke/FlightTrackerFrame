@@ -1,0 +1,340 @@
+# The lines and stations of Boston's trains. Data: MassDOT/MBTA. Made by tools/make_boston.py
+L	Red	Red Line	s	#f0544a
+W	Red	}nwaG~|eqLGyN_@uFaAyByDiBgAkKvC}cAzBgObEwJ`CyAbZqAdNTn~@bFhGmAvByDjAw@bMbA|D_QlNkQjLm_@xXsi@v@oD~DmrAnAySxEwrAz@iCzQcY~Mm]jKwSpIkYr@w@`Do@`Db@bg@l\trAq@|MxEvC}A~QqXzDaCtLoB~`@_AhHp@`a@hL~[nFfFVdFk@hHiE|HuIxfBssBjHeF|LoDlEuCbqCkyClM_I|M_GfG]xgAzPbZpChNyCxKoFxd@uXdJmCpG_@ty@fG
+P	#f0544a	s	}nwaG~|eqLGyN_@uFaAyByDiBgAkKvC}cAzBgObEwJ`CyAbZqAdNTn~@bFhGmAvByDjAw@bMbA|D_QlNkQjLm_@xXsi@v@oD~DmrAnAySxEwrAz@iCzQcY~Mm]jKwSpIkYr@w@`Do@`Db@bg@l\trAq@|MxEvC}A~QqXzDaCtLoB~`@_AhHp@`a@hL~[nFfFVdFk@hHiE|HuIxfBssBjHeF|LoDlEuCbqCkyClM_I|M_GfG]xgAzPbZpChNyCxKoFxd@uXdJmCpG_@ty@fG
+W	Red	}nwaG~|eqLGyN_@uFaAyByDiBgAkKvC}cAzBgObEwJ`CyAbZqAdNTn~@bFhGmAvByDjAw@bMbA|D_QlNkQjLm_@xXsi@v@oD~DmrAnAySxEwrAz@iCzQcY~Mm]jKwSpIkYr@w@`Do@`Db@bg@l\trAq@bMzEpD_BhQyVrF{CpFcAdP{@hY[jGfAp]pKtZ~EzLZdB|@~AfCl@`Ch@fU~CdQ~D`HdG|DtIVhM_Che@{FtF{AzAJnEgB
+P	#f0544a	s	a`eaGlaupLdB|@~AfCl@`Ch@fU~CdQ~D`HdG|DtIVhM_Che@{FtF{AzAJnEgB
+L	Mattapan	Mattapan Line	t	#f0544a
+W	Mattapan	sraaGrpvpL~]gShTyFfC^hCpBdRz[rAhDfBrJR|XhB`\lM|z@@xFeB|ORtH|@|F
+P	#f0544a	t	sraaGrpvpL~]gShTyFfC^hCpBdRz[rAhDfBrJR|XhB`\lM|z@@xFeB|ORtH|@|F
+L	Orange	Orange Line	s	#f59a23
+W	Orange	an_bG|_xpLlTdCxfAv[dRdCdyC~A`q@iAhe@A|FwBrQwO|GmLnE_NxCkGrGqKzp@gn@xBw@lMg@xMDxE|DpGjIdKhKpOnBbFrEfDv@lHxSO|k@RlDp@~BtfAhwAvX~\zO~KlX|IhKnEz^pWxe@|Plj@b[hWhP
+P	#f59a23	s	an_bG|_xpLlTdCxfAv[dRdCdyC~A`q@iAhe@A|FwBrQwO|GmLnE_NxCkGrGqKzp@gn@xBw@lMg@xMDxE|DpGjIdKhKpOnBbFrEfDv@lHxSO|k@RlDp@~BtfAhwAvX~\zO~KlX|IhKnEz^pWxe@|Plj@b[hWhP
+L	Green-B	Green Line B	t	#3dbd78
+W	Green-B	awyaG|~`qLfyAkbAxG{GbEwHbWys@hCiF~IeKfJsHjg@}g@zAgB~C{GrDuAfCcC|FkO~@_E~FoGjZuv@pBoLoDmMBwBnTeSvL_@~Q|NvNhPlPbHQnM^fFt[jjBo@|OP`U[zAeD|ENrWiSljDhGvLr@xEEpOdMt]HbFiCfMXjEfArAfHpAjFzBfOdJjClChDjJd@zRvAlG`EvGfHfEjBfCk@dFuEpMsBnMi@pZN|Q
+P	#3dbd78	t	awyaG|~`qLfyAkbAxG{GbEwHbWys@hCiF~IeKfJsHjg@}g@zAgB~C{GrDuAfCcC|FkO~@_E~FoGjZuv@pBoLoDmMBwBnTeSvL_@~Q|NvNhPlPbHQnM^fFt[jjBo@|OP`U[zAeD|ENrWiSljDhGvLr@xEEpOdMt]HbFiCfMXjEfArAfHpAjFzBfOdJjClChDjJd@zRvAlG`EvGfHfEjBfCk@dFuEpMsBnMi@pZN|Q
+L	Green-C	Green Line C	t	#3dbd78
+W	Green-C	awyaG|~`qLfyAkbAxG{GbEwHbWys@hCiF~IeKfJsHjg@}g@zAgB~C{GrDuAfCcC|FkO~@_E~FoGjZuv@pBoLoDmMBwBnTeS`Lo@tRlOvNhP|OjGRd@U`M^fFv[zjBq@lONrUaEzH`@lUdg@roCbGfa@`FrT~@`MTvSlIdh@pIzp@
+P	#3dbd78	t	efnaGze}pLjf@xlCbGfa@`FrT~@`MTvSlIdh@pIzp@
+L	Green-D	Green Line D	t	#3dbd78
+W	Green-D	_xsaGpr|pLlCuJ|@oHhFmx@jAoBzEiD|FkO~@_E~FoGjZuv@pBoLoDmMCeBvTwS`Lo@tRlOvNhPlPbHQnM^fFt[jjBo@|ONrUc@xAyC~DCzD`@rPfFzZjE`B~I|R`OjXjDfExCpBnNrDvIrDtGhDlFfFjFpKlEbObBbh@oCxi@_CrJkQv_@qAbHKrHfDtb@~ApIxi@hfAtC|I|@zGAhNeUdqBWrJPbIlAvKrDtMn`@laA`E`GzXzY`C~Gj@fIUhF{AtGoh@pvAiT~^iw@jpB
+P	#3dbd78	t	_xsaGpr|pLlCuJ|@oHhFmx@
+P	#3dbd78	t	s}maG|_~pLfC`A~I|R`OjXjDfExCpBnNrDvIrDtGhDlFfFjFpKlEbObBbh@oCxi@_CrJkQv_@qAbHKrHfDtb@~ApIxi@hfAtC|I|@zGAhNeUdqBWrJPbIlAvKrDtMn`@laA`E`GzXzY`C~Gj@fIUhF{AtGoh@pvAiT~^iw@jpB
+L	Green-E	Green Line E	t	#3dbd78
+W	Green-E	awyaG|~`qLfyAkbAxG{GbEwHbWys@hCiF~IeKfJsHjg@}g@zAgB~C{GrDuAfCcC|FkO~@_E~FoGjZuv@pBoLoDmMBwBzQeQtD{A~HStRlOvNhPfPvGKzM^fFjQbcAZZlBg@xHlAvAt@tb@fl@ji@hkB`EbL\pRrAdFbDvFnQwFfCMGyA
+P	#3dbd78	t	mjnaGxtypLlBg@xHlAvAt@tb@fl@ji@hkB`EbL\pRrAdFbDvFnQwFfCMGyA
+W	Green-E	_xsaGpr|pLlCuJ|@oHhFmx@jAoBzEiD|FkO~@_E~FoGjZuv@pBoLoDmMCeBvTwS`Lo@tRlOvNhPfPvGKzM^fFjQbcAZZlBg@xHlAvAt@tb@fl@ji@hkB`EbL\pRbCtHrBfDhPaFdDuC
+L	Blue	Blue Line	s	#5b9bf0
+W	Blue	g|zaGbphpLdKlDrMt@bu@}FzHXtExAdh@fZhF`EdDhErFnLlTz~@`Wn_@vArD|@rGPlSrEnQvOvV`IbHfLrN~@~DP~PdMlPn|@tw@n@~NbAxFtBtZJ|Hw@~H{GrFwAlE]dD
+P	#5b9bf0	s	g|zaGbphpLdKlDrMt@bu@}FzHXtExAdh@fZhF`EdDhErFnLlTz~@`Wn_@vArD|@rGPlSrEnQvOvV`IbHfLrN~@~DP~PdMlPn|@tw@n@~NbAxFtBtZJ|Hw@~H{GrFwAlE]dD
+L	CR-Fairmount	Fairmount Line	c	#c77fd0
+W	CR-Fairmount	oynaGn{tpLtALpS~I`_@|SrDp@vb@[rbA`i@hz@jPzn@bWxDxCxSvUdKzEtEv@jHLro@eFnJl@dJfD|FtEbMlNn[~Tbh@hi@`Ut]bk@lm@xCfF|Ste@`PrWpHrJbq@~o@fj@d\|EhFtBrF
+P	#c77fd0	c	oynaGn{tpLtALpS~I`_@|SrDp@vb@[rbA`i@hz@jPzn@bWxDxCxSvUdKzEtEv@jHLro@eFnJl@dJfD|FtEbMlNn[~Tbh@hi@`Ut]bk@lm@xCfF|Ste@`PrWpHrJbq@~o@fj@d\|EhFtBrF
+L	CR-NewBedford	Fall River/New Bedford Line	c	#c77fd0
+W	CR-NewBedford	ksnaGn{tpLxJtEl^pT|DfBjE`@le@WrKyAv[uAxGcD`Ya_@zDkB`RcBlUYpH^|`@~Kpa@fHrH@dEcAvDyBfN}NbdBupBlDqCjQwFpDeCpqCczCfVqMdHoBfUrB`~@lO|NpA|NmAxIaHz^sSjGoEjN_EpHChxAfMdHtBpPtI~q@tGjH`BxDnBdInI`e@~s@|ClDnGdE|_D`|@lHpAxKr@zKBpHm@lHsApTuG|NcB~{@pBzKc@d~AqTjH{A`HqCzi@w\lNaEtX{@n|BeBpHu@dk@eKfHqBlJyFrvDsgDbMgIrNgDhu@uHd|@Phb@{BtN}CtPmIxO{KfxAstA`\sQzgMmbFpQqFpd@sK|L{BbEKxDTzHxBnEjD~FtPjAxLu@~vHvG~xHv@ja@vAzKbBbHjjAloDfClD|C^`DyAhPaSvFiFdeCikBpgHscHxMiJhM{Fl_Ay]p`QmqG~GwBps@iM|aAmKdMcClI{CvpAaq@nPyF~LeKhVeD
+P	#c77fd0	c	swkaGj{upLzM{Av[uAxGcD`Ya_@zDkB`RcBlUYpH^|`@~Kpa@fHrH@dEcAvDyBfN}NbdBupBlDqCjQwFpDeCpqCczCfVqMdHoBfUrB`~@lO|NpA|NmAxIaHz^sSjGoEjN_EpHChxAfMdHtBpPtI~q@tGjH`BxDnBdInI`e@~s@|ClDnGdE|_D`|@lHpAxKr@zKBpHm@lHsApTuG|NcB~{@pBzKc@d~AqTjH{A`HqCzi@w\lNaEtX{@n|BeBpHu@dk@eKfHqBlJyFrvDsgDbMgIrNgDhu@uHd|@Phb@{BtN}CtPmIxO{KfxAstA`\sQzgMmbFpQqFpd@sK|L{BbEKxDTzHxBnEjD~FtPjAxLu@~vHvG~xHv@ja@vAzKbBbHjjAloDfClD|C^`DyAhPaSvFiFdeCikBpgHscHxMiJhM{Fl_Ay]p`QmqG~GwBps@iM|aAmKdMcClI{CvpAaq@nPyF~LeKhVeD
+W	CR-NewBedford	ksnaGn{tpLxJtEl^pT|DfBjE`@le@WrKyAv[uAxGcD`Ya_@zDkB`RcBlUYpH^|`@~Kpa@fHrH@dEcAvDyBfN}NbdBupBlDqCjQwFpDeCpqCczCfVqMdHoBfUrB`~@lO|NpA|NmAxIaHz^sSjGoEjN_EpHChxAfMdHtBpPtI~q@tGjH`BxDnBdInI`e@~s@|ClDnGdE|_D`|@lHpAxKr@zKBpHm@lHsApTuG|NcB~{@pBzKc@d~AqTjH{A`HqCzi@w\lNaEtX{@n|BeBpHu@dk@eKfHqBlJyFrvDsgDbMgIrNgDhu@uHd|@Phb@{BtN}CtPmIxO{KfxAstA`\sQzgMmbFpQqFpd@sK|L{BtGGbLjCnEjD~FtPjAxLu@~vHvG~xHv@ja@vAzKbBbH|kAjrDtAnAdB`@rBUdBeAhPaSvFiFt_C{eB`bBs_BxDkBbC_@`EHrDhAp_BhoAz~@pxApDjD|^~SfLfJnaAzjAlGdLbFnMvlAzeElKra@rEdLrPtWtGnEzb@hMhs@bXjOdI|FfEzOrMhOfQjCjBph@fRlJjJjc@~p@hD`E`InFja@tT
+P	#c77fd0	c	}th~FfnopL`EcA`EHrDhAp_BhoAz~@pxApDjD|^~SfLfJnaAzjAlGdLbFnMvlAzeElKra@rEdLrPtWtGnEzb@hMhs@bXjOdI|FfEzOrMhOfQjCjBph@fRlJjJjc@~p@hD`E`InFja@tT
+L	CR-Fitchburg	Fitchburg Line	c	#c77fd0
+W	CR-Fitchburg	euqaGrkvpL_KhKa_@|n@q@hEE~GsBt^iBpKuEpu@wAfMsCzJwOx^aIvg@uCfM{B|FuPj[yO|\kZd}CoBnJoHpSoEl[k@peCf@hJbBfGxTjXhW|k@zChJdWvtA~Kjy@`Gj[dY~t@lCpR|E|g@jDpOdInR~D`FtMrL~D~Fv\`y@lAfILpMeEvWqCvHwFrGau@zc@eEdGoRr`@q[b_@mFjFes@~j@kIhJqDjHyBbI{YzlByCrIoE`GeIjEsFp@oO@gDj@{G~CwhC`eB}oAjfAuIrEmw@rZuFjFuEhJyBtIq@zIyAzuCp@vP`Qp|AFlLwEnsABtGzCnj@DhVeA`RwCjTaCbKiKh\oBbKsAnQg@pe@mBp_@mBxMyBhH{ClGsGbIqGdE{dAb]aQtHaJfGyq@rj@e{@db@}qAh~@qmC`eAwKpFaHnGqmBjhCcDdH{BzJy@~IAzJdN|qD_AzP}Q~hAc@lMExr@v@rJd`@zcCti@tiC~EfY~Dfp@UlI{Cp]}Ab|@zAdb@zZztBn\bv@nGfIvGnEh{@``@xBnBxCdGtAbHRdGMhDkFdb@wC~MaGzO}KrPyOnMiiCzjBmKtGo]~PiF`EyEvFyj@`lAkDpJsBjLgIlcAiBfJgClH_FlIuDfDmDjAiIx@kH~CsIvImBjEkAfl@oHd_@aJxWaBnOzAlRvYr`At`Aj}AbHvErd@dKfYvBbO`GzKfP
+P	#c77fd0	c	euqaGrkvpL_KhKa_@|n@q@hEE~GsBt^iBpKuEpu@wAfMsCzJwOx^aIvg@uCfM{B|FuPj[yO|\kZd}CoBnJoHpSoEl[k@peCf@hJbBfGxTjXhW|k@zChJdWvtA~Kjy@`Gj[dY~t@lCpR|E|g@jDpOdInR~D`FtMrL~D~Fv\`y@lAfILpMeEvWqCvHwFrGau@zc@eEdGoRr`@q[b_@mFjFes@~j@kIhJqDjHyBbI{YzlByCrIoE`GeIjEsFp@oO@gDj@{G~CwhC`eB}oAjfAuIrEmw@rZuFjFuEhJyBtIq@zIyAzuCp@vP`Qp|AFlLwEnsABtGzCnj@DhVeA`RwCjTaCbKiKh\oBbKsAnQg@pe@mBp_@mBxMyBhH{ClGsGbIqGdE{dAb]aQtHaJfGyq@rj@e{@db@}qAh~@qmC`eAwKpFaHnGqmBjhCcDdH{BzJy@~IAzJdN|qD_AzP}Q~hAc@lMExr@v@rJd`@zcCti@tiC~EfY~Dfp@UlI{Cp]}Ab|@zAdb@zZztBn\bv@nGfIvGnEh{@``@xBnBxCdGtAbHRdGMhDkFdb@wC~MaGzO}KrPyOnMiiCzjBmKtGo]~PiF`EyEvFyj@`lAkDpJsBjLgIlcAiBfJgClH_FlIuDfDmDjAiIx@kH~CsIvImBjEkAfl@oHd_@aJxWaBnOzAlRvYr`At`Aj}AbHvErd@dKfYvBbO`GzKfP
+L	CR-Worcester	Framingham/Worcester Line	c	#c77fd0
+W	CR-Worcester	{wnaGh}tpLr[`NxBpCnAdEQbG_Gp`@qAzQr@nqBk@lOBjaA{Ebg@qAtHa[zv@wClMsUz}CWfLzAb]nB`nB]dLmCbTYxOvA|QdQpsAdRjcAxHjaAnGpe@`A`M|M~{CvBdKjFrKbTxR|JlNpClHnNlm@|CnGxFxGlIvEbInAn_@kBhIZtrAn_@nIlH`}@~sArEtIjCbK~ApOg@j|@b@tSzAzRnLzl@rThn@tQ|p@`CtQhJjrApFv`@\~RcB`WWtNvDzmC~BvRnRx_ArNvhAzHrb@l@lL`B|eAz@xJ`EfPlBjEzDtFzL`LfFhDlZvNrJtJrHtPdBjHlAvKLtSeN`sDiBzKoOdo@}@vLJxW[dLoAfJcIl\kAdMPfRhFbh@nFxiBD~KsAvOiJbb@cBtNq@fLyCznCm@ziCw@hIyApH{Md_@gFnVwBxXDhZtB~WhYlxBhBvKhEpOfGxM~DtFpu@|z@vMbYvUh_@lEjLjBtKv@|JjBnItQt[fCjG`B`K|FfhAnCdZlFbVpWtr@bDfN~BpNxAdOxDtn@lC`f@NfJq@~JuCjK_FzHsI~GuOhGwm@jEaMrDyLjHgSlRgP|XaFfGkEnDcIbEuHbB_GNeQ{@{C`@yG~CgG~IuBxIk@xHF|JjAtHdE`JjVv[rTjb@|B`KhDjZrExT
+P	#c77fd0	c	uxmaGloupLvBtFQbG_Gp`@qAzQr@nqBk@lOBjaA{Ebg@qAtHa[zv@wClMsUz}CWfLzAb]nB`nB]dLmCbTYxOvA|QdQpsAdRjcAxHjaAnGpe@`A`M|M~{CvBdKjFrKbTxR|JlNpClHnNlm@|CnGxFxGlIvEbInAn_@kBhIZtrAn_@nIlH`}@~sArEtIjCbK~ApOg@j|@b@tSzAzRnLzl@rThn@tQ|p@`CtQhJjrApFv`@\~RcB`WWtNvDzmC~BvRnRx_ArNvhAzHrb@l@lL`B|eAz@xJ`EfPlBjEzDtFzL`LfFhDlZvNrJtJrHtPdBjHlAvKLtSeN`sDiBzKoOdo@}@vLJxW[dLoAfJcIl\kAdMPfRhFbh@nFxiBD~KsAvOiJbb@cBtNq@fLyCznCm@ziCw@hIyApH{Md_@gFnVwBxXDhZtB~WhYlxBhBvKhEpOfGxM~DtFpu@|z@vMbYvUh_@lEjLjBtKv@|JjBnItQt[fCjG`B`K|FfhAnCdZlFbVpWtr@bDfN~BpNxAdOxDtn@lC`f@NfJq@~JuCjK_FzHsI~GuOhGwm@jEaMrDyLjHgSlRgP|XaFfGkEnDcIbEuHbB_GNeQ{@{C`@yG~CgG~IuBxIk@xHF|JjAtHdE`JjVv[rTjb@|B`KhDjZrExT
+L	CR-Franklin	Franklin/Foxboro Line	c	#c77fd0
+W	CR-Franklin	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGxuAxhBrJ`LdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFf{At|@pP|G~SlC~y@rAvmCv]~IbCdtA`h@fXnMnEfHlAvGpGv{AhC~SlDtOxm@xuBxGjPhHxL`MvLbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbDd`AlpBdLzYpGpXl^rgBbpDvlMpF|L~lDnhGbBdFp@tHKnEc@lDyBdGcDzDyCrBsOrF_GdEaN`UaCdHi@`EGjH~BlTiB`f@q@zEwIdWkAtFGjG|@rO
+P	#c77fd0	c	w}maGr}xpLNxAlaBzuBdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFf{At|@pP|G~SlC~y@rAvmCv]~IbCdtA`h@fXnMnEfHlAvGpGv{AhC~SlDtOxm@xuBxGjPhHxL`MvLbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbDd`AlpBdLzYpGpXl^rgBbpDvlMpF|L~lDnhGbBdFp@tHKnEc@lDyBdGcDzDyCrBsOrF_GdEaN`UaCdHi@`EGjH~BlTiB`f@q@zEwIdWkAtFGjG|@rO
+W	CR-Franklin	oynaGn{tpLtALpS~I`_@|SrDp@vb@[rbA`i@hz@jPzn@bWxDxCxSvUdKzEtEv@jHLro@eFhGVhGnAnItErPzQn[~Tzi@fk@hSv[vl@lo@bW|j@`PrWpHrJbo@hn@nh@vZtIlIjI`Vr@zEpGv{AhC~SlDtOxm@xuBxGjPhHxL`MvLbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbDd`AlpBdLzYpGpXl^rgBbpDvlMpF|L~lDnhGbBdFp@tHKnEc@lDyBdGcDzDyCrBsOrF_GdEaN`UaCdHi@`EGjH~BlTiB`f@q@zEwIdWkAtFGjG|@rO
+W	CR-Franklin	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGxuAxhBrJ`LdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFf{At|@pP|G~SlC~y@rAvmCv]~IbCzyAzj@bQnIfB|AnDjHz@lGhGdzAhC~SlDtOxm@xuBxGjPtEhIxEbGzHbHbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbD|w@fbBfCpC|BjA~Jr@jk@dIx}@fSxk@lGnj@vH`IUhXoI|GiAp]e@lHsArPmG
+P	#c77fd0	c	opf`Gfm|qL|BjA~Jr@jk@dIx}@fSxk@lGnj@vH`IUhXoI|GiAp]e@lHsArPmG
+W	CR-Franklin	oynaGn{tpLtALpS~I`_@|SrDp@vb@[rbA`i@hz@jPzn@bWxDxCxSvUdKzEtEv@jHLro@eFhGVhGnAnItErPzQt\bVth@bj@hSv[vl@lo@bW|j@`PrWpHrJbo@hn@nh@vZtIlIjI`Vr@zEpGv{AhC~SlDtOxm@xuBxGjPhHxL`MvLbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbD|w@fbBfCpC|BjA~Jr@jk@dIx}@fSxk@lGnj@vH`IUhXoI|GiAp]e@lHsArPmG
+L	CR-Greenbush	Greenbush Line	c	#c77fd0
+W	CR-Greenbush	qxnaGp|tpLxVtJh\|PjFt@bnAgDrIeEnU{[hDqCnBq@vQaBx`@Mld@rMf\jFvJMdHwCbC{BbnBc|BnGqEvN_EfDoBzfCsoCpJyJvG}DlSqJ|FYdVvCjbA`PnGTlJyApFsBji@g\|@yE_EuZ_@yb@fCixA@iR~A_ML}Go@{FkCcJci@ghAoDkLmAgIg@gJBuv@hAcJtDaI|`@u^xUod@hBmG`@eESsKs@gEkDcIseAkxAsHyDuTiC_IuBcDqBgCuDcIs^k@uJGmPkBaKiBcRwHm\aA{JU{pC\kRiAcVBmI|Y{iGdCoGbKwFvH{JzFsEd[{Or[sJn]eRpDqDrE{J~AwG|JylArCsMtP_n@lG}Png@ceAtPia@rEcG|LgJdKsDpk@sG|Ns@tDv@jDtBp`@v^lEpBzFbA
+P	#c77fd0	c	{claGfzupL~IU
+P	#c77fd0	c	mlu`GnkjpLh@qC_EuZ_@yb@fCixA@iR~A_ML}Go@{FkCcJci@ghAoDkLmAgIg@gJBuv@hAcJtDaI|`@u^xUod@hBmG`@eESsKs@gEkDcIseAkxAsHyDuTiC_IuBcDqBgCuDcIs^k@uJGmPkBaKiBcRwHm\aA{JU{pC\kRiAcVBmI|Y{iGdCoGbKwFvH{JzFsEd[{Or[sJn]eRpDqDrE{J~AwG|JylArCsMtP_n@lG}Png@ceAtPia@rEcG|LgJdKsDpk@sG|Ns@tDv@jDtBp`@v^lEpBzFbA
+L	CR-Haverhill	Haverhill Line	c	#c77fd0
+W	CR-Haverhill	euqaGrkvpLiJlJkVr`@qe@xn@aAdCk@lE^jZsAfIwGhMoOtO_IlGkJtK{EbL_Tdm@cFhJsFpFkbBxiAi{B`wCmEzEuGfEqFlBaKbA_KTqJw@{E{A}EwC_P_P_IiE}hCgs@}w@u^qJ{@{MfAiF|AuFxCkVpUsGfEwE`BiG~@sRSqH|@mWjGs_@nNi]rK}iBfbA{JdIeTjUo|A|rBcGrEwFdAukAsUouBgScMYeV{BuS_DcdC{Uc_AgVgSg@ih@~EkIGeHaAkIyBcMsFunBeoA{j@_NcXiE}LXmMnCaJ`DeOpIayBdbBiFbB_E@qDm@cFcCaDqDkCcGuAqGe@cEqF_vAq@wHiB{J{FiO_D{EcHgHaI_GaHsBsEYem@nIgH_@cG}BmaBihB_KeFilAya@yMyGeGmHueAsiB}CuE_F_F}EuBaYS
+P	#c77fd0	c	oasaGrdxpL}[zb@aAdCk@lE^jZsAfIwGhMoOtO_IlGkJtK{EbL_Tdm@cFhJsFpFkbBxiAi{B`wCmEzEuGfEqFlBaKbA_KTqJw@{E{A}EwC_P_P_IiE}hCgs@}w@u^qJ{@{MfAiF|AuFxCkVpUsGfEwE`BiG~@sRSqH|@mWjGs_@nNi]rK}iBfbA{JdIeTjUo|A|rBcGrEwFdAukAsUouBgScMYeV{BuS_DcdC{Uc_AgVgSg@ih@~EkIGeHaAkIyBcMsFunBeoA{j@_NcXiE}LXmMnCaJ`DeOpIayBdbBiFbB_E@qDm@cFcCaDqDkCcGuAqGe@cEqF_vAq@wHiB{J{FiO_D{EcHgHaI_GaHsBsEYem@nIgH_@cG}BmaBihB_KeFilAya@yMyGeGmHueAsiB}CuE_F_F}EuBaYS
+W	CR-Haverhill	euqaGrkvpLeJ`IwYzd@{[pa@iDdCiHpB_j@_@o_AjAic@q@ifB_@{PuB{eAw[sF}@uO}Ak`@oA}hA_GoRn@iTvEuKFqrAk[oK{A{KbBq`@bPkFtAkIz@iWLiRbD_LzFe}@du@w`@fk@}HjR{bA|zCcHrMaw@|kA_IvH_uFvuEqFzDgKbEoKp@mrDc]}w@kT{KwAqMKih@~EkIGeHaAkIyBcMsFunBeoAiu@eQsPkBiNhAeThGeOpIayBdbBgDrAeCRgJgAiDkBaDqDkCcGuAqGe@cEqF_vAq@wHiB{J{FiO_D{EcHgHaI_GaHsBsEYem@nIgH_@cG}BmaBihB_KeFilAya@yMyGeGmHueAsiB}CuE_F_F}EuBaYS
+P	#c77fd0	c	w|raGn}wpLyCvD
+P	#c77fd0	c	wysaGn_ypLqBxAiHpB_j@_@o_AjAic@q@ifB_@{PuB{eAw[sF}@uO}Ak`@oA}hA_GoRn@iTvEuKFqrAk[oK{A{KbBq`@bPkFtAkIz@iWLiRbD_LzFe}@du@w`@fk@}HjR{bA|zCcHrMaw@|kA_IvH_uFvuEqFzDgKbEiG`@
+L	CR-Kingston	Kingston Line	c	#c77fd0
+W	CR-Kingston	gqnaGp|tpLvk@h\bHfAhd@WjNcBxTm@`Em@jGoDfXe^rDiBjKmA|Zo@hHRbEh@x\`Kr`@|GhHJ~GgBjDcCtMsNrcB_pBhDkCzMaElGiD`mC{uCxF{EvUuLbHgAnQjBnhAvQjHPhHc@|DkAtFcF|]}RzIgGxD{AfKkBpbA`Hz]nDfEJ`HyAdGcEnCwDrB}ElP_u@pC}IpE_HrNyL|DuHrBqJrByW|A}JlCcJ`EsHfF_G|zAmfAhSsIxo@eM|G{B~pAsr@rMkFrcDcp@nmDu`ArG}CxToO~`CycB`I_IpJcMdwAk|B|F_Lz`FaaMvJ{WlCuNz@kK|J_zCfAovClAoOrXseChCyNtFiQbF{LfCeElAoAxDaBfNuCpNz@vWyC`HzApRhL`FdG|G~M
+P	#c77fd0	c	epq`GvsjpLbJuAdGcEnCwDrB}ElP_u@pC}IpE_HrNyL|DuHrBqJrByW|A}JlCcJ`EsHfF_G|zAmfAhSsIxo@eM|G{B~pAsr@rMkFrcDcp@nmDu`ArG}CxToO~`CycB`I_IpJcMdwAk|B|F_Lz`FaaMvJ{WlCuNz@kK|J_zCfAovClAoOrXseChCyNtFiQbF{LfCeElAoAxDaBfNuCpNz@vWyC`HzApRhL`FdG|G~M
+L	CR-Lowell	Lowell Line	c	#c77fd0
+W	CR-Lowell	euqaGrkvpLiJlJkVr`@qe@xn@aAdCk@lE^jZsAfIwGhMoOtO_IlGkJtK{EbL_Tdm@cFhJsFpFkbBxiAi{B`wCmEzEuGfEmIdCwN~@_IGgHgAqJyE_P_P_IiE}hCgs@et@e]oHyAuHK_J`AiJfDoD`CsWnViKxE}JjA_O_@qH|@mWjGs_@nNi]rK}gBz`A{LpJeTjUo|A|rBif@~`@_l@n_AaJrPwe@tcBm_CpcHkBzKaArWj@xMrD|[PpPk@fJ}AzJwBnHwCpGmHjJeJdGwyBxm@qN`HaFpE}ErGaQz_@yc@tm@gOhXmRdS{R`L
+P	#c77fd0	c	gdubG|mlqLa[hW_l@n_AaJrPwe@tcBm_CpcHkBzKaArWj@xMrD|[PpPk@fJ}AzJwBnHwCpGmHjJeJdGwyBxm@qN`HaFpE}ErGaQz_@yc@tm@gOhXmRdS{R`L
+L	CR-Needham	Needham Line	c	#c77fd0
+W	CR-Needham	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGxuAxhBrJ`LdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFbfAdn@pYli@tJlLfVvRxFbJlCfIhAjGj@tI|@x|A|A|OzDzNrCvGpOj[dKnMlCdLExHuFz|@GxOvm@|sJK`BsAvC_Ex@kjAaR}h@s@
+P	#c77fd0	c	gndaG|v`qLvV~d@tJlLfVvRxFbJlCfIhAjGj@tI|@x|A|A|OzDzNrCvGpOj[dKnMlCdLExHuFz|@GxOvm@|sJK`BsAvC_Ex@kjAaR}h@s@
+L	CR-Newburyport	Newburyport/Rockport Line	c	#c77fd0
+W	CR-Newburyport	muqaGzkvpL}IxHwYzd@}Zn`@gEfDgJjBa{@e@mI_BgGiEgPgWo^od@wCqHiBqJm@oOh@{KjA}GfL}a@fBaJxU{pBXcMiAoNiC_Kuw@uuBuGgIsJsHiyFq{DyQkQ_NoS}IeSknBumFiK{ReJgLiJ}HwJqFo[sI_LsEyJyGsb@c_@{jAoo@qNuGsDq@_FAgh@yDid@TaCY}CcAco@i`@g_AsU}WmFaOu@erBt@uXQu]}Acf@qEk^{Fs[wGqgDabA_Q{H{|Cq`B{LyDge@_JiKuCcjBku@oHgBaEPgEbBaXnTkPnKcr@jVs}@rPskPpqCmQjDuJ~C
+P	#c77fd0	c	ufvaGzcypLkGkAgGiEgPgWo^od@wCqHiBqJm@oOh@{KjA}GfL}a@fBaJxU{pBXcMiAoNiC_Kuw@uuBuGgIsJsHiyFq{DyQkQ_NoS}IeSknBumFiK{ReJgLiJ}HwJqFo[sI_LsEyJyGsb@c_@{jAoo@qNuGsDq@_FAgh@yDid@TaCY}CcAco@i`@g_AsU}WmFaOu@erBt@uXQu]}Acf@qEk^{Fs[wGqgDabA_Q{H{|Cq`B{LyDge@_JiKuCcjBku@oHgBaEPgEbBaXnTkPnKcr@jVs}@rPskPpqCmQjDuJ~C
+W	CR-Newburyport	euqaGrkvpLeJ`IwYzd@{[pa@iDdCkHfB}|@a@mI_BaDkBiDmDcNwT_\ca@sDaH}BaJeA}KHeObBqLfL}a@fBaJxU{pBRcPcAoKiC_K}u@qrBuEsHkNkLiyFq{DyQkQ_NoS}IeSknBumFoM{UwLyM_KiHaGqCwYuHwJyDgJaGmd@u`@sxAkw@mFkA_FAgh@yDid@TaCY}CcAoi@a]gJuDykA_YwKqAm]UiE{@kD_DoL_QiJwRoI{YsSobAmCoYwAcj@P}Lt@yH~EaRnYqv@xByLb@{La@mLiHycAc[i{CsBgg@o@}GgBoI_A_D}DeHsLgL{FoKeTsx@}Fyh@aCgM}D{Ju[mk@eD_MoEu[mEoMct@yvAkKyMm~@odAcDaFoEuKoD}FqRkP}O{RuDwHaCgKeE{h@mFua@a@wIo@sfAz@}JzEw\FyEaAeFwBaDiB{@ci@T_EaAgCoBiBsCsXiq@cHqV{MsUy[mv@cD}EkEkDeToJwFmAeOqAuFaC{e@qh@
+P	#c77fd0	c	_kvbG`usoLkD_DoL_QiJwRoI{YsSobAmCoYwAcj@P}Lt@yH~EaRnYqv@xByLb@{La@mLiHycAc[i{CsBgg@o@}GgBoI_A_D}DeHsLgL{FoKeTsx@}Fyh@aCgM}D{Ju[mk@eD_MoEu[mEoMct@yvAkKyMm~@odAcDaFoEuKoD}FqRkP}O{RuDwHaCgKeE{h@mFua@a@wIo@sfAz@}JzEw\FyEaAeFwBaDiB{@ci@T_EaAgCoBiBsCsXiq@cHqV{MsUy[mv@cD}EkEkDeToJwFmAeOqAuFaC{e@qh@
+L	CR-Providence	Providence/Stoughton Line	c	#c77fd0
+W	CR-Providence	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGz_BhtBvPfM~LnExLxCtIfEdTfPnKfGj\~KzKfFh}A|}@nNtFjJbBrRdA~o@v@`iCn\zH|ApxJduDdRrF|IbAdJJxqDyJrQlAdNtDlM|Gff@b_@vhAfrAvQ|Pjr@fl@jp@t_@vKfDlPpBnzFzb@`TpGd|B~aArxYf}QlKrIzGrJjFdM`DzNnfAvqKtDtOdDrHhDtD`EbBna@|B~F~AdIdIvVlf@~IvOlCvCzfAlk@ja@nL|JbEr]zRpUlJhPjLvMdHlIlBxGKdFkBt`@_T`MkCdEzAnMzPt@hDlAxW|ApQ^fT`Fp_@tBlIdDpGlHdIt[fQx~@zM|EFxEiAtDiCrDqF|Quu@`D}GnDuCzy@ae@|J}ClJi@vJ|@te@dKbcOvzDnMn@|McBts@gZzMeEvrA}JrKKnGt@fIpBvKzEl`A~r@nPhKpvKfmE
+P	#c77fd0	c	wqx`GvidqLzcGz|BdRrF|IbAdJJxqDyJrQlAdNtDlM|Gff@b_@vhAfrAvQ|Pjr@fl@jp@t_@vKfDlPpBnzFzb@`TpGd|B~aArxYf}QlKrIzGrJjFdM`DzNnfAvqKtDtOdDrHhDtD`EbBna@|B~F~AdIdIvVlf@~IvOlCvCzfAlk@ja@nL|JbEr]zRpUlJhPjLvMdHlIlBxGKdFkBt`@_T`MkCdEzAnMzPt@hDlAxW|ApQ^fT`Fp_@tBlIdDpGlHdIt[fQx~@zM|EFxEiAtDiCrDqF|Quu@`D}GnDuCzy@ae@|J}ClJi@vJ|@te@dKbcOvzDnMn@|McBts@gZzMeEvrA}JrKKnGt@fIpBvKzEl`A~r@nPhKpvKfmE
+W	CR-Providence	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGxuAxhBrJ`LdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFf{At|@pP|G~SlC~y@rA`iCn\xH|ArxJduDpKpDfLpBrI`@~MS|zCgIbAc@rCoCb[}e@`Na^xJaPvFoMpQag@bFyHpRgPxdAk\pF}CzGkHfHgNdWkcApBmEbD{D
+P	#c77fd0	c	yyi`GhdhqL`B_Bb[}e@`Na^xJaPvFoMpQag@bFyHpRgPxdAk\pF}CzGkHfHgNdWkcApBmEbD{D
+W	CR-Providence	oynaGn{tpLtALpS~I`_@|SrDp@vb@[rbA`i@hz@jPzn@bWxDxCxSvUdKzEtEv@jHLro@eFnJl@lHbCjFnDlOvPn[~Tzi@fk@hSv[vl@lo@bW|j@hUl^lu@xt@nf@`YbTpStShLfhFtoBpKpDfLpBrI`@~MS|zCgIbAc@rCoCb[}e@`Na^xJaPvFoMpQag@bFyHpRgPxdAk\pF}CzGkHfHgNdWkcApBmEbD{D
+P	#c77fd0	c	{qx`GvbdqL`FzErDrB
+L	CR-Foxboro	Foxboro Event Service	c	#c77fd0
+W	CR-Foxboro	oynaGn{tpLxRzHfJdFlB|BlApDHtDeGtc@kAxR?xb@p@jGxuAxhBrJ`LdOtK~LnExLxCrIfEl[hUjIvDhWlIzKfFf{At|@pP|G~SlC~y@rAvmCv]~IbCzyAzj@bQnIfB|AnDjHz@lGhGdzAhC~SlDtOxm@xuBxGjPtEhIxEbGzHbHbnA``A`GfDpLdCh]r@pPhAvmAl[dHtDfE~FxLh\~HnQnMrTb`CxbD|w@fbBfCpC|BjA~Jr@jk@dIx}@fSxk@lGnj@vH`IUhXoI|GiAd[]xJ{At}@i[~Q_J`qBoq@xUwOdyB}iBpIuJ|b@am@hFyBfF\xxVtyO`SdNdGdHzFtKpClIvBlKnfAvqKtDtOdDrHhDtD`EbBna@|B~F~AdIdIvVlf@~IvOlCvCzfAlk@ja@nL|JbEr]zRpUlJhPjLvMdHlIlBfDDvEs@x_@wSrOsEzDRfEzD
+P	#c77fd0	c	}u|_G`h}qLzj@yR~Q_J`qBoq@xUwOdyB}iBpIuJ|b@am@hFyBrBL
+S	place-DB-0095	Readville	42.23841	-71.13325	c	DB-0095,FB-0095-04,FB-0095-05,NEC-2192-02,NEC-2192-03
+S	place-DB-2205	Fairmount	42.25364	-71.11927	c	DB-2205,DB-2205-01,DB-2205-02
+S	place-DB-2222	Blue Hill Avenue	42.27147	-71.09578	c	DB-2222,DB-2222-01,DB-2222-02
+S	place-DB-2230	Morton Street	42.28099	-71.08548	c	DB-2230,DB-2230-01,DB-2230-02
+S	place-DB-2240	Talbot Avenue	42.29225	-71.07814	c	DB-2240,DB-2240-01,DB-2240-02
+S	place-DB-2249	Four Corners/Geneva	42.30504	-71.07683	c	DB-2249,DB-2249-01,DB-2249-02
+S	place-DB-2258	Uphams Corner	42.31912	-71.06863	c	DB-2258,DB-2258-01,DB-2258-02
+S	place-DB-2265	Newmarket	42.32742	-71.06567	c	DB-2265,DB-2265-01,DB-2265-02
+S	place-ER-0099	River Works	42.44993	-70.96985	c	ER-0099,ER-0099-01,ER-0099-02
+S	place-ER-0117	Lynn Interim	42.46529	-70.94043	c	ER-0117-01,ER-0117-02
+S	place-ER-0128	Swampscott	42.47374	-70.92254	c	ER-0128,ER-0128-01,ER-0128-02
+S	place-ER-0168	Salem	42.52479	-70.89588	c	ER-0168-S
+S	place-ER-0183	Beverly	42.54728	-70.88543	c	ER-0183,ER-0183-01,ER-0183-02
+S	place-ER-0208	North Beverly	42.58378	-70.88385	c	ER-0208,ER-0208-01,ER-0208-02
+S	place-ER-0227	Hamilton/Wenham	42.60921	-70.87480	c	ER-0227-S
+S	place-ER-0276	Ipswich	42.67692	-70.84059	c	ER-0276-S
+S	place-ER-0312	Rowley	42.72684	-70.85903	c	ER-0312-S
+S	place-ER-0362	Newburyport	42.79784	-70.87797	c	ER-0362,ER-0362-01,ER-0362-02
+S	place-FB-0109	Endicott	42.23325	-71.15865	c	FB-0109,FB-0109-01,FB-0109-02
+S	place-FB-0118	Dedham Corporate Center	42.22708	-71.17425	c	FB-0118,FB-0118-01,FB-0118-02
+S	place-FB-0125	Islington	42.22105	-71.18396	c	FB-0125,FB-0125-01,FB-0125-02
+S	place-FB-0143	Norwood Depot	42.19686	-71.19669	c	FB-0143,FB-0143-01,FB-0143-02
+S	place-FB-0148	Norwood Central	42.18877	-71.19966	c	FB-0148,FB-0148-01,FB-0148-02
+S	place-FB-0166	Windsor Gardens	42.17213	-71.21937	c	FB-0166-S
+S	place-FB-0191	Walpole	42.14548	-71.25779	c	FB-0191-S
+S	place-FB-0230	Norfolk	42.12069	-71.32522	c	FB-0230-S
+S	place-FB-0275	Franklin	42.08324	-71.39610	c	FB-0275-S
+S	place-FB-0303	Forge Park/495	42.08994	-71.43902	c	FB-0303-S
+S	place-FR-0064	Belmont	42.39590	-71.17619	c	FR-0064,FR-0064-01,FR-0064-02
+S	place-FR-0074	Waverley	42.38760	-71.19074	c	FR-0074,FR-0074-01,FR-0074-02
+S	place-FR-0098	Waltham	42.37430	-71.23561	c	FR-0098,FR-0098-01,FR-0098-S
+S	place-FR-0115	Brandeis/Roberts	42.36190	-71.26006	c	FR-0115,FR-0115-01,FR-0115-02
+S	place-FR-0132	Kendal Green	42.37897	-71.28241	c	FR-0132,FR-0132-01,FR-0132-02
+S	place-FR-0147	Silver Hill	42.39563	-71.30236	c	FR-0147,FR-0147-01,FR-0147-02
+S	place-FR-0167	Lincoln	42.41364	-71.32551	c	FR-0167,FR-0167-01,FR-0167-02
+S	place-FR-0201	Concord	42.45656	-71.35768	c	FR-0201,FR-0201-01,FR-0201-02
+S	place-FR-0219	West Concord	42.45704	-71.39289	c	FR-0219,FR-0219-01,FR-0219-02
+S	place-FR-0253	South Acton	42.46037	-71.45774	c	FR-0253,FR-0253-01,FR-0253-02
+S	place-FR-0301	Littleton/Route 495	42.51924	-71.50264	c	FR-0301,FR-0301-01,FR-0301-02
+S	place-FR-0361	Ayer	42.55907	-71.58848	c	FR-0361,FR-0361-01,FR-0361-02
+S	place-FR-0394	Shirley	42.54509	-71.64800	c	FR-0394,FR-0394-01,FR-0394-02
+S	place-FR-0451	North Leominster	42.53902	-71.73919	c	FR-0451,FR-0451-01,FR-0451-02
+S	place-FR-0494	Fitchburg	42.58072	-71.79261	c	FR-0494-CS
+S	place-FR-3338	Wachusett	42.55348	-71.84849	c	FR-3338-CS
+S	place-FRS-0054	Freetown	41.77367	-71.09073	c	FRS-0054-S
+S	place-FRS-0109	Fall River Depot	41.71398	-71.15418	c	FRS-0109-S
+S	place-FS-0049	Foxboro	42.09510	-71.26151	c	FS-0049-S
+S	place-GB-0198	Montserrat	42.56217	-70.86925	c	GB-0198,GB-0198-01,GB-0198-02
+S	place-GB-0229	Beverly Farms	42.56165	-70.81140	c	GB-0229,GB-0229-01,GB-0229-02
+S	place-GB-0254	Manchester	42.57369	-70.77009	c	GB-0254,GB-0254-01,GB-0254-02
+S	place-GB-0296	West Gloucester	42.61193	-70.70542	c	GB-0296,GB-0296-01,GB-0296-02
+S	place-GB-0316	Gloucester	42.61680	-70.66835	c	GB-0316-S
+S	place-GB-0353	Rockport	42.65549	-70.62705	c	GB-0353-S
+S	place-GRB-0118	Weymouth Landing/East Braintree	42.22150	-70.96815	c	GRB-0118-S
+S	place-GRB-0146	East Weymouth	42.21910	-70.92140	c	GRB-0146-S
+S	place-GRB-0162	West Hingham	42.23584	-70.90271	c	GRB-0162-S
+S	place-GRB-0183	Nantasket Junction	42.24496	-70.86920	c	GRB-0183-S
+S	place-GRB-0199	Cohasset	42.24421	-70.83753	c	GRB-0199-S
+S	place-GRB-0233	North Scituate	42.21953	-70.78860	c	GRB-0233-S
+S	place-GRB-0276	Greenbush	42.17878	-70.74664	c	GRB-0276-S
+S	place-KB-0351	Kingston	41.97762	-70.72171	c	KB-0351-S
+S	place-MBS-0350	Middleborough	41.88700	-70.92321	c	MBS-0350-S
+S	place-MM-0150	Holbrook/Randolph	42.15634	-71.02737	c	MM-0150-S
+S	place-MM-0186	Montello	42.10656	-71.02200	c	MM-0186,MM-0186-CS,MM-0186-S
+S	place-MM-0200	Brockton	42.08466	-71.01653	c	MM-0200,MM-0200-CS,MM-0200-S
+S	place-MM-0219	Campello	42.06095	-71.01100	c	MM-0219-S
+S	place-MM-0277	Bridgewater	41.98492	-70.96537	c	MM-0277-S
+S	place-NB-0064	Roslindale Village	42.28744	-71.13028	c	NB-0064-S
+S	place-NB-0072	Bellevue	42.28659	-71.14556	c	NB-0072-S
+S	place-NB-0076	Highland	42.28497	-71.15394	c	NB-0076-S
+S	place-NB-0080	West Roxbury	42.28136	-71.16007	c	NB-0080-S
+S	place-NB-0109	Hersey	42.27565	-71.21553	c	NB-0109-S
+S	place-NB-0120	Needham Junction	42.27319	-71.23556	c	NB-0120-S
+S	place-NB-0127	Needham Center	42.28077	-71.23769	c	NB-0127-S
+S	place-NB-0137	Needham Heights	42.29344	-71.23603	c	NB-0137-S
+S	place-NBM-0374	East Taunton	41.86820	-71.06169	c	NBM-0374,NBM-0374-01,NBM-0374-02
+S	place-NBM-0523	Church Street	41.67431	-70.93932	c	NBM-0523-S
+S	place-NBM-0546	New Bedford	41.64370	-70.92520	c	NBM-0546-S
+S	place-NEC-1659	Wickford Junction	41.58129	-71.49115	c	NEC-1659-03
+S	place-NEC-1768	TF Green Airport	41.72660	-71.44245	c	NEC-1768-03
+S	place-NEC-1851	Providence	41.82929	-71.41330	c	NEC-1851,NEC-1851-01,NEC-1851-02,NEC-1851-03,NEC-1851-05
+S	place-NEC-1891	Pawtucket/Central Falls	41.87876	-71.39200	c	NEC-1891,NEC-1891-01,NEC-1891-02
+S	place-NEC-1919	South Attleboro	41.89794	-71.35462	c	NEC-1919,NEC-1919-01,NEC-1919-02
+S	place-NEC-1969	Attleboro	41.94074	-71.28509	c	NEC-1969,NEC-1969-03,NEC-1969-04
+S	place-NEC-2040	Mansfield	42.03279	-71.21992	c	NEC-2040,NEC-2040-01,NEC-2040-02
+S	place-NEC-2108	Sharon	42.12455	-71.18447	c	NEC-2108,NEC-2108-01,NEC-2108-02
+S	place-NEC-2139	Canton Junction	42.16320	-71.15376	c	NEC-2139,NEC-2139-01,NEC-2139-02,SB-0150-04,SB-0150-06
+S	place-NEC-2173	Route 128	42.21031	-71.14713	c	NEC-2173,NEC-2173-01,NEC-2173-02
+S	place-NEC-2203	Hyde Park	42.25503	-71.12553	c	NEC-2203,NEC-2203-02,NEC-2203-03
+S	place-NHRML-0055	West Medford	42.42178	-71.13334	c	NHRML-0055,NHRML-0055-01,NHRML-0055-02
+S	place-NHRML-0073	Wedgemere	42.44495	-71.14017	c	NHRML-0073,NHRML-0073-01,NHRML-0073-02
+S	place-NHRML-0078	Winchester Center	42.45109	-71.13783	c	NHRML-0078,NHRML-0078-01,NHRML-0078-02
+S	place-NHRML-0127	Anderson/Woburn	42.51699	-71.14447	c	NHRML-0127,NHRML-0127-01,NHRML-0127-02
+S	place-NHRML-0152	Wilmington	42.54662	-71.17433	c	NHRML-0152,NHRML-0152-01,NHRML-0152-02
+S	place-NHRML-0218	North Billerica	42.59325	-71.28100	c	NHRML-0218,NHRML-0218-01,NHRML-0218-02
+S	place-NHRML-0254	Lowell	42.63535	-71.31454	c	NHRML-0254,NHRML-0254-03,NHRML-0254-04
+S	place-PB-0158	South Weymouth	42.15503	-70.95330	c	PB-0158-S
+S	place-PB-0194	Abington	42.10716	-70.93440	c	PB-0194-S
+S	place-PB-0212	Whitman	42.08275	-70.92341	c	PB-0212-S
+S	place-PB-0245	Hanson	42.04397	-70.88244	c	PB-0245-S
+S	place-PB-0281	Halifax	42.01474	-70.82426	c	PB-0281,PB-0281-CS,PB-0281-S
+S	place-SB-0156	Canton Center	42.15709	-71.14628	c	SB-0156-S
+S	place-SB-0189	Stoughton	42.12408	-71.10363	c	SB-0189-S
+S	place-WML-0025	Lansdowne	42.34758	-71.09997	c	WML-0025,WML-0025-05,WML-0025-07
+S	place-WML-0035	Boston Landing	42.35729	-71.13988	c	WML-0035,WML-0035-01,WML-0035-02
+S	place-WML-0081	Newtonville	42.35170	-71.20541	c	WML-0081-02
+S	place-WML-0091	West Newton	42.34788	-71.23053	c	WML-0091-02
+S	place-WML-0102	Auburndale	42.34583	-71.25037	c	WML-0102-02
+S	place-WML-0125	Wellesley Farms	42.32361	-71.27229	c	WML-0125,WML-0125-01,WML-0125-02
+S	place-WML-0135	Wellesley Hills	42.31037	-71.27704	c	WML-0135,WML-0135-01,WML-0135-02
+S	place-WML-0147	Wellesley Square	42.29753	-71.29417	c	WML-0147,WML-0147-01,WML-0147-02
+S	place-WML-0177	Natick Center	42.28572	-71.34713	c	WML-0177,WML-0177-01,WML-0177-02
+S	place-WML-0199	West Natick	42.28306	-71.39180	c	WML-0199,WML-0199-01,WML-0199-02
+S	place-WML-0214	Framingham	42.27611	-71.42006	c	WML-0214,WML-0214-01,WML-0214-02
+S	place-WML-0252	Ashland	42.26149	-71.48216	c	WML-0252,WML-0252-01,WML-0252-02
+S	place-WML-0274	Southborough	42.26702	-71.52437	c	WML-0274,WML-0274-01,WML-0274-02
+S	place-WML-0340	Westborough	42.26964	-71.64708	c	WML-0340,WML-0340-01,WML-0340-02
+S	place-WML-0364	Grafton	42.24660	-71.68533	c	WML-0364,WML-0364-01,WML-0364-02
+S	place-WML-0442	Worcester	42.26129	-71.79493	c	WML-0442,WML-0442-01,WML-0442-CS
+S	place-WR-0062	Wyoming Hill	42.45173	-71.06938	c	WR-0062,WR-0062-01,WR-0062-02
+S	place-WR-0067	Melrose/Cedar Park	42.45877	-71.06979	c	WR-0067,WR-0067-01,WR-0067-02
+S	place-WR-0075	Melrose Highlands	42.46946	-71.06830	c	WR-0075,WR-0075-01,WR-0075-02
+S	place-WR-0085	Greenwood	42.48300	-71.06725	c	WR-0085,WR-0085-01,WR-0085-02
+S	place-WR-0099	Wakefield	42.50213	-71.07557	c	WR-0099,WR-0099-01,WR-0099-02
+S	place-WR-0120	Reading	42.52221	-71.10829	c	WR-0120-S
+S	place-WR-0163	North Wilmington	42.57107	-71.16094	c	WR-0163-S
+S	place-WR-0205	Ballardvale	42.62736	-71.15996	c	WR-0205-02
+S	place-WR-0228	Andover	42.65834	-71.14450	c	WR-0228-02
+S	place-WR-0264	Lawrence	42.70181	-71.15198	c	WR-0264-01,WR-0264-02
+S	place-WR-0325	Bradford	42.76691	-71.08841	c	WR-0325,WR-0325-01,WR-0325-02
+S	place-WR-0329	Haverhill	42.77347	-71.08624	c	WR-0329,WR-0329-01,WR-0329-02
+S	place-alfcl	Alewife	42.39583	-71.14129	s	70061,Alewife-01,Alewife-02
+S	place-alsgr	Allston Street	42.34870	-71.13796	t	70126,70127
+S	place-amory	Amory Street	42.35099	-71.11475	t	170140,170141
+S	place-andrw	Andrew	42.33015	-71.05765	s	70083,70084
+S	place-aport	Airport	42.37426	-71.03039	s	70047,70048
+S	place-aqucl	Aquarium	42.35978	-71.05165	s	70043,70044
+S	place-armnl	Arlington	42.35190	-71.07089	t	70156,70157
+S	place-asmnl	Ashmont	42.28452	-71.06378	st	70093,70094,70261
+S	place-astao	Assembly	42.39281	-71.07726	s	70278,70279
+S	place-babck	Babcock Street	42.35162	-71.11992	t	170136,170137
+S	place-balsq	Ball Square	42.39989	-71.11100	t	70509,70510
+S	place-bbsta	Back Bay	42.34735	-71.07573	cs	70014,70015,NEC-2276,NEC-2276-01,NEC-2276-02,NEC-2276-03,WML-0012-05,WML-0012-07
+S	place-bckhl	Back of the Hill	42.33014	-71.11131	t	70257,70258
+S	place-bcnfd	Beaconsfield	42.33577	-71.14046	t	70176,70177
+S	place-bcnwa	Washington Square	42.33939	-71.13533	t	70229,70230
+S	place-bland	Blandford Street	42.34929	-71.10026	t	70148,70149
+S	place-bmmnl	Beachmont	42.39754	-70.99232	s	70055,70056
+S	place-bndhl	Brandon Hall	42.34001	-71.12870	t	70225,70226
+S	place-bomnl	Bowdoin	42.36136	-71.06204	s	70038,70838
+S	place-boyls	Boylston	42.35302	-71.06459	t	70158,70159
+S	place-brdwy	Broadway	42.34262	-71.05697	s	70081,70082
+S	place-brico	Packard's Corner	42.35197	-71.12503	t	70134,70135
+S	place-brkhl	Brookline Hills	42.33132	-71.12668	t	70178,70179
+S	place-brmnl	Brigham Circle	42.33423	-71.10461	t	70249,70250
+S	place-brntn	Braintree	42.20785	-71.00114	cs	70105,Braintree-01,Braintree-02,MM-0109,MM-0109-CS,MM-0109-S
+S	place-bucen	Boston University Central	42.35008	-71.10686	t	70144,70145
+S	place-buest	Boston University East	42.34974	-71.10389	t	70146,70147
+S	place-butlr	Butler	42.27243	-71.06252	t	70265,70266
+S	place-bvmnl	Brookline Village	42.33261	-71.11686	t	70180,70181
+S	place-capst	Capen Street	42.26756	-71.08734	t	70273,70274
+S	place-ccmnl	Community College	42.37362	-71.06953	s	70028,70029
+S	place-cedgr	Cedar Grove	42.27963	-71.06039	t	70263,70264
+S	place-cenav	Central Avenue	42.27003	-71.07344	t	70269,70270
+S	place-chels	Chelsea	42.39702	-71.04131	c	ER-0042,ER-0042-01,ER-0042-02
+S	place-chhil	Chestnut Hill	42.32675	-71.16470	t	70172,70173
+S	place-chill	Chestnut Hill Avenue	42.33817	-71.15316	t	70112,70113
+S	place-chmnl	Charles/MGH	42.36117	-71.07063	s	70073,70074
+S	place-chncl	Chinatown	42.35255	-71.06275	s	70018,70019
+S	place-chswk	Chiswick Road	42.34081	-71.15071	t	70114,70115
+S	place-clmnl	Cleveland Circle	42.33614	-71.14933	t	70237,70238
+S	place-cntsq	Central	42.36549	-71.10380	s	70069,70070
+S	place-coecl	Copley	42.34997	-71.07745	t	70154,70155
+S	place-cool	Coolidge Corner	42.34212	-71.12126	t	70219,70220
+S	place-davis	Davis	42.39674	-71.12181	s	70063,70064
+S	place-denrd	Dean Road	42.33766	-71.14216	t	70233,70234
+S	place-dwnxg	Downtown Crossing	42.35552	-71.06023	s	70020,70021,70077,70078
+S	place-eliot	Eliot	42.31905	-71.21668	t	70166,70167
+S	place-engav	Englewood Avenue	42.33710	-71.14485	t	70235,70236
+S	place-esomr	East Somerville	42.37947	-71.08662	t	70513,70514
+S	place-fenwd	Fenwood Road	42.33371	-71.10573	t	70251,70252
+S	place-fenwy	Fenway	42.34540	-71.10421	t	70186,70187
+S	place-fldcr	Fields Corner	42.30009	-71.06167	s	70089,70090
+S	place-forhl	Forest Hills	42.30071	-71.11394	cs	70001,Forest Hills-01,Forest Hills-02,NEC-2237,NEC-2237-03,NEC-2237-05
+S	place-gilmn	Gilman Square	42.38793	-71.09677	t	70505,70506
+S	place-gover	Government Center	42.35970	-71.05921	st	70039,70040,70201,70202,Government Center-Brattle
+S	place-grigg	Griggs Street	42.34855	-71.13495	t	70128,70129
+S	place-grnst	Green Street	42.31052	-71.10741	s	70002,70003
+S	place-haecl	Haymarket	42.36302	-71.05829	st	70024,70025,70203,70204
+S	place-harsq	Harvard	42.37336	-71.11896	s	70067,70068
+S	place-harvd	Harvard Avenue	42.35024	-71.13135	t	70130,70131
+S	place-hsmnl	Heath Street	42.32832	-71.11025	t	70260
+S	place-hwsst	Hawes Street	42.34491	-71.11114	t	70213,70214
+S	place-hymnl	Hynes Convention Center	42.34789	-71.08790	t	70152,70153
+S	place-jaksn	Jackson Square	42.32310	-71.09983	s	70006,70007
+S	place-jfk	JFK/UMass	42.32068	-71.05239	cs	70085,70086,70095,70096,MM-0023-S
+S	place-kencl	Kenmore	42.34895	-71.09517	t	70150,70151,71150,71151
+S	place-knncl	Kendall/MIT	42.36249	-71.08618	s	70071,70072
+S	place-kntst	Kent Street	42.34407	-71.11420	t	70215,70216
+S	place-lake	Boston College	42.34008	-71.16677	t	70106,70107
+S	place-lech	Lechmere	42.37157	-71.07658	t	70501,70502
+S	place-lngmd	Longwood Medical Area	42.33596	-71.10005	t	70247,70248
+S	place-longw	Longwood	42.34170	-71.10996	t	70182,70183
+S	place-masta	Massachusetts Avenue	42.34151	-71.08342	s	70012,70013
+S	place-matt	Mattapan	42.26762	-71.09249	t	70275,70276
+S	place-mdftf	Medford/Tufts	42.40798	-71.11704	t	70511,70512
+S	place-mfa	Museum of Fine Arts	42.33771	-71.09551	t	70245,70246
+S	place-mgngl	Magoun Square	42.39368	-71.10639	t	70507,70508
+S	place-miltt	Milton	42.27035	-71.06727	t	70267,70268
+S	place-mispk	Mission Park	42.33320	-71.10976	t	70253,70254
+S	place-mlmnl	Malden Center	42.42663	-71.07411	cs	70034,70035,WR-0045-S
+S	place-mvbcl	Maverick	42.36912	-71.03953	s	70045,70046
+S	place-newtn	Newton Highlands	42.32238	-71.20551	t	70168,70169
+S	place-newto	Newton Centre	42.32944	-71.19241	t	70170,70171
+S	place-north	North Station	42.36558	-71.06129	cst	70026,70027,70205,70206,BNT-0000,BNT-0000-01,BNT-0000-02,BNT-0000-03,BNT-0000-04,BNT-0000-05,BNT-0000-06,BNT-0000-07,BNT-0000-08,BNT-0000-09,BNT-0000-10
+S	place-nqncy	North Quincy	42.27528	-71.02958	s	70097,70098
+S	place-nuniv	Northeastern University	42.34040	-71.08881	t	70243,70244
+S	place-ogmnl	Oak Grove	42.43668	-71.07110	cs	70036,Oak Grove-01,Oak Grove-02,WR-0053-S
+S	place-orhte	Orient Heights	42.38687	-71.00474	s	70051,70052
+S	place-pktrm	Park Street	42.35639	-71.06242	st	70075,70076,70196,70197,70198,70199,70200,71199
+S	place-portr	Porter	42.38840	-71.11915	cs	70065,70066,FR-0034,FR-0034-01,FR-0034-02
+S	place-prmnl	Prudential	42.34557	-71.08170	t	70239,70240
+S	place-qamnl	Quincy Adams	42.23339	-71.00715	s	70103,70104
+S	place-qnctr	Quincy Center	42.25181	-71.00541	cs	70101,70102,MM-0079-S
+S	place-rbmnl	Revere Beach	42.40784	-70.99253	s	70057,70058
+S	place-rcmnl	Roxbury Crossing	42.33140	-71.09545	s	70008,70009
+S	place-river	Riverside	42.33735	-71.25268	t	70160,70161
+S	place-rsmnl	Reservoir	42.33509	-71.14876	t	70174,70175
+S	place-rugg	Ruggles	42.33638	-71.08896	cs	70010,70011,NEC-2265,NEC-2265-01,NEC-2265-02,NEC-2265-03
+S	place-rvrwy	Riverway	42.33168	-71.11193	t	70255,70256
+S	place-sbmnl	Stony Brook	42.31706	-71.10425	s	70004,70005
+S	place-sdmnl	Suffolk Downs	42.39050	-70.99712	s	70053,70054
+S	place-shmnl	Savin Hill	42.31129	-71.05333	s	70087,70088
+S	place-smary	Saint Mary's Street	42.34597	-71.10735	t	70211,70212
+S	place-smmnl	Shawmut	42.29313	-71.06574	s	70091,70092
+S	place-sougr	South Street	42.33960	-71.15766	t	70110,70111
+S	place-spmnl	Science Park/West End	42.36666	-71.06767	t	70207,70208
+S	place-sstat	South Station	42.35227	-71.05524	cs	70079,70080,NEC-2287,NEC-2287-01,NEC-2287-02,NEC-2287-03,NEC-2287-04,NEC-2287-05,NEC-2287-06,NEC-2287-07,NEC-2287-08,NEC-2287-09,NEC-2287-10,NEC-2287-11,NEC-2287-12,NEC-2287-13
+S	place-state	State	42.35898	-71.05760	s	70022,70023,70041,70042
+S	place-sthld	Sutherland Road	42.34161	-71.14620	t	70116,70117
+S	place-stpul	Saint Paul Street	42.34325	-71.11695	t	70217,70218
+S	place-sull	Sullivan Square	42.38397	-71.07699	s	70030,70031
+S	place-sumav	Summit Avenue	42.34097	-71.12591	t	70223,70224
+S	place-symcl	Symphony	42.34269	-71.08506	t	70241,70242
+S	place-tapst	Tappan Street	42.33846	-71.13870	t	70231,70232
+S	place-tumnl	Tufts Medical Center	42.34966	-71.06392	s	70016,70017
+S	place-unsqu	Union Square	42.37736	-71.09476	t	70503,70504,Union Square-01,Union Square-02
+S	place-valrd	Valley Road	42.26835	-71.08134	t	70271,70272
+S	place-waban	Waban	42.32585	-71.23061	t	70164,70165
+S	place-wascm	Washington Street	42.34386	-71.14285	t	70120,70121
+S	place-welln	Wellington	42.40237	-71.07708	s	70032,70033
+S	place-wimnl	Wood Island	42.37964	-71.02287	s	70049,70050
+S	place-wlsta	Wollaston	42.26651	-71.02034	s	70099,70100
+S	place-wondl	Wonderland	42.41342	-70.99165	s	70059,70060
+S	place-woodl	Woodland	42.33290	-71.24336	t	70162,70163
+S	place-wrnst	Warren Street	42.34834	-71.14046	t	70124,70125
