@@ -1,6 +1,6 @@
 # Subway cars
 
-The moving picture on the card of a subway train or streetcar: its own cars in their paint, in a tunnel while it is under way, and at a tiled station with the station's name while it stands. So far for Boston. Read [README.md](README.md) first, above all its rules for photos.
+The moving picture on the card of a subway train or streetcar: its own cars in their paint, in a tunnel while it is under way, and at a tiled station with the station's name while it stands. Or in the open, with the city's own land behind it. So far for Boston, Denver and Pittsburgh. Read [README.md](README.md) first, above all its rules for photos.
 
 ## How it is built up
 
@@ -24,7 +24,7 @@ Everything is made in `tools/liveries/metros.py` and ends up in the livery file,
 
 So every line needs a row in `USUAL`, and a wrong or missing number never leaves a hole. A route without a row, as the commuter trains, keeps the card without a picture.
 
-`line` in both tables is what the route's id begins with. `Green` fits `Green-B` to `Green-E`. The first row that fits wins.
+`line` in both tables is what the route's id begins with. `Green` fits `Green-B` to `Green-E`. In front of the lines of Denver and Pittsburgh stands `den:` and `pit:`, as in `Transit.java`. The first row that fits wins.
 
 **Most common means most cars in service now**, not most ever built. Count them in the live data on a working day:
 
@@ -54,7 +54,19 @@ Counted on January 1, 2027, a holiday at noon: Red 48 `red3`, 40 `red4`, 4 `red2
 | `type9` | Green 3900-3999 | CAF | 22.6 m | green band at the windows, black face, two joints |
 | `pcc` | Mattapan 3000-3299 | Pullman, 1945-46 | 14.0 m | orange and cream, round |
 
-Left out on purpose: the T in its circle, which most of these carry. The license for the MBTA's data doesn't give its marks. Lengths are published figures; paint was drawn from photos on Wikimedia Commons, which were only looked at.
+## The cars of Denver and Pittsburgh
+
+| Kind | Numbers | Built by | Length | To tell it by |
+|---|---|---|---|---|
+| `rtd` | `den:10...`, no numbers in the data | Siemens SD-160, since 2006 | 24.8 m | white, a blue, red and orange band below the windows, a blue field at the cab, one joint, high floor |
+| `emu` | `den:`, no numbers in the data | Hyundai Rotem Silverliner V, 2016 | 25.9 m | bare steel, a blue band with a thin red line, two doors, a long box on the roof |
+| `sd400` | Pittsburgh 4201-4255 | Siemens, 1985-87, rebuilt by CAF | 25.8 m | light gray, a dark band at the roof, gray checks along the side, one joint |
+| `caf` | Pittsburgh 4301-4328 | CAF, 2003-04 | 25.8 m | the same shape, whiter |
+| `cafnew` | Pittsburgh 4312 | | | the paint of 2026: slate blue with yellow arcs. More will get it: look for photos, and add their numbers |
+
+Denver's older SD-100 cars look nearly the same and aren't told apart. How many cars a train has isn't in the data of either city: two are drawn for Denver, one for Pittsburgh.
+
+Left out on purpose: the letters of RTD and PRT, whose licenses don't give their marks, and the T in its circle, which most of these carry. The license for the MBTA's data doesn't give its marks. Lengths are published figures; paint was drawn from photos on Wikimedia Commons, which were only looked at.
 
 ## A new car or paint, step by step
 
@@ -114,21 +126,31 @@ Subway cars come in pairs, each with one cab. Cars in `TURNS` get a second line,
 | `t` | a tube of iron rings, with cables, lamps and a walkway | under way |
 | `s` | tiles with a band in the line's color and the station's name, posters, people, pillars | while it stands |
 | `o` | woods, from `landscapes.py` | the Mattapan Line, which is never below ground |
+| `d`, `e` | Denver, with the mountains far behind; the same at a platform | Denver |
+| `h`, `i` | Pittsburgh, houses on a wooded slope; the same at a platform | Pittsburgh, but for its stations below ground, which have `t` and `s` |
 
 - **The far one goes by more slowly** than the near one, by `share`: 0.8 for a wall just behind the train, 0.08 for hills.
 - **What makes a tunnel round** is light and the height of the plates: bright and high straight ahead, dark and low toward the roof and the track. A wall with even stripes looks flat.
 - **The upper 90 pixels can be cut off** when the card needs room. Nothing that matters goes above 200.
 - **The train covers** the wall from the floor to 150. Names and posters belong above.
 - `signs` says where the station's name goes: its middle, how far up, and how wide it may be. Long names are written smaller.
-- The sky is empty in `o`: the app paints it, with the time of day.
+- The last field is 1 for a place in the open. Its sky is empty: the app paints it, with the time of day.
 
 ## Another city
 
-The cars and backgrounds don't know about Boston. A city needs its lines and stations as `assets/boston.txt` has them, and live data that is free, without a key and allowed. Then its cars go into `metros.py`. Names of lines must not begin alike in two cities; if they do, put the city in front. Without car numbers in the data, `USUAL` alone is enough.
+It needs live data that is free, without a key and allowed: read the license, not only the page about it. Then:
+
+1. **Lines and stations:** a row in `CITIES` of `tools/make_city.py`, and `python tools/make_city.py NAME` makes `assets/NAME.txt` from the city's timetable (GTFS). Look at the names, and at a picture of the lines.
+2. **Live data:** a row in `Transit.ALL`. If it is GTFS-realtime, `Gtfs.java` reads it. See first which of these it says: the next station, the direction, whether a train stands, the number of its cars.
+3. **Cars and backgrounds** in `metros.py`, with the city in front of its lines. Without car numbers in the data, `USUAL` alone is enough. Where the file says which stations are below ground (`u`), a row in `USUAL` has two more backgrounds for there.
+4. **The last station with a time isn't where a train goes**, as times are told for an hour ahead. So the file lists where each line's trains really end.
+5. `CitiesChecks`, [limits.md](../limits.md), the README's sources, and the text of the switch in the settings.
+
+**Looked at on January 1, 2027, and left out:** cities whose data needs a key, as it would have to be in this public repository, or a server.
 
 ## What it can't do yet
 
-- **It doesn't know where a line comes to the surface.** Long parts of the Red, Orange, Blue and Green Lines are in the open, and the picture still shows the tunnel there, and tiles at every station.
+- **In Boston it doesn't know where a line comes to the surface.** Long parts of the Red, Orange, Blue and Green Lines are in the open, and the picture still shows the tunnel there, and tiles at every station.
 - The speed is rarely in the data. Without it the picture moves at the usual speed of the line.
 - Which side the doors open on, and the real look of each station, are left out.
 
