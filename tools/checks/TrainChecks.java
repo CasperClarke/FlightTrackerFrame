@@ -42,6 +42,9 @@ public class TrainChecks {
         is("leaves slowly and gains speed", off1 > 0 && v30 > 5 && v30 < 45 && pull < 6, v30 + " km/h after 30 s, " + pull + " more in a second");
         is("slows down for the next one", last < 45 && slow < 8 && p.place.km > end - 0.05 && p.place.stands, last + " km/h 100 m before, " + slow + ", ends " + (end - p.place.km));
         is("never faster than that line allows", top < 127 * 1.12, top);
+        // After a start it is drawn before anybody knows its track. It is under way then, and doesn't start from a stop.
+        Train begun = train(T - M, 12.5, 60); begun.place(T); judge(begun); begun.place(T + 1000); float first = begun.place.km; begun.place(T + 2000); float pace1 = (begun.place.km - first) * 3600;
+        is("under way from the start", pace1 > 50 && pace1 < 75, pace1 + " km/h");
         // At its last stop, which its railroad goes on expecting it at.
         Train n = train(T + 5 * M, 0, -1); n.last = n.passed; n.b = r.byCode.get("OSC"); n.x = n.rx = n.b.x; n.y = n.ry = n.b.y; n.next = new ArrayList<>(Arrays.asList(stop("OSC", T + 4 * M, 0, "")));
         n.a = null; n.still = T + 3 * M; n.place(T + 5 * M);
