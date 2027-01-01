@@ -54,6 +54,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 
 - No free source says where a flight is going, and lists by flight number are wrong about a third of the time. Show only what holds up, and leave the rest blank: [From and to](../README.md#from-and-to).
 - What was really heard and what is estimated must stay apart, on the card too. An estimated place never sets off a sound.
+- **The speed of a climb says nothing about the way.** Right after takeoff a jet does 170 knots, and with that it was expected eight hours too late, another time every few seconds. Until it is up, `Route.landing` counts with what a jet usually flies.
 
 ## Ships
 
