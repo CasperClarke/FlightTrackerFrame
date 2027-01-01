@@ -506,7 +506,7 @@ the listed destination for 191 of 197.
 | `PlaneScene.java`, `Scenery.java` | the moving picture on an aircraft's card, and what passes behind it: `tools/liveries/airside.py`, in the livery file |
 | `Lands.java`, `assets/lands.bin`, `tools/make_lands.py` | the kind of land in every quarter of a degree of the world, for that picture, and the script that makes it |
 | `Harbor.java`, `ShipArt.java`, `SeaArt.java` | ships and ports on the map and on their cards, how a ship is drawn, and the sea, pier and ropes around it. The ships are in the livery file too: `tools/liveries/ship*.py`, see [LIVERIES.md](LIVERIES.md) |
-| `Train.java`, `Trains.java` | a train and where it should be by now; when trains are asked for, and reading the answers |
+| `Train.java`, `Run.java`, `Trains.java` | a train and where it should be by now; how it gains speed and brakes; when trains are asked for, and reading the answers |
 | `Rails.java`, `Lines.java`, `assets/rails.bin`, `tools/tracks/` | stations and the tracks between them; all other main lines, for detours and passing sidings; the scripts that make both |
 | `Railway.java`, `TrainArt.java`, `RailScene.java` | trains and stations on the map and on their cards, and the moving picture |
 | `Glass.java` | the panels: dark, or the blurred map where the graphics chip can't draw the map |
