@@ -114,9 +114,11 @@ final class RailScene {
             LightingColorFilter f = shade == 0 ? null : new LightingColorFilter(k << 16 | k << 8 | blue, 0);
             image.setColorFilter(f);
         }
-        slide(c, far, gone * FAR / NEAR, wide);
-        slide(c, near, gone, wide);
-        train(c, wide, unit, now);
+        float x = eye(wide, passed, stands);
+        double seen = gone + x;  // Looking along the train, the land passes with it: a standing one stays at its platform.
+        slide(c, far, seen * FAR / NEAR, wide);
+        slide(c, near, seen, wide);
+        train(c, x, wide, unit);
         return true;
     }
 
@@ -127,17 +129,29 @@ final class RailScene {
         for (; from < wide; from += ACROSS) if (from + ACROSS > 0) { to.set(from, 0, from + ACROSS, DOWN); c.drawBitmap(b, null, to, image); }
     }
 
-    private void train(Canvas c, float wide, float unit, long now) {
+    /** Where the train begins. Under way the view goes along it to its end and back; for one that stands it returns to the front and rests there. */
+    private float eye(float wide, float passed, boolean stands) {
+        Rails.Look l = train.look;
+        if (l == null) return 0;
+        float all = l.metres * METER, walk = Math.max(0, all + 2 * EDGE - wide);
+        if (walk == 0) return (wide - all) / 2;
+        if (stands) {
+            looked = 0;
+            along = Math.max(0, along - Math.min(1, along / 80 + 0.05f) * 2 * WALK * passed);
+        } else {
+            looked = (looked + passed) % (2 * (walk / WALK + STAY / 1000f));
+            float there = walk / WALK, stay = STAY / 1000f, k = looked < stay ? 0 : looked < stay + there ? (looked - stay) / there : looked < 2 * stay + there ? 1 : 1 - (looked - 2 * stay - there) / there;
+            along += Math.max(-3 * WALK * passed, Math.min(3 * WALK * passed, walk * k - along));
+        }
+        return EDGE - along;
+    }
+    private float along, looked;  // How far the view has gone along the train, and for how many seconds it has been going.
+
+    private void train(Canvas c, float x, float wide, float unit) {
         Rails.Look l = train.look;
         if (l == null) return;
-        float all = l.metres * METER, walk = Math.max(0, all + 2 * EDGE - wide), x = EDGE;
-        if (walk > 0) {  // Along the train to its end, and back.
-            long there = (long) (walk / WALK * 1000), at = (now - openedAt) % (2 * (there + STAY));
-            float k = at < STAY ? 0 : at < STAY + there ? (at - STAY) / (float) there : at < 2 * STAY + there ? 1 : 1 - (at - 2 * STAY - there) / (float) there;
-            x -= walk * k;
-        } else x = (wide - all) / 2;
         // On the rails it is never quite still.
-        float sway = pace < 5 ? 0 : 0.5f * (float) Math.sin(now / 190.0);
+        float sway = pace < 5 ? 0 : 0.5f * (float) Math.sin(drawnAt / 190.0);
         for (Rails.Kind k : l.kinds) {
             float long1 = k.metres * METER;
             if (x < wide && x + long1 > 0) {

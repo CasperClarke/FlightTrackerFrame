@@ -12,6 +12,8 @@ import java.util.List;
  */
 final class Train {
     static final long MINUTE = 60000, OLD = 45 * MINUTE;  // Without news for so long it leaves the map.
+    private static final long SLACK = 90000;
+    private static final long SILENT = 6 * 60000;         // So long it waits at its next stop for the word that it left.
     private static final long SAME = 150000;              // It keeps its speed for so long.
     static final float OFF = 1;                // So many km from its track it is somewhere else: a detour, or a track nobody told of.
     private static final float FASTEST = 260, SLOWEST = 15;  // Km an hour between stops.
@@ -57,11 +59,9 @@ final class Train {
     int doubts;               // How many such reports came in a row.
     private double goodX, goodY;  // Where it was last without a doubt; 0 when nobody knows.
     boolean asked;            // The way is being looked for,
-    private boolean strange;  // It just came to another track.
     boolean judged;           // or was, for this report.
     private float began;      // How far along the way it was reported.
     private float lag;        // So far behind that it was drawn when a new report came: it makes up for that calmly.
-    private long lagAt;
     private Rails.Way off;    // The way it wasn't on. Each report is held against it again.
     private boolean settled;  // It stands, and its place is worked out.
     float docked, track;      // How far it has moved from the line to its track at a station, 0 to 1, and which that is, in meters. Railway's.
@@ -87,12 +87,13 @@ final class Train {
     void on(Rails.Way w, Rails.Way other) {
         set(w);
         judged = true;
-        strange = way != null && place.x != 0 || other != null;
         if (way != null) return;
         if (other != null) {
             way = other;
             away = true;
             began = other.nearest(x, y, 0)[0];
+            fresh = true;
+            place.km = -1;
             doubts = 0; held = free = false;
         } else if (++doubts >= SURE) {
             if (!free) android.util.Log.w("FlightFrame", "no track for " + id + " at " + Geo.lat(y) + ", " + Geo.lon(x) + (a == null || b == null ? "" : ", " + a.code + " to " + b.code));
@@ -107,6 +108,8 @@ final class Train {
         if (w == null) return;
         float[] near = w.nearest(x, y, w.start);
         began = Math.max(w.start, near[0]);
+        fresh = true;
+        place.km = -1;
         // A way that isn't the one it takes.
         if (near[1] > OFF || !w.known) { way = null; off = w; return; }
         doubts = 0; held = free = away = false;
@@ -116,14 +119,14 @@ final class Train {
     private float along(long now) {
         Stop d = due();
         float left = way.length() - began, gone = Math.max(0, now - at) / 3600000f;
+        if (away) return still > 0 || speed < 0 ? began : began + Math.min(left, speed * Math.min(gone, 2f * SAME / 3600000f));
         if (d == null || left <= 0) return began;
         float hours = d.comes > at ? (d.comes - at) / 3600000f : 0;
         float must = hours > 0 ? Math.max(0, Math.min(FASTEST, left / hours)) : Math.max(SLOWEST * 2, speed);
-        if (away) return began;
         boolean in = last != null && last.here;
         if (in ? last.departs() <= at && !reckoned : still > 0) return began;  // It stood there, and nothing says when it goes on.
         if (in) {  // At a station until it leaves.
-            long goes = Math.max(last.departs(), at);
+            long goes = Math.max(last.departs(), at) + (reckoned ? 0 : SLACK);  // They seldom leave on the minute, and it isn't to go back.
             gone = Math.max(0, now - goes) / 3600000f;
             hours = d.comes > goes ? (d.comes - goes) / 3600000f : 0;
             return began + Math.min(left, hours > 0 ? left * Math.min(1, gone / hours) : 50 * gone);
@@ -142,7 +145,8 @@ final class Train {
     void follows(Train old, long now) {
         seenAt = old.seenAt; docked = old.docked; track = old.track; drawnAt = old.drawnAt;
         if (all == null) all = old.all;
-        place.x = old.place.x; place.y = old.place.y; place.course = old.place.course;
+        place.x = old.place.x; place.y = old.place.y; place.course = old.place.course; place.guess = old.place.guess;
+        placedAt = old.placedAt; hopAt = old.hopAt;
         if (done) return;
         doubts = old.doubts;
         goodX = old.goodX; goodY = old.goodY;
@@ -151,45 +155,69 @@ final class Train {
         Rails.Way w = old.way != null && !old.away ? old.way : old.off;
         if (w != null && old.a == a && old.b == b) {
             set(w);
-            strange = old.away;
-            if (way == null || old.place.km < 0 || old.away) return;
-            lag = old.place.km - along(now);
-            lagAt = now;
-            if (Math.abs(lag) > 12) lag = 0;
+            if (way != null && !old.away) place.km = old.place.km;
         }
     }
+
+    /**
+     * Nobody is to see a train jump, or go backward because we had thought it was farther: one that is ahead of its report goes on slowly until the
+     * real one has come up, or stays where it is while that one stands; one that is behind goes somewhat faster. km: where it should be by now.
+     */
+    private float closer(float km, long now) {
+        float hours = Math.max(0, now - placedAt) / 3600000f;
+        if (lag < 0) return Math.min(0, lag + hours * Math.max(40, Math.max(0.7f * Math.max(0, speed), Math.min(160, -lag * 20))));
+        float went = waiting || done ? 0 : Math.max(0, km - along(placedAt));
+        if (went == 0) return still > 0 && now - still > LONG || last != null && last.here && now - at > LONG ? Math.max(0, lag - hours * CREEP) : lag;
+        return Math.max(0, lag - 0.7f * went);
+    }
+    private static final float HOP = 20, CREEP = 8;  // Km: farther off it appears at the new place. Km an hour: one that stands for long gets to its place so slowly that nobody sees it.
+    private static final long UNSEEN = 30000;
+    private long placedAt;
+    private boolean fresh;    // There was a new report, or a new way.
+    private long hopAt;
+
+    /** How much of it is to be seen: one that had to be put somewhere else appears there softly. */
+    float seen(long now) { return hopAt == 0 || now < hopAt || now - hopAt > 2000 ? 1 : (now - hopAt) / 2000f; }
+
+    /** It is still drawn ahead of the station where it stands. */
+    boolean ahead() { return lag > 0.3f; }
 
     Place place(long now) {
         Place p = place;
         p.gone = now - at > OLD;
         p.stands = waiting || done || (last != null && last.here && !reckoned ? now < last.departs() || last.departs() <= at : reckoned ? now < last.departs() : still > 0);
-        if (settled && p.stands && lag == 0) { p.guess = now - at > 5 * MINUTE; return p; }
+        if (settled && p.stands && lag == 0) { placedAt = now; p.guess = now - at > 5 * MINUTE; return p; }
         settled = true;
-        if (held) { if (goodX != 0) { p.x = goodX; p.y = goodY; } p.km = -1; p.guess = true; settled = false; return p; }
+        if (held || way == null && !judged && !free && goodX != 0) { if (goodX != 0) { p.x = goodX; p.y = goodY; } p.km = -1; p.guess |= held && judged; settled = false; placedAt = now; return p; }
         if (way == null) {
+            if (p.x != 0 && Math.hypot(p.x - x, p.y - y) * Rails.kmPerWorld(y) > 0.3) hopAt = now;
             p.x = x; p.y = y; p.km = -1; p.course = heading;
+            placedAt = now;
             p.guess = now - at > 5 * MINUTE;
             return p;
         }
         float km = waiting || done ? began : along(now);
-        if (lag != 0) {
-            float k = Math.max(0, 1 - (now - lagAt) / 30000f);
-            km += lag * k * k;
-            if (k == 0) lag = 0;
-        }
-        km = Math.max(way.start, Math.min(way.length(), km));
+        if (fresh) {
+            fresh = false;
+            lag = 0;
+            shiftX = shiftY = 0;
+            if (p.x != 0 && now - placedAt < UNSEEN) {  // Somebody may be looking: it goes on from where it was drawn.
+                float[] near = p.km >= 0 ? new float[] {p.km, 0} : way.nearest(p.x, p.y, 0);
+                double far = Math.hypot(p.x - way.x(km), p.y - way.y(km)) * Rails.kmPerWorld(p.y);
+                if (near[1] < 0.3f && Math.abs(near[0] - km) < HOP) lag = near[0] - km;
+                else if (far < 1.5) { shiftX = p.x - way.x(km); shiftY = p.y - way.y(km); shiftAt = now; }
+                else hopAt = now;
+            }
+        } else if (lag != 0) lag = now - placedAt > UNSEEN ? 0 : closer(km, now);
+        placedAt = now;
+        km += lag;
+        km = Math.max(0, Math.min(way.length(), km));
         p.km = km;
         double tox = way.x(km), toy = way.y(km);
-        if (strange) {
-            strange = false;
-            shiftX = p.x - tox; shiftY = p.y - toy;
-            if (p.x == 0 || Math.hypot(shiftX, shiftY) * Rails.kmPerWorld(toy) > 12) shiftX = shiftY = 0;
-            shiftAt = now;
-        }
-        if (shiftX != 0 || shiftY != 0) {  // It glides there.
-            double k = Math.max(0, 1 - (now - shiftAt) / 30000.0);
-            k *= k;
+        if (shiftX != 0 || shiftY != 0) {  // From another track it glides over.
+            double k = Math.max(0, 1 - (now - shiftAt) / 60000.0);
             if (k == 0) shiftX = shiftY = 0;
+            k *= k * (3 - 2 * k);
             tox += shiftX * k; toy += shiftY * k;
             settled = false;
         }
@@ -204,7 +232,7 @@ final class Train {
     /** It should have left its next stop by now: then the way goes on from there. True when a new one is needed. */
     boolean onward(Rails r, long now) {
         Stop d = due();
-        if (d == null || next.size() < 2 || d.departs() <= 0 || now < d.departs() || still > 0 && !reckoned && (last == null || !last.here) || at + OLD < now || held || away || free) return false;
+        if (d == null || next.size() < 2 || d.departs() <= 0 || now < d.departs() + SILENT || still > 0 && !reckoned && (last == null || !last.here) || at + OLD < now || held || away || free) return false;
         if (way != null && began < way.length() && along(now) < way.length() - 0.05f) return false;
         Rails.Station s = r.byCode.get(d.code), t = r.byCode.get(next.get(1).code);
         if (s == null || t == null) return false;
@@ -216,7 +244,7 @@ final class Train {
         still = 0;
         before = a; a = s; b = t;
         x = s.x; y = s.y; speed = -1;
-        way = off = null; held = away = settled = judged = false; lag = 0;
+        way = off = null; held = away = settled = judged = false; lag = 0; place.km = -1;
         return true;
     }
 

@@ -156,8 +156,15 @@ final class Railway {
     /** Whether it can be on the screen now. Roughly, and without working out where it is exactly. */
     private boolean seen(Train r, long now) {
         double wx = r.place.x == 0 ? r.x : r.place.x, wy = r.place.y == 0 ? r.y : r.place.y;
-        if (onScreen(wx, wy, 120)) return true;
-        return (r.place.x != 0) && onScreen(r.x, r.y, 120);
+        float edge = 120 + reach(r);
+        if (onScreen(wx, wy, edge)) return true;
+        return (r.place.x != 0) && onScreen(r.x, r.y, edge);
+    }
+
+    /** How many pixels a train reaches from its middle or nose at most, zoomed in. So that it stays while only its end is on the screen. */
+    private float reach(Train t) {
+        double zoom = zoom();
+        return zoom < CARS || t.look == null ? 0 : t.look.metres * Math.max(METER, (float) (1 / Geo.kmPerPx(m.centerLat(), zoom) / 1000));
     }
 
     /** Whether a train that has stood on the open line for some reports may be letting another one pass. */
@@ -217,7 +224,9 @@ final class Railway {
         return new double[] {wx - (wide ? 90 : 0) / scale, wy + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
     }
 
-    private final List<Object[]> spots = new ArrayList<>();  // What is drawn: a train or station, and where.
+    private final List<Object[]> spots = new ArrayList<>();  // What is drawn: a train or station, where, and of a train also its cars and half its width.
+    private final List<Object[]> plates = new ArrayList<>(); // Names that can be tapped too.
+    private final List<float[]> line = new ArrayList<>();    // Where the cars of the train drawn last begin and end.
     private final Map<String, Float> widths = new HashMap<>();
 
     private float width(String s, float size) {
@@ -239,6 +248,7 @@ final class Railway {
 
     void draw(Canvas c) {
         spots.clear();
+        plates.clear();
         if (!on() || rails == null) return;
         double zoom = zoom();
         String guest = m.tracker.guest;
@@ -259,7 +269,7 @@ final class Railway {
             if (!cars && many > 1 && !chosen) continue;  // The station stands for them.
             if (slot != null && slot < 0) continue;
             if (cars || chosen) t.place(now);
-            if (!onScreen(t.place.x, t.place.y, cars ? 600 : 30)) continue;
+            if (!onScreen(t.place.x, t.place.y, cars ? 120 + reach(t) : 30)) continue;
             float px = x, py = y;
             if (cars && t.look != null && t.look.kinds.length > 0) {
                 Rails.Way w = slot == null && t.docked <= 0 ? null : through(t.last);
@@ -276,8 +286,8 @@ final class Railway {
                 }
                 sign(c, t, px, py, chosen, zoom < 5 ? 0.62f : zoom < 7 ? 0.8f : 1);
             }
-            spots.add(new Object[] {t.id, px, py});
-            if (chosen || few && zoom >= 6 && many < 2) name(c, t.title(), px, py + 24, chosen ? 15 : 13, t.place.guess ? 0.75f : 1, chosen);
+            spots.add(new Object[] {t.id, px, py, cars ? line.toArray(new float[0][]) : null, cars ? BROAD * meter / 2 : 9f});
+            if ((chosen || few && zoom >= 6 && many < 2) && name(c, t.title(), px, py + 24, chosen ? 15 : 13, t.place.guess ? 0.75f : 1, chosen)) plates.add(new Object[] {t.id, m.taken.get(m.taken.size() - 1)});
         }
         if (zoom >= PLATFORMS) stations(c, zoom, guest);  // Else its trains would lie over its name.
     }
@@ -351,7 +361,7 @@ final class Railway {
         turn.postScale(size / m.unit, size / m.unit);
         turn.postRotate(t.place.course + 90);
         turn.postTranslate(at, top);
-        image.setAlpha(t.place.guess ? 190 : 255);
+        image.setAlpha(Math.round((t.place.guess ? 190 : 255) * t.seen(System.currentTimeMillis())));
         c.drawBitmap(b, turn, image);
     }
 
@@ -370,7 +380,8 @@ final class Railway {
         }
         double a = Math.toRadians(t.place.course);
         float fx = (float) Math.sin(a), fy = -(float) Math.cos(a), px = x - fy * RIGHT * BROAD * meter, py = y + fx * RIGHT * BROAD * meter;
-        image.setAlpha(t.place.guess ? 215 : 255);
+        image.setAlpha(Math.round((t.place.guess ? 215 : 255) * t.seen(System.currentTimeMillis())));
+        line.clear();
         for (Rails.Kind k : t.look.kinds) {
             if (behind > 0 && behind + k.metres > free) break;  // Another one follows close behind.
             float ax = 0, ay = 0, bx = 0, by = 0;
@@ -389,6 +400,8 @@ final class Railway {
             if (behind <= t.look.metres / 2) { mx = (ax + bx) / 2; my = (ay + by) / 2; }
             behind += k.metres;
             piece(c, k, ax, ay, bx, by, meter);
+            if (line.isEmpty()) line.add(new float[] {ax, ay});
+            line.add(new float[] {bx, by});
         }
         x = mx; y = my;
     }
@@ -413,7 +426,7 @@ final class Railway {
         for (List<Train> l : at.values()) l.clear();
         java.util.Set<String> here = new java.util.HashSet<>();
         for (Train t : visible) {
-            if (!t.place.stands || t.last == null || !t.last.here || t.a == null) continue;
+            if (!t.place.stands || t.last == null || !t.last.here || t.a == null || t.ahead()) continue;
             List<Train> l = at.get(t.last.code);
             if (l == null) at.put(t.last.code, l = new ArrayList<>());
             l.add(t);
@@ -456,19 +469,32 @@ final class Railway {
             paint.setColor(0xff1b2422);
             if (many > 1 && zoom < CARS) m.word(c, String.valueOf(many), at, top + 4.5f, 12, m.medium, INK, 0, 1, true); else c.drawCircle(at, top, r * 0.45f, paint);
             spots.add(new Object[] {s.id(), at, top});
-            if (zoom >= 9.5 || chosen || many > 1) name(c, many > 1 ? s.name + ", " + many + " trains" : s.name, at, top - 11, chosen ? 15 : 12.5f, 0.9f, chosen);
+            if ((zoom >= 9.5 || chosen || many > 1) && name(c, many > 1 ? s.name + ", " + many + " trains" : s.name, at, top - 11, chosen ? 15 : 12.5f, 0.9f, chosen)) plates.add(new Object[] {s.id(), m.taken.get(m.taken.size() - 1)});
         }
     }
 
     /** What is at this place on the screen and nearer than so many pixels, or null. Trains go before stations. */
     String at(float tx, float ty, double near) {
         String best = null;
-        double to = Math.min(near, 30);
+        double to = Math.min(near, 44);  // Also on a train that moves, with a finger from the side.
         for (Object[] s : spots) {
-            double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty) + (((String) s[0]).startsWith("V") ? 5 : 0);
+            boolean stop = ((String) s[0]).startsWith("V");
+            double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty) + (stop ? 14 : 0);
+            if (!stop) {  // Anywhere along it.
+                float[][] l = (float[][]) s[3];
+                for (int i = 0; l != null && i + 1 < l.length; i++) d = Math.min(d, off(l[i], l[i + 1], tx, ty));
+                d = Math.max(0, d - (Float) s[4]);
+            }
             if (d < to) { to = d; best = (String) s[0]; }
         }
+        if (near > 14 && to > 8) for (Object[] p : plates) { RectF r = (RectF) p[1]; if (tx > r.left - 6 && tx < r.right + 6 && ty > r.top - 6 && ty < r.bottom + 8) return (String) p[0]; }
         return best;
+    }
+
+    /** Pixels from there to the line between these two. */
+    private static double off(float[] a, float[] b, float tx, float ty) {
+        double dx = b[0] - a[0], dy = b[1] - a[1], all = dx * dx + dy * dy, k = all == 0 ? 0 : Math.max(0, Math.min(1, ((tx - a[0]) * dx + (ty - a[1]) * dy) / all));
+        return Math.hypot(a[0] + dx * k - tx, a[1] + dy * k - ty);
     }
 
     // ------------------------------------------------------------ cards
