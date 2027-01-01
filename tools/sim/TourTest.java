@@ -14,8 +14,8 @@ public class TourTest extends Base {
   Plane cat() throws Exception { return at("a00003", "N236FR", "FFT12", "A20N", "AIRBUS A-320neo", 40, -105, 30000); }
   Plane mine(int alt) throws Exception { return plane("a05ed9", "N123AB", "N123AB", "G280", "GULFSTREAM G280", 37.6, -122.3, alt, alt == 0 ? 0 : 300, 60); }
   void pass(int seconds) throws Exception { for (int i = 0; i < seconds / 10; i++) { idle(10000); List<Plane> l = new ArrayList<>(); if (tr.followed != null && !gone) { tr.followed.fixAt = SystemClock.elapsedRealtime(); l.add(tr.followed); } tr.onNearby(l); if (feeding) world(lcf(), big(), cat(), at("a00005", "82-8000", "AF1", "B742", "", 38, -80, 30000), at("a00006", "N76", "N76", "V22", "", 32, -117, 6000), at("a00007", "B-919A", "CES1", "C919", "", 31, 121, 20000), at("a00008", "N1", "N1", "A20N", "", 31, -90, 20000)); frame(); } wait_(1300); }
-  /** Ships are on, and the first 25 seconds after a start are over, in which they aren't on the map. */
-  void sea() throws Exception { prefs().ships = true; Object h = get(map, MapView.class, "harbor"); set(get(h, Harbor.class, "source"), Ships.class, "startedAt", SystemClock.elapsedRealtime() - Ships.FIRST); wait_(1100); }
+  /** Ships are on, and the first 25 seconds after a start are over, in which they aren't on the map. The app looks once in each real second. */
+  void sea() throws Exception { prefs().ships = true; Object h = get(map, MapView.class, "harbor"); set(get(h, Harbor.class, "source"), Ships.class, "startedAt", SystemClock.elapsedRealtime() - Ships.FIRST); for (int i = 0; i < 40 && !tr.sailing; i++) wait_(100); is("ships are on the map", tr.sailing, true); }
   boolean gone, feeding;
   void end(String n) { System.out.println(n + ": " + (bad == 0 ? "all right" : bad + " wrong")); Assert.assertEquals(0, bad); }
 
@@ -47,7 +47,8 @@ public class TourTest extends Base {
   /** Right after a start no ship is in its place yet: the tour went to one, and was over at once as nobody had heard it. */
   @Test public void afterStart() throws Exception { begin(true); prefs().ships = true; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) o.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); is("one heard", Tour.ships(System.currentTimeMillis()).size(), 1); world(lcf(), big(), cat()); wait_(2500); is("an airplane first", tr.touring && tr.followed != null, true); end("afterStart"); }
   @Test public void ships() throws Exception { begin(false); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long clock = System.currentTimeMillis(); is("none heard", Tour.ships(clock).size(), 0);
-    s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, clock, null); is("one heard", Tour.ships(clock).size(), 1); prefs().tour = true; wait_(2500); is("a ship", on(), s.id()); feeding = true; world(lcf(), big(), cat()); System.out.println("  " + msg() + " | " + det()); is("touring", tr.touring, true);
+    s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, clock, null); is("one heard", Tour.ships(clock).size(), 1); set(tr, Tracker.class, "tourAskAt", SystemClock.elapsedRealtime() + 20000);  // Else it first waits up to 40 s for who is flying.
+    prefs().tour = true; wait_(2500); is("a ship", on(), s.id()); feeding = true; world(lcf(), big(), cat()); System.out.println("  " + msg() + " | " + det()); is("touring", tr.touring, true);
     now.add(mine(9000)); report(); wait_(1000); is("the list takes over", on(), "N123AB"); now.clear(); tr.stopFollowing(true); set(tr, Tracker.class, "tourFrom", 0L); pass(20); is("then an airplane", tr.touring && tr.followed != null, true);
     prefs().ships = false; is("ships off", tr.guest, ""); 
     sea(); tr.followGuest(s.id()); pass(1200); is("a ship picked by hand stays", on() + tr.touring, s.id() + "false"); end("ships"); }
