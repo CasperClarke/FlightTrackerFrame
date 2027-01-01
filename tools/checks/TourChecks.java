@@ -35,7 +35,10 @@ public class TourChecks {
         long t = 1000000;
         is("cruising", Tour.worth(plane(1, "A388", 1, 1, 35000, 0), t), true);
         is("climbing out", Tour.worth(plane(1, "A388", 1, 1, 3000, 2000), t), true);
-        is("about to land", Tour.worth(plane(1, "A388", 1, 1, 4000, -900), t), false);
+        is("about to land", Tour.worth(plane(1, "A388", 1, 1, 4000, -900), t) + " " + Tour.lands(plane(1, "A388", 1, 1, 4000, -900)), "true true");
+        is("as good as down", Tour.worth(plane(1, "A388", 1, 1, 1500, -900), t), false);
+        is("coming down from high up", Tour.lands(plane(1, "A388", 1, 1, 30000, -1500)) + " " + Tour.lands(plane(1, "A388", 1, 1, 12000, 0)), "false false");
+        is("stays until it is down", Tour.down(plane(1, "A388", 1, 1, 6000, -900), 6000) / 60000 + " " + Tour.down(plane(1, "A388", 1, 1, 35000, 0), 35000), "10 0");
         is("not heard for long", Tour.worth(plane(1, "A388", 1, 1, 35000, 0), t + 70000), false);
 
         List<Plane> many = new ArrayList<>();
@@ -43,7 +46,9 @@ public class TourChecks {
         many.add(plane(0xb00000, "A320", 10, 10, 30000, 0));
         many.add(plane(0xb00001, "C919", 10, 10, 30000, 0));
         String some = Tour.some(many, set("A388", "C17", "C919"), set("b00001"));
-        is("four of each type, none seen or unwanted", some.split(",").length + " " + some.contains("b0000"), "8 false");
+        int c17 = 0;
+        for (String hex : some.split(",")) { if (Integer.parseInt(hex, 16) >= 0xa0001e) c17++; if (hex.equals(some.split(",")[7])) break; }
+        is("first four of each type, then the others, none seen or unwanted", some.split(",").length + " " + some.contains("b0000") + " " + c17, "40 false 4");
         is("none at all", Tour.some(many, set("B52"), set()), "");
 
         Rare rare = kinds("T\tBLCF\tA Dreamlifter is nearby\tBig\n");
@@ -64,19 +69,20 @@ public class TourChecks {
                 for (Plane p : many) { Tour.Stop s = tour.stop(p, "", "", "", rare); if (s != null) stops.add(s); }
                 stops.add(dream);
                 tour.offer(stops, t);
-                Tour.Stop s = tour.next(t, Collections.<Ship>emptyList(), false);
+                Tour.Stop s = tour.next(t, t, Collections.<Ship>emptyList(), false);
                 kinds.add(s.title);
                 twice |= !had.add(s.plane.hex);
                 t += Tour.STAY_MS;
             }
-            boolean good = kinds.get(0).equals("A Dreamlifter") && new HashSet<>(kinds.subList(0, 4)).size() == 4 && !twice;
-            if (!good || seed == 0) is("the rare one first, then one of each kind, never one twice " + kinds, good, true);
+            int first = kinds.indexOf("A Dreamlifter");
+            boolean good = first >= 0 && first == kinds.lastIndexOf("A Dreamlifter") && new HashSet<>(kinds.subList(0, 3)).size() == 3 && !twice;
+            if (!good || seed == 0) is("the rare one once, other kinds first, never one twice " + kinds, good, true);
             if (seed > 0) continue;
-            is("knows of one more", tour.any(t), true);
+            is("knows of more", tour.any(t), true);
             tour.offer(Collections.singletonList(dream), t);
             is("nothing new", tour.any(t), false);
             t += 4 * 60000;
-            is("old finds don't count", tour.next(t, Collections.<Ship>emptyList(), false), null);
+            is("old finds don't count", tour.next(t, t, Collections.<Ship>emptyList(), false), null);
             Tour.Stop one = tour.stop(plane(0xc00001, "A388", 5, 5, 30000, 0), "", "", "", rare), two = tour.stop(plane(0xc00002, "C17", 5, 5, 30000, 0), "", "", "", rare);
             tour.offer(new ArrayList<>(Arrays.asList(one, two)), t);
             t += 4 * 60000;
@@ -84,11 +90,71 @@ public class TourChecks {
             Plane there = plane(0xc00002, "C17", 6, 7, 30000, 0);
             there.fixAt = t;
             tour.heard("c00001,c00002", Collections.singletonList(there), t);
-            Tour.Stop s = tour.next(t, Collections.<Ship>emptyList(), false);
+            Tour.Stop s = tour.next(t, t, Collections.<Ship>emptyList(), false);
             is("the one that still flies, where it is now", s.plane == there && s.title.equals("A C-17"), true);
             is("the other is left out", tour.any(t), false);
             is("so it looks around again", tour.stale(t), true);
         }
+
+        // What it has seen outlives a restart, but not for ever.
+        Tour a = new Tour(), b = new Tour();
+        a.more = b.more = kinds("T\tA388\tAn A380\tLarge\n");
+        a.offer(Collections.singletonList(a.stop(plane(7, "A388", 1, 1, 30000, 0), "", "", "", rare)), t);
+        a.next(t, t, Collections.<Ship>emptyList(), false);
+        long clock = 1798700000000L, minute = 60000;
+        String kept = a.keep(t, clock);
+        for (int hours : new int[] {1, 23, 25, 80}) {
+            b = new Tour();
+            b.more = a.more;
+            b.kept(kept + "\nnonsense\n5", 500, clock + hours * 60 * minute);
+            b.offer(Collections.singletonList(b.stop(plane(7, "A388", 1, 1, 30000, 0), "", "", "", rare)), 500);
+            is("the same one " + hours + " hours later", b.any(500), hours >= 25);
+        }
+        b = new Tour();
+        b.more = a.more;
+        b.kept(kept, 500, 0);
+        b.offer(Collections.singletonList(b.stop(plane(7, "A388", 1, 1, 30000, 0), "", "", "", rare)), 500);
+        is("with a wrong clock it counts as seen now", b.any(500), false);
+        StringBuilder long_ = new StringBuilder();
+        for (int i = 0; i < 2000; i++) long_.append(clock / minute - i).append(" x").append(i).append('\n');
+        b = new Tour();
+        b.kept(long_.toString(), t, clock);
+        is("never more than 300", b.keep(t, clock).split("\n").length + " " + b.keep(t, clock).contains(" x0"), "300 true");
+
+        // Two frames that were started at the same time.
+        int same = 0;
+        for (int seed = 0; seed < 300; seed++) {
+            String[] on = new String[2];
+            for (int f = 0; f < 2; f++) {
+                Tour tour = new Tour();
+                tour.more = kinds("T\tA388\tAn A380\tLarge\nT\tC17\tA C-17\tMilitary\nT\tC919\tA C919\tNew\n");
+                tour.random = new Random(seed * 2 + f);
+                List<Tour.Stop> stops = new ArrayList<>();
+                for (Plane p : many) { p.fixAt = t; Tour.Stop s = tour.stop(p, "", "", "", rare); if (s != null) stops.add(s); }
+                stops.add(tour.stop(plane(9, "BLCF", 5, 5, 30000, 0), "", "", "", rare));
+                tour.offer(stops, t);
+                on[f] = tour.next(t, t, Collections.<Ship>emptyList(), false).plane.hex;
+            }
+            if (on[0].equals(on[1])) same++;
+        }
+        is("two frames seldom at the same one, though one is rare: " + same + " of 300", same < 60, true);
+
+        // Ships.
+        Ship.take(Arrays.asList("1\tOne\tCarnival\tx\t2000"), Arrays.asList("PABLB\tBalboa\t8.91\t-79.53", "USMIA\tMiami\t25.775\t-80.17", "BSNAS\tNassau\t25.08\t-77.34"), Collections.<String>emptyList());
+        Ship s = Ship.all.get(0);
+        double[][] at = {{25.775, -80.17, 0, 90}, {25.76, -80.12, 9, 290}, {25.76, -80.12, 9, 110}, {28, -70, 18, 90}, {37.0, 25.3, 15, 90}, {9.0, -79.6, 0, 300}, {9.2, -79.9, 7, 300}, {8.95, -79.57, 0, 300}};
+        String[] want = {"null", "Carnival. Coming in to Miami", "Carnival. Just leaving Miami", "Carnival. At sea", "Carnival. Sailing among the Greek islands", "Carnival. On its way through the Panama Canal", "Carnival. On its way through the Panama Canal", "null"};
+        for (int i = 0; i < at.length; i++) {
+            clock += 24 * 60 * minute;
+            s.report(at[i][0], at[i][1], (float) at[i][2], (float) at[i][3], (float) at[i][3], at[i][2] == 0 ? 5 : 0, "", 0, clock, null);
+            Tour.Stop o = Tour.sight(s, clock + minute);
+            is("ship " + i, o == null ? "null" : o.about, want[i]);
+        }
+        s.report(25.08, -77.34, 0, 0, 0, 5, "", 0, clock += 24 * 60 * minute, null);
+        s.sails = clock + 10 * minute;
+        is("leaves in minutes", Tour.sight(s, clock).about, "Carnival. About to leave Nassau");
+        s.sails = clock + 200 * minute;
+        is("leaves in the evening", Tour.sight(s, clock), null);
         System.out.println(failed == 0 ? "All right" : failed + " wrong");
         System.exit(failed == 0 ? 0 : 1);
     }
