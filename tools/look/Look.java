@@ -284,7 +284,7 @@ public class Look {
         Scenic.Scene of = null;
         for (String[] l : Tables.of("scene")) if (l[0].equals(words[0])) of = new Scenic.Scene(l);
         if (of == null && !words[0].equals("sea")) throw new IOException("no such scene: " + words[0]);
-        int[][] codes = {{61, 90}, {65, 100}, {75, 100}, {45, 60}, {95, 100}, {3, 100}, {2, 45}};
+        int[][] codes = {{51, 90}, {65, 100}, {75, 100}, {45, 60}, {95, 100}, {3, 100}, {2, 45}};
         int k = -1;
         for (int i = 0; i < 7; i++) if (how.contains(new String[] {"drizzle", "rain", "snow", "fog", "thunder", "gray", "clouds"}[i])) k = i;
         Skies skies = new Skies();

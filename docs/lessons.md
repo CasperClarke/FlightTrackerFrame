@@ -65,7 +65,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 
 - **An answer counts only close by.** 1.21.0 used one from up to 60 km away as if it were from there, and up to 150 km while it waited. On January 1, 2027 it snowed in the San Gabriel Mountains at 1.6 degrees, so it also snowed on the cards at Los Angeles airport, 67 km on, at 15 degrees. Now 20 km, and never snow above 3 degrees.
 - **Radar and forecast often disagree about rain.** That evening the forecast had heavy rain in Ontario, California, and the radar nothing. Somebody who looks at the map and a card sees both, so the radar on the map decides what falls, read from the very sheet that is painted over the map. Nothing on the radar means dry only where radar reaches: RainViewer has a picture of that, asked for once after a start. At sea and in Antarctica the forecast decides.
-- **Not known isn't clear.** Without an answer a card has a few clouds.
+- **Not known isn't clear.** While the answer is on its way the sky on a card is pale, and when none comes it has a few clouds.
 
 ## Words and times
 

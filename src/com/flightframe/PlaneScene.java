@@ -241,7 +241,7 @@ final class PlaneScene {
         kind = below;
         ahead(kind, h, dark);
         Skies.Now there = under ? m.forecast.at(plane.showLat, plane.showLon, clock) : m.forecast.below(plane.showLat, plane.showLon, clock), w = there != null && Math.abs(clock - there.at) < Skies.GOOD ? there : null;
-        float cover = w == null ? 0.3f : w.clouds, closed = ramp(cover, 0.55f, 0.85f);
+        float cover = w == null ? 0.3f : w.clouds, closed = m.forecast.guess(w) ? 0 : ramp(cover, 0.55f, 0.85f);
         boolean falls = under && w != null && w.kind != Skies.DRY;
         skies.set(under ? w : null, w == null ? 0 : w.lean(Float.isNaN(plane.trackDeg) ? 270 : plane.trackDeg, pace), clock);
         float t = falls ? now % 3600000 / 1000f : (float) (sky / 3.5 % 100000), gray = skies.gray(), clearDark = dark;  // Dry clouds only go by as it flies.
