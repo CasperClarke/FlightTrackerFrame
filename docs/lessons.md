@@ -32,6 +32,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **Silently ignored by Android 6 on the screen:** `setMaskFilter`, and `setShadowLayer` on anything but text. Into a bitmap they work.
 - **Since 1.16 the chip draws the map.** `MapView` draws onto a sheet that only notes pictures (`Ground.java`): a path or text drawn there is lost. Put it into a bitmap, or on the panels' layer (`Overlay.java`).
 - **A card's moving picture is a view of its own** (`Scene.java`), the card below it is painted beside the main thread (`Overlay.java`). On a busy frame that took seconds, and the new ship lay on the old card. So the picture waits for its card: `Scene.on`, `Scene.ready`.
+- **Nothing slow for each line of the livery file.** It has thousands, and what the lists need is read on the main thread. `String.matches` makes a new pattern each time, and a calendar or `Double.parseDouble` is slow on Android 6 too: `Tables.value`, `Calls.first` and `Ship.port` do without. That and smaller helpings in `Ships.open` cut the first half minute's standstills from about 10 s of work to 2.5.
 - **The chip can fail.** After two crashes in a day the app draws the old way for a day. Keep both ways working.
 - **Tried and dropped:** aircraft as a hardware layer. The Mali-400 took over a second for each drawing.
 

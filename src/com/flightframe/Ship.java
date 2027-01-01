@@ -56,9 +56,9 @@ final class Ship {
             int cut = s.indexOf(':');
             String[] at = s.substring(cut + 1).split(",");
             lines = java.util.Arrays.asList(s.substring(0, cut).split(","));
-            lat = Double.parseDouble(at[0]); lon = Double.parseDouble(at[1]);
+            lat = Tables.value(at[0]); lon = Tables.value(at[1]);
             track = new double[(at.length - 3) / 2][];
-            for (int i = 0; i < track.length; i++) track[i] = new double[] {Double.parseDouble(at[3 + 2 * i]), Double.parseDouble(at[4 + 2 * i])};
+            for (int i = 0; i < track.length; i++) track[i] = new double[] {Tables.value(at[3 + 2 * i]), Tables.value(at[4 + 2 * i])};
             float points = Float.parseFloat(at[2]);
             anchor = points < 0;
             double[] before = track.length < 2 ? null : track[track.length - 2];
@@ -181,7 +181,7 @@ final class Ship {
         for (String l : lines) {
             String[] f = l.split("\t", -1);
             try {
-                Port x = new Port(f[0], f[1], Double.parseDouble(f[2]), Double.parseDouble(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "");
+                Port x = new Port(f[0], f[1], Tables.value(f[2]), Tables.value(f[3]), f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "");
                 if (f.length > 6) x.berths = Berth.read(f[6]);
                 if (f.length > 7) basins(x.berths, f[7]);
                 if (f.length > 8 && !f[8].isEmpty()) { x.berths = new ArrayList<>(x.berths); x.berths.addAll(Berth.read(f[8])); }
@@ -195,7 +195,7 @@ final class Ship {
     private static void basins(List<Berth> berths, String all) {
         for (String s : all.split(";")) if (!s.isEmpty()) {
             String[] f = s.split(",");
-            double[] at = {Double.parseDouble(f[0]), Double.parseDouble(f[1])};
+            double[] at = {Tables.value(f[0]), Tables.value(f[1])};
             for (String n : f[2].split(" ")) berths.get(Integer.parseInt(n)).basin = at;
         }
     }
@@ -282,7 +282,20 @@ final class Ship {
         return out;
     }
 
-    static Port port(String code) { for (Port p : ports) if (p.code.equals(code)) return p; return null; }
+    static Port port(String code) {
+        Codes c = codes;
+        if (c.of != ports) codes = c = new Codes(ports);
+        return c.by.get(code);
+    }
+
+    /** The ports by their code. A ship's plan asks for dozens of them, and looking through all of them each time took a fifth of the work after a start. */
+    private static final class Codes {
+        final List<Port> of;
+        final Map<String, Port> by = new HashMap<>();
+        Codes(List<Port> of) { this.of = of; for (int i = of.size() - 1; i >= 0; i--) by.put(of.get(i).code, of.get(i)); }  // Of two with one code, the first.
+    }
+
+    private static volatile Codes codes = new Codes(Collections.<Port>emptyList());
 
     static Port near(double lat, double lon, double km) {
         Port best = null;
@@ -294,7 +307,19 @@ final class Ship {
         return best;
     }
 
-    private static String plain(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).toUpperCase(Locale.US).replaceAll("[^A-Z]", ""); }
+    private static String plain(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c > 127) return plainest(s);
+            if (c >= 'a' && c <= 'z') c -= 32;
+            if (c >= 'A' && c <= 'Z') b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** With accents, which few names have. */
+    private static String plainest(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).toUpperCase(Locale.US).replaceAll("[^A-Z]", ""); }
 
     /** Five letters, as in USMIA. By hand: a pattern is slow on Android 6, and there are 2,000 names. */
     private static boolean code(String w) {
@@ -303,9 +328,11 @@ final class Ship {
         return true;
     }
 
+    private static final java.util.regex.Pattern LEFT = java.util.regex.Pattern.compile("^.*(>| TO )"), FROM = java.util.regex.Pattern.compile("^[A-Z]{2} ?[A-Z]{3} ?[-/] ?(?=[A-Z]{2} ?[A-Z]{3}$)");
+
     /** The port a crew means by "US PCV >>> BS COC", "NASSAU, BS" or "MXCOM", or null. Two ports can go by one code: then the nearer. */
     static Port bound(String said, double lat, double lon) {
-        String s = said.toUpperCase(Locale.US).replaceFirst("^.*(>| TO )", "").replaceFirst("^[A-Z]{2} ?[A-Z]{3} ?[-/] ?(?=[A-Z]{2} ?[A-Z]{3}$)", "");
+        String s = FROM.matcher(LEFT.matcher(said.toUpperCase(Locale.US)).replaceFirst("")).replaceFirst("");
         String t = plain(s);
         if (t.length() < 3) return null;
         Port best = null;

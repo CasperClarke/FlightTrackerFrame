@@ -493,7 +493,7 @@ final class Ships {
 
     /** Takes up the kept ships, some at a time, so that the planes aren't held up. */
     private void open(final JSONArray all, final int from) {
-        int to = all == null ? 0 : Math.min(all.length(), from + 20);
+        int to = all == null ? 0 : Math.min(all.length(), from + 7);
         for (int i = from; i < to; i++) try {
             JSONArray a = all.getJSONArray(i);
             Ship s = Ship.of(a.getLong(0));

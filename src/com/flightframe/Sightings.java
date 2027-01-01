@@ -24,7 +24,13 @@ final class Sightings {
         double km(Fix o) { return Geo.km(lat, lon, o.lat, o.lon); }
     }
 
-    static String clean(String call) { return call == null || !call.trim().matches("[A-Z0-9]{3,8}") ? "" : call.trim(); }
+    /** Three to eight letters and digits, or nothing. By hand, as it is asked for every ship. */
+    static String clean(String call) {
+        String s = call == null ? "" : call.trim();
+        if (s.length() < 3 || s.length() > 8) return "";
+        for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); if ((c < 'A' || c > 'Z') && (c < '0' || c > '9')) return ""; }
+        return s;
+    }
 
     static String question(List<String> calls) {
         StringBuilder b = new StringBuilder(SOURCE).append("?platform_code,time,latitude,longitude&time%3E=now-12hours&platform_code=~%22");

@@ -131,13 +131,18 @@ final class Calls {
         return out;
     }
 
+    private static final int[] BEFORE = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};  // Days of the year before each month.
+
     /** That day since 1970. Throws when it is none. */
     static int first(String s) {
-        if (!s.matches("20\\d{6}")) throw new IllegalArgumentException(s);
-        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"), java.util.Locale.US);
-        c.clear();
-        c.set(Integer.parseInt(s.substring(0, 4)), Integer.parseInt(s.substring(4, 6)) - 1, Integer.parseInt(s.substring(6)));
-        return (int) (c.getTimeInMillis() / DAY);
+        // Without a pattern and a calendar: thousands of lines of the livery file begin with a day, and the map stands still meanwhile.
+        boolean good = s.length() == 8 && s.startsWith("20");
+        for (int i = 2; good && i < 8; i++) good = s.charAt(i) >= '0' && s.charAt(i) <= '9';
+        if (!good) throw new IllegalArgumentException(s);
+        int all = Integer.parseInt(s), month = all / 100 % 100 - 1 + 12 * (all / 10000), year = month / 12;
+        month %= 12;
+        int leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) && month > 1 ? 1 : 0, before = year - 1;
+        return before * 365 + before / 4 - before / 100 + before / 400 - 719162 + BEFORE[month] + leap + all % 100 - 1;
     }
 
     private static long time(String s, int day, int zone) {

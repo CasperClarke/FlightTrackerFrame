@@ -138,10 +138,12 @@ final class Sea {
             return Geo.km(b.lat, b.lon, Double.parseDouble(f[0]), Double.parseDouble(f[1])) < 0.1 ? 3 : 0;
         }
 
+        private static final java.util.regex.Pattern WHERE = java.util.regex.Pattern.compile("\\*|[A-Z0-9]{5}( -?[0-9.]+,-?[0-9.]+)?");
+
         /** Whether a line "pace" is good: where, what, table or minutes. Throws when it isn't. */
         static boolean check(String[] f) {
-            if (!f[0].matches("\\*|[A-Z0-9]{5}( -?[0-9.]+,-?[0-9.]+)?")) throw new IllegalArgumentException(f[0]);
-            if (f[1].equals("turn")) Tables.number(f[2], 0, 60); else if (f[1].matches("away|open|home")) table(f[2]); else return false;
+            if (!WHERE.matcher(f[0]).matches()) throw new IllegalArgumentException(f[0]);
+            if (f[1].equals("turn")) Tables.number(f[2], 0, 60); else if (f[1].equals("away") || f[1].equals("open") || f[1].equals("home")) table(f[2]); else return false;
             return true;
         }
 
