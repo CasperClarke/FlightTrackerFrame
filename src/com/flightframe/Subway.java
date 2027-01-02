@@ -335,6 +335,7 @@ final class Subway {
     /** A station on the screen. */
     private static final class Place {
         final City.Stop stop; final float x, y, half;  // half: of its name's width.
+        boolean named;             // Railway writes its name: long-distance trains stop there too.
         final MapView.Word word = new MapView.Word();
         Place(City.Stop stop, float x, float y, float half) { this.stop = stop; this.x = x; this.y = y; this.half = half; }
     }
@@ -344,6 +345,7 @@ final class Subway {
     private int[] ends = new int[64];             // Where each piece ends in it, and its color and width.
     private int pieces, placedView = -1;
     private City placedCity;
+    private Rails placedRails;
     private float placedW, placedH;
 
     void draw(Canvas c) {
@@ -351,8 +353,8 @@ final class Subway {
         if (city == null || !inView()) { placedView = -1; places.clear(); return; }
         double zoom = zoom();
         long now = System.currentTimeMillis();
-        if (placedView != m.view() || placedCity != city || placedW != m.w || placedH != m.h) {
-            placedView = m.view(); placedCity = city; placedW = m.w; placedH = m.h;
+        if (placedView != m.view() || placedCity != city || placedRails != m.railway.rails() || placedW != m.w || placedH != m.h) {
+            placedView = m.view(); placedCity = city; placedRails = m.railway.rails(); placedW = m.w; placedH = m.h;
             placeLines(zoom);
             placeStations(zoom);
         }
@@ -364,7 +366,6 @@ final class Subway {
         kmPerPx = Geo.kmPerPx(m.centerLat(), zoom);
         for (City.Car one : cars) if (one != looked) car(c, one, zoom, now, false);
         if (looked != null) car(c, looked, zoom, now, true);
-        if (zoom >= NAMES) names(c);
     }
 
     private void placeLines(double zoom) {
@@ -402,6 +403,10 @@ final class Subway {
             if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10 || !s.city && zoom < STOPS + 0.5) continue;
             places.add(new Place(s, x, y, zoom < NAMES ? 0 : width(s.name) * 12.5f / 28 + 3));
         }
+        if (zoom >= NAMES && placedRails != null) for (Rails.Station s : placedRails.stations) {
+            City.Stop same = s.twin || m.far(s.x, s.y, 60) ? null : city.beside(s.lat, s.lon);
+            if (same != null) for (Place p : places) if (p.stop == same) p.named = true;
+        }
     }
 
     private void stations(Canvas c, double zoom) {
@@ -416,11 +421,11 @@ final class Subway {
         }
     }
 
-    /** Over the trains, and only where none is in the way: under them nobody could read a name. */
-    private void names(Canvas c) {
-        City.Stop theirs = stop(m.tracker.guest) == null ? looked() : null;  // Amtrak's, and Railway writes its name already.
+    /** Over the trains, and only where none is in the way: under them nobody could read a name. After Railway's, whose stations are the larger ones. */
+    void names(Canvas c) {
+        if (city == null || places.isEmpty() || zoom() < NAMES) return;
         for (Place p : places) {
-            if (p.stop == theirs) continue;
+            if (p.named) continue;
             if (!covered(p.x, p.y - 10, p.half)) label(c, p.word, p.stop.name, p.half, p.x, p.y - 10, 12.5f, 0.9f, false); else if (!covered(p.x, p.y + 21, p.half)) label(c, p.word, p.stop.name, p.half, p.x, p.y + 21, 12.5f, 0.9f, false);
         }
     }

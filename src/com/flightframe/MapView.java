@@ -1314,6 +1314,7 @@ final class MapView extends View {
         roads.draw(c);   // Below all that moves.
         subway.draw(c);  // Below the long-distance trains.
         railway.draw(c);
+        subway.names(c);
         harbor.draw(c);
         easing |= harbor.gliding();
         drawTrack(c);
