@@ -68,6 +68,52 @@ final class Route {
     private static final String[][] NONE = {};
 
     /**
+     * What was told about one flight, so that it stays. For one whose takeoff nobody heard it is only told high up, far from the
+     * end and pointed there: without this it went away in the descent or in a turn. It holds until the aircraft clearly goes elsewhere.
+     */
+    static final class Known {
+        private static final double DOWN_S = 300;
+        private String callsign = "";
+        private Airport from, to;
+        private double nearest, downAt;  // How close it came to there, in km. Since when it is on the ground, in Unix seconds, or 0.
+        private boolean landing;         // Where it goes was told by its descent alone.
+
+        /** Takes in what was worked out now, and fills in what is missing there. */
+        void keep(Route r, Plane p, Airports airports, double now) {
+            if (!p.callsign.equals(callsign)) { callsign = p.callsign; from = to = null; downAt = 0; }
+            if (p.ground) { if (downAt == 0) downAt = now; }
+            else if (downAt > 0) { if (now - downAt > DOWN_S) from = to = null; downAt = 0; }  // Another flight by the same number.
+            if (r.from != null && r.to != null) {
+                if (r.kind == LANDED) return;
+                if (to == null || !to.code.equals(r.to.code)) { nearest = Double.MAX_VALUE; landing = true; }
+                from = r.from; to = r.to; landing &= r.kind == LANDING;
+                nearest = Math.min(nearest, Geo.km(p.showLat, p.showLon, to.lat, to.lon));
+                return;
+            }
+            if (to == null || r.strayed != null || r.from != null && apart(r.from, from) > 8) return;
+            double left = Geo.km(p.showLat, p.showLon, to.lat, to.lon), done = Geo.km(from.lat, from.lon, p.showLat, p.showLon), way = apart(from, to);
+            nearest = Math.min(nearest, left);
+            if (left > nearest + (landing ? 30 : 90) || done + left - way > Math.max(0.2 * way, 120)) { from = to = null; return; }  // As in keeps().
+            if (p.ground) {
+                Airport at = onGround(airports, p.showLat, p.showLon);
+                if (at == null) return;
+                r.to = at;
+                r.kind = LANDED;
+                r.gone = 1;
+            } else {
+                boolean down = p.climbFpm < -200 && !Float.isNaN(p.altFt) && !Float.isNaN(p.trackDeg);
+                Airport at = down ? landing(airports, p.showLat, p.showLon, p.altFt, p.trackDeg, airline(callsign), to) : null;
+                r.to = at == null ? to : at;
+                r.kind = at == null ? LIKELY : LANDING;
+                r.gone = done + left < 1 ? 0 : done / (done + left);
+                r.due = r.landing(p.altFt, p.speedKt, p.type, left, now);
+            }
+            if (r.from == null) { r.from = from; r.tookOff = 0; }
+            if (apart(r.to, to) > 40) r.missed = to;
+        }
+    }
+
+    /**
      * For one whose takeoff nobody heard. The listing then has to fit where it is now: close to the way from one airport to
      * the next, and pointed along it.
      */

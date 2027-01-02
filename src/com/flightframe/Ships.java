@@ -26,7 +26,7 @@ import org.json.JSONObject;
  */
 final class Ships {
     static final String SOURCE = "https://ais.openwaters.io/v1/vessels", WAVES = "https://marine-api.open-meteo.com/v1/marine", WIND = "https://api.open-meteo.com/v1/forecast";
-    static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000, SILENT = 12 * Ship.HOUR, KEEP = 10 * MINUTE, FIRST = 25000, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
+    static final long MINUTE = 60000, ROUND = 15 * MINUTE, NEAR = 3 * MINUTE, SHOWN = 5 * MINUTE, PIER = 2 * MINUTE, GAP = 4000 /* Between two parts of the weather question. */, SILENT = 12 * Ship.HOUR, KEEP = 10 * MINUTE, FIRST = 25000, WAVE = 60 * MINUTE, WEATHER = 30 * MINUTE;
     private static final int MANY = 10, PASTS = 6;  // Ships in one question; ships whose voyage is kept in memory.
 
     interface Source { byte[] get(String url) throws IOException; }
@@ -43,7 +43,7 @@ final class Ships {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean asking, read, fresh;    // fresh: something was heard since the ships were kept.
     private int next, fleet = -1, failed = -1;
-    private long roundAt, askAt, nearAt, pierAt, restUntil, rest, keptAt, waveRest, windRest, weatherAt, weatherRest;
+    private long roundAt, nearAt, pierAt, keptAt, waveRest, windRest, weatherAt, weatherRest;
     private long shownAt;
     private int part;             // How many call signs of the fleet the weather reports have been asked for.
     private boolean round;       // Every ship was asked for once, so that their call signs are known.
@@ -53,6 +53,9 @@ final class Ships {
     List<Ship> busy = Collections.emptyList();  // Those that just leave or come in where the map is: asked for with the watched ones, as far as they fit in that question.
 
     Ships(Prefs prefs, Executor worker, Chart sea) { this.prefs = prefs; this.worker = worker; this.sea = sea; }
+
+    private final Pace pace = new Pace();
+    private static volatile long keepOut;  // Clock milliseconds: until then the service doesn't want to hear from here, the search neither.
 
     private long startedAt;
     boolean opened, placed;  // The kept ships are taken up; and Harbor has placed them, so that it is known which come first.
@@ -75,8 +78,9 @@ final class Ships {
         long real = SystemClock.elapsedRealtime();
         if (fleet != Ship.version) { fleet = Ship.version; next = 0; roundAt = 0; }
         if (looked != null && looked.needsWay(now, true)) { work(looked); return; }
-        if (real >= restUntil && real >= askAt) {
-            if (real >= pierAt) {
+        boolean may = pace.may(real, false), soon = pace.may(real, true);
+        if (soon) {
+            if (may && real >= pierAt) {
                 pierAt = real + PIER;
                 List<Ship> some = new ArrayList<>();
                 int ids = 0;
@@ -85,7 +89,7 @@ final class Ships {
                 if (some.contains(looked)) { nearFor = looked.id(); nearAt = real + NEAR; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
             }
-            if (looked != null && (!looked.id().equals(nearFor) || real >= nearAt)) {
+            if (looked != null && (!looked.id().equals(nearFor) || may && real >= nearAt)) {
                 nearFor = looked.id();
                 nearAt = real + NEAR;
                 if (now - looked.at > MINUTE) { List<Ship> one = new ArrayList<>(); one.add(looked); ask(one, -1); return; }
@@ -96,19 +100,20 @@ final class Ships {
                 for (Ship s : waiting) if (!s.answered && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
             }
-            if (real >= shownAt) {
+            if (may && real >= shownAt) {
                 List<Ship> some = new ArrayList<>();
                 int ids = 0;
                 for (Ship s : shown) if (s.askedAt > 0 && real - s.askedAt >= SHOWN && now - s.heard < SILENT && ids + s.ids.length <= MANY) { some.add(s); ids += s.ids.length; }
                 if (!some.isEmpty()) { ask(some, -1); return; }
                 shownAt = real + MINUTE / 2;
             }
-            if (next < Ship.all.size() && real >= roundAt) {
+            if ((may || !round) && next < Ship.all.size() && real >= roundAt) {  // When nothing is known yet, somebody waits for all of them.
                 List<Ship> some = new ArrayList<>();
                 int ids = 0, first = next;
                 for (; next < Ship.all.size(); next++) {
                     Ship s = Ship.all.get(next);
                     if (opening && s.answered) continue;  // It was on the map and came first.
+                    if (s.askedAt > 0 && real - s.askedAt < SHOWN) continue;  // So do those that are on the map now.
                     if (ids + s.ids.length > MANY) break;
                     some.add(s); ids += s.ids.length;
                 }
@@ -117,10 +122,10 @@ final class Ships {
             }
         }
         if (next(now)) return;
-        if (round && next == 0 && real >= weatherAt && weather(now)) return;
+        if (round && (next == 0 || late()) && real >= weatherAt && weather(now)) return;
         int board = Boards.due(now, real);
         if (board >= 0) { board(board, now); return; }
-        if (round && next == 0 && Plans.quiet && Plans.ready(now, real)) { Plans.Page g = Plans.due(wanted(looked, now), now, real); if (g != null) { plan(g, now); return; } }
+        if (round && Plans.quiet && Plans.ready(now, real)) { Plans.Page g = Plans.due(wanted(looked, now), now, real); if (g != null) { plan(g, now); return; } }
         if (looked != null && real >= waveRest && now - looked.waveAt > WAVE) {
             Ship.Place p = looked.place(now);
             if (p.how == Ship.SAILING || p.how == Ship.STILL) { waves(looked, p, now); return; }
@@ -130,7 +135,7 @@ final class Ships {
             if (p.in != null && now - p.in.windAt > 3 * Ship.HOUR) for (Ship.Berth b : p.in.berths) if (b.anchor) { wind(p.in, now); return; }
         }
         if (looked != null && past(looked, now, real)) return;
-        if (fresh && next == 0 && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
+        if (fresh && (next == 0 || keptAt > 0) && (keptAt == 0 || real - keptAt > KEEP)) { fresh = false; keptAt = real; keep(); }
         for (Ship s : Ship.all) if (s.needsWay(now, false)) { work(s); return; }
         if (real >= windRest && now / 1000 % 10 == 0) for (Ship s : Ship.all) { Ship.Port p = s.wind(now); if (p != null) { wind(p, now); return; } }
     }
@@ -168,15 +173,16 @@ final class Ships {
             return true;
         }
         v.usedAt = real;
-        if (v.asks(now) && real >= pastRest) {
+        if (v.asks(now) && real >= pastRest && !pace.rests(real)) {
             asking = true;
             final long since = v.since(now);
             final String call = s.call;
             worker.execute(() -> {
                 List<Voyage.Fix> radio = null;
                 List<Sightings.Fix> weather = null;
+                long wait = 0;
                 try { radio = Voyage.read(new String(source.get(Voyage.radio(id, since)), "UTF-8"), now); }
-                catch (Net.HttpError e) { if (e.code == 404) radio = new ArrayList<>(); else Log.i("FlightFrame", "voyage: " + e); }
+                catch (Net.HttpError e) { wait = e.waitMs; if (e.code == 404) radio = new ArrayList<>(); else Log.i("FlightFrame", "voyage: " + e); }
                 catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "voyage: " + e); }
                 boolean needed = !call.isEmpty() && (radio == null || Voyage.gaps(radio, since, now));
                 if (needed) try { weather = Sightings.read(new String(source.get(Voyage.weather(call, since)), "UTF-8"), now).get(call); if (weather == null) weather = new ArrayList<>(); }
@@ -184,12 +190,13 @@ final class Ships {
                 catch (IOException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "voyage: " + e); }
                 final List<Voyage.Fix> a = radio;
                 final List<Sightings.Fix> b = weather;
+                final long stay = Math.min(Pace.DAY, wait);
                 final boolean done = radio != null && (weather != null || !needed);
                 main.post(() -> {
                     asking = false;
                     if (a != null || b != null) v.took(a, b, since, now);
                     if (done) { v.asked = now; v.due = false; pastWait = 0; }
-                    else { pastWait = Math.min(WAVE, Math.max(5 * MINUTE, pastWait * 2)); pastRest = SystemClock.elapsedRealtime() + pastWait; }
+                    else { pastWait = Math.min(WAVE, Math.max(5 * MINUTE, pastWait * 2)); pastRest = SystemClock.elapsedRealtime() + Math.max(stay, pastWait); }
                 });
             });
             return true;
@@ -227,7 +234,7 @@ final class Ships {
             Sea.Way w = null;
             try { Sea x = sea.get(); if (x != null) w = s.work(x, ends); } catch (RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "way of " + s.name, e); }
             final Sea.Way done = w;
-            main.post(() -> { asking = false; s.took(done, at); s.found |= opening; if (s == looked || waiting.contains(s)) version++; if (SystemClock.elapsedRealtime() < askAt) next(System.currentTimeMillis()); });
+            main.post(() -> { asking = false; s.took(done, at); s.found |= opening; if (s == looked || waiting.contains(s)) version++; if (!pace.may(SystemClock.elapsedRealtime(), true)) next(System.currentTimeMillis()); });
         });
     }
 
@@ -236,26 +243,32 @@ final class Ships {
         asking = true;
         final int of = fleet;
         final StringBuilder ids = new StringBuilder();
-        for (Ship s : some) s.askedAt = SystemClock.elapsedRealtime();
+        final long[] before = new long[some.size()];
+        for (int i = 0; i < before.length; i++) { before[i] = some.get(i).askedAt; some.get(i).askedAt = SystemClock.elapsedRealtime(); }
         for (Ship s : some) for (long id : s.ids) ids.append(ids.length() > 0 ? "," : "").append(id);
         worker.execute(() -> {
             JSONArray got = null;
             long wait = 0;
             try {
                 got = new JSONObject(new String(source.get(SOURCE + "?mmsi=" + ids), "UTF-8")).getJSONArray("features");
-            } catch (Net.HttpError e) { wait = Math.min(Ship.HOUR, e.waitMs); Log.i("FlightFrame", "ships: " + e); } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "ships: " + e); }
+            } catch (Net.HttpError e) { wait = e.waitMs; Log.i("FlightFrame", "ships: " + e); } catch (IOException | JSONException | RuntimeException | OutOfMemoryError e) { Log.i("FlightFrame", "ships: " + e); }
             final JSONArray all = got;
             final long stay = wait;
             main.post(() -> {
                 asking = false;
                 long real = SystemClock.elapsedRealtime();
-                askAt = real + GAP;
+                pace.asked(real);
                 refused = all == null;
                 if (all == null && first >= 0 && of == Ship.version) {
                     if (failed != first) { failed = next = first; roundAt = 0; } else failed = -1;
                 }
-                if (all == null) { rest = Math.min(30 * MINUTE, Math.max(MINUTE, rest * 2)); restUntil = real + Math.max(rest, stay); return; }
-                rest = 0;
+                if (all == null) {
+                    for (int i = 0; i < before.length; i++) some.get(i).askedAt = before[i];
+                    long ms = pace.refused(real, stay, Math.random());
+                    if (stay > 0) keepOut(System.currentTimeMillis() + ms);
+                    return;
+                }
+                pace.answered();
                 failed = -1;
                 answeredAt = System.currentTimeMillis();
                 for (int i = 0; i < all.length(); i++) take(all.optJSONObject(i));
@@ -263,6 +276,14 @@ final class Ships {
                 version++;
                 fresh = true;
             });
+        });
+    }
+
+    /** The service said how long to stay away. That also counts after the app starts again. */
+    private void keepOut(final long until) {
+        keepOut = until;
+        if (folder != null) worker.execute(() -> {
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(folder, "ships-rest.txt"))) { out.write(Long.toString(until).getBytes("UTF-8")); } catch (IOException e) { Log.i("FlightFrame", "ships' rest: " + e); }
         });
     }
 
@@ -483,7 +504,9 @@ final class Ships {
         String text = kept("ships.json");
         if (!text.isEmpty()) try { had = new JSONArray(text); } catch (JSONException e) { Log.i("FlightFrame", "ships: " + e); }
         final JSONArray all = had;
+        final String rests = kept("ships-rest.txt");
         main.post(() -> {
+            if (rests.matches("[0-9]{1,15}")) { keepOut = Long.parseLong(rests); pace.rest(SystemClock.elapsedRealtime(), keepOut - System.currentTimeMillis()); }
             Been.open(stops);
             if (!boards.isEmpty()) Boards.open(boards);
             Plans.open(plans);
@@ -515,6 +538,8 @@ final class Ships {
     /** Passenger ships with this name, wherever they are: {number, name, length}. Waits for the answer. */
     static List<String[]> search(Source source, String name) throws IOException, JSONException {
         List<String[]> out = new ArrayList<>();
+        long rests = keepOut - System.currentTimeMillis();
+        if (rests > 0 && rests <= Pace.DAY + Pace.APART) throw new IOException("ships rest");
         JSONArray all = new JSONObject(new String(source.get(SOURCE + "?q=" + java.net.URLEncoder.encode(name, "UTF-8")), "UTF-8")).getJSONArray("features");
         for (int i = 0; i < all.length() && out.size() < 8; i++) {
             JSONObject p = all.getJSONObject(i).getJSONObject("properties");

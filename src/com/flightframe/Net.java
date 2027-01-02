@@ -153,6 +153,9 @@ final class Net {
 
     static byte[] get(String url, String referer) throws IOException { return get(url, referer, 8000, 15000); }
 
+    /** Open Waters wants to know where to find out more about who asks. */
+    static String agent(String url) { return url.startsWith(Ships.SOURCE) ? "FlightFrame/1.0 (https://github.com/CasperClarke/FlightTrackerFrame)" : "FlightFrame/1.0"; }
+
     private static byte[] get(String url, String referer, int connectMs, int readMs) throws IOException { return get(url, referer, connectMs, readMs, MAX_BYTES); }
 
     private static byte[] get(String url, String referer, int connectMs, int readMs, int most) throws IOException { return get(url, referer, connectMs, readMs, most, Long.MAX_VALUE); }
@@ -165,7 +168,7 @@ final class Net {
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
         c.setConnectTimeout(connectMs);
         c.setReadTimeout(readMs);
-        c.setRequestProperty("User-Agent", "FlightFrame/1.0");
+        c.setRequestProperty("User-Agent", agent(url));
         if (referer != null) c.setRequestProperty("Referer", referer);
         try {
             int code = c.getResponseCode();
@@ -198,7 +201,7 @@ final class Net {
         if (c instanceof HttpsURLConnection && sockets != null) ((HttpsURLConnection) c).setSSLSocketFactory(sockets);
         c.setConnectTimeout(8000);
         c.setReadTimeout(15000);
-        c.setRequestProperty("User-Agent", "FlightFrame/1.0");
+        c.setRequestProperty("User-Agent", agent(url));
         final long until = SystemClock.elapsedRealtime() + ms;
         try {
             int code = c.getResponseCode();

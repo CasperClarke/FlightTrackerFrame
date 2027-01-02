@@ -56,6 +56,8 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 
 - No free source says where a flight is going, and lists by flight number are wrong about a third of the time. Show only what holds up, and leave the rest blank: [From and to](../README.md#from-and-to).
 - What was really heard and what is estimated must stay apart, on the card too. An estimated place never sets off a sound.
+- **The height that is sent isn't the height.** It is worked out from 1013.25 hPa, whatever the weather: 380 feet too low in Chicago on January 2, 2027, 300 too high in London, so aircraft on the runway showed heights far off or below 0. The pressure that the pilots around have set (`nav_qnh`) sets it right, within 11 feet of the weather reports at six airports. Paths and go-arounds stay with the heights as sent (`Plane.sentFt`), as downloaded paths are in those.
+- **Nobody hears a landing for about half a minute.** Near the ground the reports stop, and the first one after it can be from the taxiway. `Touchdown` fills that in for the eyes only: no sound, message or landing in the log comes from it.
 - **The speed of a climb says nothing about the way.** Right after takeoff a jet does 170 knots, and with that it was expected eight hours too late, another time every few seconds. Until it is up, `Route.landing` counts with what a jet usually flies.
 
 ## Ships

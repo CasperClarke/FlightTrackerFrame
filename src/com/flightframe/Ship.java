@@ -506,7 +506,8 @@ final class Ship {
             else if (said.indexOf('>') > 0) left(bound(said.substring(0, said.indexOf('>')), lat, lon), at);  // "USMIA>BSCOC"
             to = bound(said, lat, lon);
             if (to == in) to = null;
-            if (to != null && in == null && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }
+            if (to != null && in == null && to == from && speed >= 5 && at - leftAt < 3 * HOUR) to = null;  // It lay there a while ago and sails out. The crew hasn't said where to yet.
+            if (to != null && in == null && speed < 1.5 && Geo.km(lat, lon, to.lat, to.lon) < 1) { in = to; to = null; }  // One that is faster still has to turn and come alongside.
         }
         if (!track.isEmpty()) weigh(r);
         board();
@@ -1132,12 +1133,21 @@ final class Ship {
             // But hardly any ship is that slow. It stays out longer and hurries home in the end, or calls somewhere that nobody knows of: once it is
             // well clear of the port, between the two.
             if (knots < IDLE && (supposed() || !usual)) far -= (far - way.gone((now - lands) / (double) HOUR + way.hours(USUAL), USUAL)) * 0.5 * far / (far + 60);
+            if (in == null && !rough && way.lands()) far = lately(far, age);
             along(p, far);
             if (p.inside) p.knots = (float) Math.max(1, way.pace(p.gone, knots));
         }
         // It may be turning otherwise than the way does: first as it said, and within minutes as the way runs.
         if (in == null && !rough && heading >= 0 && age < POINTS) p.course = (float) ((heading + Sea.turn(heading, p.course) * Math.max(0, age - 2 * 60000) / (POINTS - 2 * 60000) + 360) % 360);
         return p;
+    }
+
+    private static final double OWN = 20 * 60000;  // For so long its own speed counts more than its plan.
+
+    /** How far along its way it is, in km, if it was heard just now: as fast as it was, and slower toward the pier as ships are there. Only later as it has to be for its plan. So the next report finds it about where it is drawn. */
+    private double lately(double planned, double age) {
+        double own = way.gone(Math.min(age, OWN) / HOUR, speed > 8 ? Math.min(MOST, speed) : USUAL);
+        return own >= planned ? own : own + (planned - own) * Math.min(1, age / OWN);
     }
 
     private Passage.Clock sights;

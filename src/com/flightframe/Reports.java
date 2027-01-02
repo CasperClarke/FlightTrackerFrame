@@ -19,13 +19,14 @@ final class Reports {
     private static final Report NONE = new Report();
     private final Flights flights;  // Shares its limit on requests to FreeFlightMap.
     private final Executor worker;
+    private final Pressure pressure;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Report> known = new HashMap<>();
     private final Map<String, Long> dueAt = new HashMap<>();
     private final Map<String, float[]> runways = new HashMap<>();  // Empty: asked for, or there are none.
     int version;
 
-    Reports(Flights flights, Executor worker) { this.flights = flights; this.worker = worker; }
+    Reports(Flights flights, Executor worker, Pressure pressure) { this.flights = flights; this.worker = worker; this.pressure = pressure; }
 
     /** What to say, in two lines; the second may be empty. */
     String[] of(Airports.Airport a, boolean miles) {
@@ -59,7 +60,7 @@ final class Reports {
         dueAt.put(a.code, now + AGAIN_MS);
         float[] ways = runways.get(a.code);
         if (ways != null && ways.length == 0) runways.remove(a.code);  // Perhaps they can be had this time.
-        ask(a.code, station);
+        ask(a, station);
     }
 
     /**
@@ -86,7 +87,8 @@ final class Reports {
         });
     }
 
-    private void ask(final String code, final String station) {
+    private void ask(final Airports.Airport a, final String station) {
+        final String code = a.code;
         worker.execute(() -> {
             Report r = null;
             boolean told = false;
@@ -114,6 +116,7 @@ final class Reports {
             main.post(() -> {
                 version++;
                 long now = SystemClock.elapsedRealtime();
+                if (found != null && !found.old(System.currentTimeMillis())) pressure.report(a, found.hPa, now);
                 if (sure) known.put(code, found == null ? NONE : found);
                 dueAt.put(code, sure ? now + EVERY_MS : -(now + AGAIN_MS));  // Below 0: the last try came to nothing.
             });

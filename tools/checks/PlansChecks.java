@@ -102,7 +102,7 @@ public class PlansChecks {
         Ship.all = Arrays.asList(gras, joy, marina);
         long now = at("2027-01-04T15:00:00Z");
         int jan = 2027 * 12;
-        is("CruiseTimetables.com is off until Zack decides", Arrays.toString(Plans.on), "[true, false, true, true, true, true]");
+        is("CruiseTimetables.com and Crew Center are off: they refuse", Arrays.toString(Plans.on), "[true, false, true, false, true, true]");
         Plans.forget();
 
         // ---- CruiseTimetables.com

@@ -9,7 +9,7 @@ import org.json.JSONObject;
 final class Report {
     static final long OLD_MS = 3 * 3600000;
     long at;                 // When it was measured, in clock milliseconds.
-    float tempC = Float.NaN, windKt = Float.NaN, gustKt = Float.NaN, windDeg = Float.NaN, seesMi = Float.NaN;  // windDeg: NaN while it keeps turning.
+    float tempC = Float.NaN, windKt = Float.NaN, gustKt = Float.NaN, windDeg = Float.NaN, seesMi = Float.NaN, hPa = Float.NaN;  // windDeg: NaN while it keeps turning.
     String weather = "";     // As in the report: "-RA BR".
     String cover = "";       // Of the lowest layer that hides the sky, else of the densest.
     float baseFt = Float.NaN;
@@ -24,6 +24,7 @@ final class Report {
         if (r.at == 0) r.at = Landings.time(o, "reportTime");
         r.tempC = number(o, "temp"); r.windKt = number(o, "wspd"); r.gustKt = number(o, "wgst"); r.windDeg = number(o, "wdir");
         r.seesMi = number(o, "visib");
+        r.hPa = number(o, "altim");
         r.weather = o.isNull("wxString") ? "" : o.optString("wxString");
         r.clouds(o.optJSONArray("clouds"), "base");
         return r;

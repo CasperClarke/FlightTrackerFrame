@@ -53,6 +53,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
 - **Taxiing.** An aircraft that moves on the ground says **Taxiing**, also while it waits its turn for up to 2 minutes. Many small
   airports are out of reach of the receivers: there it only shows up once it has taken off.
+- **Heights and landings.** Heights go by the air pressure of the day, which the aircraft around or an airport's weather report tell.
+  Near the runway reports often stop for half a minute. Meanwhile an aircraft comes down as it did, touches down, says **Landing** and slows
+  to a stop, on the map and on its card, until it is heard again. That part is worked out.
 - **Liveries.** An aircraft's card shows it from the side, in the paint that very aircraft wears when its tail number is
   known here (Atlas Air's 747s and the Dreamlifters, NASA's fleet, single private jets), otherwise in its airline's, and
   a private aircraft in its maker's style. That is about 200 airlines on some 80 shapes from airliners to Cessnas,
@@ -168,7 +171,7 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   where they reported from, or, if nobody hears them, at the terminal their line usually takes there. In a port the map can go closer than elsewhere.
   Behind a ship the map is about 430 miles wide on the open sea and closes in bit by bit: so that the nearest land is in view (down to about 45 miles), about 11 miles near a port, and up to 2 in its channel.
   Near land a slow ship is shown from closer than a fast one. A zoom set by hand stays until nobody has touched the screen for three minutes.
-  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. Rain, snow, fog, clouds and thunderstorms are the real ones there.
+  Tap a ship for its card: where from, where to and when, speed, and a picture of it with waves as high as they are at that spot, or tied up at its pier. In port, and from about 7 miles before it until 9 miles after it, the port is behind the ship. Ports without a drawing of their own get the landscape that aircraft have there. Rain, snow, fog, clouds and thunderstorms are the real ones there.
   In the Panama Canal the picture shows the locks filling and emptying, in Alaska ice breaking off a glacier, and there are more such places, from Norway's fjords to Antarctica. Tap a port for the ships in it and on their way to it; the map goes as close as it can with all of them in view.
   A light blue line shows where the tapped ship has been in the last 10 days, brighter since its last port. It is dashed where nobody heard the ship for hours, because that part is only estimated. This is asked for once a ship is tapped, one or two short questions, and kept on the frame for the last 12 ships.
   *From* is the last port the ship was seen lying in, or the last one in the port calendars. When it was silent for so long that it may have called somewhere unseen, the card has no such line.
@@ -375,13 +378,13 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, or a search by airline and route, the whole list (4.5 MB) is fetched, at most once a week |
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
-| Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most, and with its runways for the one a quiet aircraft is about to land at |
+| Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most, for the air pressure near a followed or watched aircraft that is low where no other tells it, and with its runways for the one a quiet aircraft is about to land at |
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Engines and voice of a launch, in the app | [NASA](https://images.nasa.gov): the engines of Artemis I. [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): the voice, which is no real person's | NASA's recordings are free to use, Kokoro has the Apache 2.0 license. `tools/sounds` makes them, and the bing bong and the horn |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
-| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request, all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
+| Cruise ships | [Open Waters](https://openwaters.io) AIS, with stations of AISHub contributors | non-commercial, credit shown on the map; no key. Only with ships switched on: 10 ships a request and 4 requests a minute, so that several frames in one house stay under its limit of 20; all of them every 15 minutes, up to 40 on the map every 5, the one on the card every 3, and those you watch every 2 while they are in or near a port. A beta service: when it fails, the frame goes on from what it last heard |
 | Cruise ships far from a coast, and in ports without a receiver | Ships' weather reports from the [Observing System Monitoring Center](https://osmc.noaa.gov/erddap/info/OSMC_flattened/index.html) of NOAA | public domain (CC0), credit shown on the map; no key. Only with ships switched on: one question for the whole fleet every 30 minutes, about 20 KB |
-| Cruise ships' calls | the pilots' boards of Port Canaveral and [Miami](https://www.bbpilots.com/), [Cruise Port Live](https://cruiseportlive.com), Cozumel's port, [Crew Center](https://crew-center.com), [OnShore](https://www.onshoreday.com), [Schiffsradar24](https://schiffsradar24.de), Caribbean Shore Excursion Planner | no key; Cruise Port Live wants a visible link, shown on the map. Only with ships switched on. Boards every 20 to 60 minutes, the other sites at night, one page at a time. What is known of their terms: [docs/drawings/ports.md](docs/drawings/ports.md) |
+| Cruise ships' calls | the pilots' boards of Port Canaveral and [Miami](https://www.bbpilots.com/), [Cruise Port Live](https://cruiseportlive.com), Cozumel's port, [OnShore](https://www.onshoreday.com), [Schiffsradar24](https://schiffsradar24.de), Caribbean Shore Excursion Planner | no key; Cruise Port Live wants a visible link, shown on the map. Only with ships switched on. Boards every 20 to 60 minutes, the other sites at night, one page at a time. The drawings file also brings plans of [Crew Center](https://crew-center.com), which frames don't ask. What is known of their terms: [docs/drawings/ports.md](docs/drawings/ports.md) |
 | Weather in the picture on the card of an aircraft, a ship or a train | [Open-Meteo](https://open-meteo.com) | non-commercial; no key. While the card is open every 30 minutes, or sooner when it has moved on; at most 20 questions an hour. Whether it rains or snows is taken from the radar below while the map shows it |
 | Waves at the ship on the card | [Open-Meteo](https://open-meteo.com/en/docs/marine-weather-api) | non-commercial; no key. Once an hour |
 | Passenger trains | [Amtraker](https://amtraker.com): Amtrak, VIA Rail Canada and Brightline | ODC-By, credit shown on the map; no key. Only with trains switched on: all of them every 4 minutes while one can be seen, else every 15, the one on the card once a minute |
@@ -444,7 +447,7 @@ time. So the card shows only what holds up, and leaves the rest blank:
 - **Left** is where the aircraft's own path left the ground.
 - **To** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
   it comes from the route table, but only when the table also has the airport the aircraft really left from.
-  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
+  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it. Once told, both stay in turns and in the descent.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
@@ -506,6 +509,8 @@ the listed destination for 191 of 197.
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
 | `Recall.java` | the tour's stops of the last day |
+| `Pressure.java` | heights by the real air pressure |
+| `Touchdown.java` | the last seconds of a landing, between two reports |
 | `Onward.java`, `Runways.java` | where an aircraft that has gone quiet should be by now |
 | `Stage.java`, `Lights.java` | landing gear and lights, and when they are out or on |
 | `Distress.java`, `Trouble.java` | aircraft with an emergency code, and what the card says of it |

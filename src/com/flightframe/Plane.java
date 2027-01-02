@@ -15,6 +15,8 @@ final class Plane {
     long fixAt;  // elapsedRealtime of the position.
     float altFt = Float.NaN, speedKt = Float.NaN, trackDeg = Float.NaN, climbFpm = Float.NaN;
     boolean ground;
+    float baroFt = Float.NaN, setHpa = Float.NaN;  // Its height by the standard air pressure, as it was sent, and the pressure its pilots have set.
+    boolean byPressure;  // altFt comes from baroFt. What the real pressure makes of it: Pressure.
     Airports.Airport field;  // Where it was about to touch down at its last report, or null.
     long reachMs;      // How long after that report it gets there.
     long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
@@ -22,7 +24,12 @@ final class Plane {
     Airports.Airport valley;  // Where it was coming down to, should it stay quiet that long. Else null.
     boolean guessed;          // It is down only by that.
     float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
+    Route.Known route;        // Where it comes from and goes, as it was last told on this flight. Else null.
     Onward onward;            // Where it should be by now, for one that has gone quiet in flight. Else null.
+    Touchdown landing;        // What it should be doing since its last report, for one that is about to touch down or still rolls fast. Else null.
+    boolean coming;           // It has come down and hasn't slowed on the ground yet.
+    private boolean resting;  // It stands or rolls at an airfield without saying so.
+    private long judged = Long.MIN_VALUE, since;  // The report that landing is from, and how old the last one was when it was last placed.
     private float wentKt = Float.NaN;  // Its last known speed: the last report often lacks it.
     GoArounds rounds;         // From its reports, for one that is followed, tapped or on the list. Else null.
     float top = -10000;       // The highest it was heard since it was on the ground.
@@ -49,10 +56,11 @@ final class Plane {
 
     /** The color it is drawn in. */
     int color() {
-        int kind = urgent ? 1 : ground ? 2 : 3;
+        boolean down = down();
+        int kind = urgent ? 1 : down ? 2 : 3;
         if (kind != shadeKind || Float.compare(altFt, shadeAlt) != 0) {
             shadeKind = kind; shadeAlt = altFt;
-            shade = urgent ? 0xffff4040 : ground ? 0xffb4bcc8 : altitudeColor(altFt);
+            shade = urgent ? 0xffff4040 : down ? 0xffb4bcc8 : altitudeColor(altFt);
         }
         return shade;
     }
@@ -61,7 +69,7 @@ final class Plane {
     final Stage stage = new Stage();
 
     /** The two lines beside the aircraft, kept until something in them changes. */
-    static final class Tag { final MapView.Word first = new MapView.Word(), second = new MapView.Word(); String top = "", under = ""; float alt, climb, wide = -1; boolean ground, taxiing, estimated; }
+    static final class Tag { final MapView.Word first = new MapView.Word(), second = new MapView.Word(); String top = "", under = ""; float alt, climb, wide = -1; boolean ground, rolls, taxiing, estimated; }
     private double offLat, offLon;
     private long offAt, offMs = 900;
     long firstSeen;
@@ -94,6 +102,7 @@ final class Plane {
                     p.altFt = p.ground ? 0 : (float) number(alt);
                     break;
                 }
+                case "nav_qnh": p.setHpa = (float) number(in); break;
                 case "alt_geom": geometric = (float) number(in); break;
                 case "gs": p.speedKt = (float) number(in); break;
                 case "track": p.trackDeg = (float) number(in); break;
@@ -109,7 +118,9 @@ final class Plane {
         if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
         if (!p.reg.isEmpty() && p.callsign.startsWith("N") && OWN_CALL.matcher(p.callsign).matches()) p.callsign = p.reg;
-        if (Float.isNaN(p.altFt)) p.altFt = geometric;
+        p.baroFt = p.altFt;
+        p.byPressure = !Float.isNaN(p.altFt);
+        if (!p.byPressure) p.altFt = geometric;
         if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
         if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;
         p.fixAt = receivedAt - (long) (Math.max(0, Double.isNaN(seen) ? 0 : seen) * 1000);
@@ -130,6 +141,9 @@ final class Plane {
         try { return s.isEmpty() ? Double.NaN : Double.parseDouble(s); } catch (NumberFormatException e) { return Double.NaN; }
     }
 
+    /** Its height as it was sent. Paths are kept in that: what is downloaded of them can't be corrected any more. */
+    float sentFt() { return byPressure ? baroFt : altFt; }
+
     /** Takes in a newer report of the same aircraft. */
     void update(Plane n) { update(n, SystemClock.elapsedRealtime()); }
 
@@ -141,11 +155,14 @@ final class Plane {
             double wasLat = showLat, wasLon = showLon;
             boolean estimated = onward != null;
             onward = null;
+            landing = null;
+            resting = false;
+            comes(n);
             lat = n.lat; lon = n.lon; fixAt = n.fixAt;
             reachMs = downAt = 0;
             field = valley = null;
             guessed = false;
-            altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
+            altFt = n.altFt; baroFt = n.baroFt; setHpa = n.setHpa; byPressure = n.byPressure; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
             if (!n.reg.isEmpty()) reg = n.reg;
@@ -158,6 +175,7 @@ final class Plane {
             ease(wasLat, wasLon, at, now, estimated);
             wide = n.wide;
         } else {
+            comes(n);
             firstSeen = now;
             showTrack = Float.isNaN(trackDeg) ? 0 : trackDeg;
         }
@@ -174,6 +192,36 @@ final class Plane {
         trailY[trailCount++] = Geo.y(lat);
         place(now);
     }
+
+    /** n: its newest report, before it is taken in. Faster than at the last one on the ground: it takes off again. */
+    private void comes(Plane n) {
+        if (n.ground) { if (!(n.speedKt >= SLOW_KT) || n != this && ground && n.speedKt > speedKt + 5) coming = false; }
+        else if (n.climbFpm < -300) coming = true;
+        else if (n.climbFpm > 300) coming = false;
+    }
+
+    /** With every new report, once its height is corrected. */
+    void judge(Airports airports, long now) {
+        if (judged == fixAt) return;
+        judged = fixAt;
+        resting = Touchdown.rests(this, airports);
+        Touchdown t = Touchdown.of(this, airports);
+        if (t == null) return;
+        place(now);
+        double wasLat = showLat, wasLon = showLon;
+        landing = t;
+        ease(wasLat, wasLon, predicted(now), now, false);
+        place(now);
+    }
+
+    /** It should be landing now, and none of what follows was heard. */
+    private boolean lands() { return landing != null && onward == null && downAt == 0; }
+    /** On the ground, by its report or by what it should be doing by now. Only for what is shown. */
+    boolean down() { return ground || resting || lands() && since >= landing.airMs; }
+    /** Rolling out after the landing. */
+    boolean rolls() { return lands() && since >= landing.airMs && landing.kt(since) >= 1; }
+    float ftNow() { return lands() && !ground ? landing.feet(since) : altFt; }
+    float ktNow() { return lands() ? landing.kt(since) : speedKt; }
 
     /** Glides there from where it was shown until now, more slowly after an estimate, which can be far off. */
     private void ease(double wasLat, double wasLon, double[] to, long now, boolean estimated) {
@@ -206,7 +254,7 @@ final class Plane {
         if (reachMs > 0) hours = Math.min(hours, reachMs);  // Not on beyond the airport.
         hours /= 3600000.0;
         if (Float.isNaN(speedKt) || Float.isNaN(trackDeg) || (ground && speedKt < 3)) return new double[] {lat, lon};
-        double nm = speedKt * hours;
+        double nm = landing != null ? landing.nm(now - fixAt) : speedKt * hours;
         if (trackDeg != aimedDeg || lat != aimedLat) {  // Only with a new report. This is asked for every aircraft with every drawing.
             aimedDeg = trackDeg; aimedLat = lat;
             double r = Math.toRadians(trackDeg);
@@ -226,7 +274,7 @@ final class Plane {
     }
 
     /** Whether it has been quiet for so long that it must be down. */
-    boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, reachMs + 15000); }
+    boolean due(long now) { return field != null && downAt == 0 && now - fixAt > Math.max(QUIET_MS, landing != null ? landing.endMs : reachMs + 15000); }
 
     /** The same for one that was still far out. */
     boolean overdue(long now) { return field == null && valley != null && downAt == 0 && now - fixAt > (late() ? intoValleyMs() : VALLEY_MS); }
@@ -247,11 +295,13 @@ final class Plane {
     /** Nobody will report its landing, so this is it: standing at the field from now on, unless it is heard in the air again. */
     void touchDown(long now) {
         place(now);
-        downAt = fixAt + reachMs;
+        boolean rolled = landing != null;
+        downAt = fixAt + (rolled ? landing.airMs : reachMs);
+        landing = null;
         ground = true;
         onward = null;
         altFt = speedKt = climbFpm = 0;
-        lat = field.lat; lon = field.lon;
+        lat = rolled ? showLat : field.lat; lon = rolled ? showLon : field.lon;  // It has rolled out already.
         offLat = showLat - lat; offLon = showLon - lon;
         offAt = now;
         offMs = 900;
@@ -263,6 +313,7 @@ final class Plane {
     void settle(long now) { if (now - settledAt >= every) place(now); }
 
     private void place(long now) {
+        this.since = now - fixAt;
         long since = now - settledAt;
         settledAt = now;
         urgent = drill || squawk.equals("7500") || squawk.equals("7600") || squawk.equals("7700");
@@ -295,7 +346,7 @@ final class Plane {
 
     long age(long now) { return now - fixAt; }
 
-    private static final float SLOW_KT = 35;
+    static final float SLOW_KT = 35;
     boolean hovering;  // Slow, but clearly up: a helicopter over one place, or an airship.
 
     /** Many small aircraft never say that they are on the ground, so a slow one counts as down, unless it hovers. */

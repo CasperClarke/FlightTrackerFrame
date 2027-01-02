@@ -25,7 +25,7 @@ final class Plans {
     private static final int FILE = -1;  // Stops of the livery file, which the monthly job reads from the same sites. A new frame begins with them.
     private static final int[] ORDER = {LIVE, TIMETABLES, RADAR, CREW, SHORE, CARIBBEAN, FILE};  // Best first.
     static final String[] NAMES = {"Caribbean Shore Excursion Planner", "CruiseTimetables.com", "Cruise Port Live", "Crew Center", "OnShore", "Schiffsradar24"};
-    static final boolean[] on = {true, false, true, true, true, true};  // CruiseTimetables.com is off: it refused on December 31, 2026. Zack's list from there is in the livery file and stays.
+    static final boolean[] on = {true, false, true, false, true, true};  // CruiseTimetables.com is off: it refused on December 31, 2026. Zack's list from there is in the livery file and stays. Crew Center is off: it answered 307 to every frame that asked, until January 2, 2027, probably a check for programs. The monthly job still reads it for the livery file.
     static int most = 60;  // Pages of CruiseTimetables.com in a night, and of Crew Center, so that each of the 290 ships comes round about every five nights. The site refused a reader on December 31, 2026, after 108 pages at nine a minute.
     static boolean quiet = true;  // Nobody uses the frame, and it isn't getting an update. Pages are only read then.
     static final int FROM = 1, UNTIL = 5;  // The hours of the night on the frame's clock.

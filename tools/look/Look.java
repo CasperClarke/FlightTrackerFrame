@@ -296,14 +296,16 @@ public class Look {
         sea.draw(c, 368, 218, true, false, 0, 0, 0, dark, 0);
     }
 
-    /** gatun, or gatun,night,rain=Carnival Breeze@20 up: a place of ship_scenes.py or "sea", weather, a ship, the second and which way: up or down. */
+    /** gatun, or gatun,night,rain=Carnival Breeze@20 up: a place of ship_scenes.py, a port by its code (also tied or off: at the quay, at anchor) or "sea", weather, a ship, the second and which way: up or down. */
     private void scene(Canvas c, String name) throws Exception {
         String[] when = name.split("@"), f = when[0].split("="), words = f[0].split(",");
         List<String> how = Arrays.asList(words);
         float t = when.length > 1 ? Float.parseFloat(when[1]) : 8, dark = how.contains("night") ? 1 : 0;
         Scenic.Scene of = null;
         for (String[] l : Tables.of("scene")) if (l[0].equals(words[0])) of = new Scenic.Scene(l);
-        if (of == null && !words[0].equals("sea")) throw new IOException("no such scene: " + words[0]);
+        Ship.Port port = null;
+        for (Ship.Port p : Ship.readPorts(book.ports)) if (p.code.equals(words[0])) port = p;
+        if (of == null && port == null && !words[0].equals("sea")) throw new IOException("no such scene: " + words[0]);
         int[][] codes = {{51, 90}, {65, 100}, {75, 100}, {45, 60}, {95, 100}, {3, 100}, {2, 45}};
         int k = -1;
         for (int i = 0; i < 7; i++) if (how.contains(new String[] {"drizzle", "rain", "snow", "fog", "thunder", "gray", "clouds"}[i])) k = i;
@@ -316,7 +318,14 @@ public class Look {
         Bitmap land = of == null || of.drawing.equals("-") ? null : made("I" + of.drawing + "\t736", lines), glow = land == null || dark == 0 ? null : made("I" + of.drawing + "\t736\tlit", lines);
         long now = (long) (t * 1000);
         SeaArt sea = new SeaArt();
-        sea.side(side, lit, null, null);
+        Bitmap shore = null, lamps = null;
+        if (port != null && !port.shore.isEmpty()) { shore = made("I" + port.shore + "\t736", lines); lamps = dark == 0 ? null : made("I" + port.shore + "\t736\tlit", lines); }
+        else if (port != null) {
+            String key = ShipArt.land(port, new Lands(new FileInputStream(System.getProperty("repo") + "/assets/lands.bin"), new FileInputStream(System.getProperty("repo") + "/assets/coast.bin")).behind(port.lat, port.lon), 736);
+            shore = made(key, lines);
+            lamps = dark == 0 || !key.startsWith("ZLu") ? null : made(key + "\tlit", lines);
+        }
+        sea.side(side, lit, shore, lamps);
         ScenicArt place = new ScenicArt();
         if (of != null) place.set(of, land, glow, side, lit, dark, skies.dull(), now);
         c.scale(1.5f, 1.5f);
@@ -325,7 +334,7 @@ public class Look {
         paint.setShader(new LinearGradient(0, 0, 0, 218, Scene.high(dark), Scene.low(dark), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, 368, 218, paint);
         paint.setShader(null);
-        Scene.sail(c, sea, of == null ? null : place, skies, false, false, 1, 7, 9, how.contains("down") ? 330 : 150, dark, now);
+        Scene.sail(c, sea, of == null ? null : place, skies, how.contains("tied"), how.contains("off"), port == null ? 1 : 0.3f, 7, how.contains("tied") || how.contains("off") ? 0 : 9, how.contains("down") ? 330 : 150, dark, now);
     }
 
     // ------------------------------------------------------------ the check
