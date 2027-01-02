@@ -90,7 +90,7 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **An ordinary train at 100 mph looks wrong, and is.** Most lines allow 79 mph, and `Train.most()` holds it to that. The card shows the speed it is drawn with, and its next stop is the next one on the map (`Train.coming()`), even if the real train has left that one already.
 - **Zooming turns nothing and nothing jumps in size.** A train that is drawn miles long along its track points elsewhere at every zoom: half of them by 20 degrees or more. Its locomotive goes by the track right there (`Way.course()`), and the other vehicles bend only a little. Stations grow without a step.
 - **A stopped train's picture stands still,** all of it. Looking along the cars looks like a train that rolls.
-- **No news for five minutes, and city trains go.** They were only looked through when an answer came, so with the Wi-Fi or the service down they stood on the map until it was back.
+- **No news for five minutes, and city trains go.** They were only looked through when an answer came, so with the Wi-Fi or the service down they stood on the map until it was back. And no Wi-Fi isn't a refusal: they are asked for again within two minutes, and only a service that says no is left alone for up to half an hour.
 - **A station has one name on the map.** Where city trains share it with long-distance ones, `Railway` writes it, and before the smaller ones get theirs.
 - **"At the station" is one question,** `Train.at()`, for the map, the train's card and the station's. Amtraker has two codes for some stations (`Station.one`), railroads say "left" too early, and Brightline goes on expecting a train that stands at its last stop.
 

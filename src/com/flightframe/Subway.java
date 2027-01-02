@@ -169,7 +169,7 @@ final class Subway {
                     got = t.cars(c);
                 } catch (IOException | RuntimeException | OutOfMemoryError x) {
                     Log.i("FlightFrame", t.name + "'s trains: " + x);
-                    wait = x instanceof Net.HttpError ? ((Net.HttpError) x).waitMs : 0;
+                    wait = x instanceof Net.HttpError ? ((Net.HttpError) x).waitMs : UNHEARD;
                 }
                 final List<City.Car> found = got;
                 final City read = c;
@@ -177,7 +177,7 @@ final class Subway {
                 m.post(() -> {
                     e.asking = false;
                     e.city = read;
-                    if (found == null) { e.rest = Math.min(30 * MINUTE, Math.max(MINUTE, e.rest * 2)); e.askAt = SystemClock.elapsedRealtime() + Math.max(told, e.rest); return; }
+                    if (found == null) { e.rest = Math.min(told == UNHEARD ? 2 * MINUTE : 30 * MINUTE, Math.max(MINUTE, e.rest * 2)); e.askAt = SystemClock.elapsedRealtime() + Math.max(told, e.rest); return; }
                     e.rest = 0;
                     e.cars = found; e.at = SystemClock.elapsedRealtime();
                     version++;
@@ -277,7 +277,7 @@ final class Subway {
                 else { City.Stop s = of.byId.get(what.substring(1)); ahead = s == null ? new ArrayList<City.Due>() : by.leaving(of, s); }
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.i("FlightFrame", by.name + "'s trains: " + e);
-                wait = e instanceof Net.HttpError ? ((Net.HttpError) e).waitMs : 0;
+                wait = e instanceof Net.HttpError ? ((Net.HttpError) e).waitMs : UNHEARD;
             }
             final List<City.Car> found = all;
             final List<City.Due> then = ahead;
@@ -293,9 +293,11 @@ final class Subway {
         });
     }
 
-    /** Longer each time, up to half an hour, and a random part of it. */
+    private static final long UNHEARD = -1;  // Instead of how long to wait: it wasn't the service that said no, mostly the Wi-Fi is down.
+
+    /** Longer each time, up to half an hour, and a random part of it. Up to two minutes when nobody answered: once the Wi-Fi is back the trains should be too. */
     private void refused(long told) {
-        rest = Math.min(30 * MINUTE, Math.max(MINUTE, rest * 2));
+        rest = Math.min(told == UNHEARD ? 2 * MINUTE : 30 * MINUTE, Math.max(MINUTE, rest * 2));
         restUntil = SystemClock.elapsedRealtime() + Math.max(told, rest / 2 + random.nextInt((int) (rest / 2)) + MINUTE / 2);
     }
 
