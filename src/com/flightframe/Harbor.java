@@ -1161,11 +1161,11 @@ final class Harbor {
     /** The picture on a ship's card. The first time it appears when all of it is painted, not the pier before the ship. */
     private void look(Ship s, Ship.Place p, float left, float top, float less) {
         int across = Math.round(336 * m.unit), shore = Math.round(Scene.WIDE * m.unit), before = art.missing;
-        Ship.Port in = p.how == Ship.DOCKED || p.how == Ship.LATE ? p.in : null;
-        boolean dark = m.scene.dark(p.lat, p.lon, System.currentTimeMillis()) > 0;
-        Bitmap side = art.side(s, across), lit = dark ? art.lit(s, across) : null, land = art.shore(in, shore, false), lamps = dark ? art.shore(in, shore, true) : null;
-        Bitmap tender = p.anchored ? art.boat("tender", Math.round(SeaArt.BOAT * m.unit)) : null, pontoon = p.anchored ? art.boat("pontoon", Math.round(SeaArt.BOAT * m.unit)) : null;
         Scenic.Scene sight = sight(p);
+        Ship.Port in = sight == null ? behind(s, p) : null;
+        boolean dark = m.scene.dark(p.lat, p.lon, System.currentTimeMillis()) > 0;
+        Bitmap side = art.side(s, across), lit = dark ? art.lit(s, across) : null, land = art.behind(in, shore, false), lamps = dark ? art.behind(in, shore, true) : null;
+        Bitmap tender = p.anchored ? art.boat("tender", Math.round(SeaArt.BOAT * m.unit)) : null, pontoon = p.anchored ? art.boat("pontoon", Math.round(SeaArt.BOAT * m.unit)) : null;
         Bitmap scenery = sight == null ? null : art.sight(sight.drawing, shore, false), glow = sight == null || !dark ? null : art.sight(sight.drawing, shore, true);
         if (left > -1) { m.scene.boats(tender, pontoon); m.scene.sight(sight, scenery, glow); }
         if (left > -1) m.scene.show(s, p, side, lit, land, lamps, art.missing == before, left, top, less);
@@ -1173,6 +1173,27 @@ final class Harbor {
 
     /** The place worth seeing that a ship is sailing through, or null. */
     static Scenic.Scene sight(Ship.Place p) { return p.how == Ship.SAILING || p.how == Ship.STILL ? Scenic.at(p.lat, p.lon) : null; }
+
+    private static final double DOCKS_KM = 12, CLEAR_KM = 15;  // So close to a port it is behind the ship, and until so far away: one that lies right there doesn't go to and fro.
+    private String portOf = "";                               // The ship that had a port behind it last, and that port.
+    private Ship.Port portAt;
+
+    /** The port that is behind a ship: the one it lies in, or the one it is coming into or has just left. Null out at sea. */
+    Ship.Port behind(Ship s, Ship.Place p) {
+        Ship.Port at = null;
+        if (p.how == Ship.DOCKED || p.how == Ship.LATE) at = p.in;
+        else if (p.how == Ship.SAILING || p.how == Ship.STILL) {
+            Ship.Port had = portOf.equals(s.id()) ? portAt : null, from = s.origin();
+            double to = away(s.to, p, had), left = away(from, p, had);
+            if (Math.min(to, left) < 1) at = to <= left ? s.to : from;
+            else if (s.to == null || p.how == Ship.STILL) at = Ship.near(p.lat, p.lon, had == null ? DOCKS_KM : CLEAR_KM);  // Nobody said where to, or it waits outside another one.
+        }
+        portOf = s.id();
+        return portAt = at;
+    }
+
+    /** How far it is from a port, 1 where that is no longer behind it. */
+    private static double away(Ship.Port to, Ship.Place p, Ship.Port had) { return to == null ? 9 : Geo.km(p.lat, p.lon, to.lat, to.lon) / (to == had ? CLEAR_KM : DOCKS_KM); }
 
     /** Somebody touched the map here. Whether once or twice is known a moment later, enough to begin painting the ship. */
     void touched(float x, float y) {

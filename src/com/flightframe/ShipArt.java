@@ -120,6 +120,25 @@ final class ShipArt {
         return b;
     }
 
+    /** Whatever else the land is taken from: the kind of land behind a port, or 0 while that isn't known. */
+    interface Kinds { char behind(double lat, double lon); }
+    Kinds kinds = (lat, lon) -> 0;
+
+    /** The same, and behind a port without a drawing the landscape that passes behind aircraft there. */
+    Bitmap behind(Ship.Port p, int wide, boolean lit) {
+        if (p == null || !p.shore.isEmpty()) return shore(p, wide, lit);
+        char kind = kinds.behind(p.lat, p.lon);
+        if (kind == 0 || lit && kind != 'u') return null;  // Only the city has windows that shine.
+        fresh();
+        String key = land(p, kind, wide) + (lit ? "\tlit" : "");
+        Bitmap b = sides.get(key);
+        if (b == null) want(key);
+        return b;
+    }
+
+    /** Each port has another part of the landscape, so that two of them don't look the same. */
+    static String land(Ship.Port p, char kind, int wide) { return Scenery.landscape(kind) + "\t" + wide + "\t" + (p.code.hashCode() & 0xffff) % 1000; }
+
     /** What stands behind the ships in a port, its lower edge on the water, or null when it isn't painted yet or has no drawing. */
     Bitmap shore(Ship.Port p, int wide, boolean lit) {
         if (p == null || p.shore.isEmpty()) return null;
@@ -280,6 +299,10 @@ final class ShipArt {
             Bitmap b = shore(lines.get(f[0]), Integer.parseInt(f[1]), font, f.length > 2);
             return f.length > 2 ? soft(b) : b;
         }
+        if (key.startsWith("ZL")) {
+            Bitmap b = land(lines.get(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]), f.length > 3);
+            return f.length > 3 ? soft(b) : b;
+        }
         String shape = lines.get("W" + f[1]), own = lines.get(f[0]);
         if (shape == null) shape = lines.get("W" + Ship.PLAIN);
         return f.length > 3 ? soft(side(shape, own, Integer.parseInt(f[2]), font, true)) : side(shape, own, Integer.parseInt(f[2]), font, false);
@@ -316,6 +339,29 @@ final class ShipArt {
         c.scale(wide / 1000f, wide / 1000f);
         c.translate(0, 1000 * SHORE - DEEP);
         new Steps(c, font, lit).draw(new JSONArray(line.split("\t", 2)[1]), null);
+        return b;
+    }
+
+    private static final float LAND = 0.42f;  // How large a landscape is for the card, as behind an aircraft that flies low.
+
+    /** A landscape in place of a port's drawing, its ground on the water. from: where it begins; it goes on at its right edge as at its left one. */
+    static Bitmap land(String line, int wide, int from, boolean lit) throws JSONException {
+        Bitmap b = Bitmap.createBitmap(wide, Math.round(wide * SHORE), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        float k = LAND * wide / Scene.WIDE;
+        JSONArray steps = new JSONArray(line.split("\t", 4)[2]);
+        c.translate(0, b.getHeight());
+        c.scale(k, k);
+        c.translate(-from, -Scenery.GROUND);
+        for (int i = 0; i < 2; i++) {
+            c.save();
+            c.clipRect(0, -1000, Scenery.WIDE, Scenery.GROUND);
+            Steps all = new Steps(c, null, lit);
+            all.pale = 256;  // The far city's windows are as pale as all of it.
+            all.draw(steps, null);
+            c.restore();
+            c.translate(Scenery.WIDE, 0);
+        }
         return b;
     }
 

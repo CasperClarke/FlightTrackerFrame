@@ -33,7 +33,7 @@ Never edit `assets/liveries.txt`. `python tools/make_liveries.py` builds it from
 | `I` | what stands behind the ships in a port, and at a place worth seeing (`at-...`) | `ship_shores.py`, `ship_scenes.py` |
 | `Q scene`, `Q pass` | places worth seeing at sea, what moves there, and how ships sail through | `ship_scenes.py`; see [LIVERIES.md](../../LIVERIES.md#places-worth-seeing) |
 | `X`, `Y` | locomotives and cars, and which route usually runs what | `trains.py` |
-| `ZL`, `ZP`, `ZR` | what passes behind a train, the far part also behind an aircraft, and platforms | `landscapes.py` |
+| `ZL`, `ZP`, `ZR` | what passes behind a train, the far part also behind an aircraft and behind ships in ports without a drawing, and platforms | `landscapes.py` |
 | `U` | what passes behind an aircraft: airports, runway, apron, fields, sea, clouds | `airside.py` |
 | `ZS`, `ZT` | stations, and the tracks between them | `tracks.txt`, made with `tools/tracks/` |
 | `ZV` | routes of trains where the world tour stops | `trains.py` |
