@@ -15,6 +15,8 @@ final class Plane {
     long fixAt;  // elapsedRealtime of the position.
     float altFt = Float.NaN, speedKt = Float.NaN, trackDeg = Float.NaN, climbFpm = Float.NaN;
     boolean ground;
+    float baroFt = Float.NaN, setHpa = Float.NaN;  // Its height by the standard air pressure, as it was sent, and the pressure its pilots have set.
+    boolean byPressure;  // altFt comes from baroFt. What the real pressure makes of it: Pressure.
     Airports.Airport field;  // Where it was about to touch down at its last report, or null.
     long reachMs;      // How long after that report it gets there.
     long downAt;       // When it must have landed, for one that went quiet just before: nobody heard it on the ground. Else 0.
@@ -95,6 +97,7 @@ final class Plane {
                     p.altFt = p.ground ? 0 : (float) number(alt);
                     break;
                 }
+                case "nav_qnh": p.setHpa = (float) number(in); break;
                 case "alt_geom": geometric = (float) number(in); break;
                 case "gs": p.speedKt = (float) number(in); break;
                 case "track": p.trackDeg = (float) number(in); break;
@@ -110,7 +113,9 @@ final class Plane {
         if (p.hex.isEmpty() || !(Math.abs(p.lat) <= 90) || !(Math.abs(p.lon) <= 180)) return null;
         // Some aircraft send a mistyped tail number: one flew as "N5000000". The registry's one is right.
         if (!p.reg.isEmpty() && p.callsign.startsWith("N") && OWN_CALL.matcher(p.callsign).matches()) p.callsign = p.reg;
-        if (Float.isNaN(p.altFt)) p.altFt = geometric;
+        p.baroFt = p.altFt;
+        p.byPressure = !Float.isNaN(p.altFt);
+        if (!p.byPressure) p.altFt = geometric;
         if (Float.isNaN(p.trackDeg)) p.trackDeg = Float.isNaN(trueHeading) ? magnetic : trueHeading;
         if (Float.isNaN(p.climbFpm)) p.climbFpm = geometricRate;
         p.fixAt = receivedAt - (long) (Math.max(0, Double.isNaN(seen) ? 0 : seen) * 1000);
@@ -131,6 +136,9 @@ final class Plane {
         try { return s.isEmpty() ? Double.NaN : Double.parseDouble(s); } catch (NumberFormatException e) { return Double.NaN; }
     }
 
+    /** Its height as it was sent. Paths are kept in that: what is downloaded of them can't be corrected any more. */
+    float sentFt() { return byPressure ? baroFt : altFt; }
+
     /** Takes in a newer report of the same aircraft. */
     void update(Plane n) { update(n, SystemClock.elapsedRealtime()); }
 
@@ -146,7 +154,7 @@ final class Plane {
             reachMs = downAt = 0;
             field = valley = null;
             guessed = false;
-            altFt = n.altFt; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
+            altFt = n.altFt; baroFt = n.baroFt; setHpa = n.setHpa; byPressure = n.byPressure; speedKt = n.speedKt; climbFpm = n.climbFpm; ground = n.ground;
             if (!Float.isNaN(n.trackDeg)) trackDeg = n.trackDeg;
             if (!n.callsign.isEmpty()) callsign = n.callsign;
             if (!n.reg.isEmpty()) reg = n.reg;

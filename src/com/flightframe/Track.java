@@ -110,7 +110,7 @@ final class Track {
     void append(Plane p, double t) {
         if (t <= lastT + 1) return;
         sends(p.drill ? Distress.GENERAL : p.squawk, t);
-        Fix f = new Fix(t, p.lat, p.lon, p.ground ? 0 : air(p.altFt));
+        Fix f = new Fix(t, p.lat, p.lon, p.ground ? 0 : air(p.sentFt()));
         fixes.add(f);
         line.add(f);
         lastT = t;

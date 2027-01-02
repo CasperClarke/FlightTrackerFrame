@@ -122,7 +122,7 @@ final class Tracker implements Feed.Listener {
         flights = new Flights(feed::ask, () -> routeFor = "");
         landings = new Landings(prefs, flights, feed::ask);
         landings.log = log;
-        reports = new Reports(flights, feed::askWeather);
+        reports = new Reports(flights, feed::askWeather, pressure);
         ways = new Ways(feed::ask);
         tailsChanged();
     }
@@ -820,10 +820,23 @@ final class Tracker implements Feed.Listener {
 
     // ------------------------------------------------------------ reports
 
+    private final Pressure pressure = new Pressure();
+    private static final float LOW_FT = 12000;
+
+    /** Once it is low, one that is followed or watched is worth the weather report of an airport near it, if no other aircraft tells the air pressure. */
+    private void askPressure(Plane p, long now) {
+        if (p.ground || p.wide || !p.byPressure || airports == null || p.climbFpm > 250 || !(p.above < LOW_FT) || !Float.isNaN(pressure.feet(p.lat, p.lon, now))) return;
+        Airports.Airport a = airports.best(p.lat, p.lon, 60, false, (b, km) -> b.kind == 'N' ? km + 20 : km);
+        if (a != null) reports.tick(a);
+    }
+
     private Plane take(Plane n) {
         Plane p = planes.get(n.hex);
         boolean was = p != null && p.airborne();
         if (p == null) { n.update(n); planes.put(n.hex, n); p = n; } else p.update(n);
+        long at = SystemClock.elapsedRealtime();
+        pressure.hear(p);
+        pressure.correct(p, airports, at);
         p.hovering = p.hovers(airports, was);
         distress.seen(p);
         boolean chosen = p == followed || p == selected;
@@ -838,6 +851,7 @@ final class Tracker implements Feed.Listener {
             if (a != null) p.approaching(a); else if (looksFor(p)) p.valley = Stage.valley(p, airports, bound(p), top(p));
         }
         if (chosen && airports != null) p.above = airports.above(p.lat, p.lon, p.altFt);
+        if (tracked && looksFor(p)) askPressure(p, at);
         if (tracked) heard(p, looked);
         if (p == followed) followReport(p);
         Track path = path(p);
@@ -862,7 +876,7 @@ final class Tracker implements Feed.Listener {
         if (p.wide || p.downAt > 0 || p.guessed || airports == null) return;
         if (p.rounds == null) p.rounds = new GoArounds();
         p.rounds.sure = GoArounds.sure(p.category);
-        p.rounds.add(new Track.Fix((System.currentTimeMillis() - p.age(SystemClock.elapsedRealtime())) / 1000.0, p.lat, p.lon, p.ground ? 0 : Track.air(p.altFt)), airports);
+        p.rounds.add(new Track.Fix((System.currentTimeMillis() - p.age(SystemClock.elapsedRealtime())) / 1000.0, p.lat, p.lon, p.ground ? 0 : Track.air(p.sentFt())), airports);
     }
 
     /** Where it went around on this flight, oldest first. The path knows more than the reports: it began before the frame looked. */
@@ -1137,6 +1151,7 @@ final class Tracker implements Feed.Listener {
     @Override public void onNearby(List<Plane> list) {
         if (!planesOn) return;  // Asked for before they were switched off. The same below.
         answered();
+        for (Plane p : list) pressure.hear(p);  // What one says also goes for those before it.
         for (Plane p : list) take(p);
         version++;
         updateBoards();
