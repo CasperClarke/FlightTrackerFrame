@@ -1,13 +1,13 @@
 package com.flightframe;
 import java.util.*; import android.os.*; import org.junit.*;
 /** A ship at places worth seeing: its card has the place behind it, and the weather there. */
-public class PlaceTest extends StayTest {
+public class PlaceTest extends StayBase {
   Scenic.Scene sight() throws Exception { return (Scenic.Scene) get(map.scene, Scene.class, "sight"); }
   String shown() throws Exception { Scenic.Scene s = sight(); return s == null ? "-" : s.id; }
   /** There at once: a ship that moved that far would first sail over. */
   void at(double lat, double lon, float knots, float course) throws Exception {
     Ship old = ship; do ship = Ship.all.get(next++ % Ship.all.size()); while (ship == old);
-    ship.report(lat, lon, knots, course, course, 0, "CRPAS", 0, System.currentTimeMillis(), null);
+    heard(ship, lat, lon, knots, course, course, 0, "CRPAS", 0, System.currentTimeMillis());
     for (String f : new String[] {"glides", "places"}) ((Map<?, ?>) get(map.harbor, Harbor.class, f)).clear(); map.pick(ship.id()); }
   private int next;
   /** Until its picture is painted, which takes real time, and a few seconds of what moves in it. */
