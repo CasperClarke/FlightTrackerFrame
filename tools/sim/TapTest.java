@@ -87,7 +87,7 @@ public class TapTest extends Base {
         for (int i = 0; i < 100 && ships && Ship.all.isEmpty(); i++) wait_(100);
         if (ships) for (Ship s : Ship.all) {  // Every sixth one lies or sails near one of the places.
             int n = Ship.all.indexOf(s);
-            if (n % 6 == 0) s.report(PLACES[n / 6 % 6][0] + n % 5 * 0.05, PLACES[n / 6 % 6][1] + n % 7 * 0.05, n % 12 == 0 ? 0 : 15, 90, 90, 0, "USMIA", 0, System.currentTimeMillis(), null);
+            if (n % 6 == 0) heard(s, PLACES[n / 6 % 6][0] + n % 5 * 0.05, PLACES[n / 6 % 6][1] + n % 7 * 0.05, n % 12 == 0 ? 0 : 15, 90, 90, 0, "USMIA", 0, System.currentTimeMillis());
         }
         Random r = new Random(seed);
         int w = root.getWidth(), h = root.getHeight();

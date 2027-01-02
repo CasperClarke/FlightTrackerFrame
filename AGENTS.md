@@ -26,7 +26,7 @@ On Linux, or on Windows in WSL (on Windows itself, `build.ps1` builds the app):
 ```bash
 bash tools/build.sh             # build/flight-frame.apk. The first time it gets about 1 GB into /tmp/flightframe-look
 bash tools/checks/run.sh        # the rules, seconds
-bash tools/sim/sim.sh StayTest  # the app on a simulated Android 6, a few minutes
+bash tools/sim/sim.sh StayTest  # the app on a simulated Android 6. Without a name: all, 4 minutes
 git status                      # has to be clean: none of these change the repository
 ```
 

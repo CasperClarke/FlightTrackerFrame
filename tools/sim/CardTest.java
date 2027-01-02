@@ -16,7 +16,7 @@ public class CardTest extends Base {
     double was = (Double) of("near"); pass(2); is("the ground slides", (Double) of("near") > was, true);
     at(13, 0, 0).ground = true; now.get(0).altFt = 0; report(); pass(100); is("parked", Stage.of(tr.followed == null ? now.get(0) : tr.followed, tr.airports), Stage.PARKED); is("on the ground", of("height"), 0f); is("parked: once a second", rest(), 1000L); is("at the large airport", ((Airports.Airport) of("field")).code, "KSFO");
     was = (Double) of("near"); pass(2); is("nothing slides", (Double) of("near") == was, true);
-    Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(24, -79, 0, 90, 90, 0, "BSNAS", 0, System.currentTimeMillis(), null); prefs().ships = true; float left = map.scene.getTranslationX(); map.pick(s.id()); pass(8);
+    Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; heard(s, 24, -79, 0, 90, 90, 0, "BSNAS", 0, System.currentTimeMillis()); prefs().ships = true; float left = map.scene.getTranslationX(); map.pick(s.id()); pass(8);
     is("a ship's picture is at the same place", map.scene.getTranslationX(), left); idle(185000); is("the plane's pictures are gone after a while", kept(), 0); end("picture"); }
   /** What the weather does to the picture at a height: gray sky, and how dull it is far away. Both 0: none of it is there. */
   String weather(int alt, int climb) throws Exception { at(alt, alt == 0 ? 0 : 300, climb).ground = alt == 0; report(); set(air(), PlaneScene.class, "of", ""); pass(3); rest(); Skies s = (Skies) of("skies"); return (s.gray() > 0) + " " + (s.dull() > 0); }

@@ -93,7 +93,7 @@ public class PlanesTest extends Base {
         for (int i = 0; i < 100 && Ship.all.isEmpty(); i++) wait_(100);
         Ship s = null;
         for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o;
-        s.report(24, -79, 0, 90, 90, 0, "BSNAS", 0, System.currentTimeMillis(), null);
+        heard(s, 24, -79, 0, 90, 90, 0, "BSNAS", 0, System.currentTimeMillis());
         map.pick(s.id());
         pass(8);
         float zoom = (Float) f("zoom");

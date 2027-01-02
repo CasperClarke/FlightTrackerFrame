@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 14 checks of what still changes: the world tour, trains, city trains, roads, ships' schedules, places worth seeing, searches, requests, sounds | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 12 checks of what still changes: the world tour, trains, city trains, roads, ships' schedules, places worth seeing, searches, requests | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
@@ -44,11 +44,13 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 ## 2. Behavior
 
 ```bash
-bash tools/sim/sim.sh build              # after every change
-JOBS=3 bash tools/sim/sim.sh release     # before every release: 16 tests, about 2 minutes
-JOBS=3 bash tools/sim/sim.sh             # everything: 98 tests, about 7 minutes with 4 cores. 2 GB of memory for each job
-bash tools/sim/sim.sh StayTest port      # one
+bash tools/sim/sim.sh release         # before every release: 16 tests, about 1 minute
+bash tools/sim/sim.sh                 # everything: 85 tests, about 4 minutes with 4 cores. 1.5 GB of memory for each at a time, $JOBS at a time
+bash tools/sim/sim.sh StayTest        # those of one class
+bash tools/sim/sim.sh StayTest port   # one
 ```
+
+It compiles by itself when something changed. **What passed isn't run again until the app or that test changes:** after everything, `release` has nothing left to do, and after a commit that only raises the version's number neither has. `AGAIN=1` in front runs them anyway.
 
 | Test | What it goes through |
 |---|---|
@@ -64,14 +66,16 @@ bash tools/sim/sim.sh StayTest port      # one
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
 | `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |
 | `TapTest` | presses everything there is, with ships on, with ships off, with aircraft off, and upright |
+| `PermitTest` | Pittsburgh's terms: nothing is asked before they are accepted |
+| `RoadsTest` | interstates and roads on the map |
 | `PlanesTest` | aircraft switched off and on: what it lets go of, what stays, and its settings page |
 
-Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `touch`, `wait_`, `is(what, seen, expected)`.
+Write a new one by copying the nearest. `Base.java` has the helpers: a made-up sky, `heard` for a ship, `touch`, `wait_`, `is(what, seen, expected)`. What several classes need goes into a class without tests, like `StayBase` and `TourBase`: **never let a test class extend another one**, or JUnit runs the other's tests once more with it.
 
 - **The simulator doesn't drive the map by itself.** `Eye.java` draws it, and `GlShadow.java` plays a graphics chip that accepts everything. `GL=broken bash tools/sim/sim.sh` tries the way without the chip.
 - **Ships are estimated in real seconds,** so a ship test really has to wait. Count ships and ports from the same `assets` the app was built with.
 - **Give a test class a name that no class of the app has.** Both are in one package, and the test's would replace the app's.
-- **Something failed while many ran at once?** Run it alone, three times, before you believe it.
+- **Something fails now and then?** Don't run it until it passes, find out why: run it 10 times at once, and it mostly fails for sure. What it was so far: a ship reported without `heard` is only in its place up to ten real seconds later, and the tour left it again.
 - **Once with ships on, once with ships off.** A tap on empty water crashed 1.14.0's first build only with ships on.
 
 ## 3. Drawings and the livery file
@@ -124,7 +128,7 @@ Look at: the map at dusk (day and night pictures at once take the most memory), 
 
 The short set, on the commit that will be released:
 
-1. `bash tools/checks/run.sh`, `JOBS=3 bash tools/sim/sim.sh release` and `bash tools/look/look.sh check`. Then what the table at the top names for the parts that changed.
+1. `bash tools/checks/run.sh`, `bash tools/sim/sim.sh release` and `bash tools/look/look.sh check`, each with what the table at the top names for the parts that changed. Once, on the finished code: if nothing but the version's number changed since they passed, they count.
 2. The app's file: `unzip -l build/flight-frame.apk` shows no `\` in a name, and `python3 tools/check_api.py` says `all exist`.
 3. An emulator with the version before, settings changed, tails and ships watched. Install the new one over it: all of that is still there, and it starts. This is both the update and the start with old settings.
 4. On the same emulator `emulator.sh busy 60` and `emulator.sh memory`: nothing crashed, and the memory comes down again.
@@ -150,3 +154,16 @@ Removed after 1.21.0. As far as we know none had failed since 1.17.0, and the co
 | `StepTest` `home`, `airport`, `atSea`, `cozumelFlying`, `crowdFlying`, `listsUpright`, `wayUpright`, `oldSpot`, `wild1`, `wild2`; `KeepTest` `home` | `-` and `+` in more places | the same as the ones that stay, and `TapTest` presses everything |
 | `TourTest` `button4`, `failing`, `flight`, `nextNone`, `placePlane`, `redraw`, `staySetting`, `tapButtonMine`, `tapSetting`, `tapSettingShip`, `watchSetting` | the world tour | variants of a test that stays |
 | `TourTest` `look` | | only printed, checked nothing |
+
+Removed after 1.23.0, by the same rule. They are all in 1.23.0: `git checkout v1.23.0 -- tools/checks/SpaceChecks.java`, or copy the one method from `git show v1.23.0:tools/sim/TourTest.java`.
+
+| Gone | Belongs to | Why |
+|---|---|---|
+| `AnnouncerChecks`, `SpaceChecks` | `Announcer`, `Launch`, `Orbit`, `Rocket`, `Homecoming` | code unchanged since before 1.17.0 |
+| `KeepTest` `coast` | the automatic zoom behind ships, in `Harbor` | code unchanged since 1.15.0. It failed 3 of 8 times on 1.22.0 (#43) and never in 25 on 1.23.0; probably for the reason under "Something fails now and then?", which wasn't proven |
+| `StepTest` `cozumel`, `miami`, `tour`, `upright` | `-` and `+` at ports and ships | `crowd` presses them at a port and its ships, `TapTest` `upright` presses everything |
+| `TourTest` `count` | how much the tour asks | only printed the numbers. `usual`, `chosen` and `listed` check them |
+| `TourTest` `tapButton`, `tapButtonShip`, `watchButton` | Follow and Watch on another card during the tour | `stayButton` and `picked` do the same |
+| `TourTest` `pickedShip` | a ship picked during the tour | `ships` and `search` do the same |
+| `TourTest` `back` | a stop that is quiet for a while | `early` does the same, but for the moment it is heard again |
+| `TourTest` `takesOff`; `RecallTest` `landed` | a stop that takes off or lands | `RecallTest` `events` is the same flight with more to check; `lands` now also looks at the list |
