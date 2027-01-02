@@ -28,7 +28,7 @@ final class Subway {
     private static final int TEXT = MapView.TEXT, SOFT = MapView.SOFT;
     private static final float GONE = MapView.GONE;
     private static final float FROM = 8.5f, STOPS = 11, NAMES = 12.5f, LABELS = 14.5f;  // Zooms from which on there are trains, stations, their names, and where each train goes.
-    static final long MINUTE = 60000, EACH = 30000, DROWSY = 2 * MINUTE, FORGET = 3 * MINUTE, GAP = 6000;
+    static final long MINUTE = 60000, EACH = 30000, DROWSY = 2 * MINUTE, FORGET = 3 * MINUTE, GAP = 6000, SILENT = 5 * MINUTE;
     private static final long FOLLOW_MS = 30 * MINUTE, STATION_MS = 20 * MINUTE, LOOK_MS = 5 * MINUTE;
 
     private final MapView m;
@@ -47,7 +47,7 @@ final class Subway {
     private String duesOf = "";               // The trip or station they are of, as in wanted().
     private boolean loading, asking;
     private int round, version;               // round: answers to questions from before it was let go don't count.
-    private long askAt, dueAt, restUntil, rest, seenAt, loadAt, cardAt = -MINUTE;
+    private long askAt, dueAt, restUntil, rest, seenAt, loadAt, tookAt, cardAt = -MINUTE;
     private String last = "";                 // What the one that is followed was called.
     private Object zone;
 
@@ -83,8 +83,21 @@ final class Subway {
 
     private Transit there() { return Transit.at(Geo.x(m.centerLon()), Geo.y(m.centerLat()), m.w / m.scale() / 2, m.h / m.scale() / 2); }
 
+    // Asked for several times in every drawing, and the map stands still nearly all day.
+    private int inViewOf = -1;
+    private City inViewCity;
+    private float inViewW, inViewH;
+    private boolean inView;
     /** Whether any of it can be on the screen. Before the file was read, roughly. */
     private boolean inView() {
+        if (inViewOf != m.view() || inViewCity != city || inViewW != m.w || inViewH != m.h) {
+            inViewOf = m.view(); inViewCity = city; inViewW = m.w; inViewH = m.h;
+            inView = look();
+        }
+        return inView;
+    }
+
+    private boolean look() {
         if (zoom() < FROM) return false;
         double wide = m.w / m.scale() / 2, high = m.h / m.scale() / 2, x = Geo.x(m.centerLon()), y = Geo.y(m.centerLat());
         if (city != null) return x + wide > city.west && x - wide < city.east && y + high > city.north && y - high < city.south;
@@ -110,8 +123,10 @@ final class Subway {
         if (seen && city == null && !loading && real >= loadAt) load(want != null ? want : there());
         if (city == null) { if (mine(m.tracker.guest) && !loading) m.tracker.guestOver("That train is out of sight"); return; }
         if (!dressing && m.tracker.livery != null && metroOf != m.tracker.livery.era) dress();
-        City.Car looked = car(m.tracker.guest);
         if (seen) ask(wanted(), real);
+        boolean silent = !cars.isEmpty() && real - tookAt > SILENT;
+        if (silent) { cars = Collections.emptyList(); byId.clear(); version++; m.refresh(); }  // Else they would stand on the map for as long as the service or the Wi-Fi is down.
+        City.Car looked = car(m.tracker.guest);
         if (!mine(m.tracker.guest)) return;
         long since = real - m.tracker.guestAt;
         City.Stop here = stop(m.tracker.guest);
@@ -119,7 +134,7 @@ final class Subway {
             if (since > STATION_MS && !m.tracker.resting() || since > LOOK_MS && real - m.tracker.touchedAt > LOOK_MS && m.tracker.watchedUp()) m.tracker.guestOver("Enough of the station");
             return;
         }
-        if (looked == null) m.tracker.guestOver(last.isEmpty() ? "That train isn't running" : last + " has finished its trip");
+        if (looked == null) m.tracker.guestOver(silent ? "No word from " + from.name + "'s trains" : last.isEmpty() ? "That train isn't running" : last + " has finished its trip");
         else if (since > FOLLOW_MS || since > LOOK_MS && real - m.tracker.touchedAt > LOOK_MS && m.tracker.watchedUp()) m.tracker.guestOver("Enough of the " + name(looked));
         else last = name(looked);
     }
@@ -154,7 +169,7 @@ final class Subway {
                     got = t.cars(c);
                 } catch (IOException | RuntimeException | OutOfMemoryError x) {
                     Log.i("FlightFrame", t.name + "'s trains: " + x);
-                    wait = x instanceof Net.HttpError ? ((Net.HttpError) x).waitMs : 0;
+                    wait = x instanceof Net.HttpError ? ((Net.HttpError) x).waitMs : UNHEARD;
                 }
                 final List<City.Car> found = got;
                 final City read = c;
@@ -162,7 +177,7 @@ final class Subway {
                 m.post(() -> {
                     e.asking = false;
                     e.city = read;
-                    if (found == null) { e.rest = Math.min(30 * MINUTE, Math.max(MINUTE, e.rest * 2)); e.askAt = SystemClock.elapsedRealtime() + Math.max(told, e.rest); return; }
+                    if (found == null) { e.rest = Math.min(told == UNHEARD ? 2 * MINUTE : 30 * MINUTE, Math.max(MINUTE, e.rest * 2)); e.askAt = SystemClock.elapsedRealtime() + Math.max(told, e.rest); return; }
                     e.rest = 0;
                     e.cars = found; e.at = SystemClock.elapsedRealtime();
                     version++;
@@ -178,7 +193,7 @@ final class Subway {
     int[] busy(String id) {
         Transit t = Transit.of(id);
         Ear e = ears.get(t);
-        List<City.Car> all = t == from && city != null && !cars.isEmpty() ? cars : e != null && e.at > 0 && SystemClock.elapsedRealtime() - e.at < 5 * MINUTE ? e.cars : null;
+        List<City.Car> all = t == from && city != null && !cars.isEmpty() ? cars : e != null && e.at > 0 && SystemClock.elapsedRealtime() - e.at < SILENT ? e.cars : null;
         if (all == null) return null;
         String code = id.substring(2 + t.tag.length());
         int[] n = new int[2];
@@ -198,7 +213,7 @@ final class Subway {
         if (from != null) from.forget();
         from = null; zone = null;
         city = null; metro = null; cars = Collections.emptyList(); dues = Collections.emptyList();
-        byId.clear(); spots.clear();
+        byId.clear(); spots.clear(); places.clear(); placedCity = null; placedView = -1;
         duesOf = "";
         loading = asking = dressing = false;
         metroOf = -1;
@@ -262,7 +277,7 @@ final class Subway {
                 else { City.Stop s = of.byId.get(what.substring(1)); ahead = s == null ? new ArrayList<City.Due>() : by.leaving(of, s); }
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.i("FlightFrame", by.name + "'s trains: " + e);
-                wait = e instanceof Net.HttpError ? ((Net.HttpError) e).waitMs : 0;
+                wait = e instanceof Net.HttpError ? ((Net.HttpError) e).waitMs : UNHEARD;
             }
             final List<City.Car> found = all;
             final List<City.Due> then = ahead;
@@ -278,14 +293,17 @@ final class Subway {
         });
     }
 
-    /** Longer each time, up to half an hour, and a random part of it. */
+    private static final long UNHEARD = -1;  // Instead of how long to wait: it wasn't the service that said no, mostly the Wi-Fi is down.
+
+    /** Longer each time, up to half an hour, and a random part of it. Up to two minutes when nobody answered: once the Wi-Fi is back the trains should be too. */
     private void refused(long told) {
-        rest = Math.min(30 * MINUTE, Math.max(MINUTE, rest * 2));
+        rest = Math.min(told == UNHEARD ? 2 * MINUTE : 30 * MINUTE, Math.max(MINUTE, rest * 2));
         restUntil = SystemClock.elapsedRealtime() + Math.max(told, rest / 2 + random.nextInt((int) (rest / 2)) + MINUTE / 2);
     }
 
     private void took(List<City.Car> found) {
         long now = System.currentTimeMillis();
+        tookAt = SystemClock.elapsedRealtime();
         List<City.Car> out = new ArrayList<>();
         for (City.Car c : found) if (now - c.at < City.OLD) { c.on(byId.get(c.id), now); out.add(c); }
         City.Car looked = car(m.tracker.guest);
@@ -314,37 +332,65 @@ final class Subway {
         return new double[] {wx - (wide ? 90 : 0) / scale, wy + (wide ? 10 : 150) / scale, zoom, wide ? -90 : 0, wide ? 10 : 150};
     }
 
-    private final List<Object[]> spots = new ArrayList<>();  // What is drawn: a train, where.
-    private final List<Object[]> places = new ArrayList<>(); // And the stations.
-    private float[] line = new float[1024];
+    private final List<City.Car> spots = new ArrayList<>();  // The trains that were drawn, at sx and sy.
+
+    /** A station on the screen. */
+    private static final class Place {
+        final City.Stop stop; final float x, y, half;  // half: of its name's width.
+        boolean named;             // Railway writes its name: long-distance trains stop there too.
+        final MapView.Word word = new MapView.Word();
+        Place(City.Stop stop, float x, float y, float half) { this.stop = stop; this.x = x; this.y = y; this.half = half; }
+    }
+    // While the map stands still, which it does nearly all day, lines and stations stay as they were placed.
+    private final List<Place> places = new ArrayList<>();
+    private float[] line = new float[1024];       // For Canvas.drawLines, one piece after the other.
+    private int[] ends = new int[64];             // Where each piece ends in it, and its color and width.
+    private int pieces, placedView = -1;
+    private City placedCity;
+    private Rails placedRails;
+    private Ground.Strip kept;                    // The lines as they were drawn.
+    private float placedW, placedH;
 
     void draw(Canvas c) {
         spots.clear();
-        places.clear();
-        if (city == null || !inView()) return;
+        if (city == null || !inView()) { placedView = -1; places.clear(); return; }
         double zoom = zoom();
         long now = System.currentTimeMillis();
-        lines(c, zoom);
-        if (zoom >= STOPS) stations(c, zoom);
+        boolean keep = false;
+        if (placedView != m.view() || placedCity != city || placedRails != m.railway.rails() || placedW != m.w || placedH != m.h) {
+            placedView = m.view(); placedCity = city; placedRails = m.railway.rails(); placedW = m.w; placedH = m.h;
+            placeLines(zoom);
+            placeStations(zoom);
+            kept = null;
+        } else if (kept == null) keep = true;
+        if (!Ground.again(c, kept)) {
+            int mark = Ground.mark(c);
+            paint.setStyle(Paint.Style.STROKE);
+            for (int i = 0, n = 0; i < pieces; n = ends[3 * i++]) { paint.setColor(ends[3 * i + 1]); paint.setStrokeWidth(ends[3 * i + 2] / 100f); c.drawLines(line, n, ends[3 * i] - n, paint); }
+            paint.setStyle(Paint.Style.FILL);
+            if (keep) kept = Ground.strip(c, mark);
+        }
+        stations(c, zoom);
         City.Car looked = car(m.tracker.guest);
+        kmPerPx = Geo.kmPerPx(m.centerLat(), zoom);
         for (City.Car one : cars) if (one != looked) car(c, one, zoom, now, false);
         if (looked != null) car(c, looked, zoom, now, true);
-        if (zoom >= NAMES) names(c);
     }
 
-    private void lines(Canvas c, double zoom) {
+    private void placeLines(double zoom) {
         double scale = m.scale(), x = Geo.x(m.centerLon()), y = Geo.y(m.centerLat()), wide = m.w / scale / 2, high = m.h / scale / 2;
-        paint.setStyle(Paint.Style.STROKE);
+        int n = 0;
+        pieces = 0;
         for (City.Piece p : city.pieces) {
             if (x + wide < p.west || x - wide > p.east || y + high < p.north || y - high > p.south) continue;
-            int n = 0, last = p.x.length - 1;
+            int from = n, last = p.x.length - 1;
             float ax = m.sx(p.x[0], p.y[0]), ay = m.sy(p.x[0], p.y[0]), thick = (zoom < 10 ? 1.8f : zoom < 12 ? 2.6f : 3.6f) * (p.thin ? 0.75f : 1), side = p.side * thick;
             float cx = GONE, cy = 0;                                  // Where the last segment ended, beside the track.
             for (int i = 1; i <= last; i++) {
                 float bx = m.sx(p.x[i], p.y[i]), by = m.sy(p.x[i], p.y[i]);
                 if (ax == GONE || bx == GONE) { ax = bx; ay = by; cx = GONE; continue; }
                 if (i < last && Math.abs(bx - ax) + Math.abs(by - ay) < 4) continue;  // Nobody sees a bend that small.
-                float long1 = (float) Math.hypot(bx - ax, by - ay), dx = long1 == 0 ? 0 : -(by - ay) / long1 * side, dy = long1 == 0 ? 0 : (bx - ax) / long1 * side;
+                float long1 = (float) Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)), dx = long1 == 0 ? 0 : -(by - ay) / long1 * side, dy = long1 == 0 ? 0 : (bx - ax) / long1 * side;
                 if (Math.max(ax, bx) > -12 && Math.min(ax, bx) < m.w + 12 && Math.max(ay, by) > -12 && Math.min(ay, by) < m.h + 12) {
                     if (n + 8 > line.length) line = java.util.Arrays.copyOf(line, 2 * line.length);
                     if (side != 0 && cx != GONE) { line[n++] = cx; line[n++] = cy; line[n++] = ax + dx; line[n++] = ay + dy; }  // Around the bend.
@@ -352,43 +398,50 @@ final class Subway {
                 } else cx = GONE;
                 ax = bx; ay = by;
             }
-            if (n == 0) continue;
-            paint.setStrokeWidth(thick);
-            paint.setColor(p.color & 0xffffff | 0xb0000000);
-            c.drawLines(line, 0, n, paint);
+            if (n == from) continue;
+            if (3 * pieces + 3 > ends.length) ends = java.util.Arrays.copyOf(ends, 2 * ends.length);
+            ends[3 * pieces] = n; ends[3 * pieces + 1] = p.color & 0xffffff | 0xb0000000; ends[3 * pieces++ + 2] = Math.round(thick * 100);
         }
-        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void placeStations(double zoom) {
+        places.clear();
+        if (zoom < STOPS) return;
+        for (City.Stop s : city.stops) {
+            float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
+            if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10 || !s.city && zoom < STOPS + 0.5) continue;
+            places.add(new Place(s, x, y, zoom < NAMES ? 0 : width(s.name) * 12.5f / 28 + 3));
+        }
+        if (zoom >= NAMES && placedRails != null) for (Rails.Station s : placedRails.stations) {
+            City.Stop same = s.twin || m.far(s.x, s.y, 60) ? null : city.beside(s.lat, s.lon);
+            if (same != null) for (Place p : places) if (p.stop == same) p.named = true;
+        }
     }
 
     private void stations(Canvas c, double zoom) {
         City.Stop chosen = stop(m.tracker.guest);
-        for (City.Stop s : city.stops) {
-            if (!s.city && zoom < STOPS + 0.5) continue;
-            float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
-            if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10) continue;
-            float r = s == chosen ? 7 : zoom < NAMES ? 2.6f : 4;
-            places.add(new Object[] {Transit.id(from, s.code), x, y});
+        float r = zoom < NAMES ? 2.6f : 4;
+        for (Place p : places) {
+            float one = p.stop == chosen ? 7 : r;
             paint.setColor(0xff1b2422);
-            c.drawCircle(x, y, r + 1.4f, paint);
+            c.drawCircle(p.x, p.y, one + 1.4f, paint);
             paint.setColor(0xffffffff);
-            c.drawCircle(x, y, r, paint);
+            c.drawCircle(p.x, p.y, one, paint);
         }
     }
 
-    /** Over the trains, and only where none is in the way: under them nobody could read a name. */
-    private void names(Canvas c) {
-        City.Stop theirs = stop(m.tracker.guest) == null ? looked() : null;  // Amtrak's, and Railway writes its name already.
-        for (City.Stop s : city.stops) {
-            if (s == theirs) continue;
-            float x = m.sx(s.x, s.y), y = m.sy(s.x, s.y);
-            if (x == GONE || x < -10 || y < -10 || x > m.w + 10 || y > m.h + 10) continue;
-            float half = width(s.name) * 12.5f / 28 + 3;
-            if (!covered(x, y - 10, half)) label(c, s.name, x, y - 10, 12.5f, 0.9f, false); else if (!covered(x, y + 21, half)) label(c, s.name, x, y + 21, 12.5f, 0.9f, false);
+    /** Over the trains, and only where none is in the way: under them nobody could read a name. After Railway's, whose stations are the larger ones. */
+    void names(Canvas c) {
+        if (city == null || places.isEmpty() || zoom() < NAMES) return;
+        for (Place p : places) {
+            if (p.named) continue;
+            if (!covered(p.x, p.y - 10, p.half)) label(c, p.word, p.stop.name, p.half, p.x, p.y - 10, 12.5f, 0.9f, false); else if (!covered(p.x, p.y + 21, p.half)) label(c, p.word, p.stop.name, p.half, p.x, p.y + 21, 12.5f, 0.9f, false);
         }
     }
 
+    private float[] spotAt = new float[200];  // Sixty names and a hundred trains: 6,000 times in a drawing.
     private boolean covered(float x, float y, float half) {
-        for (Object[] s : spots) { float dx = Math.abs((Float) s[1] - x), dy = Math.abs((Float) s[2] - (y - 4)); if (dx < half + 6 && dy < 12) return true; }
+        for (int i = 0; i < 2 * spots.size(); i += 2) if (Math.abs(spotAt[i + 1] - y + 4) < 12 && Math.abs(spotAt[i] - x) < half + 6) return true;
         return false;
     }
 
@@ -399,21 +452,21 @@ final class Subway {
         return wide;
     }
 
-    private void label(Canvas c, String s, float x, float y, float size, float shown, boolean must) {
-        float half = width(s) * size / 28 + 3;
+    private void label(Canvas c, MapView.Word keep, String s, float half, float x, float y, float size, float shown, boolean must) {
         RectF r = new RectF(x - half, y - size + 2, x + half, y + 4);
         if (!must) for (RectF o : m.taken) if (RectF.intersects(o, r)) return;
         m.taken.add(r);
-        m.word(c, s, x, y, size, m.medium, TEXT, 0, shown, true);
+        m.word(c, keep, s, x, y, size, m.medium, TEXT, 0, shown, true);
     }
 
     /** A bar in its line's color with a light at its front: as long as it is, once that is long enough to see. To the right of the line, for those that come the other way. */
+    private double kmPerPx;
     private void car(Canvas c, City.Car t, double zoom, long now, boolean chosen) {
         t.place(now);
         float x = m.sx(t.x, t.y), y = m.sy(t.x, t.y);
         if (x == GONE || x < -60 || y < -60 || x > m.w + 60 || y > m.h + 60) return;
         float big = zoom < 10 ? 0.6f : zoom < 12 ? 0.8f : 1;
-        float real = (float) (t.route.metres() / 1000 / Geo.kmPerPx(m.centerLat(), zoom)), half = Math.max(t.route.kind == 't' ? 4 : 6.5f, Math.min(60, real / 2)) * big, wide = 6.5f * big;
+        float real = (float) (t.route.metres() / 1000 / kmPerPx), half = Math.max(t.route.kind == 't' ? 4 : 6.5f, Math.min(60, real / 2)) * big, wide = 6.5f * big;
         double a = Math.toRadians(t.course);
         float fx = (float) Math.sin(a), fy = -(float) Math.cos(a), side = zoom < 11 ? 0 : 4;
         x -= fy * side; y += fx * side;
@@ -422,9 +475,19 @@ final class Subway {
         bar(c, x, y, fx * half, fy * half, wide, t.route.color);
         paint.setStrokeCap(Paint.Cap.BUTT);
         if (zoom >= 10) { paint.setColor(0xffffffff); c.drawCircle(x + fx * half, y + fy * half, wide * 0.3f, paint); }
-        spots.add(new Object[] {t.id, x, y});
-        if (chosen || zoom >= LABELS && !t.to.isEmpty()) label(c, to(t).isEmpty() ? t.route.name : "to " + to(t), x, y + wide + 16, chosen ? 14 : 11.5f, chosen ? 1 : 0.8f, chosen);
+        t.sx = x; t.sy = y;
+        int n = 2 * spots.size();
+        if (n == spotAt.length) spotAt = java.util.Arrays.copyOf(spotAt, 2 * n);
+        spotAt[n] = x; spotAt[n + 1] = y;
+        spots.add(t);
+        if (chosen || zoom >= LABELS && !t.to.isEmpty()) {
+            String s = to(t).isEmpty() ? t.route.name : "to " + to(t);
+            float size = chosen ? 14 : 11.5f;
+            label(c, chosen ? followed : t.word, s, width(s) * size / 28 + 3, x, y + wide + 16, size, chosen ? 1 : 0.8f, chosen);
+        }
     }
+
+    private final MapView.Word followed = new MapView.Word();  // Larger than the others.
 
     private void bar(Canvas c, float x, float y, float dx, float dy, float wide, int color) {
         paint.setStyle(Paint.Style.STROKE);
@@ -439,8 +502,8 @@ final class Subway {
         if (!on()) return null;
         String best = null;
         double to = Math.min(near, 30);
-        for (Object[] s : spots) { double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty); if (d < to) { to = d; best = (String) s[0]; } }
-        for (Object[] s : places) { double d = Math.hypot((Float) s[1] - tx, (Float) s[2] - ty) + 8; if (d < to) { to = d; best = (String) s[0]; } }
+        for (City.Car t : spots) { double d = Math.hypot(t.sx - tx, t.sy - ty); if (d < to) { to = d; best = t.id; } }
+        for (Place p : places) { double d = Math.hypot(p.x - tx, p.y - ty) + 8; if (d < to) { to = d; best = Transit.id(from, p.stop.code); } }
         return best;
     }
 

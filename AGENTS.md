@@ -4,7 +4,7 @@ An Android app for a cheap 10-inch photo frame. It shows live aircraft, cruise s
 
 Plain Java in one package, drawn by hand on a `Canvas`. No Gradle, no AndroidX, one library (Conscrypt).
 
-**Newest version: 1.23.0** (January 1, 2027). It brings livery file 2027010107 along, with the city trains; the published one is still 2027010105. Passenger trains (since 1.21.0), city trains, watched stations and roads are switched off until somebody turns them on in the settings. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
+**Newest version: 1.24.0** (January 2, 2027). It brings livery file 2027010107 along, with the city trains; the published one is still 2027010105. Passenger trains (since 1.21.0), city trains, watched stations and roads are switched off until somebody turns them on in the settings. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
 
 ## Read before you start
 
@@ -26,7 +26,7 @@ On Linux, or on Windows in WSL (on Windows itself, `build.ps1` builds the app):
 ```bash
 bash tools/build.sh             # build/flight-frame.apk. The first time it gets about 1 GB into /tmp/flightframe-look
 bash tools/checks/run.sh        # the rules, seconds
-bash tools/sim/sim.sh StayTest  # the app on a simulated Android 6, a few minutes
+bash tools/sim/sim.sh StayTest  # the app on a simulated Android 6. Without a name: all, 4 minutes
 git status                      # has to be clean: none of these change the repository
 ```
 

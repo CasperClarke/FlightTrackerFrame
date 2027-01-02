@@ -289,11 +289,22 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
 
         @Override public void drawRoundRect(RectF to, float rx, float ry, Paint paint) { round(to.centerX(), to.centerY(), to.width() / 2, to.height() / 2, rx, paint); }
 
+        /** The last circles: a map full of stations has hundreds of them, in two or three sizes. */
+        private final class Dot { float r, by; Bitmap b; float reach; }
+        private final Dot[] dots = new Dot[32];
+
         private void round(float x, float y, float hw, float hh, float r, Paint paint) {
             if (paint.getAlpha() == 0) return;
             // A little rounded, so that a zoom doesn't take a new picture at every step.
-            float by = unit * (float) Math.hypot(a, b), stroke = paint.getStyle() == Paint.Style.FILL ? 0 : paint.getStrokeWidth();
+            float by = b == 0 ? unit * Math.abs(a) : unit * (float) Math.sqrt(a * a + b * b), stroke = paint.getStyle() == Paint.Style.FILL ? 0 : paint.getStrokeWidth();
             boolean circle = hw == hh && hw == r;
+            Dot dot = null;
+            if (circle && stroke == 0) {
+                int i = (int) (r * by * 8) & 31;
+                dot = dots[i];
+                if (dot == null) dot = dots[i] = new Dot();
+                else if (dot.r == r && dot.by == by) { float k = dot.reach; piece(dot.b, true, null, x - k, y - k, x + k, y - k, x - k, y + k, x + k, y + k, 0, 0, 1, 1, tone(paint.getColor())); return; }
+            }
             // A large circle that widens takes one of every twentieth of its size, stretched to fit.
             float real = r;
             if (circle && r * by > 10) hw = hh = r = (float) Math.exp(Math.round(Math.log(r * by) * 20) / 20.0) / by;
@@ -314,11 +325,12 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
             }
             if (circle) hw = hh = real;
             float kx = wide / 2f * hw / pw, ky = tall / 2f * hh / ph;
+            if (dot != null) { dot.r = real; dot.by = by; dot.b = b; dot.reach = kx; }
             piece(b, true, null, x - kx, y - ky, x + kx, y - ky, x - kx, y + ky, x + kx, y + ky, 0, 0, 1, 1, tone(paint.getColor()));
         }
 
         @Override public void drawLine(float x0, float y0, float x1, float y1, Paint paint) {
-            float dx = x1 - x0, dy = y1 - y0, len = (float) Math.hypot(dx, dy), wide = paint.getStrokeWidth();
+            float dx = x1 - x0, dy = y1 - y0, len = (float) Math.sqrt(dx * dx + dy * dy), wide = paint.getStrokeWidth();
             if (line == null) {  // Solid along the middle and clear at both edges, which smooths them.
                 line = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
                 for (int i = 0; i < 48; i++) line.setPixel(i % 8, 1 + i / 8, 0xffffffff);
@@ -456,6 +468,33 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private static final float SPARE = 0.12f;
 
     static boolean is(Canvas c) { return c instanceof Notes; }
+
+    /** Lines as they were noted down, for a map that stands still: thousands of pieces of road are copied in one go. */
+    static final class Strip { private int[] at; private Bitmap line; private int corners; }
+    /** Before the first of the lines. -1: this canvas keeps none. */
+    static int mark(Canvas c) { return is(c) ? ((Notes) c).sheet.corners : -1; }
+    /** All since then, which were only lines. Null when not all of them had room. */
+    static Strip strip(Canvas c, int from) {
+        Notes n = is(c) ? (Notes) c : null;
+        if (n == null || from < 0 || n.line == null || n.sheet.corners / 4 >= MOST) return null;
+        Strip s = new Strip();
+        s.corners = n.sheet.corners - from; s.line = n.line;
+        s.at = Arrays.copyOfRange(n.sheet.at, from * CORNER, n.sheet.corners * CORNER);
+        return s;
+    }
+    /** Whether it could. */
+    static boolean again(Canvas c, Strip s) {
+        if (s == null || !is(c)) return false;
+        Notes n = (Notes) c;
+        if ((n.sheet.corners + s.corners) / 4 > MOST) return false;
+        if (s.corners == 0) return true;
+        while ((n.sheet.corners + s.corners) * CORNER > n.sheet.at.length) n.sheet.at = Arrays.copyOf(n.sheet.at, 2 * n.sheet.at.length);
+        Step t = n.step(s.line, true, null);
+        System.arraycopy(s.at, 0, n.sheet.at, n.sheet.corners * CORNER, s.corners * CORNER);
+        n.sheet.corners += s.corners;
+        t.count += s.corners / 4;
+        return true;
+    }
     /** What is on the board, dot for dot. */
     static void parts(Canvas c, Overlay.Part[] all) { for (Overlay.Part p : all) ((Notes) c).part(p); }
     static void spin(Canvas c, Bitmap b, float x, float y, float size, float degrees, float alpha) { ((Notes) c).spin(b, x, y, size, degrees, alpha); }

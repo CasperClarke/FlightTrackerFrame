@@ -1,7 +1,7 @@
 package com.flightframe;
 import android.os.*; import java.util.*; import org.junit.*; import org.robolectric.annotation.*;
 /** The list of the tour's stops of the last day. */
-public class RecallTest extends TourTest {
+public class RecallTest extends TourBase {
   String log() throws Exception { return (String) get(map, MapView.class, "log"); }
   void answer(Plane... p) throws Exception { for (Plane x : p) x.fixAt = SystemClock.elapsedRealtime(); tr.recall.heard(Arrays.asList(p)); frame(); }
   /** Opens, goes to one that is up, closes its card, then a ship, then one that nobody hears. */
@@ -15,7 +15,6 @@ public class RecallTest extends TourTest {
     java.lang.reflect.Method l = MapView.class.getDeclaredMethod("look", Plane.class); l.setAccessible(true); l.invoke(map, p); wait_(300); m.invoke(map); wait_(300); is("closing one picked elsewhere doesn't lead to the list", log(), null);
     answer(); is("gone", tr.doing(old), "On the map now".equals(tr.doing(old)) ? "On the map now" : "No signal now"); end("openIt"); }
   @Test public void events() throws Exception { rolls(true); String w = ""; for (Recall.One o : tr.recall.last(System.currentTimeMillis())) w += o.id + " " + o.what + "; "; System.out.println("  " + w); is("took off", w.contains("71be01 Took off near New York"), true); end("events"); }
-  @Test public void landed() throws Exception { begin(true); world(jumbo(5000, -900)); wait_(2500); is("there", on(), "HL7601"); String w = tr.recall.newest().what; for (int i = 0; i < 8; i++) { idle(10000); tr.onNearby(Arrays.asList(jumbo(0, 0))); frame(); } System.out.println("  " + w + " -> " + tr.recall.newest().what); is("landed", tr.recall.newest().what, "Landed near New York"); end("landed"); }
   @Test public void many() throws Exception { begin(true); for (int i = 0; i < 200; i++) { Recall.One o = new Recall.One(); o.at = System.currentTimeMillis() - (200 - i) * 60000; o.id = String.format("a%05x", i); o.title = "N" + i; o.type = "B738"; tr.recall.add(o); } is("at most", tr.recall.last(System.currentTimeMillis()).size(), 120); is("size", tr.recall.pack().length() < 20000, true); map.message("", "", false); wait_(300); touch(1094 - 68, 50); wait_(400); is("open", log(), "*"); touch(300, 800 - 40 - 40); wait_(300); is("older", get(map, MapView.class, "older"), 1); touch(100, 800 - 40 - 40); wait_(300); is("newer", get(map, MapView.class, "older"), 0);
     final List<String> q = new ArrayList<>(); System.out.println("  asks for " + tr.recall.hexes(System.currentTimeMillis()).split(",").length); idle(200000); for (int i = 0; i < 5; i++) { frame(); wait_(100); } is("closes by itself", log(), null); end("many"); }
   /** Asked only while it is open, all in one request a minute. */

@@ -67,6 +67,7 @@ final class Train {
     Rails.Way on;             // The track its cars are drawn on, and where its middle is there. The last one still counts while a new one is looked for.
     float onKm;
     boolean near;             // The map is closer to it, as a station is near.
+    String berthAt = "";      // The code of that station.
     Rails.Way berth;          // The track through the station where it stands, or that it is just leaving. Railway's.
     float docked, track;      // How far it has moved from the line to its track at a station, 0 to 1, and which that is, in meters. Railway's.
     long drawnAt;
@@ -85,6 +86,11 @@ final class Train {
     /** Where it is, as drawn. km: along the way, -1 when it isn't on one. */
     static final class Place { double x, y; float km = -1, course; boolean guess, stands, gone; }
     final Place place = new Place();
+
+    /** Whether it is drawn closer to the station where its way ends than to the one where it starts. */
+    boolean ends() { return Math.abs(onKm - on.length()) < Math.abs(onKm - on.start); }
+    /** And how many km it is beyond that one: negative when it is still ahead. */
+    float gap() { return onKm - (ends() ? on.length() : on.start); }
 
     /** It is known where the track goes. */
     /** And the track that comes closest to where it was reported: that is where it is when it isn't on its own. */
@@ -115,6 +121,9 @@ final class Train {
         began = Math.max(w.start, near[0]);
         // Said to have left a stop that it has yet to come to.
         if (near[1] > OFF && early[1] < OFF || early[0] < w.start - AT && early[1] < near[1] - AT) { near = early; began = near[0]; }
+        // One that stands at a station stands at its platform, whatever part of it reports where it is.
+        if (last != null && last.here && Math.abs(began - w.start) < AT) began = w.start;
+        else if (still > 0 && w.length() - began < AT) began = w.length();
         fresh = true;
         run = null;
         place.km = -1;
@@ -180,7 +189,7 @@ final class Train {
     /** Takes over how the one with the last report was drawn. */
     void follows(Train old, long now) {
         before1 = old.speed; went = old.went; pull = old.pull; drawn = old.drawn;
-        seenAt = old.seenAt; docked = old.docked; track = old.track; berth = old.berth; on = old.on; onKm = old.onKm; near = old.near; toCome = old.toCome; drawnAt = old.drawnAt;
+        seenAt = old.seenAt; docked = old.docked; track = old.track; berth = old.berth; berthAt = old.berthAt; on = old.on; onKm = old.onKm; near = old.near; toCome = old.toCome; drawnAt = old.drawnAt;
         if (all == null) all = old.all;
         place.x = old.place.x; place.y = old.place.y; place.course = old.place.course; place.guess = old.place.guess;
         placedAt = old.placedAt; hopAt = old.hopAt;

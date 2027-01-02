@@ -32,6 +32,7 @@ final class Permit {
     private final Runnable changed;
     private final Transit city = Transit.PITTSBURGH;
     private boolean getting;
+    private long minute = -1;   // When it was last looked at whether the lines are due.
     private int round;          // What was asked for before somebody took it back doesn't count.
 
     /** changed: the lines are there, newer, or gone. */
@@ -47,7 +48,10 @@ final class Permit {
     /** Called for every drawing. post: to the main thread. */
     void tick(long now, java.util.concurrent.Executor post) {
         if (!prefs.pittsburgh) { if (city.there || getting) drop(); return; }
-        if (getting || !prefs.metro || !due(now, city.there ? file().lastModified() : 0, notebook.getLong(TRIED, 0), notebook.getInt(FAILED, 0))) return;
+        if (!prefs.metro) { minute = -1; return; }
+        if (getting || now / 60000 == minute) return;  // The file's age is asked of the memory chip.
+        minute = now / 60000;
+        if (!due(now, city.there ? file().lastModified() : 0, notebook.getLong(TRIED, 0), notebook.getInt(FAILED, 0))) return;
         get(now, post);
     }
 
@@ -94,7 +98,7 @@ final class Permit {
         try (OutputStream o = new FileOutputStream(to)) { byte[] b = new byte[65536]; for (int n; (n = in.read(b)) >= 0; ) o.write(b, 0, n); }
     }
 
-    void agree() { notebook.edit().clear().apply(); prefs.pittsburgh = true; prefs.save(); }
+    void agree() { minute = -1; notebook.edit().clear().apply(); prefs.pittsburgh = true; prefs.save(); }
 
     /** And all that was made of it. */
     void withdraw() { prefs.pittsburgh = false; prefs.save(); drop(); }

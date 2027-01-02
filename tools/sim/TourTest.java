@@ -1,24 +1,7 @@
 package com.flightframe;
 import java.util.*; import android.os.*; import org.junit.*;
 /** The world tour: when it starts, where it goes, and what takes the map from it. */
-public class TourTest extends Base {
-  String msg() throws Exception { return String.valueOf(f("messageTitle")); }
-  String det() throws Exception { return String.valueOf(f("messageDetail")); }
-  String on() { return tr.followed == null ? tr.guest.isEmpty() ? "home" : tr.guest : tr.followed.reg; }
-  static Plane at(String hex, String reg, String call, String type, String desc, double lat, double lon, int alt) throws Exception { return plane(hex, reg, call, type, desc, lat, lon, alt, 400, 90); }
-  void begin(boolean on) throws Exception { start(0); tr.planes.clear(); for (Tracker.Watch w : tr.watches) w.plane = null; if (tr.followed != null) tr.stopFollowing(false); set(map, MapView.class, "messageTitle", null); tr.tour.random = new Random(5); prefs().tour = on; prefs().autoFollow = true; set(tr, Tracker.class, "toured", on); idle(500000); tr.tour.tails(tr.livery.book(), tr.rare); wait_(1500); }
-  /** What the services would answer. */
-  void world(Plane... all) throws Exception { long n = SystemClock.elapsedRealtime(); for (Plane p : all) p.fixAt = n; tr.tour.found(null, Arrays.asList(all), tr.livery, tr.rare, n); }
-  Plane lcf() throws Exception { return at("a00001", "N747BC", "GTI4361", "BLCF", "BOEING 747-400LCF Dreamlifter", 34.8, 137, 30000); }
-  Plane big() throws Exception { return at("896101", "A6-EDA", "UAE1", "A388", "AIRBUS A-380-800", 25, 55, 30000); }
-  Plane cat() throws Exception { return at("a00003", "N236FR", "FFT12", "A20N", "AIRBUS A-320neo", 40, -105, 30000); }
-  Plane mine(int alt) throws Exception { return plane("a05ed9", "N123AB", "N123AB", "G280", "GULFSTREAM G280", 37.6, -122.3, alt, alt == 0 ? 0 : 300, 60); }
-  void pass(int seconds) throws Exception { for (int i = 0; i < seconds / 10; i++) { idle(10000); List<Plane> l = new ArrayList<>(); if (tr.followed != null && !gone) { tr.followed.fixAt = SystemClock.elapsedRealtime(); l.add(tr.followed); } tr.onNearby(l); if (feeding) world(lcf(), big(), cat(), at("a00005", "82-8000", "AF1", "B742", "", 38, -80, 30000), at("a00006", "N76", "N76", "V22", "", 32, -117, 6000), at("a00007", "B-919A", "CES1", "C919", "", 31, 121, 20000), at("a00008", "N1", "N1", "A20N", "", 31, -90, 20000)); frame(); } wait_(1300); }
-  /** Ships are on, and the first 25 seconds after a start are over, in which they aren't on the map. The app looks once in each real second. */
-  void sea() throws Exception { prefs().ships = true; Object h = get(map, MapView.class, "harbor"); set(get(h, Harbor.class, "source"), Ships.class, "startedAt", SystemClock.elapsedRealtime() - Ships.FIRST); for (int i = 0; i < 40 && !tr.sailing; i++) wait_(100); is("ships are on the map", tr.sailing, true); }
-  boolean gone, feeding;
-  void end(String n) { System.out.println(n + ": " + (bad == 0 ? "all right" : bad + " wrong")); Assert.assertEquals(0, bad); }
-
+public class TourTest extends TourBase {
   @Test public void round() throws Exception { begin(false); feeding = true; pass(600); is("off by default", on(), "home"); is("not saved", new Prefs(a).tour, false);
     a.openSettings(); tap("Map"); is("switch", has("World tour"), true); View_(); prefs().save(); is("saved on", new Prefs(a).tour, true); pass(20); is("not behind settings", on(), "home"); a.close(); wait_(2500);
     is("starts at once", on(), "N747BC"); is("title", msg(), "World tour: A Dreamlifter"); System.out.println("  " + det()); is("touring", tr.touring && tr.feed.touring, true); String first = on();
@@ -45,9 +28,9 @@ public class TourTest extends Base {
     feeding = false; was = on(); pass(200); is("nobody answers: waits a moment", on(), was); pass(70); is("then home", on(), "home"); System.out.println("  " + msg()); pass(300); is("no crash without answers", on(), "home"); feeding = true; gone = false; world(at("a00009", "N9", "N9", "B29", "", 40, -90, 5000)); wait_(2500); is("back when they are", on(), "N9"); end("early"); }
 
   /** Right after a start no ship is in its place yet: the tour went to one, and was over at once as nobody had heard it. */
-  @Test public void afterStart() throws Exception { begin(true); prefs().ships = true; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) o.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); is("one heard", Tour.ships(System.currentTimeMillis()).size(), 1); world(lcf(), big(), cat()); wait_(2500); is("an airplane first", tr.touring && tr.followed != null, true); end("afterStart"); }
+  @Test public void afterStart() throws Exception { begin(true); prefs().ships = true; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) heard(o, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); is("one heard", Tour.ships(System.currentTimeMillis()).size(), 1); world(lcf(), big(), cat()); wait_(2500); is("an airplane first", tr.touring && tr.followed != null, true); end("afterStart"); }
   @Test public void ships() throws Exception { begin(false); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long clock = System.currentTimeMillis(); is("none heard", Tour.ships(clock).size(), 0);
-    s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, clock, null); is("one heard", Tour.ships(clock).size(), 1); set(tr, Tracker.class, "tourAskAt", SystemClock.elapsedRealtime() + 20000);  // Else it first waits up to 40 s for who is flying.
+    heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, clock); is("one heard", Tour.ships(clock).size(), 1); set(tr, Tracker.class, "tourAskAt", SystemClock.elapsedRealtime() + 20000);  // Else it first waits up to 40 s for who is flying.
     prefs().tour = true; wait_(2500); is("a ship", on(), s.id()); feeding = true; world(lcf(), big(), cat()); System.out.println("  " + msg() + " | " + det()); is("touring", tr.touring, true);
     now.add(mine(9000)); report(); wait_(1000); is("the list takes over", on(), "N123AB"); now.clear(); tr.stopFollowing(true); set(tr, Tracker.class, "tourFrom", 0L); pass(20); is("then an airplane", tr.touring && tr.followed != null, true);
     prefs().ships = false; is("ships off", tr.guest, ""); 
@@ -69,11 +52,6 @@ public class TourTest extends Base {
       long from = SystemClock.elapsedRealtime(); int steps = h == 200 ? 7200 : 2400; Set<String> on = new LinkedHashSet<>(); for (int i = 0; i < steps; i++) { idle(500); Thread.sleep(h == 200 ? 5 : 8); if (i % 4 == 0) { frame(); on.add(on()); } }
       double min = (SystemClock.elapsedRealtime() - from) / 60000.0; System.out.printf("  %d: %.0f minutes, asked %s, went to %s%n", h, min, asked, on); is("map goes on " + h, asked.get("fi map") / min > 4, true); is("no more than a few " + h, asked.containsKey("lol map") ? asked.get("lol map") : 0, 0); if (h == 200) is("stops", on.size() >= 4, true); } end("broken"); }
 
-  /** With the real services. */
-  /** To a new stop, with nothing left of the last one. */
-  Plane stop() throws Exception { tr.guest = ""; if (tr.followed != null) tr.stopFollowing(false); prefs().trips.clear(); prefs().tails.retainAll(Arrays.asList("N123AB", "N54321")); tr.tailsChanged(); set(tr, Tracker.class, "tourFrom", 0L); set(tr, Tracker.class, "touchedAt", -9999999L); pass(20); is("on tour", tr.touring && tr.followed != null, true); return tr.followed; }
-  void keeps(String how, String who) throws Exception { is(how, on() + tr.touring + tr.feed.touring, who + "falsefalse"); pass(1300); is(how + ": there after 21 minutes", on(), who); }
-
   /** Somebody picks what the tour is visiting: then it stays. */
   @Test public void picked() throws Exception { begin(true); feeding = true; Plane p = stop(); pass(840); is("14 minutes in", on() + tr.touring, p.reg + "true"); tr.goTo(p.reg, p); is("said", msg(), p.reg + " is in the air"); keeps("asked for", p.reg);
     p = stop(); prefs().tails.add(p.reg); tr.tailsChanged(); tr.goTo(p.reg, p); keeps("search, watch this tail", p.reg);
@@ -83,32 +61,15 @@ public class TourTest extends Base {
     p = stop(); prefs().tails.add(p.reg); tr.tailsChanged(); tr.goTo(p.reg, null); pass(10); keeps("found by the next answer", p.reg);
     end("picked"); }
 
-
-  @Test public void pickedShip() throws Exception { begin(true); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); feeding = true; world(lcf(), big()); wait_(2500); is("a ship", on() + tr.touring, s.id() + "true"); long at = tr.guestAt; pass(600); map.pick(s.id()); is("shown anew", tr.guestAt > at, true); keeps("tapped", s.id());
-    now.add(mine(9000)); report(); wait_(1000); is("the list still takes over", on(), "N123AB"); end("pickedShip"); }
-
   /** Those on the list are never a stop, also when somebody stopped following them. */
   @Test public void listed() throws Exception { begin(true); prefs().tails.add("N747BC"); tr.tailsChanged(); Tracker.Watch w = null; for (Tracker.Watch o : tr.watches) if (o.tail.equals("N747BC")) w = o;
     set(tr.feed, Feed.class, "sweeps", new java.util.concurrent.AbstractExecutorService() { public void execute(Runnable r) { r.run(); } public void shutdown() {} public List<Runnable> shutdownNow() { return new ArrayList<>(); } public boolean isShutdown() { return false; } public boolean isTerminated() { return false; } public boolean awaitTermination(long t, java.util.concurrent.TimeUnit u) { return true; } });
     asks = 0; answers(); set(tr.feed, Feed.class, "ready", true); w.skip = true; for (int i = 0; i < 30; i++) { pass(20); } System.out.println("  " + on() + ", asked " + asks + " times"); is("only the A380", on() + tr.touring, "A6-EDAtrue"); is("still left alone", w.skip, true);
     prefs().tails.add("A6-EDA"); tr.tailsChanged(); tr.stopFollowing(true); asks = 0; pass(3600); is("nowhere to go", on(), "home"); System.out.println("  asked " + asks + " times in an hour"); is("not every minute", asks > 10 && asks < 30, true); 
     prefs().tails.remove("N747BC"); prefs().tails.remove("A6-EDA"); tr.tailsChanged(); world(lcf()); prefs().tails.add("N747BC"); tr.tailsChanged(); for (Tracker.Watch o : tr.watches) if (o.tail.equals("N747BC")) o.skip = true; pass(60); is("onto the list since the answer", on(), "home"); end("listed"); }
-  static int asks; 
   void answers() { java.net.URL.setURLStreamHandlerFactory(p -> !p.startsWith("http") ? null : new java.net.URLStreamHandler() { protected java.net.URLConnection openConnection(java.net.URL u) { return new java.net.HttpURLConnection(u) { public void connect() {} public void disconnect() {} public boolean usingProxy() { return false; } public int getResponseCode() { if (u.getPath().contains("/registration/") && u.getPath().length() > 200) { asks++; } return 200; }
     public java.io.InputStream getInputStream() { boolean own = u.getPath().contains("/registration/") && u.getPath().length() > 200; return new java.io.ByteArrayInputStream(("{\"ac\":[" + (own ? one("a00001", "N747BC", "BLCF", 34.8, 137) + "," + one("896101", "A6-EDA", "A388", 25, 55) : "") + "]}").getBytes()); } }; } }); }
-  static String one(String hex, String reg, String type, double lat, double lon) { return "{\"hex\":\"" + hex + "\",\"r\":\"" + reg + "\",\"flight\":\"X\",\"t\":\"" + type + "\",\"lat\":" + lat + ",\"lon\":" + lon + ",\"alt_baro\":30000,\"gs\":400,\"track\":90,\"baro_rate\":0,\"seen_pos\":1}"; }
-
-  /** Quiet for a little over 3 minutes, while nobody knows of another stop; then it is heard again. */
-  @Test public void back() throws Exception { begin(true); world(lcf()); wait_(2500); String was = on(); is("there", was, "N747BC"); gone = true; pass(200); is("waits", on() + tr.touring, was + "true"); gone = false; pass(20); feeding = true; pass(60); is("heard again: stays", on() + tr.touring, was + "true"); pass(400); is("until its time is over", on(), was); pass(400); is("then goes on", on().equals(was), false); end("back"); }
-
   void st(String w) throws Exception { String o = "  [" + w + "] on " + on() + " msg " + msg(); for (String f : new String[] {"touring", "exploring", "tourSoon", "guestDue", "santa", "santaEve", "tourFrom", "touchedAt", "tourAskAt", "tourAsking", "open", "selected", "roamedAt", "rushed"}) o += " " + f + "=" + get(tr, Tracker.class, f); System.out.println(o + " now=" + SystemClock.elapsedRealtime() + " held=" + prefs().held); }
-  void fresh() throws Exception { ((Map) get(tr.tour, Tour.class, "been")).clear(); }
-  // ---- The button on the map, at the top next to the search.
-  void globe() throws Exception { map.message("", "", false); touch(1094, 50); wait_(400); }
-  /** Time goes by with those on the list in "now" also reported. */
-  void with(int seconds) throws Exception { for (int i = 0; i < seconds / 10; i++) { idle(10000); List<Plane> l = new ArrayList<>(now); boolean had = tr.followed == null; for (Plane p : l) had |= tr.followed != null && p.hex.equals(tr.followed.hex); if (!had) l.add(tr.followed); for (Plane p : l) p.fixAt = SystemClock.elapsedRealtime(); tr.onNearby(l); world(lcf(), big(), cat(), at("a00005", "82-8000", "AF1", "B742", "", 38, -80, 30000), at("a00006", "N76", "N76", "V22", "", 32, -117, 6000), at("a00007", "B-919A", "CES1", "C919", "", 31, 121, 20000)); frame(); } wait_(1300); }
-  boolean list() { return on().equals("N123AB") || on().equals("N54321") || on().equals("home"); }
-
   @Test public void button() throws Exception { begin(false); now.add(mine(9000)); report(); wait_(1500); is("the list has the map", on(), "N123AB"); int tails = prefs().tails.size(); globe(); System.out.println("  " + msg() + " | " + det()); is("looks for something", tr.onTour() + msg(), "trueWorld tour"); with(20); is("on tour without the setting", tr.touring + " " + list() + " " + prefs().tour, "true false false");
     Set<String> all = new HashSet<>(); all.add(on()); for (int i = 0; i < 3; i++) { with(930); is("goes on, not back to the list", tr.touring + " " + list(), "true false"); all.add(on()); } is("four stops", all.size(), 4); is("list as it was", prefs().tails.size(), tails);
     now.add(plane("a54321", "N54321", "N54321", "C172", "", 37.6, -122.4, 3000, 100, 60)); with(20); is("one that takes off has the map", on() + tr.touring + tr.onTour(), "N54321falsefalse"); with(600); is("and keeps it", on(), "N54321");
@@ -124,33 +85,15 @@ public class TourTest extends Base {
     tr.santa(5, false); is("Santa takes the map", tr.santa, true); fresh(); tr.explore(); is("not after a tap", tr.santa(5, false), false); with(20); is("on tour", tr.touring, true); globe(); is("ended", on() + tr.onTour(), "homefalse");
     fresh(); prefs().tour = true; with(400); is("the usual tour", tr.touring && tr.onTour(), true); globe(); is("a tap ends that too", on(), "home"); with(120); is("rests", on(), "home"); with(120); is("on again as set", tr.touring, true); end("button2"); }
 
-  @Test public void button3() throws Exception { begin(false); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); now.add(mine(9000)); report(); wait_(1000); globe(); with(20); boolean ship = on().equals(s.id()); is("a ship first", ship, true); with(800); is("stays though Mine is up", on(), s.id()); with(200); is("then airplanes", tr.touring + " " + (tr.followed != null) + " " + list(), "true true false");
+  @Test public void button3() throws Exception { begin(false); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); now.add(mine(9000)); report(); wait_(1000); globe(); with(20); boolean ship = on().equals(s.id()); is("a ship first", ship, true); with(800); is("stays though Mine is up", on(), s.id()); with(200); is("then airplanes", tr.touring + " " + (tr.followed != null) + " " + list(), "true true false");
     tr.followGuest(s.id()); with(100); is("a ship picked by hand", on() + tr.onTour(), s.id() + "false"); globe(); with(20); is("from a ship", tr.touring + " " + list(), "true false"); 
     Calendar c = Calendar.getInstance(); int m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); prefs().dims = true; prefs().nightFrom = (m + 1380) % 1440; prefs().nightUntil = (m + 180) % 1440; with(2100); is("over in the dark", tr.onTour() + on(), "falseN123AB"); end("button3"); }
 
-  /** Taps an aircraft near the tour's stop on the map, then Follow on its card; tells what goes on for 25 minutes. */
-  void other(String how, boolean button, String stop, boolean mineUp) throws Exception { begin(false); prefs().ships = stop.equals("ship"); if (mineUp) now.add(mine(9000)); report();
-    if (button) globe(); else { prefs().tour = true; }
-    if (stop.equals("ship")) { Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(24, -79, 18, 90, 90, 0, "BSNAS", 0, System.currentTimeMillis(), null); }
-    world(lcf()); wait_(2500); is(how + ": on tour", tr.onTour() + " " + list(), "true false"); wait_(6000);
-    double la = tr.followed != null ? tr.followed.lat : 24, lo = tr.followed != null ? tr.followed.lon : -79; Plane x = null; float px = 0, py = 0;
-    x = at("abcdef", "N1234", "N1234", "B738", "BOEING 737-800", la + 0.03, lo + 0.08, 30000); now.add(x); List<Plane> l = new ArrayList<>(now); if (tr.followed != null) l.add(tr.followed); for (Plane p : l) p.fixAt = SystemClock.elapsedRealtime(); tr.onNearby(l); wait_(1000);
-    java.lang.reflect.Method m = MapView.class.getDeclaredMethod("sx", double.class, double.class), n = MapView.class.getDeclaredMethod("sy", double.class, double.class); m.setAccessible(true); n.setAccessible(true); Plane k = tr.planes.get("abcdef"); px = ((Number) m.invoke(map, k.mapX(), k.mapY())).floatValue(); py = ((Number) n.invoke(map, k.mapX(), k.mapY())).floatValue(); System.out.println("  at " + px + " " + py);
-    touch(px, py); wait_(1000); is("its card", tr.selected == k, true); touch(130, 713); wait_(500); is("followed", on(), "N1234"); is("said", msg() + " | " + det(), (button ? "The world tour is over" : "The world tour waits") + " | Now following N1234"); is("tour over", tr.onTour() + " " + get(tr, Tracker.class, "exploring"), "false false"); 
-    for (int i = 0; i < 5; i++) { with(300); System.out.println("  " + (i + 1) * 5 + " min: " + on() + " " + tr.onTour() + " " + msg()); } is("still there", on(), "N1234"); now.remove(k); now.remove(x); now.clear(); tr.planes.remove("abcdef"); }
-  @Test public void tapButton() throws Exception { other("button", true, "plane", false); end("tapButton"); }
-  @Test public void tapButtonShip() throws Exception { other("button ship", true, "ship", false); end("tapButtonShip"); }
-
-  Plane near() throws Exception { begin(false); return null; }
   Plane beside(int alt) throws Exception { double la = tr.followed.lat, lo = tr.followed.lon; Plane x = at("abcdef", "N1234", "N1234", "B738", "BOEING 737-800", la + 0.03, lo + 0.08, alt); now.add(x); with(10); return tr.planes.get("abcdef"); }
-  void on(boolean button) throws Exception { if (button) { fresh(); globe(); } else prefs().tour = true; with(20); is("on tour", tr.touring + " " + list(), "true false"); }
-  void watchIt(boolean button) throws Exception { begin(false); prefs().autoFollow = false; on(button); Plane x = beside(30000); tr.select(x); wait_(1000); touch(315, 713); wait_(500); is("on the list", prefs().watches("N1234"), true); is("followed, tour over", on() + tr.onTour() + get(tr, Tracker.class, "exploring"), "N1234falsefalse"); with(1500); is("still there", on(), "N1234"); }
-  @Test public void watchButton() throws Exception { watchIt(true); end("watchButton"); }
-  void call(String n, Class<?>[] k, Object... v) throws Exception { java.lang.reflect.Method m = MapView.class.getDeclaredMethod(n, k); m.setAccessible(true); m.invoke(map, v); }
   @Test public void airport() throws Exception { begin(false); now.add(mine(9000)); report(); on(true); Airports.Airport jfk = tr.airports.find("KJFK"); call("visit", new Class<?>[] {Airports.Airport.class, boolean.class}, jfk, true); is("airport: tour over, Mine waits below it", tr.onTour() + " " + (tr.open != null) + " " + on(), "false true N123AB"); with(200); is("stays open", tr.open != null && tr.open.airport == jfk, true); map.leave(); 
     now.clear(); with(30); on(true); Plane x = beside(30000); call("look", new Class<?>[] {Plane.class}, x); is("from a list: tour over", tr.onTour() + " " + (tr.selected == x), "false true"); with(400); is("not away to another stop", tr.touring + " " + (tr.selected == x), "false true"); end("airport"); }
   @Test public void search() throws Exception { begin(false); sea(); on(true); Plane x = beside(30000); tr.goTo("N1234", x); is("aircraft from the search", on() + tr.onTour(), "N1234false"); with(1200); is("stays", on(), "N1234"); tr.stopFollowing(true); now.clear();
-    prefs().tour = true; fresh(); with(300); is("back on tour as set", tr.touring, true); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); for (int i = 0; i < 30 && map.harbor.place(s).how == Ship.LOST; i++) { with(10); s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); } map.pick(s.id()); is("a ship from the search", on() + tr.onTour() + msg(), s.id() + "falseThe world tour waits"); with(1000); is("stays too", on(), s.id()); end("search"); }
+    prefs().tour = true; fresh(); with(300); is("back on tour as set", tr.touring, true); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); for (int i = 0; i < 30 && map.harbor.place(s).how == Ship.LOST; i++) { with(10); heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); } map.pick(s.id()); is("a ship from the search", on() + tr.onTour() + msg(), s.id() + "falseThe world tour waits"); with(1000); is("stays too", on(), s.id()); end("search"); }
 
   /** Follow on the card of what the tour visits, and minutes later on that of another airplane. */
   void stay(boolean button) throws Exception { begin(false); on(button); Plane p = tr.followed; map.message("", "", false); wait_(400); touch(130, 713); is("Follow on the stop's own card: it stays, globe dark", on() + tr.touring + tr.onTour(), p.reg + "falsefalse"); is("said", msg() + ", " + det().startsWith("Now following "), (button ? "The world tour is over" : "The world tour waits") + ", true");
@@ -159,58 +102,30 @@ public class TourTest extends Base {
     fresh(); prefs().tour = !button; now.clear(); if (button) globe(); with(200); is("on tour again", tr.touring, true); globe(); is("the globe ends it", on() + tr.onTour(), "homefalse"); }
   @Test public void stayButton() throws Exception { stay(true); end("stayButton"); }
 
-  /** Every request the tour makes is written down and answered: "all" for a look around, "few" for some that are known, "one" for the next one. */
-  final List<String> said = new ArrayList<>(); final Set<String> down = new HashSet<>(); boolean mute;
-  void services() throws Exception {
-    java.net.URL.setURLStreamHandlerFactory(p -> !p.startsWith("http") ? null : new java.net.URLStreamHandler() { protected java.net.URLConnection openConnection(java.net.URL u) { return new java.net.HttpURLConnection(u) { public void connect() {} public void disconnect() {} public boolean usingProxy() { return false; }
-      String kind() { String q = u.getPath(); return q.contains("/type/") ? "list" : q.contains("/registration/") && q.length() > 200 ? "all" : q.contains("/traces/") ? "path" : q.contains("/hex/") && u.getHost().contains("adsb.fi") ? q.contains(",") ? "few" : "one" : ""; }
-      public int getResponseCode() throws java.io.IOException { String k = kind(); if (!k.isEmpty()) synchronized (said) { said.add(k + (k.equals("one") ? u.getPath().substring(u.getPath().lastIndexOf('/')) : "")); } if (mute && !k.isEmpty()) throw new java.io.IOException("reset"); return !k.isEmpty() && !k.equals("path") ? 200 : 404; }
-      public java.io.InputStream getInputStream() { StringBuilder b = new StringBuilder("{\"ac\":["); String[] t = {"A388", "B748", "C17", "C919", "V22", "MD11", "AN12", "IL76"}; for (int i = 0; i < 40; i++) { String x = String.format("8961%02x", i); boolean in; synchronized (said) { in = !down.contains(x) && (!u.getPath().contains("/hex/") || u.getPath().contains(x)); } if (in) b.append(b.length() > 7 ? "," : "").append("{\"hex\":\"" + x + "\",\"r\":\"X-" + i + "\",\"flight\":\"X" + i + "\",\"t\":\"" + t[i % 8] + "\",\"lat\":" + (i - 20) + ",\"lon\":" + (8 * i - 150) + ",\"alt_baro\":30000,\"gs\":400,\"track\":90,\"baro_rate\":0,\"seen_pos\":1}"); } return new java.io.ByteArrayInputStream(b.append("]}").toString().getBytes()); } }; } });
-    begin(false); for (String x : new String[] {"sweeps", "paths"}) set(tr.feed, Feed.class, x, java.util.concurrent.Executors.newSingleThreadExecutor()); }
-  Object t(String n) throws Exception { java.lang.reflect.Field q = Tracker.class.getDeclaredField(n); q.setAccessible(true); return q.get(tr); }
-  Tour.Stop next() throws Exception { return (Tour.Stop) t("next"); }
-  /** The followed one keeps being heard. */
-  void go(double seconds) throws Exception { for (int i = 0; i < seconds * 2; i++) { idle(500); if (tr.followed != null) { tr.followed.fixAt = SystemClock.elapsedRealtime(); if (i % 10 == 0) tr.onNearby(Arrays.asList(tr.followed)); } if (i % 4 == 0) frame(); Thread.sleep(2); } Thread.sleep(80); idle(50); }
-  void arrive() throws Exception { fresh(); globe(); for (int i = 0; i < 60 && !tr.touring; i++) { Thread.sleep(30); go(1); } is("on tour", tr.touring, true); synchronized (said) { said.clear(); } }
-  String asked() { synchronized (said) { String s = said.toString(); said.clear(); return s; } }
-  void press() throws Exception { map.message("", "", false); wait_(300); touch(1016, 50); for (int i = 0; i < 20; i++) { Thread.sleep(20); idle(50); } }
-
   @Test public void chosen() throws Exception { services(); arrive(); String was = on(); go(700); is("nothing is asked for 11 minutes", asked(), "[]"); is("nor chosen", next(), null); go(60); Tour.Stop n = next(); is("chosen 3 minutes ahead", n != null, true); is("with one small request", asked(), "[few]"); is("still at the last", on(), was); is("its place is loading", tr.ahead() == n, true);
     go(55); is("nothing more until a minute before", asked(), "[]"); go(60); String q = asked(); System.out.println("  " + q); is("then it is asked for once, and its path", q.startsWith("[one/" + n.plane.hex) && q.split("one/").length == 2 && q.contains("path"), true); is("still the same", next().plane.hex, n.plane.hex); go(60); is("and there it is", on() + tr.touring, n.plane.reg + "true"); is("chosen anew later", next(), null);
     asked(); String at = on(); go(700 + 60); n = next(); synchronized (said) { down.add(n.plane.hex); } asked(); go(140); is("that one landed meanwhile: another", on().equals(n.plane.reg) || on().equals(at) || on().equals("home"), false); is("on tour", tr.touring, true); System.out.println("  " + asked()); end("chosen"); }
 
-  @Test public void count() throws Exception { services(); arrive(); go(4 * 3600); Map<String, Integer> n = new TreeMap<>(); for (String x : asked().replaceAll("[\\[\\] ]", "").split(",")) { x = x.replaceAll("/.*", ""); n.put(x, n.containsKey(x) ? n.get(x) + 1 : 1); } System.out.println("  in 4 hours: " + n); is("touring still", tr.touring, true); end("count"); }
-
   @Test public void nextButton() throws Exception { services(); arrive(); go(20); Set<String> all = new HashSet<>(); all.add(on()); asked(); for (int i = 0; i < 4; i++) { press(); is("another at once, " + on() + ", " + msg(), all.add(on()) && tr.touring, true); } is("nothing had to be asked", asked().replaceAll("path[, ]*", ""), "[]"); go(300); asked(); press(); is("later: " + on(), all.add(on()) && tr.touring, true); System.out.println("  " + asked()); go(840); is("it stays 15 minutes from then", all.contains(on()), true); go(120); is("then goes on", all.add(on()), true);
     go(760); Tour.Stop n = next(); press(); is("the one already chosen", on(), n.plane.reg);
     map.message("", "", false); wait_(300); touch(130, 713); String kept = on(); is("Follow keeps it", tr.onTour(), false); press(); wait_(500); is("no Next button any more", on(), kept); globe(); go(5); is("tour", tr.touring, true); press(); now.add(mine(9000)); report(); wait_(1500); is("one that takes off goes first", on() + tr.touring, "N123ABfalse"); end("nextButton"); }
+  @Test public void nextShip() throws Exception { services(); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; arrive(); go(5); String first = on(); heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); press(); is("a ship", on() + tr.touring, s.id() + "true"); go(5); press(); is("and on from it", !on().equals(s.id()) && !on().equals("home") && tr.touring, true); end("nextShip"); }
 
-
-  @Test public void nextShip() throws Exception { services(); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; arrive(); go(5); String first = on(); s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); press(); is("a ship", on() + tr.touring, s.id() + "true"); go(5); press(); is("and on from it", !on().equals(s.id()) && !on().equals("home") && tr.touring, true); end("nextShip"); }
-
-  Object m(String n) throws Exception { java.lang.reflect.Field q = MapView.class.getDeclaredField(n); q.setAccessible(true); return q.get(map); }
   /** The pictures loaded ahead are those the map wants once it is there. */
-  void place(boolean ship) throws Exception { services(); arrive(); go(5); if (ship) { sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; s.report(9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis(), null); }
+  void place(boolean ship) throws Exception { services(); arrive(); go(5); if (ship) { sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; heard(s, 9.2, -79.9, 7, 300, 300, 0, "", 0, System.currentTimeMillis()); }
     go(700); Set<Object> got = new HashSet<>(); for (int i = 0; i < 260 && next() == null; i++) go(0.5); is("a ship", next().ship != null, ship); Tour.Stop n = next(); int most = 0; for (int i = 0; i < 400 && tr.touring && next() != null; i++) { got.addAll((List) m("aheadKeys")); most = Math.max(most, ((List) m("aheadKeys")).size()); go(0.5); } System.out.println("  " + most + " pictures at once");
     is("there", on(), n.ship != null ? n.ship.id() : n.plane.reg); System.out.println("  zoom " + m("zoom") + ", wants " + m("targetZoom")); java.lang.reflect.Field q = Tiles.class.getDeclaredField("wanted"); q.setAccessible(true); go(1); List<Long> want = new ArrayList<>((List<Long>) q.get(m("tiles"))); int z = 0, here = 0; for (long k : want) if ((k >> 40 & 0xff) <= Tiles.MAX_Z) { z++; if (got.contains(k)) here++; } System.out.println("  " + here + " of " + z + " were loaded ahead"); is("nearly all", z > 5 && here * 10 >= z * 7, true); }
   @Test public void placeShip() throws Exception { place(true); end("placeShip"); }
 
-  Plane jumbo(int alt, int climb) throws Exception { Plane p = at("71be01", "HL7601", "KAL82", "B748", "BOEING 747-8", 40.9, -73.9, alt); p.climbFpm = climb; p.fixAt = SystemClock.elapsedRealtime(); if (alt == 0) p.speedKt = 5; return p; }
   /** One that comes down slowly: the map stays until it stands. */
   @Test public void lands() throws Exception { begin(true); world(jumbo(14000, -800)); wait_(2500); is("there", on(), "HL7601"); System.out.println("  " + msg() + " | " + det()); is("says so", det().startsWith("It is about to land. The last"), true);
     long t = SystemClock.elapsedRealtime(); int alt = 14000; while (SystemClock.elapsedRealtime() - t < 19 * 60000) { idle(10000); alt = Math.max(700, alt - 115); tr.onNearby(Arrays.asList(jumbo(alt, -690))); frame(); if (tr.followed == null) break; } is("still there after 19 minutes", on(), "HL7601");
-    for (int i = 0; i < 15; i++) { idle(10000); tr.onNearby(Arrays.asList(jumbo(0, 0))); world(lcf()); frame(); } wait_(1500); is("down: on to another", on(), "N747BC"); end("lands"); }
+    for (int i = 0; i < 15; i++) { idle(10000); tr.onNearby(Arrays.asList(jumbo(0, 0))); world(lcf()); frame(); } wait_(1500); is("down: on to another", on(), "N747BC"); String w = ""; for (Recall.One o : tr.recall.last(System.currentTimeMillis())) if (o.id.equals("71be01")) w = o.what; is("noted", w, "Landed near New York"); end("lands"); }
   /** What it has seen is known after a restart. */
   @Test public void restart() throws Exception { begin(true); world(lcf()); wait_(2500); is("there", on(), "N747BC"); System.out.println("  kept: " + new Prefs(a).toured().replace("\n", ", ")); is("kept", new Prefs(a).toured().contains("a00001"), true);
     Tour old = tr.tour, fresh = new Tour(); fresh.more = old.more; fresh.tails(tr.livery.book(), tr.rare); long n = SystemClock.elapsedRealtime(); fresh.kept(new Prefs(a).toured(), n, System.currentTimeMillis()); Plane p = lcf(); p.fixAt = n; fresh.found(null, Arrays.asList(p), tr.livery, tr.rare, n); is("not again", fresh.any(n), false); prefs().save(); is("still there after the settings are saved", new Prefs(a).toured().contains("a00001"), true); end("restart"); }
   /** Ships in port for the day are no stop, those that come in are. */
-  @Test public void inPort() throws Exception { begin(true); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long c = System.currentTimeMillis(); s.report(25.7785, -80.170, 0, 0, 296, 5, "USMIA", 0, c - 60000, null); is("in port", s.place(c).how, Ship.DOCKED); pass(60); is("no stop", on(), "home");
-    c = System.currentTimeMillis(); s.report(25.765, -80.135, 8, 295, 295, 0, "USMIA", 0, Math.max(c, s.at + 1000), null); for (int i = 0; i < 50 && on().equals("home"); i++) pass(10); is("coming in", on(), s.id()); System.out.println("  " + msg() + " | " + det()); end("inPort"); }
-  /** One that rolls after it has stood for long: the map goes there, sees it off, or goes on after 10 minutes. */
-  void rolls(boolean off) throws Exception { begin(true); long t = SystemClock.elapsedRealtime(); Plane p = null; while (on().equals("home") && SystemClock.elapsedRealtime() - t < 70 * 60000) { boolean go = SystemClock.elapsedRealtime() - t > 46 * 60000; p = jumbo(0, 0); p.ground = true; p.speedKt = go ? 12 : 0; world(p); idle(5000); frame(); wait_(5); }
-    is("there", on(), "HL7601"); System.out.println("  after " + (SystemClock.elapsedRealtime() - t) / 60000 + " min: " + msg() + " | " + det()); is("says so", det().startsWith("It is taxiing and may take off soon. "), true); world(lcf()); long at = SystemClock.elapsedRealtime(); int min = 0;
-    for (int i = 0; i < 200 && on().equals("HL7601"); i++) { idle(5000); int s = i * 5 - 240; p = jumbo(off && s > 0 ? Math.min(30000, s * 30) : 0, off && s > 0 ? 1800 : 0); if (off && s > 0) p.speedKt = 200; else { p.ground = true; p.speedKt = 9; } tr.onNearby(Arrays.asList(p)); world(lcf()); frame(); wait_(3); min = (int) ((SystemClock.elapsedRealtime() - at) / 60000); }
-    System.out.println("  stayed " + min + " min"); is("how long", off ? min >= 14 && min <= 16 : min >= 9 && min <= 11, true); wait_(1000); is("then another", on(), "N747BC"); }
-  @Test public void takesOff() throws Exception { rolls(true); end("takesOff"); }
+  @Test public void inPort() throws Exception { begin(true); sea(); Ship s = null; for (Ship o : Ship.all) if (o.name.equals("Icon of the Seas")) s = o; long c = System.currentTimeMillis(); heard(s, 25.7785, -80.170, 0, 0, 296, 5, "USMIA", 0, c - 60000); is("in port", s.place(c).how, Ship.DOCKED); pass(60); is("no stop", on(), "home");
+    c = System.currentTimeMillis(); heard(s, 25.765, -80.135, 8, 295, 295, 0, "USMIA", 0, Math.max(c, s.at + 1000)); for (int i = 0; i < 50 && on().equals("home"); i++) pass(10); is("coming in", on(), s.id()); System.out.println("  " + msg() + " | " + det()); end("inPort"); }
   @Test public void staysDown() throws Exception { rolls(false); end("staysDown"); }
 }

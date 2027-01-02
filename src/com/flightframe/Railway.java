@@ -48,6 +48,8 @@ final class Railway {
     private final Map<String, Train> byId = new HashMap<>();
     private final Map<String, Train> byKey = new HashMap<>();        // Of those with one number the one to show for it.
     private final Map<String, List<Train>> at = new HashMap<>();     // Those that stand at a station, by its code.
+    private final Map<String, List<Train>> tracks = new HashMap<>();  // And those that come in or leave.
+    private final Map<String, Object[]> wide = new HashMap<>();
     private final Map<String, Integer> slots = new HashMap<>();      // On which of its tracks each of them is.
     private final Map<String, Object> through = new java.util.LinkedHashMap<String, Object>(16, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Object> e) { return size() > 12; } };  // Tracks through stations.
     private final Map<String, Object> zones = new HashMap<>();
@@ -155,7 +157,7 @@ final class Railway {
     /** Switched off: everything goes. */
     private void clear() {
         rails = null; railsOf = null; loading = false; loadAt = 0;
-        visible.clear(); byId.clear(); byKey.clear(); spots.clear(); at.clear(); slots.clear(); through.clear(); zones.clear(); watched.clear();
+        visible.clear(); byId.clear(); byKey.clear(); spots.clear(); at.clear(); tracks.clear(); wide.clear(); slots.clear(); through.clear(); zones.clear(); watched.clear();
         source.clear();
         art.clear();
         knownFor = -1;
@@ -203,13 +205,15 @@ final class Railway {
             looked = train(t.guest);
         }
         visible.clear();
+        boolean seen = false;
         for (Train r : source.all) {
             if (!r.shown(now)) continue;
             if (r != looked && !seen(r, now)) { if (r.way != null && real - r.seenAt > UNSEEN_MS) r.forget(); continue; }
             r.seenAt = real;
             visible.add(r);
+            seen |= r == looked || onScreen(r.place.x == 0 ? r.x : r.place.x, r.place.x == 0 ? r.y : r.place.y, 120 + reach(r));
         }
-        source.seen = !visible.isEmpty();
+        source.seen = seen;
         boolean each = visible.size() <= MANY || tickAt % 10 == 0;
         for (Train r : visible) if (each || r == looked) { r.onward(rails, now); r.place(now); }
         seenNow = real;
@@ -230,8 +234,12 @@ final class Railway {
         double wx = r.place.x == 0 ? r.x : r.place.x, wy = r.place.y == 0 ? r.y : r.place.y;
         float edge = 120 + reach(r);
         if (onScreen(wx, wy, edge)) return true;
-        return (r.place.x != 0) && onScreen(r.x, r.y, edge);
+        // Since its report it may have come into view.
+        double km = r.still > 0 || r.waiting || r.done ? 0 : Math.min(COMES, Math.max(60, r.speed) * (now - r.at) / 3600000.0 + 1);
+        return (r.place.x != 0 || km > 0) && onScreen(r.x, r.y, edge + (float) (km / Geo.kmPerPx(m.centerLat(), zoom())));
     }
+
+    private static final float COMES = 30;  // Km.
 
     /** How many pixels a train reaches from its middle or nose at most, zoomed in. So that it stays while only its end is on the screen. */
     private float reach(Train t) {
@@ -327,7 +335,7 @@ final class Railway {
         double zoom = zoom();
         String guest = m.tracker.guest;
         float real = (float) (1 / Geo.kmPerPx(m.centerLat(), zoom) / 1000);  // Pixels to a meter.
-        float meter = Math.max(FIRST + (METER - FIRST) * Math.max(0, Math.min(1, ((float) zoom - CARS) / (NEAR - CARS))), real);
+        float meter = meter(real);
         boolean cars = zoom >= CARS, few = visible.size() <= MANY;
         long now = System.currentTimeMillis(), up = SystemClock.uptimeMillis();
         float passed = Math.min(1, (up - drawnAt) / 1000f);
@@ -338,18 +346,18 @@ final class Railway {
             boolean chosen = t.id.equals(guest);
             if (chosen != (pass == 1)) continue;
             Integer slot = slots.get(t.id);
-            List<Train> with = slot == null ? null : at.get(where(t));
-            int many = with == null ? 0 : with.size();
+            List<Train> with = slot == null ? null : at.get(t.berthAt);
+            int many = with == null || !with.contains(t) ? 0 : with.size();
             if (!cars && many > 1 && !chosen) continue;  // The station stands for them.
-            if (slot != null && slot < 0) continue;
+            if (slot != null && slot < 0) { if (many > 0) continue; slot = null; }
             if (cars || chosen) t.place(now);
             if (!onScreen(t.place.x, t.place.y, cars ? 120 + reach(t) : 30)) continue;
             float px = x, py = y, low = y + 4;
             if (cars && t.look != null && t.look.kinds.length > 0) {
-                if (slot != null) t.berth = through(t.at());  // And it still knows it when it has just left.
+                if (slot != null) t.berth = through(rails.byCode.get(t.berthAt));  // And it still knows it when it has just left.
                 float to = slot != null && t.berth != null ? 1 : 0;
                 t.docked = t.drawnAt < up - 3000 ? to : to > t.docked ? Math.min(1, t.docked + passed / 4) : Math.max(0, t.docked - passed / 4);
-                if (slot != null) t.track = TRACK[slot];
+                if (slot != null) t.track = t.docked == 0 || t.drawnAt < up - 3000 ? TRACK[slot] : t.track + Math.max(-6 * passed, Math.min(6 * passed, TRACK[slot] - t.track));
                 t.drawnAt = up;
                 cars(c, t, real, meter, t.docked > 0 ? t.berth : null);
                 px = x; py = y;
@@ -387,13 +395,18 @@ final class Railway {
         Rails.Kind[] set = rails.platform(s);
         if (w == null || set.length == 0) return;
         int most = 0;
-        List<Train> in = at.get(s.code);
+        List<Train> in = tracks.get(s.code);
         if (in != null) for (Train t : in) { Integer i = slots.get(t.id); if (i != null) most = Math.max(most, i); }
+        Object[] had = wide.get(s.code);  // How many there are, and when they were last drawn: more of them appear and go softly.
+        long up = SystemClock.uptimeMillis();
+        float there = had == null || up - (Long) had[1] > 3000 ? most / 2 : (Float) had[0], step = had == null ? 0 : (up - (Long) had[1]) / 1500f;
+        there = most / 2 > there ? Math.min(most / 2, there + step) : Math.max(most / 2, there - step);
+        wide.put(s.code, new Object[] {there, up});
         float all, stretch = meter / real / 1000;
         int pieces = Rails.many(set, real / meter);
         all = Rails.long1(set, real / meter);
-        image.setAlpha(Math.round(255 * grown));
-        for (int n = 0; n <= most / 2; n++) {
+        for (int n = 0; n < there + 1; n++) {
+            image.setAlpha(Math.round(255 * grown * Math.min(1, there + 1 - n)));
             float off = (n == 0 ? 0 : n == 1 ? TRACK[3] : TRACK[4]) * BROAD * meter, far = -all / 2;
             for (int i = 0; i < pieces; i++) {
                 Rails.Kind k = Rails.one(set, i, pieces);
@@ -424,7 +437,7 @@ final class Railway {
         if (b == null) return;
         turn.setTranslate(-b.getWidth() / 2f, -b.getHeight() / 2f);
         float size = k.metres * meter / b.getWidth();
-        turn.postScale(size, size);
+        turn.postScale(Math.max(size, Math.min(size * 1.4f, (float) Math.hypot(bx - ax, by - ay) / b.getWidth())), size);  // On the outer side of a curve its place is longer: no gap.
         turn.postRotate((float) Math.toDegrees(Math.atan2(by - ay, bx - ax)));
         turn.postTranslate((ax + bx) / 2, (ay + by) / 2);
         c.drawBitmap(b, turn, image);
@@ -483,7 +496,7 @@ final class Railway {
 
     /**
      * Each car on its own piece of track, longer than they are so that they can be seen, and a little to the right of the line. real: pixels to
-     * a meter on this map. in: the track through the station where it stands, or null. Leaves x and y at its middle.
+     * a meter on this map. in: the track through the station where it has a track of its own, or null. Leaves x and y at its middle.
      * Its middle is where the train is, standing or not: it is drawn so long that it would jump by half of that whenever it stops or leaves.
      */
     private void cars(Canvas c, Train t, float real, float meter, Rails.Way in) {
@@ -491,36 +504,42 @@ final class Railway {
         float stretch = meter / real / 1000, behind = 0;  // Km of track for a meter of train.
         int many = Rails.many(t.look.kinds, real / meter);
         float whole = Rails.long1(t.look.kinds, real / meter), free = t.docked > 0 ? Float.MAX_VALUE : room(t, whole, stretch, real / meter), mx = x, my = y;
-        float ahead = 1;  // Whether it stands along that track or against it.
+        boolean ends = w != null && t.ends();  // The station is at the end of its way, else at the start.
+        float stop = w == null ? 0 : ends ? w.length() : w.start, ahead = 1;  // Whether it goes along the station's track or against it.
         if (in != null) {
-            double a = Math.toRadians(t.place.course), dx = in.x(in.start + 0.1f) - in.x(in.start - 0.1f), dy = in.y(in.start + 0.1f) - in.y(in.start - 0.1f);
+            double a = Math.toRadians(w == null ? t.place.course : w.course(stop)), dx = in.x(in.start + 0.1f) - in.x(in.start - 0.1f), dy = in.y(in.start + 0.1f) - in.y(in.start - 0.1f);
             if (dx * Math.sin(a) - dy * Math.cos(a) < 0) ahead = -1;
         }
         double a = Math.toRadians(t.place.course);
         float fx = (float) Math.sin(a), fy = -(float) Math.cos(a), px = x - fy * RIGHT * BROAD * meter + fx * whole / 2 * meter, py = y + fx * RIGHT * BROAD * meter + fy * whole / 2 * meter, first = t.onKm + whole / 2 * stretch;
+        float side = -(t.side == 0 ? RIGHT : t.side * SIDING), own = t.track * ahead, g = t.docked * t.docked * (3 - 2 * t.docked);
         image.setAlpha(Math.round((t.place.guess ? 215 : 255) * t.seen(System.currentTimeMillis())));
         line.clear();
+        float ax = 0, ay = 0;
         for (int i = 0; i < many; i++) {
             Rails.Kind k = Rails.one(t.look.kinds, i, many);
             if (behind > 0 && behind + k.metres > free) break;  // Another one follows close behind.
-            float ax = 0, ay = 0, bx = 0, by = 0;
-            if (t.docked < 1) {
+            for (int end = i == 0 ? 0 : 1; end < 2; end++) {
+                if (end == 1) { ax = x; ay = y; }
+                float back = behind + end * k.metres;
                 if (w != null) {
-                    float side = -(t.side == 0 ? RIGHT : t.side * SIDING) * BROAD * meter;
-                    spot(w, first - behind * stretch, side, real); ax = x; ay = y;
-                    spot(w, first - (behind + k.metres) * stretch, side, real); bx = x; by = y;
-                } else { ax = px - fx * behind * meter; ay = py - fy * behind * meter; bx = ax - fx * k.metres * meter; by = ay - fy * k.metres * meter; }
+                    float km = first - back * stretch, off = Math.abs(km - stop) / (whole * stretch), k1 = Math.max(0, Math.min(1, (SWITCH - off) / (SWITCH - INSIDE)));
+                    float left = (side + (own - side) * (in == null ? 0 : g * k1 * k1 * (3 - 2 * k1))) * BROAD * meter;
+                    // Beyond the station its way ends, and the station's track goes on.
+                    if (in != null && (ends ? km > stop : stop == 0 && km < 0)) spot(in, in.start + ahead * (km - stop), left * ahead, real); else spot(w, km, left, real);
+                } else {
+                    float qx = px - fx * back * meter, qy = py - fy * back * meter;
+                    if (in != null) { spot(in, in.start + ahead * (whole / 2 - back) * stretch, t.track * BROAD * meter, real); qx += (x - qx) * g; qy += (y - qy) * g; }
+                    x = qx; y = qy;
+                }
             }
-            if (in != null) {
-                float nose = in.start + ahead * whole / 2 * stretch, left = t.track * BROAD * meter, g = t.docked * t.docked * (3 - 2 * t.docked);
-                spot(in, nose - ahead * behind * stretch, left, real); ax += (x - ax) * g; ay += (y - ay) * g;
-                spot(in, nose - ahead * (behind + k.metres) * stretch, left, real); bx += (x - bx) * g; by += (y - by) * g;
-            }
+            float bx = x, by = y;
             if (behind <= whole / 2) { mx = (ax + bx) / 2; my = (ay + by) / 2; }
             behind += k.metres;
             piece(c, k, ax, ay, bx, by, meter);
             if (line.isEmpty()) line.add(new float[] {ax, ay});
             line.add(new float[] {bx, by});
+            x = bx; y = by;
         }
         x = mx; y = my;
     }
@@ -545,37 +564,50 @@ final class Railway {
     /** Whether two codes mean the same place. */
     private boolean same(String code, Rails.Station s) { Rails.Station o = rails.byCode.get(code); return o != null && o.one == s.one; }
 
-    /** Who stands at which station, and on which of its tracks. Once a second. */
+    /** Who stands at which station, and on which of its tracks. One that comes in has its track before it is there, and one that leaves keeps it until all of it is out. Once a second. */
     private void stand(long now, Train looked) {
         for (List<Train> l : at.values()) l.clear();
+        for (List<Train> l : tracks.values()) l.clear();
         java.util.Set<String> here = new java.util.HashSet<>();
+        float real = (float) (1 / Geo.kmPerPx(m.centerLat(), zoom()) / 1000), meter = meter(real);
         for (Train t : visible) {
             String code = t.place.stands && !t.ahead() ? where(t) : null;
+            if (code != null) list(at, code).add(t); else code = passes(t, real, meter);
             if (code == null) continue;
-            List<Train> l = at.get(code);
-            if (l == null) at.put(code, l = new ArrayList<>());
-            l.add(t);
+            if (!code.equals(t.berthAt)) slots.remove(t.id);
+            t.berthAt = code;
+            list(tracks, code).add(t);
             here.add(t.id);
         }
+        for (java.util.Iterator<List<Train>> i = at.values().iterator(); i.hasNext(); ) if (i.next().isEmpty()) i.remove();
         slots.keySet().retainAll(here);
-        for (java.util.Iterator<List<Train>> i = at.values().iterator(); i.hasNext(); ) {
+        for (java.util.Iterator<List<Train>> i = tracks.values().iterator(); i.hasNext(); ) {
             List<Train> l = i.next();
             if (l.isEmpty()) { i.remove(); continue; }
             int used = 0;
             for (Train t : l) { Integer s = slots.get(t.id); if (s != null && s >= 0) used |= 1 << s; }
-            if (l.contains(looked) && (slots.get(looked.id) == null || slots.get(looked.id) < 0)) {  // The one that is followed always has a track.
-                int s = 0;
-                if ((used & 1) != 0) for (Train t : l) if (Integer.valueOf(0).equals(slots.get(t.id))) { s = Integer.numberOfTrailingZeros(~used); slots.put(t.id, s < TRACK.length ? s : -1); }
-                slots.put(looked.id, 0);
-                used |= 1 | 1 << s;
-            }
-            for (Train t : l) if (slots.get(t.id) == null || slots.get(t.id) < 0) {
+            for (int pass = 0; pass < 2; pass++) for (Train t : l) if ((pass == 0) == (t == looked) && (slots.get(t.id) == null || slots.get(t.id) < 0)) {
                 int s = Integer.numberOfTrailingZeros(~used);
+                if (s >= TRACK.length && t == looked) for (Train o : l) if (slots.get(o.id) != null && slots.get(o.id) == TRACK.length - 1) { slots.put(o.id, -1); s = TRACK.length - 1; break; }  // The one that is followed always has a track.
                 slots.put(t.id, s < TRACK.length ? s : -1);  // No room: only the number tells of it.
                 if (s < TRACK.length) used |= 1 << s;
             }
         }
     }
+    private static List<Train> list(Map<String, List<Train>> in, String code) { List<Train> l = in.get(code); if (l == null) in.put(code, l = new ArrayList<>()); return l; }
+
+    /** The station that one on the move is so close to that it could touch a train standing there, as long as they are drawn, or null. */
+    private String passes(Train t, float real, float meter) {
+        if (zoom() < CARS - 0.5f || t.look == null || t.look.kinds.length == 0 || t.away || t.on == null) return null;
+        if (t.on != t.way) return slots.containsKey(t.id) ? t.berthAt : null;  // Its next way is being looked for.
+        float gap = t.gap(), whole = Rails.long1(t.look.kinds, real / meter) * meter / real / 1000;
+        Rails.Station s = t.ends() ? t.b : t.a;
+        return s == null || gap < -EARLY * whole - 0.2f || gap > (SWITCH + 0.5f) * whole ? null : s.one.code;
+    }
+    private static final float INSIDE = 0.62f, SWITCH = 1.05f, EARLY = 2.2f;  // In lengths of the train: so far from the middle of a station each is on its own track, there the track leaves the line, and from there on one is kept for it.
+
+    /** How many pixels a meter of a train is. real: a meter of this map. */
+    private float meter(float real) { return Math.max(FIRST + (METER - FIRST) * Math.max(0, Math.min(1, ((float) zoom() - CARS) / (NEAR - CARS))), real); }
 
     private final List<Rails.Station> close = new ArrayList<>();  // Those on the screen.
     private Rails closeOf;

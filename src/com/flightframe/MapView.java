@@ -1314,6 +1314,7 @@ final class MapView extends View {
         roads.draw(c);   // Below all that moves.
         subway.draw(c);  // Below the long-distance trains.
         railway.draw(c);
+        subway.names(c);
         harbor.draw(c);
         easing |= harbor.gliding();
         drawTrack(c);
@@ -2387,7 +2388,7 @@ final class MapView extends View {
      */
     void word(Canvas c, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) { word(c, s, x, y, size, face, color, spacing, shown, centered, true); }
 
-    private void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
+    void word(Canvas c, Word keep, String s, float x, float y, float size, Typeface face, int color, float spacing, float shown, boolean centered) {
         if (keep.made == null || keep.color != color || keep.unit != unit || !s.equals(keep.s)) {
             Bitmap b = words.get(lettered(s, size, face, color, spacing, true));
             if (b != null) {

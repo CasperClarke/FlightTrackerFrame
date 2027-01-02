@@ -44,6 +44,7 @@ final class Roads {
         float[] at = new float[0];
         float w, h;
         int n, view = -1;
+        Ground.Strip kept;                                // And as they were drawn.
     }
 
     private final MapView m;
@@ -64,11 +65,12 @@ final class Roads {
     static List<List<Piece>> read(InputStream in) throws IOException {
         List<List<Piece>> out = new ArrayList<>();
         for (int i = 0; i < APART.length; i++) out.add(new ArrayList<>());
+        Geo.Rows rows = new Geo.Rows();
         BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"), 65536);
         for (String l; (l = r.readLine()) != null; ) {
             if (!l.startsWith("R\t")) continue;
             boolean big = l.charAt(2) == 'I';
-            double[][] at = City.points(l.substring(4));
+            double[][] at = City.points(l.substring(4), rows);
             for (int i = 0; i < APART.length; i++) if ((big || BELOW[i] > OTHERS) && (i == 0 || length(at) > APART[i])) cut(out.get(i), big, at[0], at[1], APART[i]);
         }
         if (out.get(0).isEmpty()) throw new IOException("no roads");
@@ -92,7 +94,7 @@ final class Roads {
 
     private void load() {
         loading = true;
-        m.tracker.feed.askTrains(() -> {
+        Easel.beside("roads").newThread(() -> {  // A thread of its own, once: behind the trains' they would hold up every train for seconds.
             List<List<Piece>> got = null;
             long began = SystemClock.elapsedRealtime();
             try (InputStream in = context.getAssets().open("roads.txt")) { got = read(in); Log.i("FlightFrame", got.get(0).size() + " pieces of road in " + (SystemClock.elapsedRealtime() - began) + " ms"); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "roads", e); }
@@ -102,13 +104,13 @@ final class Roads {
                 if (r == null) loadAt = SystemClock.elapsedRealtime() + 10 * 60000;
                 if (on()) { all = r; big.view = small.view = -1; m.refresh(); }
             });
-        });
+        }).start();
     }
 
     void draw(Canvas c) {
         drawn = 0;
         shown = false;
-        if (!on()) { all = null; big.at = small.at = new float[0]; big.view = small.view = -1; return; }
+        if (!on()) { all = null; big.at = small.at = new float[0]; big.kept = small.kept = null; big.view = small.view = -1; return; }
         double zoom = Math.log(m.scale() / Geo.TILE) / Math.log(2);
         if (zoom < FROM) return;
         if (all == null) { if (!loading && SystemClock.elapsedRealtime() >= loadAt) load(); return; }
@@ -122,16 +124,20 @@ final class Roads {
     /** edge: a darker line below it, a little wider, or 0. */
     private void lines(Canvas c, List<Piece> from, boolean isBig, float thick, int color, int edge) {
         Lines l = isBig ? big : small;
-        if (l.view != m.view() || l.w != m.w || l.h != m.h) place(l, from, isBig);
+        boolean moved = l.view != m.view() || l.w != m.w || l.h != m.h;
+        if (moved) { place(l, from, isBig); l.kept = null; }
         if (l.n == 0) return;
         shown = true;
         drawn += l.n / 4;
+        if (Ground.again(c, l.kept)) return;
+        int mark = Ground.mark(c);
         paint.setStyle(Paint.Style.STROKE);
         if (edge != 0) { paint.setStrokeWidth(thick + 1.6f); paint.setColor(edge); c.drawLines(l.at, 0, l.n, paint); }
         paint.setStrokeWidth(thick);
         paint.setColor(color);
         c.drawLines(l.at, 0, l.n, paint);
         paint.setStyle(Paint.Style.FILL);
+        if (!moved) l.kept = Ground.strip(c, mark);
     }
 
     private void place(Lines l, List<Piece> from, boolean isBig) {
