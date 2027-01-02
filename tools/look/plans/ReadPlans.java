@@ -26,6 +26,7 @@ public final class ReadPlans {
         Ship.take(b, d, w);
         Tables.take(q);
         Plans.most = 1000;
+        Plans.on[Plans.CREW] = true;  // Frames don't ask it any more, it turned them away. As soon as it does that here too, it isn't asked again: no way around it.
         Plans.on[Plans.TIMETABLES] = false;  // Never read from here: that site keeps Claude out.
         Plans.ahead = DAYS;
         long now = System.currentTimeMillis(), real = 1;
@@ -82,6 +83,9 @@ public final class ReadPlans {
             c.setRequestProperty("User-Agent", "FlightFrame/1.0");
             c.setConnectTimeout(20000);
             c.setReadTimeout(40000);
+            c.setInstanceFollowRedirects(g.source != Plans.CREW);
+            int code = c.getResponseCode();
+            if (code == 307 || code == 401 || code == 403 || code == 429 || code == 451 || code == 503) { System.out.println(Plans.NAMES[g.source] + " REFUSES with " + code + " and isn't asked again: " + g.url); Plans.took(g, null, false, now, real); Plans.refused(g.source, now); return false; }
             try (InputStream in = c.getInputStream()) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 byte[] some = new byte[16384];
