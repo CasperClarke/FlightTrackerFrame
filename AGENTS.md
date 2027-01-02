@@ -4,7 +4,7 @@ An Android app for a cheap 10-inch photo frame. It shows live aircraft, cruise s
 
 Plain Java in one package, drawn by hand on a `Canvas`. No Gradle, no AndroidX, one library (Conscrypt).
 
-**Newest version: 1.23.0** (January 1, 2027). It brings livery file 2027010107 along, with the city trains; the published one is still 2027010105. Passenger trains (since 1.21.0), city trains, watched stations and roads are switched off until somebody turns them on in the settings. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
+**Newest version: 1.24.0** (January 2, 2027). It brings livery file 2027010107 along, with the city trains; the published one is still 2027010105. Passenger trains (since 1.21.0), city trains, watched stations and roads are switched off until somebody turns them on in the settings. Look at the [releases](https://github.com/CasperClarke/FlightTrackerFrame/releases) for anything newer.
 
 ## Read before you start
 
