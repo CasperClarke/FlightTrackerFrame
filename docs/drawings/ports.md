@@ -42,6 +42,8 @@ Many ships are heard by nobody for days, most of all in the western Caribbean. F
 
 A ship last heard coming slowly toward a port right ahead of it counts as bound for that port, even when it names no destination, or one that lies elsewhere. A ship last heard lying in a port leaves it the same way, by the calendar or after its usual stay, but never from a dry dock. A frame that was off for days works all of this out when it starts.
 
+After 1.24.0 a ship on its way in is drawn by its own speed for the first 20 minutes after each report (`Ship.lately()`), and only then, little by little, as its plan needs it. It counts as docked within 1 km of its port once it is slower than 1.5 knots: before, any speed was enough, so a ship that was still turning stood still on the map and was pulled up to 700 m to its pier with each report. One that sails out while its crew still names the port it left isn't sent back there.
+
 A new ship, and any ship in a port where it hasn't been, does what most ships of its line do from there, then what most ships of all do. Those are the lines `Q usual` with the name of the line or `*` where the number goes.
 
 `python tools/liveries/ship_usual.py STOPS.json` works it out from where ships really stopped in the last 100 days and writes `usual.txt` (lines `Q usual`). Renew it every month, because itineraries change with the season. The file's top explains the lines.
