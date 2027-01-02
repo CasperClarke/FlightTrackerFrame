@@ -2,7 +2,7 @@
 
 Working on the app, yourself or with an AI agent? Start at [AGENTS.md](AGENTS.md).
 
-![The map at rest, over Chicago](screenshot-home.png)
+![The map at rest over Boston, with planes, trains, subway lines, roads and the cruise port switched on](screenshot-home.png)
 
 [Flight Dial](https://github.com/CasperClarke/FlightDial) for a 10-inch Android photo frame (Frameo and similar). It shows live aircraft over real satellite imagery,
 opens by itself when the frame starts, and follows chosen tail numbers whenever they fly. Everything runs on the
