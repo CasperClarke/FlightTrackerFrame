@@ -53,6 +53,9 @@ This is a wall display. ADS-B feeds are delayed and incomplete. Do not use it fo
   shows where the aircraft came from and, when that can be worked out, [where it is going](#from-and-to).
 - **Taxiing.** An aircraft that moves on the ground says **Taxiing**, also while it waits its turn for up to 2 minutes. Many small
   airports are out of reach of the receivers: there it only shows up once it has taken off.
+- **Heights and landings.** Heights go by the air pressure of the day, which the aircraft around or an airport's weather report tell.
+  Near the runway reports often stop for half a minute. Meanwhile an aircraft comes down as it did, touches down, says **Landing** and slows
+  to a stop, on the map and on its card, until it is heard again. That part is worked out.
 - **Liveries.** An aircraft's card shows it from the side, in the paint that very aircraft wears when its tail number is
   known here (Atlas Air's 747s and the Dreamlifters, NASA's fleet, single private jets), otherwise in its airline's, and
   a private aircraft in its maker's style. That is about 200 airlines on some 80 shapes from airliners to Cessnas,
@@ -375,7 +378,7 @@ Switching **Connect** off, or **Reset frame**, takes the device out of Home Assi
 | Routes by flight number | [adsb.lol](https://github.com/adsblol/vrs-standing-data) | Checked before use, see below. With an airport watched or open, or a search by airline and route, the whole list (4.5 MB) is fetched, at most once a week |
 | Where flight numbers went and watched tails and flights landed in the last two days, and delays at US airports | [FreeFlightMap](https://freeflightmap.com/api) | non-commercial, credit shown on the map; no key. 6 requests a minute per internet connection. Asked once for the aircraft on the card, about delays every 10 minutes at most, and about each watched tail that isn't flying every 30 minutes |
 | Paths of watched tails on the last days | [adsb.fi](https://globe.adsb.fi) | personal, non-commercial; one small file per tail and finished day, asked for once, at most one a minute. Not a documented service: when it refuses, the log leaves it alone for a day and has fewer paths |
-| Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most, and with its runways for the one a quiet aircraft is about to land at |
+| Weather at airports | [Aviation Weather Center](https://aviationweather.gov/data/api/) of the US weather service, else FreeFlightMap | public domain; no key. Asked for the airport on the card, every 15 minutes at most, for the air pressure near a followed or watched aircraft that is low where no other tells it, and with its runways for the one a quiet aircraft is about to land at |
 | Rocket launches and crews' landings | [Launch Library 2](https://thespacedevs.com/llapi) by The Space Devs | credit shown on the map; no key. 15 requests an hour per internet connection. Asked every 6 hours or so, 3 times around a US launch that goes as planned, every hour for 8 hours after one that didn't leave as planned, and never more than 7 times an hour. If several frames use up the 15, the rocket waits on its pad for the word and then catches up |
 | Engines and voice of a launch, in the app | [NASA](https://images.nasa.gov): the engines of Artemis I. [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): the voice, which is no real person's | NASA's recordings are free to use, Kokoro has the Apache 2.0 license. `tools/sounds` makes them, and the bing bong and the horn |
 | Orbits of the stations, their ships and Hubble | [CelesTrak](https://celestrak.org) | credit shown on the map; no key. Asked once a day |
@@ -506,6 +509,8 @@ the listed destination for 191 of 197.
 | `Rare.java`, `assets/rare.txt` | aircraft worth pointing out |
 | `Tour.java`, `assets/tour.txt` | where the world tour goes |
 | `Recall.java` | the tour's stops of the last day |
+| `Pressure.java` | heights by the real air pressure |
+| `Touchdown.java` | the last seconds of a landing, between two reports |
 | `Onward.java`, `Runways.java` | where an aircraft that has gone quiet should be by now |
 | `Stage.java`, `Lights.java` | landing gear and lights, and when they are out or on |
 | `Distress.java`, `Trouble.java` | aircraft with an emergency code, and what the card says of it |

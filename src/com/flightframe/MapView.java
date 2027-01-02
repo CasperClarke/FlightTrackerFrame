@@ -1434,6 +1434,7 @@ final class MapView extends View {
         if (p == null) return k;
         double km = Geo.km(prefs.homeLat, prefs.homeLon, p.showLat, p.showLon);
         k = k * 31 + p.hex.hashCode() + p.fixAt + (tracker.taxiing(p) ? 1 : tracker.estimated(p) ? 2 : 0);
+        if (p.landing != null) k = k * 31 + (p.down() ? 1 : 0) + (p.rolls() ? 2 : 0) + Math.round(p.ktNow() / 4) * 4 + (Float.isNaN(p.altFt) ? 0 : hundreds(p)) * 31;  // It comes down and slows without a new report.
         k = k * 31 + p.callsign.hashCode() + p.type.hashCode() * 3 + p.desc.hashCode() * 5 + p.owner.hashCode() * 7 + p.reg.hashCode() * 11;
         k = k * 31 + (p == tracker.followed ? 1 : 0) + Math.round(km < 17 ? km * 7 : km) * 2;
         k = k * 31 + (tracker.airlines.containsKey(p.callsign) ? 1 : 0) + (prefs.watches(p.reg) ? 2 : 0);
@@ -1604,7 +1605,7 @@ final class MapView extends View {
 
     private void colorHighlights(float dt) {
         Plane p = tracker.shown();
-        int to = p == null || p.ground || Float.isNaN(p.altFt) ? 0xffffffff : readable(Plane.altitudeColor(p.altFt));
+        int to = p == null || p.down() || Float.isNaN(p.altFt) ? 0xffffffff : readable(Plane.altitudeColor(p.altFt));
         // A climb changes it a little with every report: not worth drawing everything at full speed for a while each time.
         if (near(to >> 16, tint >> 16) && near(to >> 8, tint >> 8) && near(to, tint)) tint = to;
         tinting = to != tint;
@@ -3260,12 +3261,14 @@ final class MapView extends View {
         c.drawBitmapMesh(thread, n - 1, 1, mesh, 0, shades, 0, image);
     }
 
+    private static int hundreds(Plane p) { return Math.round(p.ftNow() / 100f) * 100; }
+
     private static String altitude(Plane p) {
         if (Float.isNaN(p.altFt)) return "";
-        return String.format(Locale.US, "%,d", Math.round(p.altFt / 100f) * 100);
+        return String.format(Locale.US, "%,d", hundreds(p));
     }
 
-    private static String climb(Plane p) { return p.climbFpm > 250 ? " \u2191" : p.climbFpm < -250 ? " \u2193" : ""; }
+    private static String climb(Plane p) { return p.down() ? "" : p.climbFpm > 250 ? " \u2191" : p.climbFpm < -250 ? " \u2193" : ""; }
 
     private final Room full = new Room();  // The same as taken, while tags look for a place.
 
@@ -3302,10 +3305,12 @@ final class MapView extends View {
         Plane.Tag tag = p.tag;
         String nick = tracker.nickname(p), top = nick.isEmpty() ? p.label() : nick;
         boolean taxiing = tracker.taxiing(p), estimated = tracker.estimated(p);
-        if (tag.wide < 0 || tag.estimated != estimated || tag.ground != p.ground || tag.taxiing != taxiing || Float.compare(tag.alt, p.altFt) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
+        boolean down = p.down(), rolls = p.rolls();
+        float ft = down || Float.isNaN(p.altFt) ? Float.NaN : hundreds(p);
+        if (tag.wide < 0 || tag.estimated != estimated || tag.ground != down || tag.rolls != rolls || tag.taxiing != taxiing || Float.compare(tag.alt, ft) != 0 || Float.compare(tag.climb, p.climbFpm) != 0 || !tag.top.equals(top)) {
             if (!time.begin()) return false;
-            tag.top = top; tag.ground = p.ground; tag.taxiing = taxiing; tag.estimated = estimated; tag.alt = p.altFt; tag.climb = p.climbFpm;
-            tag.under = estimated ? "Estimated" : (taxiing ? "Taxiing" : p.ground ? "Ground" : altitude(p)) + climb(p);
+            tag.top = top; tag.ground = down; tag.rolls = rolls; tag.taxiing = taxiing; tag.estimated = estimated; tag.alt = ft; tag.climb = p.climbFpm;
+            tag.under = estimated ? "Estimated" : (taxiing ? "Taxiing" : rolls ? "Landing" : down ? "Ground" : altitude(p)) + climb(p);
             tag.wide = Math.max(measure(top, 16, medium), measure(tag.under, 14, regular));
             time.end();
         }
@@ -3759,7 +3764,7 @@ final class MapView extends View {
                 c.drawRoundRect(area, 16, 16, paint);
             }
             boolean over = m.state == Board.LANDED;
-            dot(c, x + 5, y + 19, over || p.ground ? 0xffb4bcc8 : Plane.altitudeColor(p.altFt));
+            dot(c, x + 5, y + 19, over || p.down() ? 0xffb4bcc8 : Plane.altitudeColor(p.altFt));
             say(c, m.name, x + 20, y + 25, 16, TEXT, medium);
             float from = x + 20 + text.measureText(m.name) + 10;
             String when = m.state == Board.COMING ? prefs.distance(m.km) : m.state == Board.LANDING ? "Landing now" : prefs.time(m.clock, zone);
@@ -3928,8 +3933,8 @@ final class MapView extends View {
             y += 26;
         }
         String[] names = {estimated ? "Last altitude" : "Altitude", "Speed", "Heading", ""}, values = {
-                tracker.taxiing(p) ? "Taxiing" : p.guessed ? "No signal" : p.ground ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + (estimated ? "" : climb(p)),
-                Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.speedKt * 1.15078f) + " mph" : Math.round(p.speedKt * 1.852f) + " km/h",
+                tracker.taxiing(p) ? "Taxiing" : p.guessed ? "No signal" : p.rolls() ? "Landing" : p.down() ? "On ground" : Float.isNaN(p.altFt) ? "\u2013" : altitude(p) + " ft" + (estimated ? "" : climb(p)),
+                Float.isNaN(p.speedKt) ? "\u2013" : prefs.miles ? Math.round(p.ktNow() * 1.15078f) + " mph" : Math.round(p.ktNow() * 1.852f) + " km/h",
                 Float.isNaN(p.trackDeg) ? "\u2013" : Geo.compass(p.trackDeg), ""};
         if (chart) {
             long min = Math.max(0, (long) ((p.ground ? track.lastAirborne() : System.currentTimeMillis() / 1000.0) - track.start()) / 60);

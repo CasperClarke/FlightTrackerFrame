@@ -52,7 +52,7 @@ final class Stage {
 
     /** How far its side view is tilted, in degrees, nose up above 0: by how fast it climbs or comes down. Quick to show at first, never much. */
     static float tilt(Plane p) {
-        if (p.ground || Float.isNaN(p.climbFpm) || p.type.equals("BALL")) return 0;
+        if (p.down() || Float.isNaN(p.climbFpm) || p.type.equals("BALL")) return 0;
         float fast = Math.abs(p.climbFpm) - 200;  // Less than that is flying level.
         return fast <= 0 ? 0 : Math.copySign(TILT * (float) Math.sqrt(Math.min(1, fast / 2300)), p.climbFpm);
     }

@@ -49,12 +49,12 @@ final class PlaneScene {
         scenery.wake();
         boolean other = !p.hex.equals(of);
         if (!s.of.equals(shownOf)) { shownOf = s.of; shownAt = SystemClock.uptimeMillis(); }  // Wheels going up or down are no reason to fade.
-        if (!other && p.fixAt == fixAt && p.ground == (aboveFt == 0)) return;
+        if (!other && p.fixAt == fixAt && p.down() == (aboveFt == 0)) return;
         fixAt = p.fixAt;
         Airports all = m.tracker.airports;
-        aboveFt = p.ground ? 0 : Math.max(1, Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt));
+        aboveFt = p.down() ? 0 : Math.max(1, Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt));
         field = all == null || aboveFt > NEAR_FT ? null : all.best(p.lat, p.lon, 8, true, (a, km) -> km + (a.kind == 'L' ? 0 : a.kind == 'M' ? 2 : 4));
-        if (field != null && !p.ground) aboveFt = Math.max(1, p.altFt - field.elevation);
+        if (field != null && !p.down()) aboveFt = Math.max(1, p.altFt - field.elevation);
         if (other) {
             of = p.hex;
             height = aboveFt; pace = going(); tilt = tiltGoal = Stage.tilt(p);
@@ -70,7 +70,7 @@ final class PlaneScene {
         scenery.wake();
         char k = scenery.land(p.showLat, p.showLon);
         Airports all = m.tracker.airports;
-        float h = p.ground ? 0 : Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt);
+        float h = p.down() ? 0 : Float.isNaN(p.altFt) ? 5000 : all == null ? p.altFt : all.above(p.lat, p.lon, p.altFt);
         if (k != 0) { paint(k, h, big(high), dark); ready("Uclouds", clouds(h) * big(high), dark * 0.75f); }
         if (plane == null) scenery.rest();
     }
@@ -81,7 +81,7 @@ final class PlaneScene {
     /** Whether it is at the airport, not just on the way there: on the ground, climbing away from it, or about to cross the beginning of the runway. The way down to a large one may lead low over a small one. */
     private boolean here(float h) {
         if (field == null) return false;
-        if (plane.ground) return true;
+        if (plane.down()) return true;
         double km = Geo.km(field.lat, field.lon, plane.showLat, plane.showLon);
         return h < 250 && km < 7 || plane.climbFpm > 0 && h < 1000 && km < (field.kind == 'L' ? 3.2 : field.kind == 'M' ? 2.6 : 1.6);
     }
@@ -95,7 +95,7 @@ final class PlaneScene {
     double lat() { return plane.showLat; }
     double lon() { return plane.showLon; }
 
-    private float going() { return Float.isNaN(plane.speedKt) ? plane.ground ? 0 : 200 : plane.speedKt < 1 ? 0 : Math.min(600, plane.speedKt); }
+    private float going() { return Float.isNaN(plane.speedKt) ? plane.down() ? 0 : 200 : plane.ktNow() < 1 ? 0 : Math.min(600, plane.ktNow()); }
 
     static float ramp(float x, float from, float until) { return Math.max(0, Math.min(1, (x - from) / (until - from))); }
     private static int mix(int a, int b, float k) { return RocketArt.mix(a, b, Math.max(0, Math.min(1, k))); }
@@ -149,8 +149,8 @@ final class PlaneScene {
     /** What will be needed in a moment is painted before. */
     private void ahead(char k, float h, float dark) {
         double far = pace * 0.000514 * 25, to = Math.toRadians(Float.isNaN(plane.trackDeg) ? 0 : plane.trackDeg);
-        char next = plane.ground || Float.isNaN(plane.trackDeg) ? k : scenery.land(plane.showLat + far * Math.cos(to) / 111.2, plane.showLon + far * Math.sin(to) / (111.2 * Math.max(0.1, Math.cos(Math.toRadians(plane.showLat)))));
-        boolean near = field != null && !plane.ground && plane.climbFpm < 0 && h < 1200, rolls = stage > Stage.TAXI, lit = dark > 0.35f;
+        char next = plane.down() || Float.isNaN(plane.trackDeg) ? k : scenery.land(plane.showLat + far * Math.cos(to) / 111.2, plane.showLon + far * Math.sin(to) / (111.2 * Math.max(0.1, Math.cos(Math.toRadians(plane.showLat)))));
+        boolean near = field != null && !plane.down() && plane.climbFpm < 0 && h < 1200, rolls = stage > Stage.TAXI, lit = dark > 0.35f;
         String all = "" + k + next + near + rolls + size(h) + big + lit + (h < 20000) + (h > 40);
         if (all.equals(asked)) return;
         asked = all;
@@ -270,14 +270,14 @@ final class PlaneScene {
         boolean rolls = stage > Stage.TAXI;
         airport.draw(c, !here ? "" : airport(), (rolls ? 0.33f : 0.5f) * big, ground - (rolls ? 7 : 4) + h * 0.045f, 0, rolls ? middle : near * 0.45, dark, 1, now);
         float bottom = ground + h * 0.32f;
-        boolean close = bottom < high + 22 * big && (plane.ground || here);
+        boolean close = bottom < high + 22 * big && (plane.down() || here);
         floor.draw(c, !close ? "" : rolls ? "Urunway" : "Uapron", 0.66f * big, bottom, 0, near, dark, 1, now);
         skies.veil(c, Scene.WIDE, (int) Math.ceil(high), horizon - 30, horizon, clearDark);
         float inside = closed * Math.min(ramp(h, BASE_FT, middleFt), 1 - ramp(h, middleFt, TOP_FT));
         if (inside > 0) white(c, high, inside * 0.95f, clearDark);
         long wait = plane(c, high, ground, close ? bottom : 9999, clearDark, now);
         if (inside > 0) white(c, high, inside * 0.35f, clearDark);
-        skies.front(c, Scene.WIDE, (int) Math.ceil(high), plane.ground ? ground : (int) Math.ceil(high), clearDark, t);
+        skies.front(c, Scene.WIDE, (int) Math.ceil(high), plane.down() ? ground : (int) Math.ceil(high), clearDark, t);
         return moves ? 0 : wait;
     }
 
@@ -288,8 +288,9 @@ final class PlaneScene {
 
     /** Between two reports it goes on as it did, and nothing ever jumps. */
     private void move(float passed) {
-        float knots = going(), since = Math.min(30, (SystemClock.elapsedRealtime() - plane.fixAt) / 1000f), goal = aboveFt;
-        if (!plane.ground && !Float.isNaN(plane.climbFpm)) goal = Math.max(1, aboveFt + plane.climbFpm * since / 60);
+        float knots = going(), since = Math.min(30, (SystemClock.elapsedRealtime() - plane.fixAt) / 1000f), goal = plane.down() ? 0 : aboveFt;
+        if (!plane.down() && plane.landing != null && field != null) goal = Math.max(1, plane.ftNow() - field.elevation);
+        else if (!plane.down() && !Float.isNaN(plane.climbFpm)) goal = Math.max(1, aboveFt + plane.climbFpm * since / 60);
         height += (goal - height) * Math.min(1, passed * 0.8f);
         if (Math.abs(goal - height) < 2) height = goal; else moves = true;
         pace += Math.max(-25 * passed, Math.min(25 * passed, knots - pace));

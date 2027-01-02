@@ -4,7 +4,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 
 | | Layer | Shows | Can't show |
 |---|---|---|---|
-| 1 | `tools/checks/run.sh` | the rules: 12 checks of what still changes: the world tour, trains, city trains, roads, ships' schedules, places worth seeing, searches, requests | anything with a screen |
+| 1 | `tools/checks/run.sh` | the rules: 13 checks of what still changes: the world tour, landings, trains, city trains, roads, ships' schedules, places worth seeing, searches, requests | anything with a screen |
 | 2 | `tools/sim/sim.sh` | the whole app on a simulated Android 6 (Robolectric): taps, where the map goes, cards, settings, the world tour | how it looks, speed, memory, blur |
 | 3 | `tools/look/look.sh` | drawings as the app draws them, and whether frames accept the livery file | the rest of the app |
 | 4 | `tools/sim/emulator.sh` | a real Android 6.0 with the frame's screen and 1 GB: looks, blur, memory, slow calls, crashes | the speed of the frame's graphics chip, its memory, 16-bit color |
@@ -18,6 +18,7 @@ Five layers, from seconds to hours. Each finds what the one before can't:
 | where the map goes, touch, buttons (`MapView`, `Tracker`) | `sim.sh StayTest`, `sim.sh KeepTest`, `sim.sh StepTest` |
 | the planes and airports page in the settings | `sim.sh ListTest` |
 | the switch for aircraft, or what stops with it | `sim.sh PlanesTest`, `sim.sh TapTest planesOff` |
+| heights, and how aircraft land (`Pressure`, `Touchdown`, `Plane`) | `run.sh TouchdownChecks`, `sim.sh CardTest landing` |
 | pictures on cards, places worth seeing, weather on cards | `sim.sh CardTest`, `sim.sh PlaceTest`, and look at them in the emulator |
 | Other cities (`Transit`, `Gtfs`, `make_city.py`) | `run.sh CitiesChecks`. It writes its own answers; a new city also needs a look at a real one, at rush hour |
 | Pittsburgh (`Permit`, `Timetable`) | `run.sh CitiesChecks`, `sim.sh PermitTest`: both with made-up data, as the real one may not be in this repository. After a change to `Timetable` or `make_city.py` compare the two with the real timetable: `CitiesChecks gtfs.zip OUT` against `make_city.py pittsburgh gtfs.zip`. Then accept the terms in the emulator, and wait for the lines |
@@ -45,7 +46,7 @@ Every line says `ok`. A new rule gets its check here: the classes with rules don
 
 ```bash
 bash tools/sim/sim.sh release         # before every release: 16 tests, about 1 minute
-bash tools/sim/sim.sh                 # everything: 85 tests, about 4 minutes with 4 cores. 1.5 GB of memory for each at a time, $JOBS at a time
+bash tools/sim/sim.sh                 # everything: 88 tests, about 4 minutes with 4 cores. 1.5 GB of memory for each at a time, $JOBS at a time
 bash tools/sim/sim.sh StayTest        # those of one class
 bash tools/sim/sim.sh StayTest port   # one
 ```
@@ -60,7 +61,7 @@ It compiles by itself when something changed. **What passed isn't run again unti
 | `RecallTest` | the list of the tour's last stops |
 | `StepTest` | nothing jumps from one picture to the next. |
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
-| `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
+| `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, that its pictures go when the card closes, and a landing without a report for a minute |
 | `StationTest` | watched stations: what is heard and shown when trains come and go, the button on the card, the list in the settings, and how often a city elsewhere is asked |
 | `MetroTest` | the moving picture on a subway train's card: its cars, the tunnel, the station, that its pictures go when the card closes, new, old and spoiled livery files, that trains nobody hears of any more leave the map, and that two long-distance trains never share a track in a station |
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |

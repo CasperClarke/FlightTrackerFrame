@@ -821,7 +821,7 @@ final class Tracker implements Feed.Listener {
     // ------------------------------------------------------------ reports
 
     private final Pressure pressure = new Pressure();
-    private static final float LOW_FT = 12000;
+    private static final float LOW_FT = 12000, SURELY_FT = 350;  // This low above the runway, one that goes quiet has landed.
 
     /** Once it is low, one that is followed or watched is worth the weather report of an airport near it, if no other aircraft tells the air pressure. */
     private void askPressure(Plane p, long now) {
@@ -838,6 +838,7 @@ final class Tracker implements Feed.Listener {
         pressure.hear(p);
         pressure.correct(p, airports, at);
         p.hovering = p.hovers(airports, was);
+        p.judge(airports, at);
         distress.seen(p);
         boolean chosen = p == followed || p == selected;
         boolean tracked = p == followed && !touring, looked = false;
@@ -848,6 +849,7 @@ final class Tracker implements Feed.Listener {
         }
         if (chosen && p.field == null && p.airborne() && !p.wide && airports != null) {
             Airports.Airport a = Stage.shortFinal(p, airports, p == (selected != null ? selected : followed) && route != null && routeFor.startsWith(p.hex + p.callsign) ? route.to : null);
+            if (a == null && p.landing != null && p.altFt - p.landing.field.elevation < SURELY_FT) a = p.landing.field;
             if (a != null) p.approaching(a); else if (looksFor(p)) p.valley = Stage.valley(p, airports, bound(p), top(p));
         }
         if (chosen && airports != null) p.above = airports.above(p.lat, p.lon, p.altFt);
