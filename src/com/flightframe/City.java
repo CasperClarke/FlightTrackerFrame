@@ -91,7 +91,8 @@ final class City {
         private float told, until;  // How far along the way that is, and its next station.
         float km;                 // And where it is drawn.
         double x, y;
-        float course;
+        float course, sx, sy;     // And where that is on the screen.
+        final MapView.Word word = new MapView.Word();
         private long placedAt;
 
         /** Finds its place on its line, and goes on from where the one of the last report was drawn. */
@@ -225,6 +226,12 @@ final class City {
         return out;
     }
 
+    /** One to five of them, and nothing else. By hand: as a pattern it was most of the work of reading the trains. */
+    private static boolean digits(String s) {
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) < '0' || s.charAt(i) > '9') return false;
+        return !s.isEmpty() && s.length() <= 5;
+    }
+
     /** [{"label": "1938", ...}, ...]: the labels with a space between them. */
     private static String labels(JsonReader r) throws IOException {
         StringBuilder out = new StringBuilder();
@@ -232,7 +239,7 @@ final class City {
         while (r.hasNext()) {
             if (r.peek() != JsonToken.BEGIN_OBJECT) { r.skipValue(); continue; }
             r.beginObject();
-            while (r.hasNext()) if (r.nextName().equals("label")) { String s = text(r); if (s.matches("\\d{1,5}") && out.length() < 70) out.append(out.length() == 0 ? "" : " ").append(s); } else r.skipValue();
+            while (r.hasNext()) if (r.nextName().equals("label")) { String s = text(r); if (digits(s) && out.length() < 70) out.append(out.length() == 0 ? "" : " ").append(s); } else r.skipValue();
             r.endObject();
         }
         r.endArray();
