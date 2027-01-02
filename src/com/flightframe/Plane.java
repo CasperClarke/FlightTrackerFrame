@@ -22,6 +22,7 @@ final class Plane {
     Airports.Airport valley;  // Where it was coming down to, should it stay quiet that long. Else null.
     boolean guessed;          // It is down only by that.
     float above = Float.NaN;  // Its height above the airfields around, for one that is followed, tapped or on the list.
+    Route.Known route;        // Where it comes from and goes, as it was last told on this flight. Else null.
     Onward onward;            // Where it should be by now, for one that has gone quiet in flight. Else null.
     private float wentKt = Float.NaN;  // Its last known speed: the last report often lacks it.
     GoArounds rounds;         // From its reports, for one that is followed, tapped or on the list. Else null.

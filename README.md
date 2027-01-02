@@ -444,7 +444,7 @@ time. So the card shows only what holds up, and leaves the rest blank:
 - **Left** is where the aircraft's own path left the ground.
 - **To** is where the same flight number went from this airport in the last two days. When that isn't known, or it went to several,
   it comes from the route table, but only when the table also has the airport the aircraft really left from.
-  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it.
+  When nobody heard the takeoff, the aircraft has to be above 10,000 feet, close to the way there and pointed along it. Once told, both stay in turns and in the descent.
   It goes away if the aircraft strays from the way there. Allegiant is left out, because its listings failed this too often.
 - **Landing at** is worked out from height, descent and direction, once one airport is clearly the answer.
 - **Landed at** is the airport it is on the ground at.
