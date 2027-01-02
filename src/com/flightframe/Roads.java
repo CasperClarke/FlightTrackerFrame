@@ -64,11 +64,12 @@ final class Roads {
     static List<List<Piece>> read(InputStream in) throws IOException {
         List<List<Piece>> out = new ArrayList<>();
         for (int i = 0; i < APART.length; i++) out.add(new ArrayList<>());
+        Geo.Rows rows = new Geo.Rows();
         BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"), 65536);
         for (String l; (l = r.readLine()) != null; ) {
             if (!l.startsWith("R\t")) continue;
             boolean big = l.charAt(2) == 'I';
-            double[][] at = City.points(l.substring(4));
+            double[][] at = City.points(l.substring(4), rows);
             for (int i = 0; i < APART.length; i++) if ((big || BELOW[i] > OTHERS) && (i == 0 || length(at) > APART[i])) cut(out.get(i), big, at[0], at[1], APART[i]);
         }
         if (out.get(0).isEmpty()) throw new IOException("no roads");
@@ -92,7 +93,7 @@ final class Roads {
 
     private void load() {
         loading = true;
-        m.tracker.feed.askTrains(() -> {
+        Easel.beside("roads").newThread(() -> {  // A thread of its own, once: behind the trains' they would hold up every train for seconds.
             List<List<Piece>> got = null;
             long began = SystemClock.elapsedRealtime();
             try (InputStream in = context.getAssets().open("roads.txt")) { got = read(in); Log.i("FlightFrame", got.get(0).size() + " pieces of road in " + (SystemClock.elapsedRealtime() - began) + " ms"); } catch (IOException | RuntimeException | OutOfMemoryError e) { Log.w("FlightFrame", "roads", e); }
@@ -102,7 +103,7 @@ final class Roads {
                 if (r == null) loadAt = SystemClock.elapsedRealtime() + 10 * 60000;
                 if (on()) { all = r; big.view = small.view = -1; m.refresh(); }
             });
-        });
+        }).start();
     }
 
     void draw(Canvas c) {

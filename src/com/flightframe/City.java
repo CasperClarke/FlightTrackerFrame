@@ -151,6 +151,7 @@ final class City {
 
     /** tag: as in Transit. */
     City(InputStream in, String tag) throws IOException {
+        Geo.Rows rows = new Geo.Rows();
         BufferedReader r = new BufferedReader(new InputStreamReader(in, "UTF-8"));
         for (String l; (l = r.readLine()) != null; ) {
             if (l.isEmpty() || l.charAt(0) == '#') continue;
@@ -158,8 +159,8 @@ final class City {
             switch (l.charAt(0)) {
                 case 'L': routes.put(f[1], new Route(f, tag)); break;
                 case 'T': { Route one = routes.get(f[1]); int way = f[2].equals("1") ? 1 : 0; one.ends[way] = f[4].split(","); one.most[way] = f[3].equals("1"); break; }
-                case 'W': { double[][] at = points(f[2]); routes.get(f[1]).ways.add(new Rails.Way(at[0], at[1], true)); break; }
-                case 'P': pieces.add(new Piece(color(f[1]), f[2].equals("c"), f.length > 4 ? (float) Tables.number(f[4], -9, 9) : 0, points(f[3]))); break;
+                case 'W': { double[][] at = points(f[2], rows); routes.get(f[1]).ways.add(new Rails.Way(at[0], at[1], true)); break; }
+                case 'P': pieces.add(new Piece(color(f[1]), f[2].equals("c"), f.length > 4 ? (float) Tables.number(f[4], -9, 9) : 0, points(f[3], rows))); break;
                 case 'S': {
                     Stop s = new Stop(f);
                     stops.add(s);
@@ -178,7 +179,7 @@ final class City {
     private static int color(String s) { return 0xff000000 | Integer.parseInt(s.substring(1), 16); }
 
     /** As in Google's "encoded polylines": five bits in a letter, the lowest first. */
-    static double[][] points(String s) {
+    static double[][] points(String s, Geo.Rows rows) {
         double[] x = new double[s.length() / 2 + 1], y = new double[x.length];
         int n = 0;
         int[] sum = new int[2];
@@ -188,7 +189,7 @@ final class City {
                 do { b = s.charAt(i++) - 63; v |= (b & 31) << shift; shift += 5; } while (b >= 32);
                 sum[k] += (v & 1) != 0 ? ~(v >> 1) : v >> 1;
             }
-            x[n] = Geo.x(sum[1] / 1e5); y[n] = Geo.y(sum[0] / 1e5);
+            x[n] = Geo.x(sum[1] / 1e5); y[n] = rows.y(sum[0] / 1e5);
         }
         return new double[][] {java.util.Arrays.copyOf(x, n), java.util.Arrays.copyOf(y, n)};
     }

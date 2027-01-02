@@ -12,6 +12,17 @@ final class Geo {
         return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
     }
 
+    /** Like y(), for reading long lines: a table in steps of a fiftieth of a degree, good to 20 cm. The frame is slow at sines and logarithms. */
+    static final class Rows {
+        private final double[] at = new double[170 * 50 + 1];  // Filled where it is asked for.
+        double y(double lat) {
+            double k = Math.max(0, Math.min(at.length - 1.001, (lat + 85) * 50));
+            int i = (int) k;
+            return row(i) + (k - i) * (row(i + 1) - row(i));
+        }
+        private double row(int i) { return at[i] != 0 ? at[i] : (at[i] = Geo.y(i / 50.0 - 85)); }
+    }
+
     static double lon(double x) { return x * 360.0 - 180.0; }
 
     static double lat(double y) { return Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y)))); }
