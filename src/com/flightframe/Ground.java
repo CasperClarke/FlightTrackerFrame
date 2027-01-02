@@ -468,6 +468,33 @@ final class Ground extends GLSurfaceView implements GLSurfaceView.Renderer {
     private static final float SPARE = 0.12f;
 
     static boolean is(Canvas c) { return c instanceof Notes; }
+
+    /** Lines as they were noted down, for a map that stands still: thousands of pieces of road are copied in one go. */
+    static final class Strip { private int[] at; private Bitmap line; private int corners; }
+    /** Before the first of the lines. -1: this canvas keeps none. */
+    static int mark(Canvas c) { return is(c) ? ((Notes) c).sheet.corners : -1; }
+    /** All since then, which were only lines. Null when not all of them had room. */
+    static Strip strip(Canvas c, int from) {
+        Notes n = is(c) ? (Notes) c : null;
+        if (n == null || from < 0 || n.line == null || n.sheet.corners / 4 >= MOST) return null;
+        Strip s = new Strip();
+        s.corners = n.sheet.corners - from; s.line = n.line;
+        s.at = Arrays.copyOfRange(n.sheet.at, from * CORNER, n.sheet.corners * CORNER);
+        return s;
+    }
+    /** Whether it could. */
+    static boolean again(Canvas c, Strip s) {
+        if (s == null || !is(c)) return false;
+        Notes n = (Notes) c;
+        if ((n.sheet.corners + s.corners) / 4 > MOST) return false;
+        if (s.corners == 0) return true;
+        while ((n.sheet.corners + s.corners) * CORNER > n.sheet.at.length) n.sheet.at = Arrays.copyOf(n.sheet.at, 2 * n.sheet.at.length);
+        Step t = n.step(s.line, true, null);
+        System.arraycopy(s.at, 0, n.sheet.at, n.sheet.corners * CORNER, s.corners * CORNER);
+        n.sheet.corners += s.corners;
+        t.count += s.corners / 4;
+        return true;
+    }
     /** What is on the board, dot for dot. */
     static void parts(Canvas c, Overlay.Part[] all) { for (Overlay.Part p : all) ((Notes) c).part(p); }
     static void spin(Canvas c, Bitmap b, float x, float y, float size, float degrees, float alpha) { ((Notes) c).spin(b, x, y, size, degrees, alpha); }

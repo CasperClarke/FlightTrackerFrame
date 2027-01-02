@@ -346,6 +346,7 @@ final class Subway {
     private int pieces, placedView = -1;
     private City placedCity;
     private Rails placedRails;
+    private Ground.Strip kept;                    // The lines as they were drawn.
     private float placedW, placedH;
 
     void draw(Canvas c) {
@@ -353,14 +354,20 @@ final class Subway {
         if (city == null || !inView()) { placedView = -1; places.clear(); return; }
         double zoom = zoom();
         long now = System.currentTimeMillis();
+        boolean keep = false;
         if (placedView != m.view() || placedCity != city || placedRails != m.railway.rails() || placedW != m.w || placedH != m.h) {
             placedView = m.view(); placedCity = city; placedRails = m.railway.rails(); placedW = m.w; placedH = m.h;
             placeLines(zoom);
             placeStations(zoom);
+            kept = null;
+        } else if (kept == null) keep = true;
+        if (!Ground.again(c, kept)) {
+            int mark = Ground.mark(c);
+            paint.setStyle(Paint.Style.STROKE);
+            for (int i = 0, n = 0; i < pieces; n = ends[3 * i++]) { paint.setColor(ends[3 * i + 1]); paint.setStrokeWidth(ends[3 * i + 2] / 100f); c.drawLines(line, n, ends[3 * i] - n, paint); }
+            paint.setStyle(Paint.Style.FILL);
+            if (keep) kept = Ground.strip(c, mark);
         }
-        paint.setStyle(Paint.Style.STROKE);
-        for (int i = 0, n = 0; i < pieces; n = ends[3 * i++]) { paint.setColor(ends[3 * i + 1]); paint.setStrokeWidth(ends[3 * i + 2] / 100f); c.drawLines(line, n, ends[3 * i] - n, paint); }
-        paint.setStyle(Paint.Style.FILL);
         stations(c, zoom);
         City.Car looked = car(m.tracker.guest);
         kmPerPx = Geo.kmPerPx(m.centerLat(), zoom);
