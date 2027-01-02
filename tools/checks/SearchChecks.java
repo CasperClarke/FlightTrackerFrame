@@ -64,8 +64,43 @@ public final class SearchChecks {
         is("hours to go while a jet climbs", said, "5.0 5.0 5.0 5.0 5.0 5.0 ");
     }
 
+    /** On a stop of the world tour the card told From and To, and lost both as soon as the aircraft turned or came below 10,000 feet. */
+    private static void stays() throws Exception {
+        Airports all; try (FileInputStream in = new FileInputStream("assets/airports.txt")) { all = new Airports(in); }
+        Airports.Airport lax = all.find("KLAX");
+        Plane p = plane("FJI810", "39900"); p.type = "A332"; p.climbFpm = 0;
+        Route.Known known = new Route.Known();
+        StringBuilder said = new StringBuilder();
+        // North of the destination or south of it, in km; altitude, climb, and how far it points away from there.
+        double[][] at = {{600, 39900, 0, 0}, {300, 30000, -1500, 50}, {120, 9500, -1500, 0}, {50, 12000, -900, 80}, {0, 0, 0, 0}};
+        for (double[] a : at) {
+            p.lat = p.showLat = lax.lat - a[0] / 111.2; p.lon = p.showLon = lax.lon - a[0] / 200;
+            p.altFt = (float) a[1]; p.climbFpm = (float) a[2]; p.ground = a[1] == 0; p.trackDeg = (float) ((Geo.bearing(p.lat, p.lon, lax.lat, lax.lon) + a[3]) % 360);
+            Route r = again(known, p, all);
+            said.append(r.from == null || r.to == null ? "-" : r.from.shown() + " " + r.to.shown() + (r.kind == Route.LANDED ? " landed" : "")).append(", ");
+        }
+        is("From and To stay until it has landed", said, "NAN LAX, NAN LAX, NAN LAX, NAN LAX, NAN LAX landed, ");
+
+        p.ground = false; p.altFt = 39900; p.lat = p.showLat = lax.lat - 600 / 111.2; p.lon = p.showLon = lax.lon - 3; p.trackDeg = (float) Geo.bearing(p.lat, p.lon, lax.lat, lax.lon);
+        known = new Route.Known();
+        String before = again(known, p, all).to.shown();
+        p.lat = p.showLat = lax.lat - 1500 / 111.2; p.trackDeg = 180;
+        is("but not for one that flies away", before + " " + again(known, p, all).to, "LAX null");
+        p.lat = p.showLat = lax.lat - 600 / 111.2; p.trackDeg = (float) Geo.bearing(p.lat, p.lon, lax.lat, lax.lon);
+        again(known, p, all);
+        p.callsign = "FJI811"; p.altFt = 9000;
+        is("nor for the next flight", again(known, p, all).to, null);
+    }
+
+    private static Route again(Route.Known known, Plane p, Airports all) {
+        Route r = Route.work(java.util.Collections.<Track.Fix>emptyList(), p.callsign, null, new String[] {"NFFN", "KLAX"}, all, p.ground, p.altFt, p.climbFpm, p.trackDeg, p.speedKt, p.type, p.showLat, p.showLon, NOW / 1000.0);
+        known.keep(r, p, all, NOW / 1000.0);
+        return r;
+    }
+
     public static void main(String[] args) throws Exception {
         left();
+        stays();
         climbs();
         TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
         Locale.setDefault(Locale.US);
