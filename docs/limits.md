@@ -50,7 +50,7 @@ Every store has a fixed size. Something new needs one too:
 | GTFS-realtime, `Gtfs.java` | an answer 4 MB, one entry 256 KB, 4000 times. Read entry by entry, so Denver's 350 KB are never in memory as a whole |
 | Watched stations | 4. One chime for all trains of an answer, one message every 45 s |
 | Pittsburgh's timetable, `Permit.java`, `Timetable.java` | 20 MB to download, 60 at most, deleted once the lines are made of it (6 KB). Read line by line on a thread of its own with low priority: 90 MB, of which only the trains are kept |
-| Roads, `Roads.java` | a file of 1077 KB, 0.8 MB of the app, 200,000 points: read only while switched on, about 3 MB in memory. At most 3,000 lines at once (`RoadsTest` counts them), placed anew only when the map moves |
+| Roads, `Roads.java` | a file of 1077 KB, 0.8 MB of the app, 200,000 points: read only while switched on, about 3 MB in memory. At most 3,000 lines at once (`RoadsTest` counts them), placed anew only when the map moves, and copied as they were drawn while it stands still. Read on a thread of its own |
 | What passes behind an aircraft, painted, on disk, `Scenery.java` | no set limit: as many as there are drawings in their sizes, 1 to 3 MB. Gone when the app or the livery file changes |
 | Map pictures on disk, `Tiles.java` | 1.5 GB, less where under 2 GB would stay free; 180 days |
 

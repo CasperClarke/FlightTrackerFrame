@@ -17,6 +17,8 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **One new map picture per drawing.** More is a visible hitch.
 - **Paint beside the main thread,** and hand over the finished bitmap.
 - **Reading big answers:** one aircraft at a time. A whole answer as objects takes 5 MB every few seconds.
+- **What stands still is drawn from a copy.** Around New York the roads were 28% of the map's work at rest, though not one of them had moved. `Ground.strip()` keeps lines as they went to the graphics chip, and city trains' stations are placed once for each position of the map.
+- **Nothing large goes on a thread that others wait for.** The roads were read on the trains' thread, so after a start every train waited for them, 8 to 17 seconds in the emulator.
 - **A start with everything switched on** is the worst case: ships watched, all ships' last places saved. 1.19 was about to stand still for 28 seconds that way; it is 3 to 6 in the emulator now, and could be cut into slices.
 
 ## Memory
@@ -88,6 +90,8 @@ The processor that prepares each picture is the bottleneck, not the graphics chi
 - **An ordinary train at 100 mph looks wrong, and is.** Most lines allow 79 mph, and `Train.most()` holds it to that. The card shows the speed it is drawn with, and its next stop is the next one on the map (`Train.coming()`), even if the real train has left that one already.
 - **Zooming turns nothing and nothing jumps in size.** A train that is drawn miles long along its track points elsewhere at every zoom: half of them by 20 degrees or more. Its locomotive goes by the track right there (`Way.course()`), and the other vehicles bend only a little. Stations grow without a step.
 - **A stopped train's picture stands still,** all of it. Looking along the cars looks like a train that rolls.
+- **No news for five minutes, and city trains go.** They were only looked through when an answer came, so with the Wi-Fi or the service down they stood on the map until it was back.
+- **A station has one name on the map.** Where city trains share it with long-distance ones, `Railway` writes it, and before the smaller ones get theirs.
 - **"At the station" is one question,** `Train.at()`, for the map, the train's card and the station's. Amtraker has two codes for some stations (`Station.one`), railroads say "left" too early, and Brightline goes on expecting a train that stands at its last stop.
 
 ## Updates
