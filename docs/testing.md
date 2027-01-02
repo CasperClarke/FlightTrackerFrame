@@ -62,7 +62,7 @@ It compiles by itself when something changed. **What passed isn't run again unti
 | `PlaceTest` | a ship in the Panama Canal and at every other place worth seeing, with every kind of weather |
 | `CardTest` | the moving picture on a plane's card: its place, how often it is drawn, and that its pictures go when the card closes |
 | `StationTest` | watched stations: what is heard and shown when trains come and go, the button on the card, the list in the settings, and how often a city elsewhere is asked |
-| `MetroTest` | the moving picture on a subway train's card: its cars, the tunnel, the station, that its pictures go when the card closes, new, old and spoiled livery files, and that trains nobody hears of any more leave the map |
+| `MetroTest` | the moving picture on a subway train's card: its cars, the tunnel, the station, that its pictures go when the card closes, new, old and spoiled livery files, that trains nobody hears of any more leave the map, and that two long-distance trains never share a track in a station |
 | `ListTest` | the planes and airports on one settings page: adding, removing, Undo, and scrolling to its end |
 | `NightTest` | dimming and the night clock, each without the other, the slider, and the settings of 1.21 |
 | `TapTest` | presses everything there is, with ships on, with ships off, with aircraft off, and upright |
