@@ -83,7 +83,7 @@ Limits are **per internet connection**, so all frames in a house share them: cou
 | RainViewer | 100 a minute | at most 90 a minute; where its radars reach, 4 pictures, once after a start, tried again once an hour when that fails |
 | CelesTrak | once per update; it blocks who asks more | once a day |
 | Aviation Weather Center | | every 15 minutes at most |
-| Open Waters (ships) | 120 a minute, 20 for areas and names; a beta | 10 ships a request. All every 15 minutes, up to 40 on the map every 5, the one on the card every 3, a watched one near port every 2 |
+| Open Waters (ships) | 120 a minute, 20 for areas and names; a beta | 10 ships a request, 4 requests a minute, at most 6 right after a start or when a ship is tapped, so that several frames in one house fit (`Pace`). When it refuses, as long a rest as it says, up to a day, also over a restart. All every 15 minutes, up to 40 on the map every 5, the one on the card every 3, a watched one near port every 2 |
 | NOAA OSMC (ships' weather reports) | | one question for the whole fleet every 30 minutes |
 | Pilots' boards, Cruise Port Live, Cozumel's port | Port Canaveral's wants 20 s between requests | every 20 minutes when a ship is due, else every hour |
 | Sites with ships' schedules | nothing stated; one refused after 108 pages at 9 a minute | 1 to 5 AM, one page at a time, at least 30 s apart, at most 60 pages a site, each ship every five nights |

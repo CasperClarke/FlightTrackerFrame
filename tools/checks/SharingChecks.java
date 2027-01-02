@@ -83,7 +83,55 @@ public final class SharingChecks {
         if (let > 0) is(what + ": airports get their turn", g[4] < 1200, true);
     }
 
+    /** The most questions for ships that one house asks in any minute, when its frames start together and always have something to ask. */
+    private static int ships(int frames, long ms, boolean quick) {
+        List<Long> all = new java.util.ArrayList<>();
+        Pace[] p = new Pace[frames];
+        for (int i = 0; i < frames; i++) p[i] = new Pace();
+        int most = 0;
+        for (long now = 0; now < ms; now += 250) for (Pace a : p) if (a.may(now, quick || now < 30000)) {
+            a.asked(now);
+            all.add(now);
+            int n = 0;
+            for (long t : all) if (now - t < 60000) n++;
+            most = Math.max(most, n);
+        }
+        return most;
+    }
+
+    private static int inAnHour() {
+        Pace p = new Pace();
+        int n = 0;
+        for (long now = 0; now < 3600000; now += 250) if (p.may(now, false)) { p.asked(now); n++; }
+        return n;
+    }
+
+    private static void ships() {
+        is("one frame asks for ships 4 times a minute", inAnHour(), 240);
+        is("three frames that start together stay under 20 a minute", ships(3, 600000, false), 18);
+        is("also when somebody taps one ship after the other on all of them", ships(3, 600000, true), 18);
+        Pace p = new Pace();
+        is("the first at once", p.may(0, false), true);
+        p.asked(0);
+        is("nobody waits: after 15 seconds", p.may(14999, false) + " " + p.may(15000, false), "false true");
+        is("somebody waits: after 4", p.may(3999, true) + " " + p.may(4000, true), "false true");
+        p.refused(0, 0, 0);
+        is("refused without a word: a minute", p.may(59999, true) + " " + p.may(60000, true), "false true");
+        p.refused(60000, 0, 0);
+        is("and then two", p.may(179999, true) + " " + p.may(180000, true), "false true");
+        p.answered();
+        p.refused(200000, 21600000, 0);
+        is("six hours when it says so", p.may(21799999, true) + " " + p.may(21800000, true), "false true");
+        is("never more than a day", new Pace().refused(0, 900000000L, 0), 86400000L);
+        is("not all at the same moment", new Pace().refused(0, 41000, 1) - new Pace().refused(0, 41000, 0), 20000L);
+        Pace again = new Pace();
+        again.rest(5000, 3600000);
+        is("the rest goes on after a restart", again.may(3604999, true) + " " + again.may(3605000, true), "false true");
+        is("Open Waters hears where we are, nobody else", Net.agent(Ships.SOURCE + "?mmsi=1").contains("github.com/") + " " + Net.agent(Sightings.SOURCE).contains("github.com/"), "true false");
+    }
+
     public static void main(String[] args) {
+        ships();
         airports();
         List<Batch> all = Batch.of(Arrays.asList("c:AAL123 ENY123", "r:N123AB", "r:D-CRSM", "c:UAL5"));
         is("one request for flights, one for tails", all.size(), 2);
