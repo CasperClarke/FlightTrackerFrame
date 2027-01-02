@@ -307,7 +307,7 @@ final class Scene extends View {
     /** From back to front: the sky, the place or the open sea, the ship, and rain or snow before it all. Place may be null. */
     static void sail(Canvas c, SeaArt sea, ScenicArt place, Skies skies, boolean tied, boolean off, float high, float period, float knots, float course, float dark, long real) {
         float t = real % 3600000 / 1000f;
-        skies.sky(c, W, tied || off || place != null ? ScenicArt.FAR : 118, dark, t);
+        skies.sky(c, W, tied || off || place != null || sea.near(tied, off) ? ScenicArt.FAR : 118, dark, t);
         if (place != null && place.locks()) place.lock(c, course);
         else if (place != null && place.calm()) {
             place.far(c);

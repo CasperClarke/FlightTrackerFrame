@@ -77,6 +77,19 @@ final class Lands {
         return under;
     }
 
+    /** What the land behind a port is like: that of the nearest square inland, and hills where there is none, as on small islands. So also in place
+     *  of mountains and forests in the warm part of the world: as drawn those have snow and spruces. */
+    char behind(double lat, double lon) {
+        double least = 99;
+        char k = 'h';
+        for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+            char o = at(lat + y * 0.25, lon + x * 0.25);
+            double far = Math.hypot(y, x * Math.cos(Math.toRadians(lat)));
+            if (o != 'w' && o != 'c' && far < least) { least = far; k = o; }
+        }
+        return Math.abs(lat) < 40 && (k == 'm' || k == 'f') ? 'h' : k;
+    }
+
     /** One of KINDS. */
     char at(double lat, double lon) {
         int row = Math.max(0, Math.min(TALL - 1, (int) Math.floor((90 - lat) * 4))), column = ((int) Math.floor((lon + 180) * 4) % WIDE + WIDE) % WIDE;

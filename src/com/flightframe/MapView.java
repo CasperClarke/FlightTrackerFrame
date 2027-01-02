@@ -174,7 +174,9 @@ final class MapView extends View {
         forecast = new Forecast(tracker.feed::askWeather);
         forecast.radar = (lat, lon) -> prefs.weather && prefs.hasHome ? weather.at(lat, lon) : Weather.UNKNOWN;
         scene = new Scene(context, this);
-        air = new PlaneScene(this, new Scenery(context.getApplicationContext(), harbor.art));
+        Scenery scenery = new Scenery(context.getApplicationContext(), harbor.art);
+        harbor.art.kinds = scenery::behind;
+        air = new PlaneScene(this, scenery);
         postDelayed(air::warm, 4000);
         rings = new Ring[] {new Ring(context), new Ring(context)};
         tracker.livery = new Livery(context.getApplicationContext(), medium, panels::invalidate);

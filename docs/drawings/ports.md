@@ -165,11 +165,16 @@ The ports in `LEAVE` in `lib.py` were made by hand and are never overwritten.
 
 ## 6. What stands behind it
 
-A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. Ports outside America: `ship_world.py`, the same way. Compare each with photos before it goes out. One simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
+A function in `ship_shores.py`, entered under the port's code in `SHORES`, `SHORES_US` or `SHORES_CARIB` at the end of the file. Ports outside America: `ship_world.py`, the same way. Compare each with photos before it goes out. It is seen behind ships in the port, and behind those within 12 km of it that come in or have left (`Harbor.behind()`).
+
+A port without one (277 of 463) gets a landscape of `landscapes.py`, as behind aircraft: by the kind of land nearest to it (`Lands.behind()`), hills on small islands, and hills too instead of snowy mountains and spruces within 40 degrees of the equator. Each port shows another part of it. So a port that gets a drawing in the livery file needs no new app.
+
+A drawing is one simple thing people know the place by, not a whole city: a bridge, a fort, a lighthouse, the water slides. The picture is 1000 wide and 330 high. Quay and ship hide the lowest 110 or so, so it has to reach above that. Helpers: `isle`, `land`, `sand`, `houses`, `block`, `palms`, `umbrella`, `hut`, `lighthouse`, `fort`, `tube_`, `falls`, `dome2`. A thin cross on a mast looks like a church.
 
 ```
 bash tools/look/look.sh build
 bash tools/look/look.sh port /tmp/p.png USMIA "USMIA=Icon of the Seas" night:USMIA
+bash tools/look/look.sh scene /tmp/s.png USMIA "NLRTM,night" "NOSVG,tied,rain"    # coming in, at night, at the quay without a drawing
 ```
 
 ## 7. The sea chart

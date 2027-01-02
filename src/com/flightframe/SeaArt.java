@@ -26,6 +26,9 @@ final class SeaArt {
 
     void side(Bitmap b, Bitmap windows, Bitmap land, Bitmap lights) { side = b; lit = windows; shore = land; lamps = lights; }
 
+    /** Whether there is a port behind a ship that isn't in it yet, or has just left it. */
+    boolean near(boolean tied, boolean off) { return shore != null && !tied && !off; }
+
     void boats(Bitmap t, Bitmap p) { tender = t; pontoon = p; }
 
     /** What sailors call waves this high. */
@@ -41,16 +44,17 @@ final class SeaArt {
         gray = skies == null ? 0 : skies.gray();
         float t = now % 3600000 / 1000f, waves = tied ? 0.15f : high < 0 ? 0.6f : high;
         float swell = Math.min(13, 0.9f + waves * 2.3f), wide = tied ? 46 : Math.max(44, Math.min(170, 1.4f * (period > 0 ? period * period : 30)));
+        boolean near = near(tied, off), small = near || place != null, land = tied || off || small;  // small: as far out as at a place worth seeing.
         int far = water(0xff5f9dbb, 0xff0c1c2c, dark), deep = water(0xff17618c, 0xff061220, dark), front = water(0xff1f76a3, 0xff0a1b2b, dark);
         fill.setColor(0xff000000);
-        float sea = tied || off || place != null ? FAR - 4 : 118, water = tied ? BERTH : off ? ROADS : place != null ? ScenicArt.WATER : WATER, size = off ? SMALLER : place != null ? ScenicArt.SIZE : 1;
+        float sea = land ? FAR - 4 : 118, water = tied ? BERTH : off ? ROADS : small ? ScenicArt.WATER : WATER, size = off ? SMALLER : small ? ScenicArt.SIZE : 1;
         fill.setShader(new LinearGradient(0, sea, 0, h, far, deep, Shader.TileMode.CLAMP));
         c.drawRect(0, sea, w, h, fill);
         fill.setShader(null);
-        if ((tied || off) && shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, skies == null ? dark : Math.max(dark, skies.dull())); }
+        if (shore != null) { at.set(0, FAR - w * ShipArt.SHORE, w, FAR); picture(c, shore, lamps, skies == null ? dark : Math.max(dark, skies.dull())); }
         if (place != null) place.far(c);
         float run = tied || off ? 5 : 12 + knots * 2.2f;  // The water goes by to the right, as the bow points to the left.
-        wave(c, w, tied || off || place != null ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, water(0xff3f86aa, 0xff0b1a29, dark));
+        wave(c, w, land ? 153 : 137, swell * 0.4f, wide * 0.6f, t * run * 0.45f, h, water(0xff3f86aa, 0xff0b1a29, dark));
         if (place != null) place.middle(c);
         if (skies != null) skies.veil(c, w, h, sea, sea, dark);
         float slow = Math.max(3.2f, period), beat = (float) Math.sin(t * 2 * Math.PI / slow), heave = tied ? beat * 0.3f : beat * swell * 0.2f;

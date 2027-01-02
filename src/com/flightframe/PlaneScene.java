@@ -133,7 +133,7 @@ final class PlaneScene {
     private long belowAt;
     private String asked = "";
 
-    private static String land(char k) { return k == 0 || k == 'w' ? "" : "ZL" + (k == 'i' ? 'm' : k); }
+    private static String land(char k) { return k == 0 || k == 'w' ? "" : Scenery.landscape(k); }
     private static String fields(char k) { return k == 0 ? "" : k == 'w' || k == 'c' ? "Usea" : k == 'd' || k == 'u' || k == 'i' ? "Ufields_" + k : k == 'm' || k == 'f' ? "Ufields_m" : "Ufields"; }
     private static float big(float high) { return high > 185 ? 1.3f : 1; }
     private static float clouds(float h) { return h < 200 ? 0.36f : h > 24000 ? 0.3f : 0.5f; }

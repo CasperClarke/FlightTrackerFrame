@@ -72,6 +72,18 @@ final class Scenery {
     /** What is right below there, or 0 while the map of it isn't read. */
     char land(double lat, double lon) {
         if (lands != null) return lands.below(lat, lon);
+        read();
+        return 0;
+    }
+
+    /** What the land behind a port is like, or 0 while the map of it isn't read. */
+    char behind(double lat, double lon) {
+        if (lands != null) return lands.behind(lat, lon);
+        read();
+        return 0;
+    }
+
+    private void read() {
         if (!asked) {
             asked = true;
             art.beside(() -> {
@@ -81,8 +93,10 @@ final class Scenery {
                 main.post(() -> lands = read);
             });
         }
-        return 0;
     }
+
+    /** The landscape that passes behind aircraft and trains over such land. Ice has none of its own. */
+    static String landscape(char kind) { return "ZL" + (kind == 'i' ? 'm' : kind); }
 
     /** So many pixels wide, or null while it isn't painted. What can't be painted comes back empty. */
     Strip strip(final String name, final int wide, final boolean lit) {
